@@ -48,13 +48,13 @@ export const DocumentsList: React.FC = () => {
   const getStatusBadge = (status: DocumentStatus) => {
     switch (status) {
       case 'approved':
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 uppercase tracking-wider">Sealed</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-[var(--color-soft-mint)] text-[var(--color-vivid-green)] border border-[var(--color-ash)] uppercase tracking-wider">Sealed</span>;
       case 'under_review':
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-blush-peach text-sienna-brown dark:bg-sienna-brown dark:text-blush-peach border border-sienna-brown/10 uppercase tracking-wider">In Review</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-[rgba(234,88,12,0.1)] text-[var(--color-tangerine)] border border-[var(--color-ash)] uppercase tracking-wider">In Review</span>;
       case 'rejected':
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-450 border border-rose-500/20 uppercase tracking-wider">Revisions</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-[rgba(124,58,237,0.1)] text-[var(--color-lavender)] border border-[var(--color-ash)] uppercase tracking-wider">Revisions</span>;
       default:
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-mist-gray dark:bg-slate-800 text-slate-500 uppercase tracking-wider">Draft</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-[var(--color-paper-mist)] text-[var(--color-slate)] border border-[var(--color-ash)] uppercase tracking-wider">Draft</span>;
     }
   };
 

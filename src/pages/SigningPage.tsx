@@ -614,10 +614,10 @@ const StatusScreen: React.FC<{ code: string; message: string }> = ({ code, messa
 };
 
 const cardStyle: React.CSSProperties = {
-  background: '#ffffff',
-  borderRadius: '12px',
-  border: '1px solid #eee9e2',
-  boxShadow: 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px',
+  background: 'var(--color-canvas-white)',
+  borderRadius: 'var(--radius-cards)',
+  border: '1px solid var(--color-ash)',
+  boxShadow: 'none',
   overflow: 'hidden'
 };
 

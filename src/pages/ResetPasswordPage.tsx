@@ -62,27 +62,22 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     <div className={`min-h-screen flex flex-col transition-colors ${
       isDark ? 'bg-slate-950 text-slate-100' : 'bg-[#F4F6F8] text-ink-black'
     }`}>
-      {/* Header */}
-      <header className={`h-20 border-b px-8 md:px-12 flex items-center justify-between ${
-        isDark ? 'bg-slate-950 border-slate-900' : 'bg-white border-[#E2E7ED]'
-      }`}>
+      <header className="h-20 border-b border-[var(--color-ash)] px-8 md:px-12 flex items-center justify-between bg-[var(--color-canvas-white)] text-[var(--color-charcoal)]">
         <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-lg bg-ink-black dark:bg-paper-white flex items-center justify-center">
-            <Scale className="w-4 h-4 text-paper-white dark:text-ink-black" />
+          <div className="w-9 h-9 rounded-lg bg-[var(--color-midnight-ink)] dark:bg-[var(--color-canvas-white)] dark:border dark:border-[var(--color-ash)] flex items-center justify-center">
+            <Scale className="w-4 h-4 text-[var(--color-canvas-white)] dark:text-[var(--color-midnight-ink)]" />
           </div>
           <div>
             <span className="font-sohne font-bold text-base tracking-tight">
-              Lex<span className="serif-display font-light italic text-sienna-brown dark:text-blush-peach">Draft</span>
+              Lex<span className="serif-display font-medium italic text-[var(--color-electric-blue)]">Draft</span>
             </span>
-            <p className="text-[9px] text-slate-400 font-medium tracking-widest uppercase">AI Legal Template & Workflow Platform</p>
+            <p className="text-[9px] text-[var(--color-fog)] font-medium tracking-widest uppercase">AI Legal Template & Workflow Platform</p>
           </div>
         </div>
 
         <button
           onClick={toggleTheme}
-          className={`p-2.5 rounded-full border transition-colors cursor-pointer ${
-            isDark ? 'bg-slate-900 border-slate-800 text-blush-peach hover:bg-slate-800' : 'bg-mist-gray/40 border-slate-200 text-slate-700 hover:bg-mist-gray/80 shadow-xs'
-          }`}
+          className="p-2.5 rounded-[var(--radius-buttons)] border border-[var(--color-ash)] bg-[var(--color-canvas-white)] hover:bg-[var(--color-paper-mist)] text-[var(--color-charcoal)] transition-colors"
         >
           {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
@@ -90,29 +85,29 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
       {/* Main Content */}
       <main className="flex-grow flex items-center justify-center p-4 md:p-8 animate-page-fade">
-        <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-[#E2E7ED] dark:border-slate-800 rounded-[28px] shadow-[0_12px_40px_rgba(0,0,0,0.1)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.4)] p-8 space-y-6 relative overflow-hidden">
+        <div className="w-full max-w-md card-neutral p-8 space-y-6 relative overflow-hidden">
           
           {loading && (
             <div className="flex flex-col items-center justify-center py-12 space-y-4">
-              <div className="w-10 h-10 border-4 border-sienna-brown border-t-transparent rounded-full animate-spin"></div>
-              <p className="text-xs text-slate-450 dark:text-slate-500 font-light">Validating reset link...</p>
+              <div className="w-10 h-10 border-4 border-[var(--color-electric-blue)] border-t-transparent rounded-full animate-spin"></div>
+              <p className="text-xs text-[var(--color-fog)] font-light">Validating reset link...</p>
             </div>
           )}
 
           {!loading && error && (
             <div className="space-y-6 text-center py-4">
-              <div className="w-12 h-12 bg-red-100 dark:bg-red-950/30 text-red-500 rounded-full flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 bg-rose-50 dark:bg-rose-950/20 text-[var(--color-lavender)] rounded-full flex items-center justify-center mx-auto border border-[var(--color-ash)]">
                 <Lock className="w-6 h-6" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-xl serif-heading font-semibold text-ink-black dark:text-white">Link Expired or Invalid</h2>
-                <p className="text-xs text-slate-450 dark:text-slate-555 leading-relaxed">
+                <h2 className="text-xl serif-heading font-semibold">Link Expired or Invalid</h2>
+                <p className="text-xs text-[var(--color-fog)] leading-relaxed">
                   {error}
                 </p>
               </div>
               <a
                 href="/"
-                className="inline-block px-6 py-2.5 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black font-semibold text-xs rounded-full shadow-xs transition-transform active:scale-98 cursor-pointer"
+                className="btn-filled text-xs w-full text-center"
               >
                 Go to Homepage
               </a>
@@ -121,12 +116,12 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
           {!loading && !error && success && (
             <div className="space-y-6 text-center py-6">
-              <div className="w-12 h-12 bg-green-100 dark:bg-green-950/30 text-green-500 rounded-full flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 bg-[var(--color-soft-mint)] text-[var(--color-vivid-green)] rounded-full flex items-center justify-center mx-auto border border-[var(--color-ash)]">
                 <Sparkles className="w-6 h-6" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-xl serif-heading font-semibold text-ink-black dark:text-white">Password Updated!</h2>
-                <p className="text-xs text-slate-450 dark:text-slate-555 leading-relaxed">
+                <h2 className="text-xl serif-heading font-semibold">Password Updated!</h2>
+                <p className="text-xs text-[var(--color-fog)] leading-relaxed">
                   Your password has been successfully updated. Redirecting you to the workspace login...
                 </p>
               </div>
@@ -136,46 +131,46 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
           {!loading && !error && !success && (
             <div className="space-y-6">
               <div className="text-center space-y-2">
-                <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto">
-                  <Lock className="w-5 h-5 text-slate-500 dark:text-slate-400" />
+                <div className="w-10 h-10 rounded-xl bg-[var(--color-paper-mist)] border border-[var(--color-ash)] flex items-center justify-center mx-auto">
+                  <Lock className="w-5 h-5 text-[var(--color-graphite)]" />
                 </div>
-                <h2 className="text-2xl serif-heading font-normal text-ink-black dark:text-white pt-2">
+                <h2 className="text-2xl serif-heading font-normal pt-2">
                   Choose New Password
                 </h2>
-                <p className="text-xs text-slate-400 dark:text-slate-500 font-light">
+                <p className="text-xs text-[var(--color-fog)] font-light">
                   Please choose a strong password that is at least 8 characters long.
                 </p>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4 pt-2">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">New Password</label>
+                  <label className="text-[10px] font-bold text-[var(--color-fog)] uppercase tracking-wider block mb-1">New Password</label>
                   <input
                     type="password"
                     required
                     placeholder="At least 8 characters"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full input-composer text-xs font-mono"
+                    className="w-full input-field text-xs font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Confirm Password</label>
+                  <label className="text-[10px] font-bold text-[var(--color-fog)] uppercase tracking-wider block mb-1">Confirm Password</label>
                   <input
                     type="password"
                     required
                     placeholder="Repeat password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full input-composer text-xs font-mono"
+                    className="w-full input-field text-xs font-mono"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={resetting}
-                  className="w-full py-3.5 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black font-semibold text-xs rounded-full shadow-sm flex items-center justify-center space-x-1 cursor-pointer disabled:opacity-50 transition-transform active:scale-95"
+                  className="w-full btn-filled text-xs"
                 >
                   <span>{resetting ? 'Resetting Password...' : 'Save Password & Log In'}</span>
                 </button>

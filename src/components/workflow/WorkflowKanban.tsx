@@ -271,20 +271,19 @@ export const WorkflowKanban: React.FC = () => {
                           {t.notes}
                         </p>
                       )}
-
                       {/* Client Approval Status Box */}
                       {t.latestClientApproval && (
-                        <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800/80 pt-2 text-[10px]">
-                          <span className="text-slate-400 font-medium flex items-center gap-1">
-                            <Clock className="w-2.5 h-2.5 text-slate-400" />
+                        <div className="flex items-center justify-between border-t border-[var(--color-ash)] pt-2 text-[10px]">
+                          <span className="text-[var(--color-steel)] font-medium flex items-center gap-1">
+                            <Clock className="w-2.5 h-2.5" />
                             <span>Client Approval:</span>
                           </span>
                           <span className={`px-2 py-0.5 rounded-full font-bold text-[9px] tracking-wide uppercase ${
                             t.latestClientApproval.status === 'ACCEPTED'
-                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                              ? 'bg-[var(--color-soft-mint)] text-[var(--color-vivid-green)] border border-[var(--color-ash)]'
                               : t.latestClientApproval.status === 'REJECTED'
-                              ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                              : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                              ? 'bg-purple-50 dark:bg-purple-950/20 text-[var(--color-lavender)] border border-[var(--color-ash)]'
+                              : 'bg-amber-50 dark:bg-amber-950/20 text-[var(--color-tangerine)] border border-[var(--color-ash)]'
                           }`}>
                             {t.latestClientApproval.status}
                           </span>
@@ -293,11 +292,11 @@ export const WorkflowKanban: React.FC = () => {
 
                       {/* Send to Client for Review Button (When Draft Ready) */}
                       {t.status === 'draft_ready' && (
-                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <div className="pt-2 border-t border-[var(--color-ash)]">
                           <button
                             onClick={() => handleSendToClient(t.id, t.documentId || undefined)}
                             disabled={sendingTaskId === t.id}
-                            className="w-full py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[11px] font-semibold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer disabled:opacity-50 shadow-xs"
+                            className="w-full py-1.5 px-3 btn-action-outlined text-[11px] font-semibold flex items-center justify-center space-x-1.5 cursor-pointer disabled:opacity-50"
                           >
                             <Send className="w-3 h-3" />
                             <span>{sendingTaskId === t.id ? 'Sending PDF...' : 'Send to Client for Review'}</span>
@@ -307,11 +306,11 @@ export const WorkflowKanban: React.FC = () => {
 
                       {/* Start Signing Process / Check Status / View Signed Document (Task with document) */}
                       {t.documentId && (
-                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                        <div className="pt-2 border-t border-[var(--color-ash)] space-y-2">
                           {isCompletedSigned ? (
                             <div className="space-y-2">
-                              <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center space-x-1.5 justify-center uppercase tracking-wider bg-emerald-500/10 py-1.5 rounded-md border border-emerald-500/20">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              <div className="text-[10px] font-bold text-[var(--color-vivid-green)] flex items-center space-x-1.5 justify-center uppercase tracking-wider bg-[var(--color-soft-mint)] py-1.5 rounded-md border border-[var(--color-ash)]">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>FINAL SIGNED AGREEMENT</span>
                               </div>
                               <button
@@ -319,7 +318,7 @@ export const WorkflowKanban: React.FC = () => {
                                   selectDocument(t.documentId || null);
                                   setActiveTab('documents');
                                 }}
-                                className="w-full py-1.5 px-3 bg-emerald-600 hover:bg-emerald-755 text-white rounded-md text-[11px] font-semibold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer shadow-xs"
+                                className="w-full py-1.5 px-3 btn-action-outlined text-[11px] font-semibold flex items-center justify-center space-x-1.5 cursor-pointer"
                               >
                                 <span>View Document</span>
                               </button>
@@ -328,13 +327,13 @@ export const WorkflowKanban: React.FC = () => {
                             <div className="space-y-2">
                               <button
                                 onClick={() => setStatusModalRequest(signatureMap[t.id])}
-                                className="w-full py-1.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-[11px] font-semibold flex items-center justify-between transition-colors cursor-pointer shadow-xs"
+                                className="w-full py-1.5 px-3 btn-action-outlined text-[11px] font-semibold flex items-center justify-between cursor-pointer"
                               >
                                 <span className="flex items-center gap-1.5">
-                                  <Clock className="w-3.5 h-3.5" />
+                                  <Clock className="w-3.5 h-3.5 text-[var(--color-tangerine)]" />
                                   <span>Check Status</span>
                                 </span>
-                                <span className="text-[10px] bg-blue-700/60 px-1.5 py-0.5 rounded font-mono font-bold">
+                                <span className="text-[10px] bg-[var(--color-paper-mist)] text-[var(--color-charcoal)] border border-[var(--color-ash)] px-1.5 py-0.5 rounded font-mono font-bold">
                                   {signatureMap[t.id]?.signers.filter((s) => s.status === 'SIGNED').length}/{signatureMap[t.id]?.signers.length} Signed
                                 </span>
                               </button>
@@ -347,7 +346,7 @@ export const WorkflowKanban: React.FC = () => {
                                 setSigningDocumentTitle(t.title);
                                 setSigningClientId(t.clientId);
                               }}
-                              className="w-full py-1.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md text-[11px] font-semibold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer shadow-xs"
+                              className="w-full py-1.5 px-3 btn-action-outlined text-[11px] font-semibold flex items-center justify-center space-x-1.5 cursor-pointer"
                             >
                               <CheckCircle2 className="w-3 h-3" />
                               <span>Start Signing Process</span>
