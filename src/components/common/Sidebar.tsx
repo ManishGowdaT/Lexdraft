@@ -12,7 +12,7 @@ import {
   Briefcase
 } from 'lucide-react';
 
-export const Sidebar: React.FC = () => {
+export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ isOpen = false, onClose }) => {
   const {
     currentUser,
     activeTab,
@@ -93,18 +93,19 @@ export const Sidebar: React.FC = () => {
   ];
 
   return (
-    <aside className={`w-64 border-r flex flex-col justify-between shrink-0 select-none min-h-[calc(100vh-4rem)] transition-all ${
-      isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-[#E2E7ED] shadow-[1px_0_10px_0_rgba(15,23,42,0.02)]'
+    <aside className={`fixed inset-y-0 left-0 z-40 w-64 border-r border-[var(--color-ash)] flex flex-col justify-between shrink-0 select-none min-h-screen md:min-h-[calc(100vh-4rem)] bg-[var(--color-canvas-white)] text-[var(--color-charcoal)] transition-transform duration-200 ease-in-out md:relative md:z-auto md:translate-x-0 ${
+      isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
     }`}>
       <div className="p-4 space-y-6">
-        {/* Quick Launch Generator Button - Steep lozenge pill-shape style */}
+        {/* Quick Launch Button */}
         <button
           onClick={() => {
             setSelectedTaskId(null);
             setSelectedTemplateId(null);
             setActiveTab('document_generator');
+            if (onClose) onClose();
           }}
-          className="w-full bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black font-semibold text-xs py-2.5 px-4 rounded-full flex items-center justify-center space-x-2 transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer shadow-sm"
+          className="w-full btn-filled rounded-full flex items-center justify-center space-x-2 shadow-sm"
         >
           <PlusCircle className="w-3.5 h-3.5" />
           <span>New AI Document</span>
@@ -112,7 +113,7 @@ export const Sidebar: React.FC = () => {
 
         {/* Primary Navigation */}
         <div className="space-y-1">
-          <p className="px-3 text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-3">
+          <p className="px-3 text-[9px] font-bold text-[var(--color-fog)] uppercase tracking-widest mb-3">
             {isBoss ? 'Senior Partner Menu' : 'Associate Lawyer Menu'}
           </p>
 
@@ -124,29 +125,26 @@ export const Sidebar: React.FC = () => {
               return (
                 <button
                   key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium flex items-center justify-between transition-all duration-150 cursor-pointer ${
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    if (onClose) onClose();
+                  }}
+                  className={`w-full text-left px-3.5 py-2.5 rounded-lg text-xs font-medium flex items-center justify-between transition-all duration-150 cursor-pointer ${
                     isActive
-                      ? isDark
-                        ? 'bg-slate-950 text-paper-white border border-slate-800 font-semibold shadow-[0_2px_8px_0_rgba(0,0,0,0.3)]'
-                        : 'bg-[#EEF4FA] text-[#172033] border border-[#E2E7ED] font-semibold'
-                      : isDark
-                      ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
-                      : 'text-slate-650 hover:text-[#172033] hover:bg-[#EEF4FA]/50'
+                      ? 'bg-[#dbeaff] dark:bg-[var(--color-deep-sapphire)] text-[var(--color-charcoal)] font-semibold border border-[var(--color-ash)] shadow-none'
+                      : 'text-[var(--color-slate)] hover:text-[var(--color-charcoal)] hover:bg-[var(--color-paper-mist)]'
                   }`}
                 >
                   <div className="flex items-center space-x-3">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-ink-black dark:text-white' : 'text-slate-450'}`} />
+                    <Icon className={`w-4 h-4 ${isActive ? 'text-[var(--color-electric-blue)]' : 'text-[var(--color-graphite)]'}`} />
                     <span className="font-sohne">{item.label}</span>
                   </div>
                   {item.badge !== undefined && item.badge > 0 && (
                     <span
                       className={`px-2 py-0.5 text-[9px] font-semibold rounded-full leading-none ${
                         isActive
-                          ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black'
-                          : isDark
-                          ? 'bg-slate-900 text-slate-400 border border-slate-800'
-                          : 'bg-mist-gray text-slate-500 border border-slate-200'
+                          ? 'bg-[var(--color-midnight-ink)] text-[var(--color-canvas-white)]'
+                          : 'bg-[var(--color-paper-mist)] text-[var(--color-fog)] border border-[var(--color-ash)]'
                       }`}
                     >
                       {item.badge}
@@ -158,15 +156,15 @@ export const Sidebar: React.FC = () => {
         </div>
       </div>
 
-      {/* Role Permissions Card - styled as Card Neutral */}
-      <div className={`p-4 m-4 border-0 rounded-2xl bg-mist-gray dark:bg-slate-900`}>
+      {/* Role Permissions Card */}
+      <div className="p-4 m-4 rounded-xl bg-[var(--color-paper-mist)] border border-[var(--color-ash)] text-[var(--color-charcoal)]">
         <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Workspace Mode</span>
-          <span className="text-[9px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider bg-blush-peach text-sienna-brown dark:bg-sienna-brown dark:text-blush-peach">
+          <span className="text-[10px] font-bold text-[var(--color-steel)] uppercase tracking-wider">Workspace Mode</span>
+          <span className="text-[9px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider bg-[var(--color-soft-mint)] text-[var(--color-vivid-green)] border border-[var(--color-ash)]">
             {isBoss ? 'Partner' : 'Lawyer'}
           </span>
         </div>
-        <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-normal font-light">
+        <p className="text-[10px] text-[var(--color-fog)] leading-normal font-light">
           {isBoss
             ? 'Access to assignment pipelines, reviewer dashboard, and template updates.'
             : 'Access to document workbench, customization requests, and templates.'}

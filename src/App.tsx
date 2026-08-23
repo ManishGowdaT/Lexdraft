@@ -109,6 +109,8 @@ const AppShellContent: React.FC = () => {
     );
   }
 
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
+
   return (
     <div className={`h-screen flex flex-col selection:bg-blue-900/30 selection:text-blue-900 transition-colors ${
       isDark ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
@@ -117,9 +119,15 @@ const AppShellContent: React.FC = () => {
         <LandingPage />
       ) : (
         <>
-          <Header />
-          <div className="flex-1 flex overflow-hidden">
-            <Sidebar />
+          <Header onToggleMobileSidebar={() => setIsMobileSidebarOpen(prev => !prev)} />
+          <div className="flex-1 flex overflow-hidden relative">
+            {isMobileSidebarOpen && (
+              <div 
+                className="fixed inset-0 bg-black/30 z-35 md:hidden" 
+                onClick={() => setIsMobileSidebarOpen(false)}
+              />
+            )}
+            <Sidebar isOpen={isMobileSidebarOpen} onClose={() => setIsMobileSidebarOpen(false)} />
             <MainContent />
           </div>
           <CommandPalette />
