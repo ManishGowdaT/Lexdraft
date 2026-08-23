@@ -9,19 +9,19 @@ interface SignatureStatusBadgeProps {
 }
 
 const STATUS_CONFIG = {
-  PENDING: { color: '#f59e0b', bg: '#fffbeb', border: '#fde68a', icon: '⏳', label: 'Awaiting Signing' },
-  IN_PROGRESS: { color: '#3b82f6', bg: '#eff6ff', border: '#bfdbfe', icon: '✍️', label: 'Signing In Progress' },
-  COMPLETED: { color: '#22c55e', bg: '#f0fdf4', border: '#bbf7d0', icon: '✅', label: 'Fully Signed' },
-  CANCELLED: { color: '#ef4444', bg: '#fef2f2', border: '#fecaca', icon: '✕', label: 'Signing Cancelled' },
-  EXPIRED: { color: '#94a3b8', bg: '#f8fafc', border: '#e2e8f0', icon: '⏰', label: 'Signing Expired' }
+  PENDING: { color: 'var(--color-tangerine)', bg: 'rgba(234, 88, 12, 0.1)', border: 'var(--color-ash)', icon: '⏳', label: 'Awaiting Signing' },
+  IN_PROGRESS: { color: 'var(--color-electric-blue)', bg: 'rgba(37, 99, 235, 0.1)', border: 'var(--color-ash)', icon: '✍️', label: 'Signing In Progress' },
+  COMPLETED: { color: 'var(--color-vivid-green)', bg: 'var(--color-soft-mint)', border: 'var(--color-ash)', icon: '✅', label: 'Fully Signed' },
+  CANCELLED: { color: 'var(--color-lavender)', bg: 'rgba(124, 58, 237, 0.1)', border: 'var(--color-ash)', icon: '✕', label: 'Signing Cancelled' },
+  EXPIRED: { color: 'var(--color-fog)', bg: 'var(--color-paper-mist)', border: 'var(--color-ash)', icon: '⏰', label: 'Signing Expired' }
 } as const;
 
 const SIGNER_STATUS_CONFIG = {
-  PENDING: { color: '#94a3b8', icon: '○', label: 'Waiting' },
-  ACTIVE: { color: '#3b82f6', icon: '◉', label: 'Signing Now' },
-  SIGNED: { color: '#22c55e', icon: '✓', label: 'Signed' },
-  DECLINED: { color: '#ef4444', icon: '✕', label: 'Declined' },
-  EXPIRED: { color: '#94a3b8', icon: '⏰', label: 'Expired' }
+  PENDING: { color: 'var(--color-fog)', icon: '○', label: 'Waiting' },
+  ACTIVE: { color: 'var(--color-electric-blue)', icon: '◉', label: 'Signing Now' },
+  SIGNED: { color: 'var(--color-vivid-green)', icon: '✓', label: 'Signed' },
+  DECLINED: { color: 'var(--color-lavender)', icon: '✕', label: 'Declined' },
+  EXPIRED: { color: 'var(--color-fog)', icon: '⏰', label: 'Expired' }
 } as const;
 
 export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
