@@ -3,15 +3,15 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink-black: #172033;
-  --color-paper-white: #ffffff;
-  --color-mist-gray: #EEF1F4;
-  --color-fog-white: #F4F6F8;
-  --color-slate-gray: #64748B;
-  --color-ash-gray: #94A3B8;
-  --color-smoke-gray: #a3a6af;
-  --color-blush-peach: #F3D6C4;
-  --color-sienna-brown: #5d2a1a;
+  --color-ink-black: #1e1919; /* Warm Ink */
+  --color-paper-white: #ffffff; /* Pure White */
+  --color-mist-gray: #eee9e2; /* Sand Card */
+  --color-fog-white: #f7f5f2; /* Cream Paper background */
+  --color-slate-gray: #716b61; /* Stone Gray */
+  --color-ash-gray: #716b61; /* Stone Gray */
+  --color-smoke-gray: #eee9e2; /* Sand Card subtle borders */
+  --color-blush-peach: #cd2f7b; /* Magenta brand accent */
+  --color-sienna-brown: #0061fe; /* Dropbox Blue */
   
   --font-signifier: "Newsreader", ui-serif, Georgia, serif;
   --font-sohne: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -28,37 +28,37 @@
 
 @layer base {
   :root {
-    --bg-main: #F4F6F8; /* Main canvas background */
-    --bg-canvas: #F4F6F8;
-    --bg-header: #FFFFFF; /* Pure white header */
-    --bg-sidebar: #FFFFFF; /* Pure white sidebar */
-    --bg-card: #FFFFFF; /* Pure white elevated card surface */
-    --bg-card-nested: #EEF4FA; /* Active nav background / soft blue */
-    --border-color: #E2E7ED; /* Refined visual borders */
-    --text-heading: #172033; /* High contrast primary headings */
-    --text-body: #172033;
-    --text-muted: #64748B;
+    --bg-main: #f7f5f2; /* Cream Paper canvas */
+    --bg-canvas: #f7f5f2;
+    --bg-header: #ffffff; /* Pure White */
+    --bg-sidebar: #ffffff; /* Pure White */
+    --bg-card: #ffffff; /* Pure White card surface */
+    --bg-card-nested: #eee9e2; /* Sand Card alternate surface */
+    --border-color: #eee9e2; /* Sand Card hairline borders */
+    --text-heading: #1e1919; /* Warm Ink headings */
+    --text-body: #1e1919; /* Warm Ink body copy */
+    --text-muted: #716b61; /* Stone Gray muted text */
     
-    --shadow-card: 0 4px 20px rgba(15, 23, 42, 0.06);
-    --shadow-elevated: 0 8px 30px rgba(15, 23, 42, 0.09);
-    --shadow-modal: 0 20px 50px rgba(15, 23, 42, 0.15);
+    --shadow-card: none; /* Flat borders per Dropbox spec */
+    --shadow-elevated: rgba(0, 0, 0, 0.02) 0px 1px 3px 0px; /* Minimal elevation */
+    --shadow-modal: rgba(0, 0, 0, 0.06) 0px 12px 40px; /* Restrained modal drop shadow */
   }
 
   .dark {
-    --bg-main: #0a0b0d;
-    --bg-canvas: #0a0b0d;
-    --bg-header: #101216;
-    --bg-sidebar: #0f1013;
-    --bg-card: #15171c;
-    --bg-card-nested: #1e293b;
-    --border-color: #1e2127;
-    --text-heading: #fafafb;
-    --text-body: #e3e4e6;
-    --text-muted: #8d929e;
+    --bg-main: #151212; /* Dark Warm Charcoal */
+    --bg-canvas: #151212;
+    --bg-header: #1c1818;
+    --bg-sidebar: #1c1818;
+    --bg-card: #1c1818;
+    --bg-card-nested: #2d2727;
+    --border-color: #2d2727;
+    --text-heading: #ffffff;
+    --text-body: #f7f5f2;
+    --text-muted: #716b61;
     
-    --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.4);
-    --shadow-elevated: 0 8px 30px rgba(0, 0, 0, 0.5);
-    --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.7);
+    --shadow-card: none;
+    --shadow-elevated: none;
+    --shadow-modal: rgba(0, 0, 0, 0.5) 0px 12px 40px;
   }
 }
 
@@ -111,7 +111,7 @@ body {
 
 /* Pill Button - Filled */
 .btn-filled {
-  background-color: #17191C;
+  background-color: #0061fe; /* Dropbox Blue primary CTA */
   color: #FFFFFF;
   border-radius: var(--radius-buttons);
   padding: 8px 20px;
@@ -127,30 +127,31 @@ body {
 }
 
 .btn-filled:hover {
-  opacity: 0.95;
+  background-color: #0052d9; /* Deeper Dropbox Blue on hover */
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 12px 0 rgba(0, 97, 254, 0.18);
 }
 
 .btn-filled:active {
   transform: translateY(0px);
+  background-color: #0046c0;
 }
 
 .dark .btn-filled {
-  background-color: #FAFAFB;
-  color: #101216;
+  background-color: #0061fe;
+  color: #ffffff;
 }
 
 .dark .btn-filled:hover {
-  background-color: #FFFFFF;
-  box-shadow: 0 4px 16px rgba(255, 255, 255, 0.12);
+  background-color: #0052d9;
+  box-shadow: 0 4px 16px rgba(0, 97, 254, 0.3);
 }
 
 /* Pill Button - Ghost */
 .btn-ghost {
   background-color: transparent;
-  color: #17191C;
-  border: 1px solid #17191C;
+  color: #1e1919; /* Warm Ink */
+  border: 1px solid #eee9e2; /* Sand Card hairline border */
   border-radius: var(--radius-buttons);
   padding: 8px 20px;
   font-size: 13px;
@@ -164,19 +165,20 @@ body {
 }
 
 .btn-ghost:hover {
-  background-color: #17191C;
-  color: #FFFFFF;
+  background-color: #f7f5f2; /* Cream Paper hover bg */
+  color: #1e1919; /* Warm Ink */
+  border-color: #d8d1c7; /* Slightly deeper Sand Card */
 }
 
 .dark .btn-ghost {
-  color: #FAFAFB;
-  border-color: #2D3342;
+  color: #f7f5f2;
+  border-color: #2d2727; /* Dark warm border */
 }
 
 .dark .btn-ghost:hover {
-  background-color: #1E2330;
-  border-color: #434C60;
-  color: #FFFFFF;
+  background-color: #2d2727;
+  border-color: #48403d;
+  color: #ffffff;
 }
 
 /* Editorial Serif Headings */
@@ -185,115 +187,115 @@ body {
   font-weight: 300;
   font-style: italic;
   letter-spacing: -0.025em;
-  color: #172033;
+  color: #1e1919; /* Warm Ink */
 }
 
 .dark .serif-display {
-  color: #fafafb;
+  color: #ffffff;
 }
 
 .serif-heading {
   font-family: var(--font-signifier);
   font-weight: 300;
   letter-spacing: -0.015em;
-  color: #172033;
+  color: #1e1919; /* Warm Ink */
 }
 
 .dark .serif-heading {
-  color: #fafafb;
+  color: #ffffff;
 }
 
 /* Steep Cards & Elevation */
 .card-neutral {
   background-color: #FFFFFF;
   border-radius: var(--radius-cards);
-  border: 1px solid #E2E7ED;
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+  border: 1px solid #eee9e2; /* Sand Card hairline border */
+  box-shadow: none; /* Flat surfaces per Dropbox spec */
   padding: 24px;
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .card-neutral:hover {
   transform: translateY(-1px);
-  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.09);
+  border-color: #d8d1c7; /* Slightly deeper Sand Card on hover */
+  box-shadow: rgba(0, 0, 0, 0.04) 0px 2px 8px;
 }
 
 .dark .card-neutral {
-  background-color: #13161F;
-  border-color: #212635;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+  background-color: #1c1818;
+  border-color: #2d2727;
+  box-shadow: none;
 }
 
 .dark .card-neutral:hover {
-  border-color: #2D3448;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+  border-color: #48403d;
 }
 
 .card-accent {
-  background-color: #F3D6C4;
-  color: #5d2a1a;
+  background-color: #e8f0fe; /* Soft Dropbox Blue tint */
+  color: #0046c0; /* Deep Dropbox Blue text */
   border-radius: var(--radius-cards);
   padding: 24px;
-  border: 1px solid rgba(93, 42, 26, 0.15);
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(0, 97, 254, 0.18); /* Dropbox Blue outline */
 }
 
 .dark .card-accent {
-  background-color: #27140e;
-  color: #F3D6C4;
-  border: 1px solid rgba(243, 214, 196, 0.15);
+  background-color: #001f6e; /* Deep Dropbox Blue dark tint */
+  color: #e8f0fe;
+  border: 1px solid rgba(0, 97, 254, 0.3);
 }
 
 .floating-artifact {
   background-color: #FFFFFF;
   border-radius: 20px;
-  border: 1px solid #E2E7ED;
-  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.09);
+  border: 1px solid #eee9e2; /* Sand Card hairline border */
+  box-shadow: none; /* Flat surfaces per Dropbox spec */
   padding: 20px;
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .floating-artifact:hover {
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+  box-shadow: rgba(0, 0, 0, 0.06) 0px 4px 12px;
+  border-color: #d8d1c7;
 }
 
 .dark .floating-artifact {
-  background-color: #13161F;
-  border-color: #212635;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+  background-color: #1c1818;
+  border-color: #2d2727;
+  box-shadow: none;
 }
 
 .dark .floating-artifact:hover {
-  border-color: #2D3448;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  border-color: #48403d;
+  box-shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px;
 }
 
 /* Input / Composer Styling */
 .input-composer {
   background-color: #FFFFFF;
-  border: 1px solid #E2E7ED;
+  border: 1px solid #eee9e2; /* Sand Card border */
   border-radius: var(--radius-inputs);
   padding: 12px 16px;
   font-size: 13px;
   outline: none;
-  color: #172033;
+  color: #1e1919; /* Warm Ink text */
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dark .input-composer {
-  background-color: #0d0f14;
-  border-color: #212635;
-  color: #e3e4e6;
+  background-color: #1c1818;
+  border-color: #2d2727;
+  color: #f7f5f2;
 }
 
 .input-composer:focus {
-  border-color: #17191C;
-  box-shadow: 0 0 0 1px #17191C;
+  border-color: #0061fe; /* Dropbox Blue focus border */
+  box-shadow: 0 0 0 2px rgba(0, 97, 254, 0.15);
 }
 
 .dark .input-composer:focus {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 1px #60a5fa;
+  border-color: #0061fe;
+  box-shadow: 0 0 0 2px rgba(0, 97, 254, 0.25);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -305,9 +307,9 @@ body {
 */
 .legal-document-paper {
   background-color: #ffffff !important;
-  color: #172033 !important;
-  box-shadow: 0 4px 24px rgba(0,0,0,0.10), 0 1px 4px rgba(0,0,0,0.05) !important;
-  border: 1px solid #dce1e8 !important;
+  color: #1e1919 !important;
+  box-shadow: none !important; /* Flat surface per Dropbox spec */
+  border: 1px solid #eee9e2 !important; /* Sand Card hairline border */
   border-radius: 3px !important;
   padding: 48px 54px !important;        /* 20mm top/bottom, 22mm sides standard A4 legal */
   margin: 28px auto !important;
@@ -323,10 +325,10 @@ body {
 }
 
 .dark .legal-document-paper {
-  background-color: #1c1d22 !important;
-  color: #e3e4e6 !important;
-  border-color: #2e313a !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6) !important;
+  background-color: #1c1818 !important;
+  color: #f7f5f2 !important;
+  border-color: #2d2727 !important;
+  box-shadow: none !important;
 }
 
 /* Headings */
@@ -388,16 +390,16 @@ body {
 }
 
 .legal-document-paper blockquote {
-  border-left: 3px solid #64748b;
+  border-left: 3px solid #716b61; /* Stone Gray */
   padding-left: 14pt;
   margin: 10pt 0;
   font-style: italic;
-  color: #475569;
+  color: #716b61; /* Stone Gray */
 }
 
 .dark .legal-document-paper blockquote {
-  border-left-color: #94a3b8;
-  color: #cbd5e1;
+  border-left-color: #9b9287;
+  color: #9b9287;
 }
 
 /* Clauses & Subclauses */
@@ -611,7 +613,7 @@ body {
 
 .legal-document-paper td,
 .legal-document-paper th {
-  border: 1px solid #94a3b8;
+  border: 1px solid #d8d1c7; /* Warm sand border */
   padding: 6pt 10pt;
   font-size: 11pt;
 }
@@ -678,16 +680,16 @@ body {
 
 /* Comment Highlight */
 .comment-highlight {
-  background-color: rgba(243, 214, 196, 0.7);
-  color: #5d2a1a;
-  border-bottom: 2px solid #5d2a1a;
+  background-color: rgba(0, 97, 254, 0.1); /* Dropbox Blue soft highlight tint */
+  color: #0046c0; /* Deep Dropbox Blue text */
+  border-bottom: 2px solid #0061fe;
   cursor: pointer;
 }
 
 .dark .comment-highlight {
-  background-color: rgba(93, 42, 26, 0.7);
-  color: #F3D6C4;
-  border-bottom: 2px solid #F3D6C4;
+  background-color: rgba(0, 97, 254, 0.2);
+  color: #e8f0fe;
+  border-bottom: 2px solid #0061fe;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -734,3 +736,149 @@ body {
     z-index: 9999 !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Targeted Legacy & Hardcoded Color Class Mappings (Dropbox Theme)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Hardcoded arbitrary hex classes mapped to Dropbox CSS theme variables */
+.bg-\[\#F4F6F8\] { background-color: var(--bg-main) !important; }
+.bg-\[\#EEF1F4\] { background-color: var(--bg-card-nested) !important; }
+.bg-\[\#EEF4FA\] { background-color: var(--bg-card-nested) !important; }
+.bg-\[\#0a0b0d\] { background-color: var(--bg-main) !important; }
+.border-\[\#E2E7ED\] { border-color: var(--border-color) !important; }
+.text-\[\#172033\] { color: var(--text-body) !important; }
+.text-\[\#17191C\] { color: var(--text-body) !important; }
+.border-\[\#17191C\] { border-color: var(--border-color) !important; }
+.bg-\[\#17191C\] { background-color: var(--color-ink-black) !important; }
+
+/* Standard slate utility classes → Dropbox warm palette */
+.bg-slate-950 { background-color: #151212 !important; }
+.bg-slate-900 { background-color: #1c1818 !important; }
+.bg-slate-850 { background-color: #1c1818 !important; }
+.bg-slate-800 { background-color: #2d2727 !important; }
+.bg-slate-100 { background-color: #eee9e2 !important; }
+.bg-slate-50  { background-color: #f7f5f2 !important; }
+
+.border-slate-900 { border-color: #1e1919 !important; }
+.border-slate-850 { border-color: #1e1919 !important; }
+.border-slate-800 { border-color: #2d2727 !important; }
+.border-slate-700 { border-color: #48403d !important; }
+.border-slate-200 { border-color: #eee9e2 !important; }
+.border-slate-150 { border-color: #eee9e2 !important; }
+.border-slate-100 { border-color: #f7f5f2 !important; }
+
+.text-slate-900 { color: #1e1919 !important; }
+.text-slate-850 { color: #1e1919 !important; }
+.text-slate-800 { color: #1e1919 !important; }
+.text-slate-700 { color: #3b3430 !important; }
+.text-slate-650 { color: #3b3430 !important; }
+.text-slate-600 { color: #716b61 !important; }
+.text-slate-550 { color: #716b61 !important; }
+.text-slate-500 { color: #716b61 !important; }
+.text-slate-450 { color: #9b9287 !important; }
+.text-slate-400 { color: #9b9287 !important; }
+.text-slate-350 { color: #9b9287 !important; }
+.text-slate-300 { color: #c5bdb5 !important; }
+.text-slate-200 { color: #eee9e2 !important; }
+.text-slate-100 { color: #f7f5f2 !important; }
+
+/* Dark mode */
+.dark .bg-slate-950 { background-color: #0d0b0b !important; }
+.dark .bg-slate-900 { background-color: #151212 !important; }
+.dark .bg-slate-850 { background-color: #1c1818 !important; }
+.dark .bg-slate-800 { background-color: #1c1818 !important; }
+.dark .bg-slate-100 { background-color: #2d2727 !important; }
+.dark .bg-slate-50  { background-color: #151212 !important; }
+
+.dark .border-slate-900 { border-color: #1c1818 !important; }
+.dark .border-slate-850 { border-color: #1c1818 !important; }
+.dark .border-slate-800 { border-color: #2d2727 !important; }
+.dark .border-slate-700 { border-color: #2d2727 !important; }
+.dark .border-slate-200 { border-color: #2d2727 !important; }
+.dark .border-slate-150 { border-color: #2d2727 !important; }
+.dark .border-slate-100 { border-color: #1c1818 !important; }
+
+.dark .text-slate-900 { color: #ffffff !important; }
+.dark .text-slate-850 { color: #ffffff !important; }
+.dark .text-slate-800 { color: #f7f5f2 !important; }
+.dark .text-slate-700 { color: #f7f5f2 !important; }
+.dark .text-slate-650 { color: #f7f5f2 !important; }
+.dark .text-slate-600 { color: #9b9287 !important; }
+.dark .text-slate-550 { color: #9b9287 !important; }
+.dark .text-slate-500 { color: #9b9287 !important; }
+.dark .text-slate-450 { color: #716b61 !important; }
+.dark .text-slate-400 { color: #716b61 !important; }
+.dark .text-slate-350 { color: #716b61 !important; }
+.dark .text-slate-300 { color: #716b61 !important; }
+.dark .text-slate-200 { color: #eee9e2 !important; }
+.dark .text-slate-100 { color: #ffffff !important; }
+
+/* gray utilities → Dropbox warm gray */
+.bg-gray-50  { background-color: #f7f5f2 !important; }
+.bg-gray-100 { background-color: #eee9e2 !important; }
+.bg-gray-200 { background-color: #d8d1c7 !important; }
+.border-gray-200 { border-color: #eee9e2 !important; }
+.border-gray-300 { border-color: #d8d1c7 !important; }
+.text-gray-400  { color: #9b9287 !important; }
+.text-gray-500  { color: #716b61 !important; }
+.text-gray-600  { color: #716b61 !important; }
+.text-gray-700  { color: #3b3430 !important; }
+.text-gray-800  { color: #1e1919 !important; }
+.text-gray-900  { color: #1e1919 !important; }
+.dark .bg-gray-50   { background-color: #151212 !important; }
+.dark .bg-gray-100  { background-color: #1c1818 !important; }
+.dark .border-gray-200 { border-color: #2d2727 !important; }
+.dark .border-gray-300 { border-color: #48403d !important; }
+.dark .text-gray-400   { color: #716b61 !important; }
+.dark .text-gray-500   { color: #9b9287 !important; }
+.dark .text-gray-600   { color: #9b9287 !important; }
+
+/* Primary action blue → Dropbox Blue */
+.bg-blue-600 { background-color: #0061fe !important; }
+.bg-blue-700 { background-color: #0052d9 !important; }
+.hover\:bg-blue-700:hover { background-color: #0052d9 !important; }
+.hover\:bg-blue-755:hover { background-color: #0046c0 !important; }
+.text-blue-600 { color: #0061fe !important; }
+.text-blue-500 { color: #0061fe !important; }
+.text-blue-400 { color: #4d94ff !important; }
+.hover\:text-blue-600:hover { color: #0061fe !important; }
+.border-blue-600 { border-color: #0061fe !important; }
+.border-blue-500 { border-color: #0061fe !important; }
+.dark .bg-blue-600 { background-color: #0061fe !important; }
+.dark .text-blue-600 { color: #4d94ff !important; }
+.dark .text-blue-400 { color: #4d94ff !important; }
+
+/* Indigo → Dropbox Blue */
+.bg-indigo-600 { background-color: #0061fe !important; }
+.hover\:bg-indigo-700:hover { background-color: #0052d9 !important; }
+.text-indigo-600 { color: #0061fe !important; }
+.text-indigo-400 { color: #4d94ff !important; }
+.dark .text-indigo-400 { color: #4d94ff !important; }
+
+/* Magenta accent (Dropbox brand highlight) */
+.text-purple-600 { color: #cd2f7b !important; }
+.text-purple-400 { color: #cd2f7b !important; }
+.dark .text-purple-400 { color: #e066a0 !important; }
+
+/* emerald/green → standard success green (unchanged) */
+.bg-emerald-600 { background-color: #16a34a !important; }
+.hover\:bg-emerald-700:hover { background-color: #15803d !important; }
+.text-emerald-600 { color: #16a34a !important; }
+.text-emerald-400 { color: #16a34a !important; }
+.dark .text-emerald-400 { color: #22c55e !important; }
+
+/* amber/orange → standard warning/orange (unchanged) */
+.text-amber-600 { color: #ea580c !important; }
+.text-amber-400 { color: #f97316 !important; }
+.dark .text-amber-400 { color: #fb923c !important; }
+
+/* zinc utilities → Dropbox warm surface */
+.bg-zinc-50   { background-color: #f7f5f2 !important; }
+.bg-zinc-100  { background-color: #eee9e2 !important; }
+.bg-zinc-800  { background-color: #1c1818 !important; }
+.bg-zinc-900  { background-color: #151212 !important; }
+.border-zinc-200 { border-color: #eee9e2 !important; }
+.dark .bg-zinc-50  { background-color: #151212 !important; }
+.dark .bg-zinc-100 { background-color: #1c1818 !important; }
+.dark .border-zinc-200 { border-color: #2d2727 !important; }

@@ -148,24 +148,24 @@ const SigningPage: React.FC = () => {
         <div style={cardStyle}>
           <div style={{ textAlign: 'center', padding: '40px 32px' }}>
             <div style={{ fontSize: '56px', marginBottom: '16px' }}>✅</div>
-            <h2 style={{ margin: '0 0 12px 0', fontSize: '22px', color: '#1e293b', fontWeight: 700 }}>
+            <h2 style={{ margin: '0 0 12px 0', fontSize: '22px', color: '#171717', fontWeight: 700 }}>
               Signature Confirmed!
             </h2>
-            <p style={{ margin: '0 0 24px 0', color: '#64748b', fontSize: '14px', lineHeight: 1.6 }}>
+            <p style={{ margin: '0 0 24px 0', color: '#737373', fontSize: '14px', lineHeight: 1.6 }}>
               {(state as any).message}
             </p>
             <div style={{
-              background: '#f0fdf4',
-              border: '1px solid #bbf7d0',
+              background: '#dcfce7',
+              border: '1px solid #16a34a',
               borderRadius: '10px',
               padding: '16px',
               marginBottom: '20px',
               fontSize: '13px',
-              color: '#166534'
+              color: '#16a34a'
             }}>
               📎 You will receive a copy of the fully-executed agreement by email once all signers have completed the process.
             </div>
-            <p style={{ fontSize: '12px', color: '#94a3b8' }}>You may now close this window.</p>
+            <p style={{ fontSize: '12px', color: '#737373' }}>You may now close this window.</p>
           </div>
         </div>
       </PageShell>
@@ -178,13 +178,13 @@ const SigningPage: React.FC = () => {
         <div style={cardStyle}>
           <div style={{ textAlign: 'center', padding: '40px 32px' }}>
             <div style={{ fontSize: '56px', marginBottom: '16px' }}>📝</div>
-            <h2 style={{ margin: '0 0 12px 0', fontSize: '22px', color: '#1e293b', fontWeight: 700 }}>
+            <h2 style={{ margin: '0 0 12px 0', fontSize: '22px', color: '#171717', fontWeight: 700 }}>
               Decline Recorded
             </h2>
-            <p style={{ margin: '0 0 24px 0', color: '#64748b', fontSize: '14px', lineHeight: 1.6 }}>
+            <p style={{ margin: '0 0 24px 0', color: '#737373', fontSize: '14px', lineHeight: 1.6 }}>
               Your decision has been noted. The assigning lawyer has been notified.
             </p>
-            <p style={{ fontSize: '12px', color: '#94a3b8' }}>You may now close this window.</p>
+            <p style={{ fontSize: '12px', color: '#737373' }}>You may now close this window.</p>
           </div>
         </div>
       </PageShell>
@@ -203,18 +203,18 @@ const SigningPage: React.FC = () => {
 
         {/* Header card */}
         <div style={{
-          background: 'linear-gradient(135deg, #1e293b, #0f172a)',
+          background: '#1e1919',
           borderRadius: '16px',
           padding: '28px 32px',
           marginBottom: '20px',
-          color: '#fff'
+          color: '#ffffff'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
             <div style={{
               width: '40px',
               height: '40px',
               borderRadius: '10px',
-              background: 'rgba(99,102,241,0.3)',
+              background: 'rgba(37,99,235,0.15)', /* Electric Blue transparent tint */
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -223,27 +223,27 @@ const SigningPage: React.FC = () => {
               ✍️
             </div>
             <div>
-              <div style={{ fontSize: '12px', color: '#94a3b8', letterSpacing: '0.5px' }}>SIGNATURE REQUEST</div>
+              <div style={{ fontSize: '12px', color: '#a3a3a3', letterSpacing: '0.5px' }}>SIGNATURE REQUEST</div>
               <div style={{ fontSize: '18px', fontWeight: 700 }}>LexDraft Legal Workflow</div>
             </div>
           </div>
 
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '16px' }}>
-            <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '4px' }}>Dear {info.signerName},</div>
-            <div style={{ fontSize: '14px', color: '#cbd5e1', lineHeight: 1.5 }}>
-              You are requested to digitally sign <strong style={{ color: '#fff' }}>"{info.documentTitle}"</strong>{' '}
-              (v{info.documentVersionNumber}) in your capacity as <strong style={{ color: '#fff' }}>{info.signerRole}</strong>.
-              You are signer <strong style={{ color: '#fff' }}>{info.currentOrder}</strong> of <strong style={{ color: '#fff' }}>{info.totalSigners}</strong>.
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: '16px' }}>
+            <div style={{ fontSize: '12px', color: '#a3a3a3', marginBottom: '4px' }}>Dear {info.signerName},</div>
+            <div style={{ fontSize: '14px', color: '#f5f5f5', lineHeight: 1.5 }}>
+              You are requested to digitally sign <strong style={{ color: '#ffffff' }}>"{info.documentTitle}"</strong>{' '}
+              (v{info.documentVersionNumber}) in your capacity as <strong style={{ color: '#ffffff' }}>{info.signerRole}</strong>.
+              You are signer <strong style={{ color: '#ffffff' }}>{info.currentOrder}</strong> of <strong style={{ color: '#ffffff' }}>{info.totalSigners}</strong>.
             </div>
           </div>
 
           <div style={{
             marginTop: '14px',
             padding: '10px 14px',
-            background: '#fffbeb',
+            background: '#ffedd5', /* Soft Tangerine */
             borderRadius: '8px',
             fontSize: '12px',
-            color: '#92400e'
+            color: '#ea580c' /* Tangerine text */
           }}>
             ⏰ This link expires on <strong>{expiryDate}</strong>. Do not share this link.
           </div>
@@ -251,13 +251,13 @@ const SigningPage: React.FC = () => {
 
         {/* Signers progress */}
         <div style={{
-          background: '#fff',
+          background: '#ffffff',
           borderRadius: '12px',
-          border: '1px solid #e2e8f0',
+          border: '1px solid #eee9e2',
           padding: '16px 20px',
           marginBottom: '20px'
         }}>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: '#737373', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' }}>
             Signing Order
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -271,16 +271,16 @@ const SigningPage: React.FC = () => {
                   gap: '10px',
                   padding: '8px 12px',
                   borderRadius: '8px',
-                  background: isCurrent ? '#eff6ff' : isSigned ? '#f0fdf4' : '#f8fafc',
+                  background: isCurrent ? '#dbeaff' : isSigned ? '#dcfce7' : '#f5f5f5', /* Soft blue active, Soft mint completed, Paper Mist default */
                   border: '1px solid',
-                  borderColor: isCurrent ? '#bfdbfe' : isSigned ? '#bbf7d0' : '#e2e8f0'
+                  borderColor: isCurrent ? '#2563eb' : isSigned ? '#16a34a' : '#e5e5e5' /* Electric Blue, Vivid Green, Ash borders */
                 }}>
                   <div style={{
                     width: '20px',
                     height: '20px',
                     borderRadius: '50%',
-                    background: isSigned ? '#22c55e' : isCurrent ? '#3b82f6' : '#e2e8f0',
-                    color: isSigned || isCurrent ? '#fff' : '#94a3b8',
+                    background: isSigned ? '#16a34a' : isCurrent ? '#2563eb' : '#d4d4d4', /* Vivid Green, Electric Blue, Smoke borders */
+                    color: isSigned || isCurrent ? '#fff' : '#737373',
                     fontSize: '10px',
                     fontWeight: 700,
                     display: 'flex',
@@ -290,17 +290,17 @@ const SigningPage: React.FC = () => {
                   }}>
                     {isSigned ? '✓' : i + 1}
                   </div>
-                  <span style={{ fontSize: '13px', color: '#1e293b', fontWeight: isCurrent ? 600 : 400 }}>
+                  <span style={{ fontSize: '13px', color: '#171717', fontWeight: isCurrent ? 600 : 400 }}>
                     {s.signerName}
                   </span>
-                  <span style={{ fontSize: '11px', color: '#64748b' }}>— {s.signerRole}</span>
+                  <span style={{ fontSize: '11px', color: '#737373' }}>— {s.signerRole}</span>
                   {isCurrent && (
-                    <span style={{ marginLeft: 'auto', fontSize: '11px', fontWeight: 700, color: '#3b82f6' }}>
+                    <span style={{ marginLeft: 'auto', fontSize: '11px', fontWeight: 700, color: '#2563eb' }}>
                       ← You
                     </span>
                   )}
                   {isSigned && (
-                    <span style={{ marginLeft: 'auto', fontSize: '11px', fontWeight: 600, color: '#22c55e' }}>
+                    <span style={{ marginLeft: 'auto', fontSize: '11px', fontWeight: 600, color: '#16a34a' }}>
                       ✓ Signed
                     </span>
                   )}
@@ -312,9 +312,9 @@ const SigningPage: React.FC = () => {
 
         {/* Document preview */}
         <details style={{
-          background: '#fff',
+          background: '#ffffff',
           borderRadius: '12px',
-          border: '1px solid #e2e8f0',
+          border: '1px solid #eee9e2',
           marginBottom: '20px',
           overflow: 'hidden'
         }}>
@@ -323,22 +323,22 @@ const SigningPage: React.FC = () => {
             cursor: 'pointer',
             fontSize: '13px',
             fontWeight: 600,
-            color: '#1e293b',
+            color: '#171717', /* Charcoal text */
             listStyle: 'none',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center'
           }}>
             📄 Preview Document Before Signing
-            <span style={{ fontSize: '12px', color: '#94a3b8' }}>Click to expand</span>
+            <span style={{ fontSize: '12px', color: '#737373' }}>Click to expand</span>
           </summary>
           <div style={{
-            borderTop: '1px solid #e2e8f0',
+            borderTop: '1px solid #eee9e2',
             padding: '20px',
             maxHeight: '400px',
             overflowY: 'auto',
             fontSize: '13px',
-            color: '#1e293b',
+            color: '#171717',
             lineHeight: 1.6
           }}>
             <div dangerouslySetInnerHTML={{ __html: info.documentContent }} />
@@ -348,26 +348,26 @@ const SigningPage: React.FC = () => {
         {/* Signature panel */}
         {!showDeclineForm ? (
           <div style={{
-            background: '#fff',
+            background: '#ffffff',
             borderRadius: '16px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid #eee9e2',
             overflow: 'hidden',
             marginBottom: '20px',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.06)'
+            boxShadow: 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px' /* Dub subtle shadow */
           }}>
             <div style={{
               padding: '20px 24px 0',
-              borderBottom: '1px solid #e2e8f0',
+              borderBottom: '1px solid #eee9e2',
               display: 'flex',
               gap: '0'
             }}>
-              <div style={{ fontSize: '13px', fontWeight: 600, color: '#1e293b', marginBottom: '16px', flex: 1 }}>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: '#171717', marginBottom: '16px', flex: 1 }}>
                 Choose Signature Method
               </div>
             </div>
 
             {/* Tabs */}
-            <div style={{ display: 'flex', borderBottom: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'flex', borderBottom: '1px solid #eee9e2' }}>
               {(['DRAWN', 'UPLOADED'] as SignatureMethodTab[]).map((tab) => (
                 <button
                   key={tab}
@@ -378,8 +378,8 @@ const SigningPage: React.FC = () => {
                     padding: '12px',
                     border: 'none',
                     background: 'none',
-                    borderBottom: `2px solid ${activeTab === tab ? '#6366f1' : 'transparent'}`,
-                    color: activeTab === tab ? '#6366f1' : '#64748b',
+                    borderBottom: `2px solid ${activeTab === tab ? '#2563eb' : 'transparent'}`,
+                    color: activeTab === tab ? '#2563eb' : '#737373',
                     fontWeight: activeTab === tab ? 700 : 400,
                     fontSize: '13px',
                     cursor: 'pointer',
@@ -405,10 +405,10 @@ const SigningPage: React.FC = () => {
               <div style={{
                 marginTop: '16px',
                 padding: '12px 14px',
-                background: '#f8fafc',
+                background: '#f5f5f5',
                 borderRadius: '8px',
                 fontSize: '11px',
-                color: '#64748b',
+                color: '#737373',
                 lineHeight: 1.5
               }}>
                 🔒 By clicking "Sign Document", you agree that this electronic signature is the legal equivalent of your handwritten signature on this agreement.
@@ -422,9 +422,9 @@ const SigningPage: React.FC = () => {
                   style={{
                     flex: 1,
                     padding: '12px',
-                    border: '1px solid #fecaca',
+                    border: '1px solid #eee9e2',
                     borderRadius: '10px',
-                    background: '#fff',
+                    background: '#ffffff',
                     color: '#dc2626',
                     fontSize: '14px',
                     cursor: 'pointer',
@@ -443,9 +443,9 @@ const SigningPage: React.FC = () => {
                     border: 'none',
                     borderRadius: '10px',
                     background: !signatureData
-                      ? '#e2e8f0'
-                      : 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                    color: !signatureData ? '#94a3b8' : '#fff',
+                      ? '#f5f5f5'
+                      : '#0061fe',
+                    color: !signatureData ? '#737373' : '#ffffff',
                     fontSize: '15px',
                     fontWeight: 700,
                     cursor: !signatureData ? 'not-allowed' : 'pointer',
@@ -463,19 +463,19 @@ const SigningPage: React.FC = () => {
         ) : (
           /* Decline form */
           <div style={{
-            background: '#fff',
+            background: '#ffffff',
             borderRadius: '16px',
-            border: '1px solid #fecaca',
+            border: '1px solid #eee9e2',
             padding: '24px',
             marginBottom: '20px'
           }}>
             <h3 style={{ margin: '0 0 8px 0', color: '#dc2626', fontSize: '16px', fontWeight: 700 }}>
               ⚠️ Decline to Sign
             </h3>
-            <p style={{ margin: '0 0 16px 0', color: '#64748b', fontSize: '13px' }}>
+            <p style={{ margin: '0 0 16px 0', color: '#737373', fontSize: '13px' }}>
               Are you sure you want to decline? This will cancel the entire signing process and notify the responsible lawyer.
             </p>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: '8px' }}>
+            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#737373', marginBottom: '8px' }}>
               Reason for declining (optional)
             </label>
             <textarea
@@ -487,12 +487,12 @@ const SigningPage: React.FC = () => {
                 width: '100%',
                 padding: '10px',
                 borderRadius: '8px',
-                border: '1px solid #e2e8f0',
+                border: '1px solid #eee9e2',
                 fontSize: '13px',
                 resize: 'vertical',
                 boxSizing: 'border-box',
                 marginBottom: '16px',
-                color: '#1e293b'
+                color: '#171717'
               }}
             />
             <div style={{ display: 'flex', gap: '12px' }}>
@@ -502,10 +502,10 @@ const SigningPage: React.FC = () => {
                 style={{
                   flex: 1,
                   padding: '11px',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid #eee9e2',
                   borderRadius: '8px',
-                  background: '#fff',
-                  color: '#64748b',
+                  background: '#ffffff',
+                  color: '#737373',
                   cursor: 'pointer',
                   fontSize: '14px'
                 }}
@@ -522,7 +522,7 @@ const SigningPage: React.FC = () => {
                   border: 'none',
                   borderRadius: '8px',
                   background: '#dc2626',
-                  color: '#fff',
+                  color: '#ffffff',
                   cursor: isSubmitting ? 'not-allowed' : 'pointer',
                   fontSize: '14px',
                   fontWeight: 700
@@ -534,7 +534,7 @@ const SigningPage: React.FC = () => {
           </div>
         )}
 
-        <p style={{ textAlign: 'center', fontSize: '11px', color: '#94a3b8', marginTop: '20px' }}>
+        <p style={{ textAlign: 'center', fontSize: '11px', color: '#737373', marginTop: '20px' }}>
           LexDraft Legal Workflow · Confidential Document Signing Portal<br />
           This page is secured by a 256-bit cryptographic token. Do not share this URL.
         </p>
@@ -548,7 +548,7 @@ const SigningPage: React.FC = () => {
 const PageShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div style={{
     minHeight: '100vh',
-    background: 'linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%)',
+    background: '#ffffff',
     padding: '24px 16px',
     fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
   }}>
@@ -558,18 +558,18 @@ const PageShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
         <div style={{
           width: '36px',
           height: '36px',
-          background: 'linear-gradient(135deg, #1e293b, #0f172a)',
+          background: '#1e1919',
           borderRadius: '8px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#fff',
+          color: '#ffffff',
           fontWeight: 800,
           fontSize: '14px'
         }}>
           LD
         </div>
-        <span style={{ fontSize: '18px', fontWeight: 700, color: '#1e293b', letterSpacing: '-0.3px' }}>
+        <span style={{ fontSize: '18px', fontWeight: 700, color: '#171717', letterSpacing: '-0.3px' }}>
           LexDraft
         </span>
       </div>
@@ -585,12 +585,12 @@ const LoadingScreen: React.FC<{ message?: string }> = ({ message = 'Loading sign
         width: '48px',
         height: '48px',
         borderRadius: '50%',
-        border: '3px solid #e2e8f0',
-        borderTopColor: '#6366f1',
+        border: '1px solid #eee9e2',
+        borderTopColor: '#0061fe',
         margin: '0 auto 16px',
         animation: 'spin 1s linear infinite'
       }} />
-      <p style={{ margin: 0, color: '#64748b', fontSize: '14px' }}>{message}</p>
+      <p style={{ margin: 0, color: '#737373', fontSize: '14px' }}>{message}</p>
     </div>
   </div>
 );
@@ -604,20 +604,20 @@ const StatusScreen: React.FC<{ code: string; message: string }> = ({ code, messa
     <div style={{ ...cardStyle, maxWidth: '480px', margin: '0 auto' }}>
       <div style={{ textAlign: 'center', padding: '40px 32px' }}>
         <div style={{ fontSize: '52px', marginBottom: '16px' }}>{icons[code] || '⚠️'}</div>
-        <h2 style={{ margin: '0 0 12px 0', fontSize: '20px', color: '#1e293b', fontWeight: 700 }}>
+        <h2 style={{ margin: '0 0 12px 0', fontSize: '20px', color: '#171717', fontWeight: 700 }}>
           {code === 'ALREADY_SIGNED' ? 'Already Signed' : code === 'EXPIRED' ? 'Link Expired' : code === 'NOT_YOUR_TURN' ? 'Not Yet' : 'Link Unavailable'}
         </h2>
-        <p style={{ margin: 0, color: '#64748b', fontSize: '14px', lineHeight: 1.6 }}>{message}</p>
+        <p style={{ margin: 0, color: '#737373', fontSize: '14px', lineHeight: 1.6 }}>{message}</p>
       </div>
     </div>
   );
 };
 
 const cardStyle: React.CSSProperties = {
-  background: '#fff',
-  borderRadius: '16px',
-  border: '1px solid #e2e8f0',
-  boxShadow: '0 4px 20px rgba(0,0,0,0.06)',
+  background: '#ffffff',
+  borderRadius: '12px',
+  border: '1px solid #eee9e2',
+  boxShadow: 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px',
   overflow: 'hidden'
 };
 
