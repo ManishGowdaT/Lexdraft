@@ -225,7 +225,6 @@ const QuestionRenderer: React.FC<{
             onChange={e => {
               const selected = INDIAN_STATES.find(s => s.value === e.target.value);
               onUpdate({ governingLaw: e.target.value, governingLawLabel: selected?.label || '' });
-              handleFocus();
             }}
             className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
@@ -248,7 +247,6 @@ const QuestionRenderer: React.FC<{
                 onFocus={handleFocus}
                 onChange={() => {
                   onUpdate({ [key]: opt.value } as Partial<HouseWizardState>);
-                  handleFocus();
                 }}
                 className="w-4 h-4 accent-blue-600"
               />
@@ -266,7 +264,6 @@ const QuestionRenderer: React.FC<{
             value={value as YesNo}
             onChange={v => {
               onUpdate({ [key]: v } as Partial<HouseWizardState>);
-              handleFocus();
             }}
           />
         </div>
@@ -279,7 +276,6 @@ const QuestionRenderer: React.FC<{
             value={value as YesNoDns}
             onChange={v => {
               onUpdate({ [key]: v } as Partial<HouseWizardState>);
-              handleFocus();
             }}
           />
         </div>
@@ -294,7 +290,6 @@ const QuestionRenderer: React.FC<{
             onFocus={handleFocus}
             onChange={e => {
               onUpdate({ [key]: e.target.checked } as Partial<HouseWizardState>);
-              handleFocus();
             }}
             className="w-4 h-4 accent-blue-600"
           />
@@ -310,7 +305,6 @@ const QuestionRenderer: React.FC<{
           onFocus={handleFocus}
           onChange={e => {
             onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
-            handleFocus();
           }}
           placeholder={question.placeholder}
           className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -325,7 +319,6 @@ const QuestionRenderer: React.FC<{
           onFocus={handleFocus}
           onChange={e => {
             onUpdate({ [key]: Number(e.target.value) } as Partial<HouseWizardState>);
-            handleFocus();
           }}
           placeholder={question.placeholder || '0'}
           min={0}
@@ -341,7 +334,6 @@ const QuestionRenderer: React.FC<{
           onFocus={handleFocus}
           onChange={e => {
             onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
-            handleFocus();
           }}
           className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
@@ -354,7 +346,6 @@ const QuestionRenderer: React.FC<{
           onFocus={handleFocus}
           onChange={e => {
             onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
-            handleFocus();
           }}
           placeholder={question.placeholder}
           rows={3}
@@ -379,7 +370,6 @@ const QuestionRenderer: React.FC<{
             placeholder={question.placeholder || ''}
             onChange={vals => {
               onUpdate({ [arrKey]: vals } as Partial<HouseWizardState>);
-              handleFocus();
             }}
           />
         </div>
@@ -596,7 +586,7 @@ export const HouseRentalWizard: React.FC = () => {
   const availableMatters = matters.filter(m => m.clientId === selectedClientId && m.status === 'active');
 
   return (
-    <div className={`min-h-screen flex flex-col ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+    <div className={`h-full max-h-full flex flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
 
       {/* ── Top Navigation Header ── */}
       <div className="bg-slate-900 text-white shadow-lg flex-shrink-0">
@@ -848,11 +838,6 @@ export const HouseRentalWizard: React.FC = () => {
                 ref={previewIframeRef}
                 srcDoc={compiledHtml}
                 title="Live Agreement Preview"
-                onLoad={() => {
-                  if (lastFocusedFieldRef.current) {
-                    scrollToFieldInPreview(lastFocusedFieldRef.current, false, false);
-                  }
-                }}
                 className="w-full h-full border-0 bg-transparent"
                 style={{
                   display: 'block',

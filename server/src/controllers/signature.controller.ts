@@ -11,6 +11,7 @@ import {
 } from '../services/signature.service';
 import { validateEmailSyntax } from '../utils/validation';
 import { sanitizeHtml } from '../utils/sanitize';
+import { submitSignatureSchema, declineSignatureSchema } from '../schemas/signature.schemas';
 
 // ─── Internal API Endpoints (require JWT auth) ────────────────────────────────
 
@@ -496,16 +497,20 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
  */
 export async function postSubmitSignature(req: Request, res: Response, next: NextFunction) {
   try {
-    const { token } = req.params;
-    const { signatureType, signatureData } = req.body;
+    const parsed = submitSignatureSchema.safeParse({
+      params: req.params,
+      body: req.body
+    });
 
-    if (!signatureType || !['DRAWN', 'UPLOADED', 'DIGITAL_CERTIFICATE'].includes(signatureType)) {
-      return res.status(400).json({ status: 'error', message: 'Valid signatureType is required (DRAWN, UPLOADED, or DIGITAL_CERTIFICATE).' });
+    if (!parsed.success) {
+      const message = parsed.error.errors
+        .map((e) => `${e.path.join('.')}: ${e.message}`)
+        .join('; ');
+      return res.status(400).json({ status: 'error', message: `Validation error — ${message}` });
     }
 
-    if (signatureType !== 'DIGITAL_CERTIFICATE' && !signatureData) {
-      return res.status(400).json({ status: 'error', message: 'signatureData is required for DRAWN and UPLOADED signatures.' });
-    }
+    const { token } = parsed.data.params;
+    const { signatureType, signatureData } = parsed.data.body;
 
     const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
     const ua = req.headers['user-agent'] || 'unknown';
@@ -536,8 +541,20 @@ export async function postSubmitSignature(req: Request, res: Response, next: Nex
  */
 export async function postDeclineSignature(req: Request, res: Response, next: NextFunction) {
   try {
-    const { token } = req.params;
-    const { declineReason } = req.body;
+    const parsed = declineSignatureSchema.safeParse({
+      params: req.params,
+      body: req.body
+    });
+
+    if (!parsed.success) {
+      const message = parsed.error.errors
+        .map((e) => `${e.path.join('.')}: ${e.message}`)
+        .join('; ');
+      return res.status(400).json({ status: 'error', message: `Validation error — ${message}` });
+    }
+
+    const { token } = parsed.data.params;
+    const { declineReason } = parsed.data.body;
 
     const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
     const ua = req.headers['user-agent'] || 'unknown';

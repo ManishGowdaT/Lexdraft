@@ -201,11 +201,11 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   // Clause 2 — Occupants (conditional)
   if (state.otherOccupants === 'yes' && state.otherOccupantsList.trim()) {
     html.push(clause(n(),
-      `Subject to the provisions of this Lease, the following persons in addition to the Tenant will live in the Property: <strong>${safe(state.otherOccupantsList)}</strong>. No other persons will live in the Property without the prior written permission of the Landlord.`
+      `Subject to the provisions of this Lease, the following persons in addition to the Tenant will live in the Property: ${v('otherOccupantsList', `<strong>${safe(state.otherOccupantsList)}</strong>`)}. No other persons will live in the Property without the prior written permission of the Landlord.`
     ));
   } else {
     html.push(clause(n(),
-      `Subject to the provisions of this Lease, apart from the Tenant, no other persons will live in the Property without the prior written permission of the Landlord.`
+      v('otherOccupants', `Subject to the provisions of this Lease, apart from the Tenant, no other persons will live in the Property without the prior written permission of the Landlord.`)
     ));
   }
 
@@ -217,27 +217,27 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   // Clause 4 — Pets (conditional on user selection)
   if (state.pets === 'yes') {
     html.push(clause(n(),
-      `Pets and animals are permitted to be kept in or about the Property with the Landlord&apos;s prior written permission. The Tenant shall be responsible for any damage caused by such pets.`
+      v('pets', `Pets and animals are permitted to be kept in or about the Property with the Landlord&apos;s prior written permission. The Tenant shall be responsible for any damage caused by such pets.`)
     ));
   } else if (state.pets === 'withconsent') {
     html.push(clause(n(),
-      `No pets or animals are allowed to be kept in or about the Property without the prior written permission of the Landlord. Upon 30 days&apos; notice, the Landlord may revoke any permission previously given pursuant to this clause.`
+      v('pets', `No pets or animals are allowed to be kept in or about the Property without the prior written permission of the Landlord. Upon 30 days&apos; notice, the Landlord may revoke any permission previously given pursuant to this clause.`)
     ));
   } else {
     // pets === 'no'
     html.push(clause(n(),
-      `No pets or animals of any kind are allowed to be kept in or about the Property. Any violation of this provision shall constitute grounds for termination of this Lease by the Landlord.`
+      v('pets', `No pets or animals of any kind are allowed to be kept in or about the Property. Any violation of this provision shall constitute grounds for termination of this Lease by the Landlord.`)
     ));
   }
 
   // Clause 5 — Smoking (conditional)
   if (state.smoking === 'yes') {
     html.push(clause(n(),
-      `Smoking is permitted within the Property. The Tenant shall ensure that smoking does not cause damage to the Property or create a nuisance for neighbouring residents.`
+      v('smoking', `Smoking is permitted within the Property. The Tenant shall ensure that smoking does not cause damage to the Property or create a nuisance for neighbouring residents.`)
     ));
   } else {
     html.push(clause(n(),
-      `The Tenant and members of Tenant&apos;s household will not smoke anywhere in the Property nor permit any guests or visitors to smoke in the Property.`
+      v('smoking', `The Tenant and members of Tenant&apos;s household will not smoke anywhere in the Property nor permit any guests or visitors to smoke in the Property.`)
     ));
   }
 
@@ -248,7 +248,7 @@ export function compileHouseAgreement(state: HouseWizardState): string {
       ? state.furnishedList.trim()
       : '(as agreed between the Parties prior to possession)';
     html.push(clause(n(),
-      `The Property is let on a ${level} basis. The Landlord agrees to supply and the Tenant agrees to use and maintain in reasonable condition, normal wear and tear excepted, the following furnishings: ${v('furnishedList', `<strong>${list}</strong>`)}.`
+      `${v('furnished', `The Property is let on a ${level} basis. The Landlord agrees to supply and the Tenant agrees to use and maintain in reasonable condition, normal wear and tear excepted, the following furnishings:`)} ${v('furnishedList', `<strong>${list}</strong>`)}.`
     ));
   }
 
@@ -283,14 +283,14 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   // Clause — Termination notice (only if user selected 'yes')
   if (state.terminationNotice === 'yes') {
     html.push(clause(n(),
-      `Either Party wishing to terminate this Lease shall give the other Party written notice of not less than <strong>${state.noticeNumber} ${state.noticePeriodUnit}</strong> prior to the intended date of termination. Such notice shall be given at the addresses specified for notice in this Lease.`
+      `Either Party wishing to terminate this Lease shall give the other Party written notice of not less than ${v('terminationNotice', `<strong>${state.noticeNumber} ${state.noticePeriodUnit}</strong>`)} prior to the intended date of termination. Such notice shall be given at the addresses specified for notice in this Lease.`
     ));
   }
 
   // Clause — Entry notice (only if user selected 'yes')
   if (state.noticeToEnter === 'yes') {
     html.push(clause(n(),
-      `The Landlord shall provide the Tenant with at least <strong>${state.terminationNoticeTime} ${state.terminationNoticeTimeUnit}</strong> written notice prior to entering the Property for the purpose of conducting inspections, repairs, or any other lawful reason, except in the case of a genuine emergency.`
+      `The Landlord shall provide the Tenant with at least ${v('noticeToEnter', `<strong>${state.terminationNoticeTime} ${state.terminationNoticeTimeUnit}</strong>`)} written notice prior to entering the Property for the purpose of conducting inspections, repairs, or any other lawful reason, except in the case of a genuine emergency.`
     ));
   }
 
@@ -304,7 +304,7 @@ export function compileHouseAgreement(state: HouseWizardState): string {
 
   // Clause 9 — Rent amount (always present)
   html.push(clause(n(),
-    `Subject to the provisions of this Lease, the rent for the Property is <strong>${fmtINR(state.rent)}</strong> per ${periodWord} (the &ldquo;Rent&rdquo;).`
+    `Subject to the provisions of this Lease, the rent for the Property is ${v('rent', `<strong>${fmtINR(state.rent)}</strong>`)} per ${v('rentPaymentPeriod', periodWord)} (the &ldquo;Rent&rdquo;).`
   ));
 
   // Clause 10 — Rent payment details (always present)
@@ -322,13 +322,13 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   const methodStr = methods.length ? ` by ${v('rentPaidByOtherDescription', `<strong>${methods.join(', ')}</strong>`)}` : '';
 
   html.push(clause(n(),
-    `The Tenant will pay the Rent on or before the <strong>${payDayOrdinal(state.rentPayDay)}</strong> of each and every ${periodWord} of the term of this Lease${methodStr} to the Landlord at ${v('rentAddress', `<strong>${payAddress}</strong>`)}.`
+    `The Tenant will pay the Rent on or before the ${v('rentPayDay', `<strong>${payDayOrdinal(state.rentPayDay)}</strong>`)} of each and every ${v('rentPaymentPeriod', periodWord)} of the term of this Lease${methodStr} to the Landlord at ${v('rentAddress', `<strong>${payAddress}</strong>`)}.`
   ));
 
   // Clause — Bank transfer details (only if bank transfer selected)
   if (state.rentPaidByBank && (state.bankAccountName.trim() || state.bankAccountNumber.trim())) {
     html.push(clause(n(),
-      `For the purpose of bank transfer payments, the Landlord&apos;s bank account details are as follows: Account Name: <strong>${safe(state.bankAccountName)}</strong>; Account Number: <strong>${safe(state.bankAccountNumber)}</strong>.`
+      `For the purpose of bank transfer payments, the Landlord&apos;s bank account details are as follows: Account Name: ${v('bankAccountName', `<strong>${safe(state.bankAccountName)}</strong>`)}; Account Number: ${v('bankAccountNumber', `<strong>${safe(state.bankAccountNumber)}</strong>`)}.`
     ));
   }
 
@@ -340,7 +340,7 @@ export function compileHouseAgreement(state: HouseWizardState): string {
 
     // Clause 11 — Deposit amount
     html.push(clause(n(),
-      `On execution of this Lease, the Tenant will pay the Landlord a security deposit of <strong>${fmtINR(state.securityDepositAmount)}</strong> (the &ldquo;Security Deposit&rdquo;).`
+      `On execution of this Lease, the Tenant will pay the Landlord a security deposit of ${v('securityDepositAmount', `<strong>${fmtINR(state.securityDepositAmount)}</strong>`)} (the &ldquo;Security Deposit&rdquo;).`
     ));
 
     // Clause 12 — Return of deposit (FIXED STATUTORY: references the Act)
@@ -379,7 +379,7 @@ export function compileHouseAgreement(state: HouseWizardState): string {
       ? state.tenantNoticeAddress.trim()
       : safe(state.propertyAddress, 'the Property address');
     html.push(clause(n(),
-      `Within the lesser of <strong>${deadline}</strong> and any time period required by the Act and after the termination of this tenancy, the Landlord will deliver or mail the Security Deposit less any proper deductions or with further demand for payment to: ${returnAddr}, or at such other place as the Tenant may advise.`
+      `Within the lesser of ${v('specifySecurityDepositDeadline', `<strong>${deadline}</strong>`)} and any time period required by the Act and after the termination of this tenancy, the Landlord will deliver or mail the Security Deposit less any proper deductions or with further demand for payment to: ${returnAddr}, or at such other place as the Tenant may advise.`
     ));
   }
 
@@ -398,7 +398,7 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   if (state.landlordImprovements === 'yes' && state.listLandlordImprovements.trim()) {
     html.push(heading('Landlord Improvements'));
     html.push(clause(n(),
-      `The Landlord will make the following improvements to the Property prior to or during the term of this Lease: <strong>${state.listLandlordImprovements.trim()}</strong>.`
+      `The Landlord will make the following improvements to the Property prior to or during the term of this Lease: ${v('listLandlordImprovements', `<strong>${state.listLandlordImprovements.trim()}</strong>`)}.`
     ));
   }
 
@@ -434,7 +434,7 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   html.push(heading('Governing Law'));
 
   html.push(clause(n(),
-    `This Lease will be construed in accordance with, and exclusively governed by, the laws of <strong>${stateName}</strong>. Any disputes arising out of or in relation to this Lease shall be subject to the exclusive jurisdiction of the courts at <strong>${courtCity}</strong>.`
+    `This Lease will be construed in accordance with, and exclusively governed by, the laws of ${v('governingLaw', `<strong>${stateName}</strong>`)}. Any disputes arising out of or in relation to this Lease shall be subject to the exclusive jurisdiction of the courts at <strong>${courtCity}</strong>.`
   ));
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -466,11 +466,11 @@ export function compileHouseAgreement(state: HouseWizardState): string {
 
   if (state.subletting === 'yes') {
     html.push(clause(n(),
-      `The Tenant may, with the prior, express, and written consent of the Landlord, assign this Lease, or sublet or grant any concession or licence to use the Property or any part of the Property. A consent by the Landlord to one assignment, subletting, concession, or licence will not be deemed to be a consent to any subsequent assignment, subletting, concession, or licence.`
+      v('subletting', `The Tenant may, with the prior, express, and written consent of the Landlord, assign this Lease, or sublet or grant any concession or licence to use the Property or any part of the Property. A consent by the Landlord to one assignment, subletting, concession, or licence will not be deemed to be a consent to any subsequent assignment, subletting, concession, or licence.`)
     ));
   } else {
     html.push(clause(n(),
-      `Without the prior, express, and written consent of the Landlord, the Tenant will not assign this Lease, or sublet or grant any concession or licence to use the Property or any part of the Property. A consent by the Landlord to one assignment, subletting, concession, or licence will not be deemed to be a consent to any subsequent assignment, subletting, concession, or licence. Any assignment, subletting, concession, or licence without the prior written consent of the Landlord, or an assignment or subletting by operation of law, will be void and will, at the Landlord&apos;s option, terminate this Lease.`
+      v('subletting', `Without the prior, express, and written consent of the Landlord, the Tenant will not assign this Lease, or sublet or grant any concession or licence to use the Property or any part of the Property. A consent by the Landlord to one assignment, subletting, concession, or licence will not be deemed to be a consent to any subsequent assignment, subletting, concession, or licence. Any assignment, subletting, concession, or licence without the prior written consent of the Landlord, or an assignment or subletting by operation of law, will be void and will, at the Landlord&apos;s option, terminate this Lease.`)
     ));
   }
 
@@ -577,7 +577,7 @@ export function compileHouseAgreement(state: HouseWizardState): string {
       ? 'serve as the basis for any deductions from the Security Deposit at termination.'
       : 'serve as the basis for determining the condition of the Property at termination.';
     html.push(clause(n(),
-      `An inspection report recording the condition of the Property and its furnishings shall be completed and signed by both Parties at the commencement of the tenancy and again at the end of the tenancy. The inspection report shall form part of this Lease and shall ${basisText}`
+      v('inspectionReport', `An inspection report recording the condition of the Property and its furnishings shall be completed and signed by both Parties at the commencement of the tenancy and again at the end of the tenancy. The inspection report shall form part of this Lease and shall ${basisText}`)
     ));
   }
 
@@ -1013,11 +1013,15 @@ body { background: transparent; margin: 0; padding: 0; }
 }
 
 /* Active variables highlight styling */
+.draft-var {
+  transition: background-color 0.8s ease, border-color 0.8s ease;
+}
 .draft-var-active {
-  background-color: rgba(251, 191, 36, 0.25) !important;
-  border: 1px dashed rgba(245, 158, 11, 0.5) !important;
-  border-radius: 3px;
-  padding: 1px 3px;
+  background-color: rgba(251, 191, 36, 0.3) !important;
+  border: 1.5px dashed rgba(245, 158, 11, 0.7) !important;
+  border-radius: 4px;
+  padding: 2px 4px;
+  transition: none !important;
 }
 
 /* Issue 5: Page X of Y footer ─────────────────────────────────────────────── */
@@ -1092,9 +1096,14 @@ ${body}
     new ResizeObserver(function () { setTimeout(report, 80); }).observe(document.body);
   }
 
-  /* Save scroll position on scroll */
+  /* Save scroll position on scroll & clear active target on manual scroll */
+  var isProgrammaticScroll = false;
   var scrollDebounce;
   window.addEventListener('scroll', function() {
+    if (!isProgrammaticScroll) {
+      try { sessionStorage.removeItem('lexdraft_active_target'); } catch(e) {}
+    }
+    isProgrammaticScroll = false;
     clearTimeout(scrollDebounce);
     scrollDebounce = setTimeout(function() {
       try { sessionStorage.setItem('lexdraft_preview_scroll_y', String(window.scrollY)); } catch(e) {}
@@ -1104,7 +1113,18 @@ ${body}
   function scrollToTarget(targetId, targetText, fieldKey, smooth, flash) {
     var el = null;
     if (fieldKey) {
-      el = document.querySelector('[data-field="' + fieldKey + '"]');
+      if (targetId) {
+        var section = document.getElementById(targetId) ||
+                      document.querySelector('[data-section="' + targetId + '"]') ||
+                      document.getElementById('sec-' + targetId) ||
+                      document.getElementById('clause-' + targetId);
+        if (section) {
+          el = section.querySelector('[data-field="' + fieldKey + '"]');
+        }
+      }
+      if (!el) {
+        el = document.querySelector('[data-field="' + fieldKey + '"]');
+      }
     }
     if (!el && targetId) {
       el = document.getElementById(targetId) ||
@@ -1128,31 +1148,63 @@ ${body}
         prevActive[j].classList.remove('draft-var-active');
       }
 
-      // Add highlight to currently active element
-      var highlightEl = el.classList.contains('draft-var') ? el : el.querySelector('.draft-var');
-      if (highlightEl) {
-        highlightEl.classList.add('draft-var-active');
+      // Highlight all matching occurrences of the variable field
+      if (fieldKey) {
+        var allOccurrences = document.querySelectorAll('[data-field="' + fieldKey + '"]');
+        for (var k = 0; k < allOccurrences.length; k++) {
+          allOccurrences[k].classList.add('draft-var-active');
+          if (flash !== false) {
+            (function(occur) {
+              occur.style.transition = 'background-color 0.4s ease';
+              var oldBg = occur.style.backgroundColor;
+              occur.style.backgroundColor = 'rgba(59, 130, 246, 0.15)';
+              setTimeout(function() {
+                occur.style.backgroundColor = oldBg || '';
+              }, 1200);
+            })(allOccurrences[k]);
+          }
+        }
+      } else {
+        var highlightEl = el.classList.contains('draft-var') ? el : el.querySelector('.draft-var');
+        if (highlightEl) {
+          highlightEl.classList.add('draft-var-active');
+          if (flash !== false) {
+            highlightEl.style.transition = 'background-color 0.4s ease';
+            var oldBg = highlightEl.style.backgroundColor;
+            highlightEl.style.backgroundColor = 'rgba(59, 130, 246, 0.15)';
+            setTimeout(function() {
+              highlightEl.style.backgroundColor = oldBg || '';
+            }, 1200);
+          }
+        }
       }
 
-      /* Use window.scrollTo instead of el.scrollIntoView — this keeps the scroll
-         contained inside the iframe and prevents the parent page (left editing panel)
-         from jumping to the top. scrollIntoView bubbles out of iframes in Chromium. */
+      // Content-Aware Scroll Position Calculation
+      var containerEl = el;
+      var parentClause = el.closest('.clause, .party-name, .preamble-this, .preamble-between');
+      if (parentClause) {
+        containerEl = parentClause;
+      }
+
+      var containerRect = containerEl.getBoundingClientRect();
       var rect = el.getBoundingClientRect();
       var currentScrollY = window.scrollY || window.pageYOffset || 0;
-      /* Center the element vertically in the viewport */
-      var targetY = currentScrollY + rect.top - (window.innerHeight / 2) + (rect.height / 2);
-      if (targetY < 0) targetY = 0;
-      window.scrollTo({
-        top: targetY,
-        behavior: smooth ? 'smooth' : 'instant'
-      });
-      if (flash !== false && highlightEl) {
-        highlightEl.style.transition = 'background-color 0.4s ease';
-        var oldBg = highlightEl.style.backgroundColor;
-        highlightEl.style.backgroundColor = 'rgba(59, 130, 246, 0.15)';
-        setTimeout(function() {
-          highlightEl.style.backgroundColor = oldBg || '';
-        }, 1200);
+      var viewportHeight = window.innerHeight;
+
+      // Comfortably visible thresholds (e.g. 80px buffer from edges)
+      var margin = 80;
+      var isComfortablyVisible = (containerRect.top >= margin && containerRect.bottom <= viewportHeight - margin);
+
+      if (!isComfortablyVisible) {
+        // Place the target element around 30% from the top of the visible preview viewport
+        var targetY = currentScrollY + rect.top - (viewportHeight * 0.3) + (rect.height / 2);
+        if (targetY < 0) targetY = 0;
+
+        isProgrammaticScroll = true;
+        window.scrollTo({
+          top: targetY,
+          behavior: smooth ? 'smooth' : 'instant'
+        });
       }
     }
   }

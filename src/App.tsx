@@ -71,8 +71,10 @@ const MainContent: React.FC = () => {
     }
   };
 
+  const isSelfScrolling = ['house_rental_wizard', 'document_editor'].includes(activeTab);
+
   return (
-    <div className={`flex-1 overflow-y-auto transition-colors ${
+    <div className={`flex-1 ${isSelfScrolling ? 'overflow-hidden flex flex-col h-full' : 'overflow-y-auto'} transition-colors ${
       isDark ? 'bg-[#0a0b0d] text-slate-100' : 'bg-[#F4F6F8] text-ink-black'
     }`}>
       {renderView()}
