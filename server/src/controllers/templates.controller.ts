@@ -12,6 +12,7 @@ import {
   removeTemplate
 } from '../services/templates.service';
 import { extractTextFromBuffer, extractTemplateSchema } from '../services/templates.extraction.service';
+import { sanitizeHtml } from '../utils/sanitize';
 
 // ─── Templates ────────────────────────────────────────────────────────────────
 
@@ -67,6 +68,9 @@ export const postTemplate = async (
   next: NextFunction
 ): Promise<void> => {
   try {
+    if (req.body && typeof req.body.contentTemplate === 'string') {
+      req.body.contentTemplate = sanitizeHtml(req.body.contentTemplate);
+    }
     const template = await createTemplate(
       req.body,
       req.user!.userId,
@@ -89,6 +93,9 @@ export const patchTemplate = async (
   next: NextFunction
 ): Promise<void> => {
   try {
+    if (req.body && typeof req.body.contentTemplate === 'string') {
+      req.body.contentTemplate = sanitizeHtml(req.body.contentTemplate);
+    }
     const template = await editTemplate(
       req.params.id,
       req.body,
@@ -250,6 +257,9 @@ export const uploadAndExtractTemplate = async (
       return;
     }
     const schema = await extractTemplateSchema(text);
+    if (schema && typeof schema.contentTemplate === 'string') {
+      schema.contentTemplate = sanitizeHtml(schema.contentTemplate);
+    }
     res.status(200).json({ status: 'success', data: schema });
   } catch (err) {
     next(err);

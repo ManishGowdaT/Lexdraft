@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import {
   createSignatureRequest,
   getSignerDetails,
@@ -9,6 +10,7 @@ import {
   updateSignerEmail
 } from '../services/signature.service';
 import { validateEmailSyntax } from '../utils/validation';
+import { sanitizeHtml } from '../utils/sanitize';
 
 // ─── Internal API Endpoints (require JWT auth) ────────────────────────────────
 
@@ -94,19 +96,32 @@ export async function getTaskSignatureRequests(req: Request, res: Response, next
  * Viewing this page does NOT sign the document — only the POST /sign endpoint does.
  * Logs SIGNATURE_VIEWED but does NOT change the signer's status.
  */
+function escapeHtml(str: string): string {
+  if (typeof str !== 'string') return '';
+  return str.replace(/[&<>"']/g, (m) => {
+    switch (m) {
+      case '&': return '&amp;';
+      case '<': return '&lt;';
+      case '>': return '&gt;';
+      case '"': return '&quot;';
+      case "'": return '&#39;';
+      default: return m;
+    }
+  });
+}
+
 export async function getSigningPage(req: Request, res: Response, next: NextFunction) {
   try {
     const { token } = req.params;
+    const nonce = crypto.randomBytes(16).toString('base64');
 
-    // The signing page uses inline <script> blocks and onclick handlers.
-    // Helmet's global CSP (set by app.use(helmet())) blocks these.
-    // We explicitly remove the CSP header here so the page JavaScript executes.
-    res.removeHeader('Content-Security-Policy');
-    res.removeHeader('Content-Security-Policy-Report-Only');
-    res.removeHeader('X-Content-Security-Policy');
+    // CSP: Disable unsafe-inline for scripts, enable script nonce, permit self/inline style
+    res.setHeader(
+      'Content-Security-Policy',
+      `default-src 'self'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'`
+    );
 
     const details = await getSignerDetails(token);
-
 
     if (!details.valid) {
       const codeMessages: Record<string, { icon: string; heading: string }> = {
@@ -117,6 +132,8 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
         INVALID: { icon: '🔗', heading: 'Invalid Link' }
       };
       const cm = codeMessages[details.reason || 'INVALID'] || { icon: '⚠️', heading: 'Unavailable' };
+      const safeHeading = escapeHtml(cm.heading);
+      const safeMsg = escapeHtml(details.message || '');
       return res.status(200).send(`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -137,21 +154,23 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
   <div class="logo"><div class="logo-box">LD</div> LexDraft</div>
   <div class="card">
     <div class="icon">${cm.icon}</div>
-    <h2>${cm.heading}</h2>
-    <p>${details.message}</p>
+    <h2>${safeHeading}</h2>
+    <p>${safeMsg}</p>
   </div>
 </body>
 </html>`);
     }
 
-    // Build signer progress rows
+    // Build signer progress rows with escaped names/roles
     const signersHtml = (details.signers || []).map((s: any, i: number) => {
       const isCurrent = s.signingOrder === details.currentOrder;
       const isSigned = s.status === 'SIGNED';
+      const safeName = escapeHtml(s.signerName || '');
+      const safeRole = escapeHtml(s.signerRole || '');
       return `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:${isCurrent ? '#eff6ff' : isSigned ? '#f0fdf4' : '#f8fafc'};border:1px solid ${isCurrent ? '#bfdbfe' : isSigned ? '#bbf7d0' : '#e2e8f0'};margin-bottom:6px;">
   <div style="width:20px;height:20px;border-radius:50%;background:${isSigned ? '#22c55e' : isCurrent ? '#3b82f6' : '#e2e8f0'};color:${isSigned || isCurrent ? '#fff' : '#94a3b8'};font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${isSigned ? '✓' : i + 1}</div>
-  <span style="font-size:13px;color:#1e293b;font-weight:${isCurrent ? 600 : 400};">${s.signerName}</span>
-  <span style="font-size:11px;color:#64748b;">— ${s.signerRole}</span>
+  <span style="font-size:13px;color:#1e293b;font-weight:${isCurrent ? 600 : 400};">${safeName}</span>
+  <span style="font-size:11px;color:#64748b;">— ${safeRole}</span>
   ${isCurrent ? '<span style="margin-left:auto;font-size:11px;font-weight:700;color:#3b82f6;">← You</span>' : ''}
   ${isSigned ? '<span style="margin-left:auto;font-size:11px;font-weight:600;color:#22c55e;">✓ Signed</span>' : ''}
 </div>`;
@@ -161,12 +180,20 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
       weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
     });
 
+    const safeSignerName = escapeHtml(details.signerName || '');
+    const safeDocumentTitle = escapeHtml(details.documentTitle || '');
+    const safeSignerRole = escapeHtml(details.signerRole || '');
+    const safeExpiryDate = escapeHtml(expiryDate);
+
+    // Sanitize document content HTML
+    const safeDocumentContent = sanitizeHtml(details.documentContent || '');
+
     return res.status(200).send(`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>Sign: ${details.documentTitle} — LexDraft</title>
+  <title>Sign: ${safeDocumentTitle} — LexDraft</title>
   <style>
     *{box-sizing:border-box;}
     body{margin:0;padding:24px 16px 40px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:linear-gradient(135deg,#f1f5f9,#e2e8f0);min-height:100vh;}
@@ -215,10 +242,10 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
       </div>
     </div>
     <div style="border-top:1px solid rgba(255,255,255,.1);padding-top:16px;">
-      <div style="font-size:12px;color:#94a3b8;margin-bottom:4px;">Dear ${details.signerName},</div>
-      <div style="font-size:14px;color:#cbd5e1;line-height:1.5;">You are requested to digitally sign <strong style="color:#fff;">"${details.documentTitle}"</strong> (v${details.documentVersionNumber}) in your capacity as <strong style="color:#fff;">${details.signerRole}</strong>. You are signer <strong style="color:#fff;">${details.currentOrder}</strong> of <strong style="color:#fff;">${details.totalSigners}</strong>.</div>
+      <div style="font-size:12px;color:#94a3b8;margin-bottom:4px;">Dear ${safeSignerName},</div>
+      <div style="font-size:14px;color:#cbd5e1;line-height:1.5;">You are requested to digitally sign <strong style="color:#fff;">"${safeDocumentTitle}"</strong> (v${details.documentVersionNumber}) in your capacity as <strong style="color:#fff;">${safeSignerRole}</strong>. You are signer <strong style="color:#fff;">${details.currentOrder}</strong> of <strong style="color:#fff;">${details.totalSigners}</strong>.</div>
     </div>
-    <div style="margin-top:14px;padding:10px 14px;background:#fffbeb;border-radius:8px;font-size:12px;color:#92400e;">⏰ This link expires on <strong>${expiryDate}</strong>. Do not share this link.</div>
+    <div style="margin-top:14px;padding:10px 14px;background:#fffbeb;border-radius:8px;font-size:12px;color:#92400e;">⏰ This link expires on <strong>${safeExpiryDate}</strong>. Do not share this link.</div>
   </div>
 
   <!-- Signing order progress -->
@@ -230,17 +257,7 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
   <!-- Document preview -->
   <details class="card">
     <summary>📄 Preview Document Before Signing <span style="font-size:12px;color:#94a3b8;">Click to expand</span></summary>
-    <div>${
-      (details.documentContent || '')
-        // Strip <script> tags (prevent JS injection)
-        .replace(/<script[\s\S]*?<\/script>/gi, '')
-        // Strip CSP and other security-relevant <meta> tags that would override the page's own security policy
-        .replace(/<meta[^>]+http-equiv\s*=\s*["']?content-security-policy["']?[^>]*\/?>/gi, '')
-        .replace(/<meta[^>]+http-equiv\s*=\s*["']?x-frame-options["']?[^>]*\/?>/gi, '')
-        // Strip inline event handlers from injected HTML (onclick, onload, onerror, etc.)
-        .replace(/\s+on\w+\s*=\s*["'][^"']*["']/gi, '')
-        .replace(/\s+on\w+\s*=\s*\{[^}]*\}/gi, '')
-    }</div>
+    <div>${safeDocumentContent}</div>
   </details>
 
   <!-- Signature panel -->
@@ -257,15 +274,15 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
 
       <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
         <span id="canvas-hint" style="font-size:13px;color:#64748b;font-weight:500;">Draw your signature above</span>
-        <button type="button" onclick="clearCanvas()" style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;">Clear Signature</button>
+        <button type="button" id="clear-btn" style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;">Clear Signature</button>
       </div>
 
-      <div class="warning">⏰ This link expires on <strong>${expiryDate}</strong>. Do not share this link.</div>
+      <div class="warning">⏰ This link expires on <strong>${safeExpiryDate}</strong>. Do not share this link.</div>
       <div class="notice">🔒 By clicking "Sign Document", you agree that this electronic signature is the legal equivalent of your handwritten signature. Your IP address, device information, and timestamp will be recorded as part of the audit trail.</div>
 
       <div style="margin-top:20px;display:flex;gap:12px;">
-        <button class="btn btn-decline" style="flex:1;" onclick="showDeclineForm()">✕ Decline</button>
-        <button class="btn btn-sign" style="flex:2;" id="sign-btn" disabled onclick="submitSignature()">✍️ Sign Document</button>
+        <button class="btn btn-decline" style="flex:1;" id="decline-btn">✕ Decline</button>
+        <button class="btn btn-sign" style="flex:2;" id="sign-btn" disabled>✍️ Sign Document</button>
       </div>
     </div>
 
@@ -276,8 +293,8 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
       <label style="display:block;font-size:12px;font-weight:600;color:#64748b;margin-bottom:8px;">Reason (optional)</label>
       <textarea id="decline-reason" placeholder="e.g. I require a clause modification before signing..." rows="3" style="width:100%;padding:10px;border-radius:8px;border:1px solid #e2e8f0;font-size:13px;resize:vertical;margin-bottom:16px;font-family:inherit;color:#1e293b;"></textarea>
       <div style="display:flex;gap:12px;">
-        <button class="btn btn-back" style="flex:1;" onclick="hideDeclineForm()">← Go Back</button>
-        <button class="btn btn-confirm-decline" style="flex:1;" onclick="submitDecline()">Confirm Decline</button>
+        <button class="btn btn-back" style="flex:1;" id="back-btn">← Go Back</button>
+        <button class="btn btn-confirm-decline" style="flex:1;" id="confirm-decline-btn">Confirm Decline</button>
       </div>
     </div>
 
@@ -292,7 +309,7 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
   <p style="text-align:center;font-size:11px;color:#94a3b8;">LexDraft Legal Workflow · Confidential Document Signing Portal<br/>This page is secured by a 256-bit cryptographic token.</p>
 </div>
 
-<script>
+<script nonce="${nonce}">
   const TOKEN = ${JSON.stringify(token)};
   const API = ${JSON.stringify((req.protocol + '://' + req.get('host') + '/api'))};
   let signatureData = null;
@@ -304,7 +321,6 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
   var lx = 0, ly = 0;
   var hasStrokes = false;
 
-  // Synchronous setup — canvas attrs set, no async needed
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 2.5;
   ctx.lineCap = 'round';
@@ -313,7 +329,6 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
   canvas.addEventListener('mousedown', function(e) {
     e.preventDefault();
     isDrawing = true;
-    // Use same coordinate system as mousemove (clientX - rect.left * scale)
     var r = canvas.getBoundingClientRect();
     lx = (e.clientX - r.left) * (canvas.width / r.width);
     ly = (e.clientY - r.top) * (canvas.height / r.height);
@@ -321,7 +336,6 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
     ctx.moveTo(lx, ly);
   });
 
-  // Listen on window so drawing continues if mouse briefly leaves canvas
   window.addEventListener('mousemove', function(e) {
     if (!isDrawing) return;
     var r = canvas.getBoundingClientRect();
@@ -349,7 +363,6 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
     }
   });
 
-  // Touch support
   canvas.addEventListener('touchstart', function(e) {
     e.preventDefault();
     var t = e.touches[0];
@@ -400,8 +413,6 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
     document.getElementById('sign-btn').disabled = !signatureData;
   }
 
-
-  // ─── Decline form ─────────────────────────────────────────────────────────
   function showDeclineForm() {
     document.getElementById('sign-section').style.display = 'none';
     document.getElementById('decline-form').style.display = 'block';
@@ -411,7 +422,6 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
     document.getElementById('decline-form').style.display = 'none';
   }
 
-  // ─── Submit Signature ─────────────────────────────────────────────────────
   async function submitSignature() {
     if (!signatureData) return;
     const btn = document.getElementById('sign-btn');
@@ -435,7 +445,6 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
     }
   }
 
-  // ─── Submit Decline ───────────────────────────────────────────────────────
   async function submitDecline() {
     const reason = document.getElementById('decline-reason').value.trim();
     try {
@@ -464,6 +473,13 @@ export async function getSigningPage(req: Request, res: Response, next: NextFunc
     document.getElementById('result-body').innerHTML = body;
     msg.style.display = 'block';
   }
+
+  // Register Event Listeners Programmatically (Strict CSP Nonce compliance)
+  document.getElementById('clear-btn').addEventListener('click', clearCanvas);
+  document.getElementById('decline-btn').addEventListener('click', showDeclineForm);
+  document.getElementById('sign-btn').addEventListener('click', submitSignature);
+  document.getElementById('back-btn').addEventListener('click', hideDeclineForm);
+  document.getElementById('confirm-decline-btn').addEventListener('click', submitDecline);
 </script>
 </body>
 </html>`);

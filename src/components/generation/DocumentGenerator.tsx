@@ -10,6 +10,7 @@ import {
 import { TaskPriority } from '../../types';
 import { compileHouseAgreement } from '../../utils/HouseAgreementCompiler';
 import { DEFAULT_HOUSE_WIZARD_STATE } from '../../types/houseWizardTypes';
+import { sanitizeHtml } from '../../utils/sanitize';
 
 export const DocumentGenerator: React.FC = () => {
   const {
@@ -498,9 +499,9 @@ export const DocumentGenerator: React.FC = () => {
           <div className="legal-document-paper max-w-3xl mx-auto shadow-2xl space-y-4">
             <div
               dangerouslySetInnerHTML={{
-                __html: Object.entries(formValues).reduce((acc, [k, v]) => {
+                __html: sanitizeHtml(Object.entries(formValues).reduce((acc, [k, v]) => {
                   return acc.replace(new RegExp(`{{\\s*${k}\\s*}}`, 'g'), `<strong>${v || `[${k}]`}</strong>`);
-                }, selectedTemplate.contentTemplate)
+                }, selectedTemplate.contentTemplate))
               }}
             />
           </div>

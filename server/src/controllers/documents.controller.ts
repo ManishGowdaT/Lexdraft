@@ -1,5 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { DocumentStatus } from '@prisma/client';
+import path from 'path';
+import fs from 'fs';
+import { sanitizeHtml } from '../utils/sanitize';
 import {
   listDocuments,
   getDocument,
@@ -90,6 +93,7 @@ export const postGenerateDocument = async (
   }
 };
 
+
 /**
  * POST /api/documents/:id/save-draft
  * Saves draft changes and records an immutable DocumentVersion snapshot.
@@ -100,6 +104,10 @@ export const postSaveDraft = async (
   next: NextFunction
 ): Promise<void> => {
   try {
+    if (req.body && typeof req.body.content === 'string') {
+      req.body.content = sanitizeHtml(req.body.content);
+    }
+
     const document = await saveDraft(
       req.params.id,
       req.body,
@@ -318,6 +326,82 @@ export const deleteDocumentController = async (
     );
 
     res.status(200).json({ status: 'success', data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * GET /api/documents/:id/download-sealed
+ * Authenticated, tenant-scoped streaming endpoint for sealed signed PDFs.
+ * Replaces the unauthenticated /exports static route (Phase 2 security hardening).
+ *
+ * Security:
+ *   - Requires valid JWT via authenticate middleware (401 if missing/invalid).
+ *   - Enforces organizationId tenant boundary (404 if document not in requester's org).
+ *   - EMPLOYEE can only download documents they authored (403 otherwise).
+ *   - Validates file exists on disk before streaming (404 if missing).
+ *   - Path traversal sanitization on stored filename.
+ */
+export const getDocumentSealedPdf = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { organizationId, userId, role } = req.user!;
+
+    // 1. Fetch document — WHERE clause enforces tenant boundary
+    const doc = await prisma.legalDocument.findFirst({
+      where: { id, organizationId },
+      select: { id: true, title: true, authorId: true, pdfExportUrl: true }
+    });
+
+    if (!doc) {
+      throw new AppError('Document not found.', 404);
+    }
+
+    // 2. EMPLOYEE access control — can only download their own documents
+    if (role === 'EMPLOYEE' && doc.authorId !== userId) {
+      throw new AppError('Access denied.', 403);
+    }
+
+    // 3. Must have a sealed PDF URL stored
+    if (!doc.pdfExportUrl) {
+      throw new AppError('No sealed PDF is available for this document.', 404);
+    }
+
+    // 4. Only serve files stored in the /exports/ path (reject anomalous stored URLs)
+    if (!doc.pdfExportUrl.startsWith('/exports/')) {
+      throw new AppError('No sealed PDF is available for this document.', 404);
+    }
+
+    // 5. Resolve absolute disk path — strip leading /exports/ from stored URL
+    const filename = doc.pdfExportUrl.replace(/^\/exports\//, '');
+    // Sanitize: reject any path traversal attempts in the filename
+    if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+      throw new AppError('Invalid document reference.', 400);
+    }
+    const pdfPath = path.join(__dirname, '..', '..', 'exports', filename);
+
+    // 6. Verify file exists on disk (handles approval-only path where no PDF was generated)
+    if (!fs.existsSync(pdfPath)) {
+      throw new AppError('Sealed PDF file not found on server.', 404);
+    }
+
+    // 7. Stream with secure, non-caching headers
+    const cleanTitle = doc.title.replace(/[^a-zA-Z0-9_\-]/g, '_');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${cleanTitle}_Sealed.pdf"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+
+    const stream = fs.createReadStream(pdfPath);
+    stream.on('error', () => {
+      next(new AppError('Failed to stream sealed PDF.', 500));
+    });
+    stream.pipe(res);
   } catch (err) {
     next(err);
   }

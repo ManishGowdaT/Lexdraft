@@ -43,6 +43,11 @@ enum VariableType {
   multiline
   address
   select
+  textarea
+  multiselect
+  boolean
+  phone
+  email
 }
 
 enum MatterStatus {
@@ -221,6 +226,9 @@ model LegalTemplate {
   customizationRequests CustomizationRequest[]
   documents             LegalDocument[]
   tasks                 WorkflowTask[]
+  documentType          String?
+  sections              Json?
+  wizardSteps           Json?
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
 }
@@ -237,6 +245,8 @@ model TemplateVariable {
   options      String[]      // For select type variables
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+
+  @@unique([templateId, key])
 }
 
 model TemplateVersion {
@@ -312,6 +322,8 @@ model DocumentVersion {
   signatureRequests SignatureRequest[]
   aiReview          DocumentReview?
   createdAt         DateTime                  @default(now())
+
+  @@unique([documentId, versionNumber])
 }
 
 model DocumentReview {
@@ -460,6 +472,8 @@ model ReviewCycle {
   decision                String        // "approved" | "rejected"
   notes                   String
   createdAt               DateTime      @default(now())
+
+  @@unique([documentId, cycleNumber])
 }
 
 model ActivityLog {
@@ -539,6 +553,7 @@ model DocumentSigner {
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 
+  @@unique([signatureRequestId, signingOrder])
   @@index([signatureRequestId])
   @@index([tokenHash])
   @@index([userId])

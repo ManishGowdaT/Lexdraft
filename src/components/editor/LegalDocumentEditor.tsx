@@ -48,6 +48,8 @@ import { InsertClauseModal } from './InsertClauseModal';
 import { compileHouseAgreement, wrapDocument } from '../../utils/HouseAgreementCompiler';
 import { DEFAULT_HOUSE_WIZARD_STATE } from '../../types/houseWizardTypes';
 import { aiService, DocumentReviewResult, AIFinding, FindingCategory, FindingLocation, RewriteAction, RewriteResult } from '../../services/ai';
+import { getAccessToken } from '../../services/api';
+import { sanitizeHtml } from '../../utils/sanitize';
 
 // Helper to extract editable body HTML from full HTML documents
 function extractEditableHtml(rawHtml?: string): string {
@@ -167,6 +169,74 @@ export const LegalDocumentEditor: React.FC = () => {
   const editorRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const isDark = theme === 'dark';
+
+  // ── Phase 2: Authenticated Sealed PDF Blob URL ────────────────────────────────
+  // Replaces the unauthenticated /exports static iframe src.
+  // Fetches the sealed PDF via the authenticated API endpoint and creates a
+  // temporary blob URL for the <iframe>. Revokes on cleanup to prevent memory leaks.
+  const [sealedPdfBlobUrl, setSealedPdfBlobUrl] = useState<string | null>(null);
+  const [sealedPdfLoading, setSealedPdfLoading] = useState(false);
+  const [sealedPdfError, setSealedPdfError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Only fetch if the document has a sealed PDF URL in /exports/ format
+    if (!doc?.id || !doc?.pdfExportUrl || !doc.pdfExportUrl.startsWith('/exports/')) {
+      setSealedPdfBlobUrl(null);
+      setSealedPdfError(null);
+      return;
+    }
+
+    let objectUrl: string | null = null;
+    let cancelled = false;
+
+    const fetchSealedPdf = async () => {
+      setSealedPdfLoading(true);
+      setSealedPdfError(null);
+      setSealedPdfBlobUrl(null);
+
+      try {
+        const token = getAccessToken();
+        const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+        const response = await fetch(`${apiBase}/documents/${doc.id}/download-sealed`, {
+          method: 'GET',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          credentials: 'include'
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to load sealed PDF (${response.status})`);
+        }
+
+        const blob = await response.blob();
+        if (!cancelled) {
+          objectUrl = URL.createObjectURL(blob);
+          setSealedPdfBlobUrl(objectUrl);
+        } else {
+          URL.revokeObjectURL(URL.createObjectURL(blob));
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setSealedPdfError(err?.message || 'Unable to load sealed PDF.');
+        }
+      } finally {
+        if (!cancelled) {
+          setSealedPdfLoading(false);
+        }
+      }
+    };
+
+    fetchSealedPdf();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  // Re-fetch if the document or its pdfExportUrl changes
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc?.id, doc?.pdfExportUrl]);
+
 
   // ── Custom Undo / Redo History Stack (past[], present, future[]) ──────────────
   const pastRef = useRef<string[]>([]);
@@ -296,7 +366,7 @@ export const LegalDocumentEditor: React.FC = () => {
     if (doc) {
       const resolved = resolveDocContent(doc.content, doc.variables);
       const tempDiv = document.createElement('div');
-      tempDiv.innerHTML = resolved;
+      tempDiv.innerHTML = sanitizeHtml(resolved);
       renumberClauses(tempDiv);
       const renumberedHtml = tempDiv.innerHTML;
 
@@ -1409,7 +1479,7 @@ export const LegalDocumentEditor: React.FC = () => {
             }}
           >
             {/* Paper with CSS transform zoom — origin top-center so it anchors correctly */}
-            {doc.pdfExportUrl ? (
+            {doc.pdfExportUrl && doc.pdfExportUrl.startsWith('/exports/') ? (
               <div
                 style={{
                   width: '820px',
@@ -1418,16 +1488,32 @@ export const LegalDocumentEditor: React.FC = () => {
                   background: '#fff',
                   boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
                   borderRadius: '8px',
-                  overflow: 'hidden'
+                  overflow: 'hidden',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
                 }}
               >
-                <iframe
-                  src={`${(import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/api$/, '')}${doc.pdfExportUrl}`}
-                  width="100%"
-                  height="100%"
-                  style={{ border: 'none' }}
-                  title="Canonical Signed PDF Document"
-                />
+                {sealedPdfLoading && (
+                  <div style={{ textAlign: 'center', color: '#64748b', padding: '40px' }}>
+                    <div style={{ fontSize: '14px', marginBottom: '8px' }}>Loading sealed PDF…</div>
+                  </div>
+                )}
+                {sealedPdfError && !sealedPdfLoading && (
+                  <div style={{ textAlign: 'center', color: '#dc2626', padding: '40px' }}>
+                    <div style={{ fontSize: '14px', marginBottom: '4px' }}>Unable to load sealed PDF</div>
+                    <div style={{ fontSize: '12px', color: '#94a3b8' }}>{sealedPdfError}</div>
+                  </div>
+                )}
+                {sealedPdfBlobUrl && !sealedPdfLoading && (
+                  <iframe
+                    src={sealedPdfBlobUrl}
+                    width="100%"
+                    height="100%"
+                    style={{ border: 'none' }}
+                    title="Canonical Signed PDF Document"
+                  />
+                )}
               </div>
             ) : (
               <div

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { SignatureCanvas } from '../components/signatures/SignatureCanvas';
 import { SignatureUpload } from '../components/signatures/SignatureUpload';
+import { sanitizeHtml } from '../utils/sanitize';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -341,7 +342,7 @@ const SigningPage: React.FC = () => {
             color: '#171717',
             lineHeight: 1.6
           }}>
-            <div dangerouslySetInnerHTML={{ __html: info.documentContent }} />
+            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(info.documentContent) }} />
           </div>
         </details>
 

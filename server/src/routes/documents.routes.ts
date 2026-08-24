@@ -10,7 +10,8 @@ import {
   postRenewDocument,
   getExpiringDocuments,
   postCheckExpiries,
-  deleteDocumentController
+  deleteDocumentController,
+  getDocumentSealedPdf
 } from '../controllers/documents.controller';
 import {
   postSubmitReview,
@@ -70,6 +71,14 @@ router.post('/generate', validate(generateDocumentSchema), postGenerateDocument)
  * Returns cryptographic verification and PDF download metadata for a sealed document.
  */
 router.get('/:id/pdf', getDocumentPdf);
+
+/**
+ * GET /api/documents/:id/download-sealed
+ * Authenticated stream of the sealed signed PDF.
+ * Enforces tenant (organizationId) boundary and author-level EMPLOYEE access control.
+ * Replaces unauthenticated /exports static file serving (Phase 2 security hardening).
+ */
+router.get('/:id/download-sealed', getDocumentSealedPdf);
 
 /**
  * GET /api/documents/:id

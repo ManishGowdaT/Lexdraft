@@ -2,6 +2,7 @@ import { DocumentStatus, TaskPriority } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
 import { getExpiryStatus } from '../utils/expiry';
+import { sanitizeHtml } from '../utils/sanitize';
 import {
   findAllDocuments,
   findDocumentById,
@@ -186,7 +187,7 @@ export const generateDocument = async (
     authorId: userId,
     priority: (data.priority as TaskPriority) || TaskPriority.medium,
     dueDate,
-    content: compiledHtml,
+    content: sanitizeHtml(compiledHtml),
     variables: data.variables,
     taskId: data.taskId,
     organizationId
