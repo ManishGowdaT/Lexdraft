@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
 import { Settings, Shield, Users, Building, Plus, Briefcase, Mail, Phone, CheckCircle2, UserX, Clock, Check, RefreshCw } from 'lucide-react';
+import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/validation';
 
 export const SettingsView: React.FC = () => {
   const { organization, showToast, theme, clients, matters, createClient, createMatter, users } = useApp();
@@ -45,10 +46,26 @@ export const SettingsView: React.FC = () => {
       showToast('Client name is required', 'warning');
       return;
     }
+    
+    // Email Syntax Validation
+    if (clientEmail.trim() && !validateEmailSyntax(clientEmail.trim())) {
+      showToast('Invalid email address format', 'warning');
+      return;
+    }
+
+    // Phone Normalization and Validation
+    const phoneInput = clientPhone.trim();
+    if (phoneInput) {
+      if (!validatePhone(phoneInput)) {
+        showToast('Invalid phone number format. Must contain 7 to 15 digits.', 'warning');
+        return;
+      }
+    }
+
     setIsSubmittingClient(true);
     try {
       const email = clientEmail.trim() || `${clientName.toLowerCase().replace(/[^a-z0-9]/g, '')}@client.com`;
-      const phone = clientPhone.trim() || '+91 9800000000';
+      const phone = phoneInput ? normalizePhone(phoneInput) : '+919800000000';
       const created = await createClient(clientName.trim(), email, phone);
       if (created) {
         const mTitle = initialMatter.trim() || `${clientName.trim()} - General Legal Matter`;
@@ -72,11 +89,17 @@ export const SettingsView: React.FC = () => {
     e.preventDefault();
     if (!inviteEmail || !inviteName) return;
 
+    const trimmedEmail = inviteEmail.trim();
+    if (!validateEmailSyntax(trimmedEmail)) {
+      showToast('Invalid email address format', 'warning');
+      return;
+    }
+
     setIsInviting(true);
     try {
       const res = await api.post('/invitations', {
         name: inviteName.trim(),
-        email: inviteEmail.trim(),
+        email: trimmedEmail,
         role: inviteRole === 'boss' ? 'BOSS' : 'EMPLOYEE',
       });
       showToast(res.message || 'Invitation sent successfully.', 'success');

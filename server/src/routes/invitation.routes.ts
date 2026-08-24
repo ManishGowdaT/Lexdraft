@@ -10,6 +10,8 @@ import { authenticate } from '../middlewares/authenticate';
 import { authorize } from '../middlewares/authorize';
 import { authRateLimiter } from '../middlewares/rateLimiter';
 import { UserRole } from '@prisma/client';
+import { validate } from '../middlewares/validate';
+import { sendInvitationSchema } from '../schemas/invitation.schemas';
 
 const router = Router();
 
@@ -17,7 +19,7 @@ const router = Router();
  * POST /api/invitations
  * Partner-only: Create and send a new workspace invitation.
  */
-router.post('/', authenticate, authorize(UserRole.BOSS), sendInvitation);
+router.post('/', authenticate, authorize(UserRole.BOSS), validate(sendInvitationSchema), sendInvitation);
 
 /**
  * GET /api/invitations

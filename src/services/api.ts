@@ -109,21 +109,24 @@ export const api = {
     api.request(path, {
       ...options,
       method: 'POST',
-      body: body ? JSON.stringify(body) : undefined
+      // FormData must be passed untouched so the browser sets the
+      // multipart/form-data Content-Type + boundary automatically.
+      // JSON.stringify(new FormData()) === "{}" which destroys file data.
+      body: body instanceof FormData ? body : (body ? JSON.stringify(body) : undefined)
     }),
 
   put: (path: string, body?: any, options: RequestInit = {}) =>
     api.request(path, {
       ...options,
       method: 'PUT',
-      body: body ? JSON.stringify(body) : undefined
+      body: body instanceof FormData ? body : (body ? JSON.stringify(body) : undefined)
     }),
 
   patch: (path: string, body?: any, options: RequestInit = {}) =>
     api.request(path, {
       ...options,
       method: 'PATCH',
-      body: body ? JSON.stringify(body) : undefined
+      body: body instanceof FormData ? body : (body ? JSON.stringify(body) : undefined)
     }),
 
   delete: (path: string, options: RequestInit = {}) =>

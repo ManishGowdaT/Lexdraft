@@ -11,6 +11,7 @@ import {
   rejectRequest,
   removeTemplate
 } from '../services/templates.service';
+import { extractTextFromBuffer, extractTemplateSchema } from '../services/templates.extraction.service';
 
 // ─── Templates ────────────────────────────────────────────────────────────────
 
@@ -224,6 +225,32 @@ export const deleteTemplateById = async (
       req.user!.organizationId
     );
     res.status(200).json({ status: 'success', data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * POST /api/templates/upload-extract
+ * BOSS only. Processes an uploaded PDF/DOCX file and extracts its text and template schema.
+ */
+export const uploadAndExtractTemplate = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.file) {
+      res.status(400).json({ status: 'fail', message: 'No template file uploaded.' });
+      return;
+    }
+    const text = await extractTextFromBuffer(req.file.buffer, req.file.mimetype || req.file.originalname);
+    if (!text || text.trim() === '') {
+      res.status(400).json({ status: 'fail', message: 'Failed to extract text content from the uploaded file.' });
+      return;
+    }
+    const schema = await extractTemplateSchema(text);
+    res.status(200).json({ status: 'success', data: schema });
   } catch (err) {
     next(err);
   }

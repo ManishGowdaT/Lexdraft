@@ -21,7 +21,11 @@ export const signAccessToken = (payload: AccessTokenPayload): string => {
  * Signs a long-lived JWT refresh token (7 days).
  */
 export const signRefreshToken = (payload: AccessTokenPayload): string => {
-  return jwt.sign(payload, env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
+  return jwt.sign(
+    { ...payload, jti: crypto.randomUUID() },
+    env.JWT_REFRESH_SECRET,
+    { expiresIn: '7d' }
+  );
 };
 
 /**

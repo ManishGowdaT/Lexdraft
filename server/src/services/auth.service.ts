@@ -11,7 +11,7 @@ import {
 } from '../repositories/auth.repository';
 import {
   signAccessToken,
-  generateOpaqueToken,
+  signRefreshToken,
   verifyRefreshToken,
   AccessTokenPayload
 } from '../utils/tokens';
@@ -45,7 +45,7 @@ export const loginUser = async (
   };
 
   const accessToken = signAccessToken(payload);
-  const rawRefreshToken = generateOpaqueToken();
+  const rawRefreshToken = signRefreshToken(payload);
 
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + REFRESH_TOKEN_EXPIRY_DAYS);
@@ -107,7 +107,7 @@ export const refreshUserSession = async (
 
   // Token rotation — delete old, issue new
   await deleteRefreshToken(rawRefreshToken);
-  const newRawRefreshToken = generateOpaqueToken();
+  const newRawRefreshToken = signRefreshToken(payload);
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + REFRESH_TOKEN_EXPIRY_DAYS);
   await createRefreshToken(user.id, newRawRefreshToken, expiresAt);

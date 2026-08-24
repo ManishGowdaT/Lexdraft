@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
+import { api } from '../../services/api';
 import {
   Wand2,
   UploadCloud,
@@ -74,7 +75,6 @@ export const TemplateStudio: React.FC = () => {
     requestTemplateCustomization,
     approveTemplateCustomization,
     rejectTemplateCustomization,
-    simulateAIVariableExtraction,
     setActiveTab,
     setSelectedTemplateId,
     theme,
@@ -96,6 +96,77 @@ export const TemplateStudio: React.FC = () => {
   const [extractedVariables, setExtractedVariables] = useState<TemplateVariable[]>([]);
   const [contentTemplate, setContentTemplate] = useState('');
   const [isExtracting, setIsExtracting] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (!isBoss) {
+      showToast('Only Partners can upload & extract master templates', 'warning');
+      return;
+    }
+    const files = e.dataTransfer.files;
+    if (files && files[0]) {
+      await uploadAndProcessFile(files[0]);
+    }
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files && files[0]) {
+      await uploadAndProcessFile(files[0]);
+    }
+  };
+
+  const uploadAndProcessFile = async (file: File) => {
+    if (file.size > 25 * 1024 * 1024) {
+      showToast('File size exceeds the 25MB limit', 'warning');
+      return;
+    }
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    if (extension !== 'docx' && extension !== 'pdf' && extension !== 'txt') {
+      showToast('Unsupported file format. Please upload DOCX, PDF or TXT', 'warning');
+      return;
+    }
+
+    setIsExtracting(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await api.post('/templates/upload-extract', formData);
+      const resData = res.data || res;
+      if (resData) {
+        setTemplateName(resData.name || 'Extracted Template');
+        setExtractedVariables(resData.variables || []);
+        setContentTemplate(resData.contentTemplate || '');
+        setDescription(resData.description || 'Extracted by LexDraft AI Template Parser.');
+        setRawText(resData.contentTemplate ? resData.contentTemplate.replace(/<[^>]+>/g, '\n').replace(/\n+/g, '\n').trim() : '');
+        showToast('Template extracted successfully!', 'success');
+        if (resData.formattingFlags) {
+          showToast(`Extraction Notes: ${resData.formattingFlags}`, 'info');
+        }
+      } else {
+        showToast('Failed to process template file', 'error');
+      }
+    } catch (err: any) {
+      console.error(err);
+      showToast(err.message || 'Failed to extract template', 'error');
+    } finally {
+      setIsExtracting(false);
+    }
+  };
 
   // Lawyer Customization Request Modal State
   const [showCustomizationModal, setShowCustomizationModal] = useState(false);
@@ -142,19 +213,10 @@ export const TemplateStudio: React.FC = () => {
       return;
     }
     if (!rawText.trim()) return;
-    setIsExtracting(true);
-    try {
-      const res = await simulateAIVariableExtraction(rawText);
-      setTemplateName(res.title);
-      setCategory(res.category);
-      setExtractedVariables(res.variables);
-      setContentTemplate(res.templateHtml);
-      setDescription('Extracted by LexDraft AI Legal Variable Engine.');
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setIsExtracting(false);
-    }
+    
+    // Convert pasted raw text into a virtual File and run the real ingestion pipeline
+    const file = new File([rawText], 'pasted-template.txt', { type: 'text/plain' });
+    await uploadAndProcessFile(file);
   };
 
   const handleSaveTemplate = async () => {
@@ -658,13 +720,32 @@ export const TemplateStudio: React.FC = () => {
               </p>
             </div>
 
-            <div className="p-8 border border-dashed border-slate-200 dark:border-slate-800 bg-mist-gray/30 dark:bg-slate-900/30 rounded-2xl text-center space-y-3">
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              className={`p-8 border border-dashed rounded-2xl text-center space-y-3 transition-colors cursor-pointer ${
+                isDragging
+                  ? 'border-blue-500 bg-blue-50/20 dark:bg-blue-950/20'
+                  : 'border-slate-200 dark:border-slate-800 bg-mist-gray/30 dark:bg-slate-900/30 hover:bg-slate-100/50 dark:hover:bg-slate-800/30'
+              }`}
+            >
               <UploadCloud className="w-8 h-8 text-slate-400 mx-auto" />
               <div>
-                <p className="text-xs font-semibold text-ink-black dark:text-paper-white">Drag & Drop DOCX or PDF agreement</p>
-                <p className="text-[10px] text-slate-450 mt-0.5">Maximum size 25MB • Automated legal schema mapping</p>
+                <p className="text-xs font-semibold text-ink-black dark:text-paper-white">
+                  {isDragging ? 'Drop file to upload' : 'Drag & Drop DOCX or PDF agreement'}
+                </p>
+                <p className="text-[10px] text-slate-450 mt-0.5">Maximum size 25MB • Click to browse files</p>
               </div>
             </div>
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept=".docx,.pdf,.txt"
+              className="hidden"
+              onChange={handleFileSelect}
+            />
 
             <div className="space-y-2">
               <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Agreement Text</label>
@@ -733,7 +814,7 @@ export const TemplateStudio: React.FC = () => {
       {/* ── MODAL 1: LAWYER CUSTOMIZATION REQUEST ── */}
       {showCustomizationModal && targetTemplateForCustomization && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-xl border border-slate-200 dark:border-slate-800 rounded-[28px] bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 space-y-6 animate-scale-in">
+          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-[28px] bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 space-y-6 animate-scale-in">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
                 <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">

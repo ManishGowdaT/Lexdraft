@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/validation';
 import { SignatureConfigModal } from '../signatures/SignatureConfigModal';
 import { SignatureStatusBadge } from '../signatures/SignatureStatusBadge';
 import { dataRepository } from '../../services/dataRepository';
@@ -102,10 +103,26 @@ export const WorkflowKanban: React.FC = () => {
       showToast('Client name is required', 'warning');
       return;
     }
+
+    // Email Validation if provided
+    if (newClientEmail.trim() && !validateEmailSyntax(newClientEmail.trim())) {
+      showToast('Invalid email address format', 'warning');
+      return;
+    }
+
+    // Phone Validation if provided
+    const phoneInput = newClientPhone.trim();
+    if (phoneInput) {
+      if (!validatePhone(phoneInput)) {
+        showToast('Invalid phone number format. Must contain 7 to 15 digits.', 'warning');
+        return;
+      }
+    }
+
     setIsCreatingClient(true);
     try {
       const email = newClientEmail.trim() || `${newClientName.toLowerCase().replace(/[^a-z0-9]/g, '')}@client.com`;
-      const phone = newClientPhone.trim() || '+91 9800000000';
+      const phone = phoneInput ? normalizePhone(phoneInput) : '+919800000000';
       const created = await createClient(newClientName.trim(), email, phone);
       if (created) {
         const mTitle = newMatterTitle.trim() || `${newClientName.trim()} - General Legal Retainer`;

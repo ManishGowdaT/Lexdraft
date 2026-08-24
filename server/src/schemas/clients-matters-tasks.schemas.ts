@@ -15,9 +15,11 @@ export const createClientSchema = z.object({
     .trim(),
   contactPhone: z
     .string({ required_error: 'Contact phone is required.' })
-    .min(5, 'Contact phone must be at least 5 characters.')
-    .max(20, 'Contact phone must be at most 20 characters.')
     .trim()
+    .transform(val => val.replace(/[\s\-()]/g, ''))
+    .refine(val => /^\+?[0-9]{7,15}$/.test(val), {
+      message: 'Invalid phone number format. Must contain 7 to 15 digits.'
+    })
 });
 
 export type CreateClientInput = z.infer<typeof createClientSchema>;

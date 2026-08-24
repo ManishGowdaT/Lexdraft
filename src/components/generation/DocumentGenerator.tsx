@@ -90,6 +90,21 @@ export const DocumentGenerator: React.FC = () => {
         Purpose: 'Technical diligence for patent licensing and core model deployment',
         Confidentiality_Years: '5',
         Effective_Date: new Date().toISOString().split('T')[0]
+      },
+      tpl_house_rental: {
+        governingLaw: 'KA',
+        leaseTermType: 'fixedTerm',
+        leaseStartDate: '2026-09-01',
+        possessionDate: '2026-09-01',
+        propertyAddress: 'Flat 402, Lotus Towers, MG Road, Bengaluru',
+        furnished: 'unfurnished',
+        landlordName: 'Adv. Suresh Oberoi',
+        landlordType: 'individual',
+        tenantName: 'Aarav Mehta',
+        rent: '45000',
+        rentPaymentPeriod: 'monthly',
+        securityDeposit: 'yes',
+        securityDepositAmount: '270000'
       }
     };
 
@@ -103,6 +118,26 @@ export const DocumentGenerator: React.FC = () => {
       });
       setFormValues(filled);
     }
+  };
+
+  const handleNavigateToPreview = () => {
+    if (!selectedTemplate) return;
+    const missing: string[] = [];
+    selectedTemplate.extractedVariables.forEach(v => {
+      if (v.required) {
+        const val = formValues[v.key];
+        if (val === undefined || val === null || String(val).trim() === '') {
+          missing.push(v.label || v.key);
+        }
+      }
+    });
+
+    if (missing.length > 0) {
+      showToast(`Please fill all required fields: ${missing.join(', ')}`, 'warning');
+      return;
+    }
+
+    setStep(3);
   };
 
   const handleGenerate = async () => {
@@ -349,8 +384,10 @@ export const DocumentGenerator: React.FC = () => {
                 {selectedTemplate.extractedVariables.map((v) => (
                   <div key={v.id} className={v.type === 'multiline' || v.type === 'address' ? 'sm:col-span-2' : ''}>
                     <label className="text-xs font-semibold flex items-center justify-between mb-1 text-slate-650 dark:text-slate-350">
-                      <span>{v.label}</span>
-                      <span className="text-[10px] font-mono text-slate-400 font-light">&#123;&#123;{v.key}&#125;&#125;</span>
+                      <span>
+                        {v.label}
+                        {v.required && <span className="text-rose-500 ml-1">*</span>}
+                      </span>
                     </label>
 
                     {v.type === 'multiline' ? (
@@ -393,7 +430,7 @@ export const DocumentGenerator: React.FC = () => {
               </button>
 
               <button
-                onClick={() => setStep(3)}
+                onClick={() => handleNavigateToPreview()}
                 className="btn-filled text-xs rounded-full flex items-center space-x-1.5 cursor-pointer"
               >
                 <span>Preview Draft</span>

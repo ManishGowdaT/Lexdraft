@@ -125,7 +125,6 @@ export const LegalDocumentEditor: React.FC = () => {
   const [showAIDrawer, setShowAIDrawer] = useState(false);
   const [showCommentsDrawer, setShowCommentsDrawer] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
-  const [reviewNotes, setReviewNotes] = useState('');
   const [selectedText, setSelectedText] = useState('');
   const [commentInput, setCommentInput] = useState('');
   const [changeNoteInput, setChangeNoteInput] = useState('Updated legal clauses and terms.');
@@ -1180,24 +1179,6 @@ export const LegalDocumentEditor: React.FC = () => {
           <button onClick={insertDate} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer" title="Insert Today's Date"><Calendar className="w-3.5 h-3.5" /></button>
           <button onClick={() => exec('removeFormat')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="Clear Formatting"><RemoveFormatting className="w-3.5 h-3.5" /></button>
         </div>
-
-        <div className="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1" />
-
-        {/* Comment Action */}
-        <button
-          onClick={() => {
-            if (selectedText) {
-              setShowCommentsDrawer(true);
-            }
-          }}
-          className={`px-3 py-1 rounded-full text-[10px] font-semibold flex items-center space-x-1 cursor-pointer transition-colors ${
-            selectedText ? 'bg-blush-peach text-sienna-brown dark:bg-sienna-brown dark:text-blush-peach font-bold' : 'text-slate-400'
-          }`}
-          title="Add Comment on Selected Text"
-        >
-          <MessageSquare className="w-3 h-3" />
-          <span>Comment Selection</span>
-        </button>
       </div>
 
       {isStale && (
@@ -1826,54 +1807,13 @@ export const LegalDocumentEditor: React.FC = () => {
       )}
 
       {/* Partner Review Action Modal */}
-      {showReviewModal && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-6 space-y-5 animate-page-fade">
-            <div className="flex items-center space-x-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-              <ShieldCheck className="w-4 h-4 text-slate-400" />
-              <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
-                Partner Review Decision
-              </h3>
-            </div>
-
-            <p className="text-xs text-slate-500 font-light">
-              Reviewing "{doc.title}" draft agreement.
-            </p>
-
-            <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Feedback Notes / Instructions</label>
-              <textarea
-                rows={3}
-                value={reviewNotes}
-                onChange={(e) => setReviewNotes(e.target.value)}
-                placeholder="Enter feedback notes or approval comments..."
-                className="w-full input-composer text-xs h-16 resize-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-3 pt-2">
-              <button
-                onClick={() => {
-                  rejectDocument(doc.id, reviewNotes);
-                  setShowReviewModal(false);
-                }}
-                className="btn-ghost text-xs rounded-full flex-1 cursor-pointer border-rose-500/20 text-rose-600 hover:bg-rose-500 hover:text-white"
-              >
-                Request Revisions
-              </button>
-              <button
-                onClick={() => {
-                  approveDocument(doc.id, reviewNotes);
-                  setShowReviewModal(false);
-                }}
-                className="btn-filled text-xs rounded-full flex-1 cursor-pointer bg-emerald-600 text-white border-0 hover:bg-emerald-500"
-              >
-                Seal & Approve
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PartnerReviewModal
+        isOpen={showReviewModal}
+        onClose={() => setShowReviewModal(false)}
+        onApprove={(notes) => approveDocument(doc.id, notes)}
+        onReject={(notes) => rejectDocument(doc.id, notes)}
+        documentTitle={doc.title}
+      />
 
       {showVersionModal && (
         <VersionHistoryModal
@@ -1908,6 +1848,89 @@ export const LegalDocumentEditor: React.FC = () => {
           isDark={isDark}
         />
       )}
+    </div>
+  );
+};
+
+interface PartnerReviewModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onApprove: (notes: string) => void;
+  onReject: (notes: string) => void;
+  documentTitle: string;
+}
+
+const PartnerReviewModal: React.FC<PartnerReviewModalProps> = ({
+  isOpen,
+  onClose,
+  onApprove,
+  onReject,
+  documentTitle
+}) => {
+  const [notes, setNotes] = useState('');
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-6 space-y-5 animate-page-fade relative animate-none">
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+          title="Close Modal"
+        >
+          <X className="w-4 h-4" />
+        </button>
+
+        <div className="flex items-center space-x-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <ShieldCheck className="w-4 h-4 text-slate-400" />
+          <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
+            Partner Review Decision
+          </h3>
+        </div>
+
+        <p className="text-xs text-slate-500 font-light">
+          Reviewing "{documentTitle}" draft agreement.
+        </p>
+
+        <div>
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Feedback Notes / Instructions</label>
+          <textarea
+            rows={3}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Enter feedback notes or approval comments..."
+            className="w-full input-composer text-xs h-16 resize-none animate-none"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-3 pt-2">
+          <button
+            onClick={() => {
+              onReject(notes);
+              onClose();
+            }}
+            className="btn-ghost text-xs rounded-full flex-1 cursor-pointer border-rose-500/20 text-rose-600 hover:bg-rose-500 hover:text-white"
+          >
+            Request Revisions
+          </button>
+          <button
+            onClick={() => {
+              onApprove(notes);
+              onClose();
+            }}
+            className="btn-filled text-xs rounded-full flex-1 cursor-pointer bg-emerald-600 text-white border-0 hover:bg-emerald-500"
+          >
+            Seal & Approve
+          </button>
+          <button
+            onClick={onClose}
+            className="btn-ghost text-xs rounded-full flex-1 cursor-pointer border-slate-200 text-slate-600 hover:bg-slate-100"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
     </div>
   );
 };
