@@ -457,6 +457,8 @@ export const HouseRentalWizard: React.FC = () => {
   const [selectedMatterId, setSelectedMatterId] = useState('');
   const [showSubmitModal, setShowSubmitModal] = useState(false);
 
+  const hasInitializedRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (selectedTaskId) {
       const activeTask = tasks.find(t => t.id === selectedTaskId);
@@ -467,14 +469,27 @@ export const HouseRentalWizard: React.FC = () => {
         if (activeTask.matterId) {
           setSelectedMatterId(activeTask.matterId);
         }
-        const client = clients.find(c => c.id === activeTask.clientId);
-        if (client) {
-          setState(prev => ({
-            ...prev,
-            tenants: [client.name]
-          }));
+        
+        // Auto-initialize once per task load to prevent overwriting user edits
+        if (hasInitializedRef.current !== activeTask.id) {
+          const client = clients.find(c => c.id === activeTask.clientId);
+          if (client) {
+            setState(prev => {
+              const isEmpty = !prev.tenants || prev.tenants.length === 0 || prev.tenants.every(t => !t.trim());
+              if (isEmpty) {
+                return {
+                  ...prev,
+                  tenants: [client.name]
+                };
+              }
+              return prev;
+            });
+          }
+          hasInitializedRef.current = activeTask.id;
         }
       }
+    } else {
+      hasInitializedRef.current = null;
     }
   }, [selectedTaskId, tasks, clients]);
 
