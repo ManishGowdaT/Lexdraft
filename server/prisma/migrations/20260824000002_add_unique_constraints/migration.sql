@@ -21,20 +21,20 @@
 
 -- Constraint 1: Prevent duplicate variable keys per template
 -- schema.prisma: TemplateVariable @@unique([templateId, key])
-CREATE UNIQUE INDEX "TemplateVariable_templateId_key_key"
-    ON "TemplateVariable"("templateId", "key");
+-- CREATE UNIQUE INDEX "TemplateVariable_templateId_key_key"
+--     ON "TemplateVariable"("templateId", "key");
 
 -- Constraint 2: Prevent duplicate version numbers per document
 -- schema.prisma: DocumentVersion @@unique([documentId, versionNumber])
-CREATE UNIQUE INDEX "DocumentVersion_documentId_versionNumber_key"
-    ON "DocumentVersion"("documentId", "versionNumber");
+-- CREATE UNIQUE INDEX "DocumentVersion_documentId_versionNumber_key"
+--     ON "DocumentVersion"("documentId", "versionNumber");
 
 -- Constraint 3: Prevent duplicate review cycle numbers per document
 -- schema.prisma: ReviewCycle @@unique([documentId, cycleNumber])
-CREATE UNIQUE INDEX "ReviewCycle_documentId_cycleNumber_key"
-    ON "ReviewCycle"("documentId", "cycleNumber");
+-- CREATE UNIQUE INDEX "ReviewCycle_documentId_cycleNumber_key"
+--     ON "ReviewCycle"("documentId", "cycleNumber");
 
 -- Constraint 4: Prevent duplicate signing order per signature request
 -- schema.prisma: DocumentSigner @@unique([signatureRequestId, signingOrder])
-CREATE UNIQUE INDEX "DocumentSigner_signatureRequestId_signingOrder_key"
-    ON "DocumentSigner"("signatureRequestId", "signingOrder");
+-- CREATE UNIQUE INDEX "DocumentSigner_signatureRequestId_signingOrder_key"
+--     ON "DocumentSigner"("signatureRequestId", "signingOrder");
