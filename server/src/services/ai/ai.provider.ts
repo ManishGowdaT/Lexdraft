@@ -326,7 +326,7 @@ class DeterministicRuleProvider implements IAIProvider {
 
 class GroqProvider implements IAIProvider {
   readonly provider: AIProvider = 'groq';
-  readonly model = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+  readonly model = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
   private apiKey: string;
 
   constructor(apiKey: string) {
@@ -483,7 +483,11 @@ Respond with ONLY a valid JSON object (no markdown, no explanation) in this exac
       "description": "Detailed explanation of the issue and its legal implications",
       "textExcerpt": "exact text from document that triggered this (optional)",
       "suggestedClause": "HTML clause to insert (only for MISSING_CLAUSE findings)",
-      "location": "Section or clause location if determinable (optional)"
+      "location": "Section or clause location if determinable (optional)",
+      "incorrectText": "For GRAMMAR category, specify the EXACT substring from the document that is incorrect (optional)",
+      "correctedText": "For GRAMMAR category, specify the EXACT replacement substring (optional)",
+      "problem": "For GRAMMAR category, a brief description of the specific problem (optional)",
+      "explanation": "For GRAMMAR category, a brief explanation of the fix (optional)"
     }
   ]
 }
@@ -491,9 +495,10 @@ Respond with ONLY a valid JSON object (no markdown, no explanation) in this exac
 RULES:
 1. Do NOT invent statutes, case numbers, or unverified legal facts. If uncertain, mark needsLegalReview.
 2. If a critical component (termination, dispute resolution, execution block) is missing, flag it as MISSING_CLAUSE severity HIGH or CRITICAL.
-3. Categories: MISSING_CLAUSE for absent required clauses; HIGH_RISK for dangerous provisions; COMPLIANCE for regulatory issues; GRAMMAR for language errors; STRUCTURAL for formatting/organization issues; RECOMMENDATION for improvements.
-4. Limit findings to the most important 15 issues maximum.
-5. Return only valid JSON. Do not wrap in markdown code fences.`;
+3. Categories: MISSING_CLAUSE for absent required clauses; HIGH_RISK for dangerous provisions; COMPLIANCE for regulatory issues; GRAMMAR for language, spelling, punctuation, spacing, capitalization, or typographical errors; STRUCTURAL for formatting/organization issues; RECOMMENDATION for improvements.
+4. For findings in the GRAMMAR category, you MUST populate 'incorrectText' (the exact problematic substring from the document), 'correctedText' (the exact corrected substring to replace it), 'problem', and 'explanation'.
+5. Limit findings to the most important 15 issues maximum.
+6. Return only valid JSON. Do not wrap in markdown code fences.`;
 }
 
 function buildRewritePrompt(request: RewriteRequest): string {
@@ -628,6 +633,10 @@ function parseReviewJSON(
     textExcerpt: f.textExcerpt || undefined,
     suggestedClause: f.suggestedClause || undefined,
     location: f.location || undefined,
+    incorrectText: f.incorrectText || undefined,
+    correctedText: f.correctedText || undefined,
+    problem: f.problem || undefined,
+    explanation: f.explanation || undefined,
   }));
 
   const riskScore = calculateRiskScore(findings, request.contentText);

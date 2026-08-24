@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { SignatureRequest } from '../../types';
 import { api } from '../../services/api';
+import { validateEmailSyntax } from '../../utils/validation';
 
 interface SignatureStatusBadgeProps {
   signatureRequest: SignatureRequest | null;
@@ -41,7 +42,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
   const totalCount = signatureRequest.signers.length;
 
   const handleSave = async (signerId: string) => {
-    if (!editEmailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editEmailVal)) {
+    if (!editEmailVal || !validateEmailSyntax(editEmailVal)) {
       setErrorMsg('Please enter a valid email address.');
       return;
     }

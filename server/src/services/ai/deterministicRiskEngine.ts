@@ -185,10 +185,10 @@ export function evaluateFindingsDeterministically(
     let explanation = finding.explanation;
 
     if (findingType === 'GRAMMAR') {
-      incorrectText = incorrectText || finding.textExcerpt || 'good condition and repairs';
-      problem = problem || '"and repairs" is grammatically incomplete phrase in this context.';
-      correctedText = correctedText || 'good condition and repair';
-      explanation = explanation || 'Parallel grammatical structure requires matching noun form "repair".';
+      incorrectText = incorrectText || undefined;
+      correctedText = correctedText || undefined;
+      problem = problem || undefined;
+      explanation = explanation || undefined;
     }
 
     return {
@@ -225,6 +225,10 @@ export function evaluateFindingsDeterministically(
       if (f.description.length > existing.description.length) {
         existing.description = f.description;
       }
+      if (f.incorrectText) existing.incorrectText = f.incorrectText;
+      if (f.correctedText) existing.correctedText = f.correctedText;
+      if (f.problem) existing.problem = f.problem;
+      if (f.explanation) existing.explanation = f.explanation;
     } else {
       seenMap.set(key, { ...f });
     }

@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 // ─── Client Schemas ───────────────────────────────────────────────────────────
 
+import { validateEmailSyntax } from '../utils/validation';
+
 export const createClientSchema = z.object({
   name: z
     .string({ required_error: 'Client name is required.' })
@@ -10,9 +12,11 @@ export const createClientSchema = z.object({
     .trim(),
   contactEmail: z
     .string({ required_error: 'Contact email is required.' })
-    .email('Must be a valid email address.')
+    .trim()
     .toLowerCase()
-    .trim(),
+    .refine(val => validateEmailSyntax(val), {
+      message: 'Invalid email address format.'
+    }),
   contactPhone: z
     .string({ required_error: 'Contact phone is required.' })
     .trim()

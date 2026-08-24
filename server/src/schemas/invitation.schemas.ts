@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validateEmailSyntax } from '../utils/validation';
 
 export const sendInvitationSchema = z.object({
   name: z
@@ -8,9 +9,11 @@ export const sendInvitationSchema = z.object({
     .trim(),
   email: z
     .string({ required_error: 'Email is required.' })
-    .email('Must be a valid email address.')
     .trim()
-    .toLowerCase(),
+    .toLowerCase()
+    .refine(val => validateEmailSyntax(val), {
+      message: 'Invalid email address format.'
+    }),
   role: z.enum(['BOSS', 'EMPLOYEE'], {
     required_error: 'Role is required.',
     invalid_type_error: 'Role must be either BOSS or EMPLOYEE.'

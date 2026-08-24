@@ -24,6 +24,11 @@ export const SettingsView: React.FC = () => {
   const [initialMatter, setInitialMatter] = useState('');
   const [isSubmittingClient, setIsSubmittingClient] = useState(false);
 
+  // Validation errors
+  const [clientNameError, setClientNameError] = useState('');
+  const [clientEmailError, setClientEmailError] = useState('');
+  const [clientPhoneError, setClientPhoneError] = useState('');
+
   const fetchInvitations = async () => {
     setLoadingInvites(true);
     try {
@@ -42,30 +47,40 @@ export const SettingsView: React.FC = () => {
 
   const handleCreateClient = async (e: React.FormEvent) => {
     e.preventDefault();
+    let hasError = false;
+    setClientNameError('');
+    setClientEmailError('');
+    setClientPhoneError('');
+
     if (!clientName.trim()) {
-      showToast('Client name is required', 'warning');
-      return;
-    }
-    
-    // Email Syntax Validation
-    if (clientEmail.trim() && !validateEmailSyntax(clientEmail.trim())) {
-      showToast('Invalid email address format', 'warning');
-      return;
+      setClientNameError('Client name is required');
+      hasError = true;
     }
 
-    // Phone Normalization and Validation
-    const phoneInput = clientPhone.trim();
-    if (phoneInput) {
-      if (!validatePhone(phoneInput)) {
-        showToast('Invalid phone number format. Must contain 7 to 15 digits.', 'warning');
-        return;
-      }
+    const emailInput = clientEmail.trim();
+    if (!emailInput) {
+      setClientEmailError('Contact email is required');
+      hasError = true;
+    } else if (!validateEmailSyntax(emailInput)) {
+      setClientEmailError('Invalid email address format');
+      hasError = true;
     }
+
+    const phoneInput = clientPhone.trim();
+    if (!phoneInput) {
+      setClientPhoneError('Contact phone number is required');
+      hasError = true;
+    } else if (!validatePhone(phoneInput)) {
+      setClientPhoneError('Phone number must contain 7 to 15 digits');
+      hasError = true;
+    }
+
+    if (hasError) return;
 
     setIsSubmittingClient(true);
     try {
-      const email = clientEmail.trim() || `${clientName.toLowerCase().replace(/[^a-z0-9]/g, '')}@client.com`;
-      const phone = phoneInput ? normalizePhone(phoneInput) : '+919800000000';
+      const email = emailInput;
+      const phone = normalizePhone(phoneInput);
       const created = await createClient(clientName.trim(), email, phone);
       if (created) {
         const mTitle = initialMatter.trim() || `${clientName.trim()} - General Legal Matter`;
@@ -417,32 +432,43 @@ export const SettingsView: React.FC = () => {
                       placeholder="e.g. Ramesh Enterprises Pvt Ltd"
                       className="w-full input-composer text-xs"
                     />
+                    {clientNameError && (
+                      <p className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{clientNameError}</p>
+                    )}
                   </div>
 
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                      Contact Email
+                      Contact Email *
                     </label>
                     <input
                       type="email"
+                      required
                       value={clientEmail}
                       onChange={(e) => setClientEmail(e.target.value)}
                       placeholder="contact@ramesh.in"
                       className="w-full input-composer text-xs"
                     />
+                    {clientEmailError && (
+                      <p className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{clientEmailError}</p>
+                    )}
                   </div>
 
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                      Contact Phone
+                      Contact Phone *
                     </label>
                     <input
                       type="tel"
+                      required
                       value={clientPhone}
                       onChange={(e) => setClientPhone(e.target.value)}
                       placeholder="+91 9876543210"
                       className="w-full input-composer text-xs"
                     />
+                    {clientPhoneError && (
+                      <p className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{clientPhoneError}</p>
+                    )}
                   </div>
 
                   <div>

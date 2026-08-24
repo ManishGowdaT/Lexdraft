@@ -95,10 +95,11 @@ async function callGenericCompletion(prompt: string): Promise<ExtractedTemplateR
   let errorMsg = '';
 
   if (groqKey && groqKey.trim() !== '') {
-    // Use qwen/qwen3.6-27b — the available general-purpose chat model on this key.
+    // Use openai/gpt-oss-120b — the most capable OpenAI-compatible model on this Groq API key.
+    // qwen/qwen3.6-27b does not reliably produce structured JSON for this prompt.
     // llama3-70b-8192, llama-3.3-70b-versatile, llama-3.3-70b-specdec are all decommissioned.
     // GROQ_MODEL env var can override for future model updates.
-    const groqModel = process.env.GROQ_MODEL || 'qwen/qwen3.6-27b';
+    const groqModel = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
     try {
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -109,10 +110,11 @@ async function callGenericCompletion(prompt: string): Promise<ExtractedTemplateR
         body: JSON.stringify({
           model: groqModel,
           messages: [
-            { role: 'system', content: 'You are a Senior Principal Indian Legal Counsel and Master Legal Draftsman. Always respond with raw valid JSON only, no markdown, no explanation.' },
+            { role: 'system', content: 'You are a Senior Principal Indian Legal Counsel and Master Legal Draftsman. Always respond with raw valid JSON.' },
             { role: 'user', content: prompt },
           ],
           temperature: 0,
+          response_format: { type: 'json_object' },
         }),
       });
       if (!response.ok) {

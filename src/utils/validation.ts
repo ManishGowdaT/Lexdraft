@@ -14,10 +14,9 @@ export function validatePhone(phone: string): boolean {
   return /^\+?[0-9]{7,15}$/.test(normalized);
 }
 
-/**
- * Validates basic email syntax.
- */
 export function validateEmailSyntax(email: string): boolean {
+  if (!email) return false;
+  const trimmed = email.trim();
   const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-  return emailRegex.test(email);
+  return emailRegex.test(trimmed);
 }

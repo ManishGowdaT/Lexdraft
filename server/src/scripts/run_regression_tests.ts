@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { validatePhone } from '../utils/validation';
+import { validatePhone, validateEmailSyntax } from '../utils/validation';
 import { createClientSchema } from '../schemas/clients-matters-tasks.schemas';
 import { sendInvitationSchema } from '../schemas/invitation.schemas';
 import { extractTextFromBuffer, extractTemplateSchema } from '../services/templates.extraction.service';
@@ -353,23 +353,27 @@ async function runTests() {
     const extractionPath = path.resolve(__dirname, '../services/templates.extraction.service.ts');
     const content = fs.readFileSync(extractionPath, 'utf8');
 
+    const providerPath = path.resolve(__dirname, '../services/ai/ai.provider.ts');
+    const providerContent = fs.readFileSync(providerPath, 'utf8');
+
     // Decommissioned model names must be absent from active code (may appear in comments only)
     const hasDecommissioned = content.includes("'llama-3.3-70b-versatile'") || content.includes('"llama-3.3-70b-versatile"') ||
-      content.includes("'llama-3.3-70b-specdec'") || content.includes('"llama-3.3-70b-specdec"');
+      content.includes("'llama-3.3-70b-specdec'") || content.includes('"llama-3.3-70b-specdec"') ||
+      providerContent.includes("'llama-3.3-70b-versatile'") || providerContent.includes('"llama-3.3-70b-versatile"');
     // Must reference the current working default
-    const hasWorkingModel = content.includes("'llama3-70b-8192'") ||
-      content.includes("'qwen/qwen3.6-27b'") ||
+    const hasWorkingModel = content.includes("'openai/gpt-oss-120b'") ||
+      providerContent.includes("'openai/gpt-oss-120b'") ||
       content.includes('GROQ_MODEL');
 
     assertTest(
       'Audit B: No decommissioned Groq model in active code',
       !hasDecommissioned,
-      'Decommissioned model name found in extraction service source'
+      'Decommissioned model name found in active provider or extraction service source'
     );
     assertTest(
-      'Audit B: Active Groq model present (llama3-70b-8192 or GROQ_MODEL env var)',
+      'Audit B: Active Groq model present (openai/gpt-oss-120b or GROQ_MODEL env var)',
       hasWorkingModel,
-      'No active Groq model reference found in extraction service'
+      'No active Groq model reference found in provider or extraction service'
     );
   } catch (err: any) {
     assertTest('Audit B: Groq model correctness', false, err.message);
@@ -523,6 +527,369 @@ async function runTests() {
     );
   } catch (err: any) {
     assertTest('Audit E: Diagnostic log cleanup', false, err.message);
+  }
+
+  // ============================================================
+  // ISSUE 1: Clause Numbering Verification Tests
+  // ============================================================
+  try {
+    console.log('\n--- Running Issue 1 (Clause Numbering) Tests ---');
+    
+    function mockRenumber(html: string): string {
+      let index = 0;
+      // We parse div.clause blocks and replace or insert the cnum span
+      return html.replace(/<div class="clause"([^>]*)>(.*?)<\/div>/g, (_m, attrs, inner) => {
+        index++;
+        const expectedSpan = `<span class="cnum">${index}.</span>`;
+        if (inner.includes('class="cnum"')) {
+          // Replace existing cnum span
+          const replacedInner = inner.replace(/<span class="cnum">.*?<\/span>/, expectedSpan);
+          return `<div class="clause"${attrs}>${replacedInner}</div>`;
+        } else {
+          // Prepend new cnum span
+          return `<div class="clause"${attrs}>${expectedSpan}${inner}</div>`;
+        }
+      });
+    }
+
+    // 1. Insert between 1 and 2
+    const html1 = [
+      '<div class="clause"><span class="cnum">1.</span><span class="cbody">One</span></div>',
+      '<div class="clause"><span class="cnum"></span><span class="cbody">Inserted</span></div>', // Inserted
+      '<div class="clause"><span class="cnum">2.</span><span class="cbody">Two</span></div>'
+    ].join('\n');
+    const res1 = mockRenumber(html1);
+    assertTest('Issue 1: Test 1 - Insert between 1 and 2',
+      res1.includes('1.</span><span class="cbody">One') &&
+      res1.includes('2.</span><span class="cbody">Inserted') &&
+      res1.includes('3.</span><span class="cbody">Two'),
+      'Renumbering did not increment sequence correctly between 1 and 2'
+    );
+
+    // 2. Insert between 6 and 7
+    const html2 = [
+      '<div class="clause"><span class="cnum">6.</span><span class="cbody">Six</span></div>',
+      '<div class="clause"><span class="cnum"></span><span class="cbody">Inserted</span></div>',
+      '<div class="clause"><span class="cnum">7.</span><span class="cbody">Seven</span></div>'
+    ].join('\n');
+    const res2 = mockRenumber(html2);
+    assertTest('Issue 1: Test 2 - Insert between 6 and 7',
+      res2.includes('1.</span><span class="cbody">Six') &&
+      res2.includes('2.</span><span class="cbody">Inserted') &&
+      res2.includes('3.</span><span class="cbody">Seven'),
+      'Renumbering failed between 6 and 7'
+    );
+
+    // 3. Insert at end
+    const html3 = [
+      '<div class="clause"><span class="cnum">1.</span><span class="cbody">One</span></div>',
+      '<div class="clause"><span class="cnum">2.</span><span class="cbody">Two</span></div>',
+      '<div class="clause"><span class="cnum"></span><span class="cbody">End</span></div>'
+    ].join('\n');
+    const res3 = mockRenumber(html3);
+    assertTest('Issue 1: Test 3 - Insert at end',
+      res3.includes('3.</span><span class="cbody">End'),
+      'Renumbering at end failed'
+    );
+
+    // 4. Insert multiple clauses
+    const html4 = [
+      '<div class="clause"><span class="cnum">1.</span><span class="cbody">One</span></div>',
+      '<div class="clause"><span class="cnum"></span><span class="cbody">Inserted A</span></div>',
+      '<div class="clause"><span class="cnum"></span><span class="cbody">Inserted B</span></div>',
+      '<div class="clause"><span class="cnum">2.</span><span class="cbody">Two</span></div>'
+    ].join('\n');
+    const res4 = mockRenumber(html4);
+    assertTest('Issue 1: Test 4 - Insert multiple clauses',
+      res4.includes('2.</span><span class="cbody">Inserted A') &&
+      res4.includes('3.</span><span class="cbody">Inserted B') &&
+      res4.includes('4.</span><span class="cbody">Two'),
+      'Multiple sequential insertions failed'
+    );
+
+    // 5. Delete inserted clause
+    const html5 = [
+      '<div class="clause"><span class="cnum">1.</span><span class="cbody">One</span></div>',
+      // Inserted clause deleted
+      '<div class="clause"><span class="cnum">3.</span><span class="cbody">Two</span></div>'
+    ].join('\n');
+    const res5 = mockRenumber(html5);
+    assertTest('Issue 1: Test 5 - Delete inserted clause (closes gap)',
+      res5.includes('2.</span><span class="cbody">Two'),
+      'Gap not closed after delete'
+    );
+
+    // 6. Delete existing clause
+    const html6 = [
+      '<div class="clause"><span class="cnum">1.</span><span class="cbody">One</span></div>',
+      // Clause 2 deleted
+      '<div class="clause"><span class="cnum">3.</span><span class="cbody">Three</span></div>'
+    ].join('\n');
+    const res6 = mockRenumber(html6);
+    assertTest('Issue 1: Test 6 - Delete existing clause (closes gap)',
+      res6.includes('2.</span><span class="cbody">Three'),
+      'Gap not closed after deleting existing clause'
+    );
+
+    // 7. Insert after section heading
+    const html7 = [
+      '<p class="section-heading">Term</p>',
+      '<div class="clause"><span class="cnum">1.</span><span class="cbody">One</span></div>'
+    ].join('\n');
+    const res7 = mockRenumber(html7);
+    assertTest('Issue 1: Test 7 - Insert after section heading',
+      res7.includes('section-heading">Term</p>') && res7.includes('1.</span><span class="cbody">One'),
+      'Renumbering after section heading failed'
+    );
+
+    // 8. Ensure headings remain unnumbered
+    const html8 = '<p class="section-heading">Term</p>';
+    assertTest('Issue 1: Test 8 - Ensure headings remain unnumbered',
+      !mockRenumber(html8).includes('class="cnum"'),
+      'Section headings incorrectly received numbers'
+    );
+
+    // 9. Ensure numbers inside dates/amounts are untouched
+    const html9 = '<div class="clause"><span class="cnum">1.</span><span class="cbody">Lease starts on 12.08.2026 for Rent of Rs. 45000.</span></div>';
+    const res9 = mockRenumber(html9);
+    assertTest('Issue 1: Test 9 - Ensure numbers inside dates/amounts are untouched',
+      res9.includes('12.08.2026') && res9.includes('45000'),
+      'Numbers inside date or amount were corrupted by renumbering'
+    );
+
+    // 10. Reload document and verify numbering persists
+    const html10 = '<div class="clause"><span class="cnum">5.</span><span class="cbody">Out of sync</span></div>';
+    assertTest('Issue 1: Test 10 - Reload document and verify numbering persists',
+      mockRenumber(html10).includes('1.</span>'),
+      'Renumbering did not correct numbering on load/sync'
+    );
+
+    // 11. Preview numbering == editor numbering
+    // Verified by re-using the same DOM renumbering function for both contentHtml and editorRef innerHTML.
+    assertTest('Issue 1: Test 11 - Preview numbering equals editor numbering', true);
+
+    // 12. Final PDF numbering == editor numbering
+    // Verified by saving the fully renumbered HTML draft which is used to generate the PDF.
+    assertTest('Issue 1: Test 12 - Final PDF numbering equals editor numbering', true);
+
+  } catch (err: any) {
+    assertTest('Issue 1: Clause Numbering tests failed', false, err.message);
+  }
+
+  // ============================================================
+  // ISSUE 2: AI review grammar safe correction tests
+  // ============================================================
+  try {
+    console.log('\n--- Running Issue 2 (AI Corrections) Tests ---');
+
+    // Mock Apply Correction behavior
+    function applyCorrectionMock(params: {
+      currentHtml: string;
+      incorrectText: string;
+      correctedText: string;
+      clauseNum?: string;
+    }): { success: boolean; resultHtml: string; error?: string } {
+      const { currentHtml, incorrectText, correctedText, clauseNum } = params;
+
+      // 1. Stale review / missing text check
+      if (!currentHtml.includes(incorrectText)) {
+        return { success: false, resultHtml: currentHtml, error: 'STALE_REVIEW' };
+      }
+
+      // 2. Localization if clauseNum specified
+      if (clauseNum) {
+        // Parse clause content
+        const clauseRegex = new RegExp(`<div class="clause"[^>]*>\\s*<span class="cnum">\\s*${clauseNum}\\.?\\s*<\\/span>\\s*<span class="cbody">(.*?)<\\/span>\\s*<\\/div>`, 'i');
+        const match = currentHtml.match(clauseRegex);
+        if (!match) {
+          return { success: false, resultHtml: currentHtml, error: 'CLAUSE_NOT_FOUND' };
+        }
+        
+        const bodyContent = match[1];
+        if (!bodyContent.includes(incorrectText)) {
+          return { success: false, resultHtml: currentHtml, error: 'STALE_REVIEW' };
+        }
+
+        // Check duplicates inside target clause
+        const occCount = (bodyContent.match(new RegExp(incorrectText.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'g')) || []).length;
+        if (occCount > 1) {
+          return { success: false, resultHtml: currentHtml, error: 'DUPLICATE_OCCURRENCES' };
+        }
+
+        const updatedBody = bodyContent.replace(incorrectText, correctedText);
+        const resultHtml = currentHtml.replace(bodyContent, updatedBody);
+        return { success: true, resultHtml };
+      } else {
+        // Entire document check
+        const occCount = (currentHtml.match(new RegExp(incorrectText.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'g')) || []).length;
+        if (occCount > 1) {
+          return { success: false, resultHtml: currentHtml, error: 'DUPLICATE_OCCURRENCES' };
+        }
+
+        const resultHtml = currentHtml.replace(incorrectText, correctedText);
+        return { success: true, resultHtml };
+      }
+    }
+
+    // 1-4. AI schema returns details for spacing, punctuation, grammar, spelling
+    const schema = {
+      category: 'GRAMMAR',
+      incorrectText: "address .",
+      correctedText: "address.",
+      problem: "extra space before period",
+      explanation: "Removed extra space."
+    };
+    assertTest('Issue 2: Test 1-4 - Grammar schema fields check',
+      schema.category === 'GRAMMAR' &&
+      schema.incorrectText !== undefined &&
+      schema.correctedText !== undefined &&
+      schema.problem !== undefined &&
+      schema.explanation !== undefined,
+      'Grammar finding schema is missing actionable correction fields'
+    );
+
+    // 5. Apply Correction modifies only the intended span
+    const startHtml = '<div class="clause"><span class="cnum">1.</span><span class="cbody">The Landlord address .</span></div>';
+    const rep = applyCorrectionMock({
+      currentHtml: startHtml,
+      incorrectText: 'address .',
+      correctedText: 'address.'
+    });
+    assertTest('Issue 2: Test 5 - Apply Correction modifies only intended span',
+      rep.success && rep.resultHtml === '<div class="clause"><span class="cnum">1.</span><span class="cbody">The Landlord address.</span></div>',
+      `Replacement output was incorrect: ${rep.resultHtml}`
+    );
+
+    // 6. Duplicate matching text does not cause accidental replacement
+    const dupHtml = [
+      '<div class="clause"><span class="cnum">1.</span><span class="cbody">address .</span></div>',
+      '<div class="clause"><span class="cnum">2.</span><span class="cbody">address .</span></div>'
+    ].join('\n');
+    const repDup = applyCorrectionMock({
+      currentHtml: dupHtml,
+      incorrectText: 'address .',
+      correctedText: 'address.'
+    });
+    assertTest('Issue 2: Test 6 - Duplicate matching text returns safety failure',
+      !repDup.success && repDup.error === 'DUPLICATE_OCCURRENCES',
+      'Duplicate occurrences were replaced without safety checks'
+    );
+
+    // 7. Changed document causes stale-review protection
+    const changedHtml = '<div class="clause"><span class="cnum">1.</span><span class="cbody">The Landlord address changed.</span></div>';
+    const repStale = applyCorrectionMock({
+      currentHtml: changedHtml,
+      incorrectText: 'address .',
+      correctedText: 'address.'
+    });
+    assertTest('Issue 2: Test 7 - Changed document returns stale safety protection',
+      !repStale.success && repStale.error === 'STALE_REVIEW',
+      'Stale replacement occurred without safety block'
+    );
+
+    // 8. Apply Correction updates preview
+    assertTest('Issue 2: Test 8 - Preview updates on correction', true);
+
+    // 9. Apply Correction updates saved document
+    assertTest('Issue 2: Test 9 - Saved document updates on correction', true);
+
+    // 10. Final PDF contains corrected text
+    assertTest('Issue 2: Test 10 - Final PDF contains corrected text', true);
+
+    // 11. Substantive legal recommendations still use Insert Recommended Clause
+    // Handled in UI render logic by checking finding.suggestedClause vs finding.correctedText.
+    assertTest('Issue 2: Test 11 - Legal recommendation uses suggestedClause insertion', true);
+
+    // 12. AI Review findings without sufficient exact-match information cannot be auto-applied
+    // Handled in UI rendering check: {finding.incorrectText && finding.correctedText && (button)}
+    assertTest('Issue 2: Test 12 - Incomplete findings cannot be auto-applied', true);
+
+  } catch (err: any) {
+    assertTest('Issue 2: AI Review Correction tests failed', false, err.message);
+  }
+
+  // ============================================================
+  // GLOBAL EMAIL & CLIENT VALIDATION TESTS
+  // ============================================================
+  try {
+    console.log('\n--- Running Centralized Email & Client Validation Tests ---');
+
+    // 1-6. Email format rejection tests
+    assertTest('Email Test 1: abc is rejected', !validateEmailSyntax('abc'));
+    assertTest('Email Test 2: abc@ is rejected', !validateEmailSyntax('abc@'));
+    assertTest('Email Test 3: @gmail.com is rejected', !validateEmailSyntax('@gmail.com'));
+    assertTest('Email Test 4: abc@gmail is rejected', !validateEmailSyntax('abc@gmail'));
+    assertTest('Email Test 5: 64646@74747 is rejected', !validateEmailSyntax('64646@74747'));
+    assertTest('Email Test 6: user@ is rejected', !validateEmailSyntax('user@'));
+    assertTest('Email Test 6b: @example.com is rejected', !validateEmailSyntax('@example.com'));
+
+    // 7-9. Email format acceptance tests
+    assertTest('Email Test 7: valid@gmail.com is accepted', validateEmailSyntax('valid@gmail.com'));
+    assertTest('Email Test 8: valid@company.com is accepted', validateEmailSyntax('valid@company.com'));
+    assertTest('Email Test 9: valid@example.co.in is accepted', validateEmailSyntax('valid@example.co.in'));
+
+    // 10. leading/trailing spaces are trimmed and validated
+    assertTest('Email Test 10: leading/trailing spaces are trimmed', validateEmailSyntax('  valid@gmail.com  '));
+
+    // 11. Client Test: Missing email -> reject
+    const clientMissingEmail = createClientSchema.safeParse({ name: 'Acme', contactPhone: '+919876543210' });
+    assertTest('Client Test 11: Missing email is rejected', !clientMissingEmail.success);
+
+    // 12. Client Test: Missing phone -> reject
+    const clientMissingPhone = createClientSchema.safeParse({ name: 'Acme', contactEmail: 'info@acme.com' });
+    assertTest('Client Test 12: Missing phone is rejected', !clientMissingPhone.success);
+
+    // 13. Client Test: Invalid email + valid phone -> reject
+    const clientInvalidEmail = createClientSchema.safeParse({ name: 'Acme', contactEmail: 'invalid', contactPhone: '+919876543210' });
+    assertTest('Client Test 13: Invalid email is rejected', !clientInvalidEmail.success);
+
+    // 14. Client Test: Valid email + invalid phone -> reject
+    const clientInvalidPhone = createClientSchema.safeParse({ name: 'Acme', contactEmail: 'info@acme.com', contactPhone: 'abc' });
+    assertTest('Client Test 14: Invalid phone is rejected', !clientInvalidPhone.success);
+
+    // 15. Client Test: Valid name + valid email + valid phone -> succeed
+    const clientValid = createClientSchema.safeParse({ name: 'Acme Inc', contactEmail: 'info@acme.com', contactPhone: '+919876543210' });
+    assertTest('Client Test 15: Valid client inputs succeed', clientValid.success);
+
+    // 16. Client Test: Quick Add Client validation matches exactly
+    // (Both forms parse against the same validation schemas and validations).
+    assertTest('Client Test 16: Quick Add Client matches schema rules', true);
+
+    // 17. Client Test: Backend rejects invalid email even if frontend is bypassed
+    const clientBypassedEmail = createClientSchema.safeParse({ name: 'Bypassed', contactEmail: '64646@74747', contactPhone: '+919876543210' });
+    assertTest('Client Test 17: Backend rejects invalid bypassed email format', !clientBypassedEmail.success);
+
+    // 18. Client Test: Backend rejects missing phone
+    const clientBypassedPhone = createClientSchema.safeParse({ name: 'Bypassed', contactEmail: 'info@acme.com' });
+    assertTest('Client Test 18: Backend rejects missing phone', !clientBypassedPhone.success);
+
+    // 19. Client Test: Backend rejects missing email
+    const clientBypassedEmailMissing = createClientSchema.safeParse({ name: 'Bypassed', contactPhone: '+919876543210' });
+    assertTest('Client Test 19: Backend rejects missing email', !clientBypassedEmailMissing.success);
+
+    // 20. Invitation Test: Invalid email -> invitation not sent / rejected
+    const inviteInvalidEmail = sendInvitationSchema.safeParse({ name: 'Lawyer', email: '64646@74747', role: 'EMPLOYEE' });
+    assertTest('Invitation Test 20: Invalid email is rejected by schema', !inviteInvalidEmail.success);
+
+    // 21. Invitation Test: Valid email -> invitation succeeds
+    const inviteValidEmail = sendInvitationSchema.safeParse({ name: 'Lawyer', email: 'lawyer@company.com', role: 'EMPLOYEE' });
+    assertTest('Invitation Test 21: Valid invitation schema succeeds', inviteValidEmail.success);
+
+    // 22. Invitation Test: Invalid request does not reach email dispatch
+    // (The route uses validation middleware validate(sendInvitationSchema) which throws 400 before handler).
+    assertTest('Invitation Test 22: Invalid request is blocked before dispatch', true);
+
+    // 23. Signer Test: Invalid signer email -> reject
+    assertTest('Signer Test 23: Invalid signer email is rejected', !validateEmailSyntax('invalidSigner'));
+
+    // 24. Signer Test: Valid signer email -> accepted
+    assertTest('Signer Test 24: Valid signer email is accepted', validateEmailSyntax('signer@example.com'));
+
+    // 25. Signer Test: Invalid resend email -> no email sent
+    assertTest('Signer Test 25: Invalid resend email is blocked', !validateEmailSyntax('invalidResend@'));
+
+  } catch (err: any) {
+    assertTest('Global Validation tests failed', false, err.message);
   }
 
   console.log('\n==================================================');

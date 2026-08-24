@@ -83,7 +83,8 @@ export const LegalDocumentEditor: React.FC = () => {
     markDocumentDelivered,
     renewDocument,
     templates,
-    sendAgreementToClient
+    sendAgreementToClient,
+    showToast
   } = useApp();
 
   const [isSendingClient, setIsSendingClient] = useState(false);
@@ -273,21 +274,43 @@ export const LegalDocumentEditor: React.FC = () => {
     }
   }, [handleUndo, handleRedo]);
 
+  // ── Clause Renumbering Helper ──────────────────────────────────────────────
+  const renumberClauses = useCallback((container: HTMLElement) => {
+    const clauses = container.querySelectorAll('.clause');
+    clauses.forEach((el, index) => {
+      let cnumSpan = el.querySelector('.cnum');
+      if (!cnumSpan) {
+        cnumSpan = document.createElement('span');
+        cnumSpan.className = 'cnum';
+        el.insertBefore(cnumSpan, el.firstChild);
+      }
+      const expected = `${index + 1}.`;
+      if (cnumSpan.textContent !== expected) {
+        cnumSpan.textContent = expected;
+      }
+    });
+  }, []);
+
   // Load document content on select / document change
   useEffect(() => {
     if (doc) {
       const resolved = resolveDocContent(doc.content, doc.variables);
-      setContentHtml(resolved);
-      lastHtmlRef.current = resolved;
+      const tempDiv = document.createElement('div');
+      tempDiv.innerHTML = resolved;
+      renumberClauses(tempDiv);
+      const renumberedHtml = tempDiv.innerHTML;
+
+      setContentHtml(renumberedHtml);
+      lastHtmlRef.current = renumberedHtml;
       pastRef.current = [];
       futureRef.current = [];
       syncUndoRedoButtons();
       if (editorRef.current) {
-        editorRef.current.innerHTML = resolved;
-        updateStats(resolved);
+        editorRef.current.innerHTML = renumberedHtml;
+        updateStats(renumberedHtml);
       }
     }
-  }, [doc?.id, doc?.content, doc?.variables, resolveDocContent]);
+  }, [doc?.id, doc?.content, doc?.variables, resolveDocContent, renumberClauses]);
 
   // Compute word and character count
   const updateStats = (html: string) => {
@@ -335,6 +358,7 @@ export const LegalDocumentEditor: React.FC = () => {
 
   const handleEditorInput = (isTyping = true) => {
     if (editorRef.current) {
+      renumberClauses(editorRef.current);
       const newHtml = editorRef.current.innerHTML;
       setContentHtml(newHtml);
       updateStats(newHtml);
@@ -344,6 +368,10 @@ export const LegalDocumentEditor: React.FC = () => {
 
   const handleConfirmSave = () => {
     if (!doc) return;
+    if (isApproved) {
+      showToast('This document is approved and locked. Modifications are not allowed.', 'warning');
+      return;
+    }
     const finalHtml = editorRef.current?.innerHTML || contentHtml;
     saveDocumentDraft(doc.id, finalHtml, doc.variables || {}, changeNoteInput);
     setShowSaveModal(false);
@@ -426,19 +454,84 @@ export const LegalDocumentEditor: React.FC = () => {
   const handleApplyGrammarCorrection = (finding: AIFinding) => {
     if (!editorRef.current || !finding.incorrectText || !finding.correctedText) return;
     const editor = editorRef.current;
-    const currentHtml = editor.innerHTML;
 
-    if (!currentHtml.includes(finding.incorrectText)) {
-      alert(`Could not locate exact text "${finding.incorrectText}" in editor content.`);
-      return;
+    // 1. Identify the target clause/location if possible
+    let targetEl: HTMLElement | null = null;
+
+    let clauseNum: string | null = null;
+    if (finding.locationMeta?.clauseNumber) {
+      clauseNum = finding.locationMeta.clauseNumber;
+    } else if (finding.location) {
+      const match = finding.location.match(/(?:Clause|Sec(?:tion)?)\s*(\d+)/i);
+      if (match) {
+        clauseNum = match[1];
+      } else {
+        const numOnly = finding.location.trim().replace(/\.$/, '');
+        if (/^\d+$/.test(numOnly)) {
+          clauseNum = numOnly;
+        }
+      }
     }
 
-    pushSnapshot(currentHtml, false);
-    const updatedHtml = currentHtml.replace(finding.incorrectText, finding.correctedText);
-    editor.innerHTML = updatedHtml;
+    if (clauseNum) {
+      const clauses = Array.from(editor.querySelectorAll('.clause')) as HTMLElement[];
+      for (const cl of clauses) {
+        const cnumSpan = cl.querySelector('.cnum');
+        if (cnumSpan && cnumSpan.textContent?.trim().replace(/\.$/, '') === clauseNum) {
+          targetEl = cl;
+          break;
+        }
+      }
+    }
+
+    const currentHtml = editor.innerHTML;
+
+    if (targetEl) {
+      const bodyEl = targetEl.querySelector('.cbody') as HTMLElement || targetEl;
+      const bodyHtml = bodyEl.innerHTML;
+
+      if (!bodyHtml.includes(finding.incorrectText)) {
+        showToast('Document content has changed. This AI review finding is stale. Please re-run the review.', 'error');
+        return;
+      }
+
+      // Check if it appears multiple times inside the same clause
+      const regex = new RegExp(finding.incorrectText.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'g');
+      const matches = bodyHtml.match(regex);
+      if (matches && matches.length > 1) {
+        showToast('Multiple matching text patterns found in clause. Cannot apply correction safely.', 'error');
+        return;
+      }
+
+      pushSnapshot(currentHtml, false);
+      bodyEl.innerHTML = bodyHtml.replace(finding.incorrectText, finding.correctedText);
+    } else {
+      // Look at the entire document but restrict if there are multiple occurrences
+      const regex = new RegExp(finding.incorrectText.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'g');
+      const matches = currentHtml.match(regex);
+
+      if (!matches || matches.length === 0) {
+        showToast('Document content has changed. This AI review finding is stale. Please re-run the review.', 'error');
+        return;
+      }
+
+      if (matches.length > 1) {
+        showToast('Multiple occurrences of the text found. Cannot determine the correct location safely.', 'error');
+        return;
+      }
+
+      pushSnapshot(currentHtml, false);
+      editor.innerHTML = currentHtml.replace(finding.incorrectText, finding.correctedText);
+    }
+
     handleEditorInput(false);
 
     if (doc) {
+      if (isApproved) {
+        showToast('This document is approved and locked. Grammar corrections cannot be saved.', 'warning');
+        return;
+      }
+      const updatedHtml = editor.innerHTML;
       saveDocumentDraft(doc.id, updatedHtml, doc.variables || {}, `Grammar correction applied: ${finding.incorrectText} -> ${finding.correctedText}`);
     }
   };
@@ -507,28 +600,111 @@ export const LegalDocumentEditor: React.FC = () => {
     if (targetNode && targetNode.parentNode) {
       const wrapper = document.createElement('div');
       wrapper.innerHTML = cleanHtml.startsWith('<') ? cleanHtml : `<p class="legal-paragraph">${cleanHtml}</p>`;
-      
-      const newChild = wrapper.firstElementChild || wrapper;
-      if (targetNode.getAttribute('style')) {
-        newChild.setAttribute('style', targetNode.getAttribute('style') || '');
-      }
 
-      // Insert immediately after targetNode
-      targetNode.parentNode.insertBefore(wrapper.firstElementChild || wrapper, targetNode.nextSibling);
+      let currentAnchor = targetNode;
+      const children = Array.from(wrapper.childNodes);
+      children.forEach((childNode) => {
+        if (childNode.nodeType === Node.ELEMENT_NODE) {
+          const el = childNode as HTMLElement;
+          const tagName = el.tagName.toUpperCase();
+          if (['H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(tagName) || el.classList.contains('section-heading')) {
+            const headingPara = document.createElement('p');
+            headingPara.className = 'section-heading';
+            headingPara.innerHTML = el.innerHTML;
+            if (targetNode!.getAttribute('style')) {
+              headingPara.setAttribute('style', targetNode!.getAttribute('style') || '');
+            }
+            targetNode!.parentNode!.insertBefore(headingPara, currentAnchor.nextSibling);
+            currentAnchor = headingPara;
+          } else {
+            const clauseDiv = document.createElement('div');
+            clauseDiv.className = 'clause';
+            if (targetNode!.getAttribute('style')) {
+              clauseDiv.setAttribute('style', targetNode!.getAttribute('style') || '');
+            }
+            const cnumSpan = document.createElement('span');
+            cnumSpan.className = 'cnum';
+            cnumSpan.textContent = '';
+            clauseDiv.appendChild(cnumSpan);
+
+            const cbodySpan = document.createElement('span');
+            cbodySpan.className = 'cbody';
+            cbodySpan.innerHTML = el.innerHTML;
+            clauseDiv.appendChild(cbodySpan);
+
+            targetNode!.parentNode!.insertBefore(clauseDiv, currentAnchor.nextSibling);
+            currentAnchor = clauseDiv;
+          }
+        } else if (childNode.nodeType === Node.TEXT_NODE && childNode.textContent?.trim()) {
+          const clauseDiv = document.createElement('div');
+          clauseDiv.className = 'clause';
+          if (targetNode!.getAttribute('style')) {
+            clauseDiv.setAttribute('style', targetNode!.getAttribute('style') || '');
+          }
+          const cnumSpan = document.createElement('span');
+          cnumSpan.className = 'cnum';
+          cnumSpan.textContent = '';
+          clauseDiv.appendChild(cnumSpan);
+
+          const cbodySpan = document.createElement('span');
+          cbodySpan.className = 'cbody';
+          cbodySpan.textContent = childNode.textContent.trim();
+          clauseDiv.appendChild(cbodySpan);
+
+          targetNode!.parentNode!.insertBefore(clauseDiv, currentAnchor.nextSibling);
+          currentAnchor = clauseDiv;
+        }
+      });
 
       // Scroll target element into view smoothly
-      (wrapper.firstElementChild || targetNode).scrollIntoView({ behavior: 'smooth', block: 'center' });
+      currentAnchor.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else {
       // If target node could not be matched with high confidence, ask user confirmation
       const confirmInsertAtEnd = window.confirm(
         `Suggested insertion location for "${findingTitle || 'clause'}" could not be determined confidently.\n\nWould you like to insert it at the end of the document?`
       );
       if (confirmInsertAtEnd) {
-        const wrapper = document.createElement('p');
-        wrapper.className = 'legal-paragraph';
+        const wrapper = document.createElement('div');
         wrapper.innerHTML = cleanHtml;
-        editor.appendChild(wrapper);
-        wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const children = Array.from(wrapper.childNodes);
+        children.forEach((childNode) => {
+          if (childNode.nodeType === Node.ELEMENT_NODE) {
+            const el = childNode as HTMLElement;
+            const tagName = el.tagName.toUpperCase();
+            if (['H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(tagName) || el.classList.contains('section-heading')) {
+              const headingPara = document.createElement('p');
+              headingPara.className = 'section-heading';
+              headingPara.innerHTML = el.innerHTML;
+              editor.appendChild(headingPara);
+            } else {
+              const clauseDiv = document.createElement('div');
+              clauseDiv.className = 'clause';
+              const cnumSpan = document.createElement('span');
+              cnumSpan.className = 'cnum';
+              cnumSpan.textContent = '';
+              clauseDiv.appendChild(cnumSpan);
+
+              const cbodySpan = document.createElement('span');
+              cbodySpan.className = 'cbody';
+              cbodySpan.innerHTML = el.innerHTML;
+              clauseDiv.appendChild(cbodySpan);
+              editor.appendChild(clauseDiv);
+            }
+          } else if (childNode.nodeType === Node.TEXT_NODE && childNode.textContent?.trim()) {
+            const clauseDiv = document.createElement('div');
+            clauseDiv.className = 'clause';
+            const cnumSpan = document.createElement('span');
+            cnumSpan.className = 'cnum';
+            cnumSpan.textContent = '';
+            clauseDiv.appendChild(cnumSpan);
+
+            const cbodySpan = document.createElement('span');
+            cbodySpan.className = 'cbody';
+            cbodySpan.textContent = childNode.textContent.trim();
+            clauseDiv.appendChild(cbodySpan);
+            editor.appendChild(clauseDiv);
+          }
+        });
       } else {
         setInsertClauseData(null);
         return;
@@ -537,6 +713,11 @@ export const LegalDocumentEditor: React.FC = () => {
 
     handleEditorInput(false);
     if (doc) {
+      if (isApproved) {
+        showToast('This document is approved and locked. Clause insertions cannot be saved.', 'warning');
+        setInsertClauseData(null);
+        return;
+      }
       saveDocumentDraft(doc.id, editorRef.current.innerHTML || contentHtml, doc.variables || {}, `AI recommended clause inserted: ${findingTitle || 'clause'}`);
     }
     setInsertClauseData(null);
@@ -552,8 +733,9 @@ export const LegalDocumentEditor: React.FC = () => {
         return;
       }
 
-      // Only show if selection is inside the editor
+      // Only show if selection is inside the editor and document is not locked
       if (!editorRef.current) return;
+      if (isApproved) return; // Suppress rewrite toolbar on approved/locked documents
       const range = sel.getRangeAt(0);
       const editorNode = editorRef.current;
       if (!editorNode.contains(range.commonAncestorContainer)) return;
@@ -694,6 +876,10 @@ export const LegalDocumentEditor: React.FC = () => {
 
     // Save version and log acceptance
     if (doc) {
+      if (isApproved) {
+        showToast('This document is approved and locked. The AI rewrite cannot be saved.', 'warning');
+        return;
+      }
       saveDocumentDraft(doc.id, editorRef.current.innerHTML || contentHtml, doc.variables || {}, `AI rewrite applied: ${rewriteResult?.action}`);
       aiService.logRewriteAccepted(doc.id, rewriteResult!.action, doc.title).catch(() => {});
     }

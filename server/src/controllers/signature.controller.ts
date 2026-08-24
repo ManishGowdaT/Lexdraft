@@ -8,6 +8,7 @@ import {
   getSignatureRequestsForTask,
   updateSignerEmail
 } from '../services/signature.service';
+import { validateEmailSyntax } from '../utils/validation';
 
 // ─── Internal API Endpoints (require JWT auth) ────────────────────────────────
 
@@ -21,8 +22,21 @@ export async function postCreateSignatureRequest(req: Request, res: Response, ne
     const user = req.user!;
     const { taskId, documentId, signers } = req.body;
 
-    if (!taskId || !documentId || !signers) {
-      return res.status(400).json({ status: 'error', message: 'taskId, documentId, and signers are required.' });
+    if (!taskId || !documentId || !signers || !Array.isArray(signers)) {
+      return res.status(400).json({ status: 'error', message: 'taskId, documentId, and signers array are required.' });
+    }
+
+    for (let i = 0; i < signers.length; i++) {
+      const s = signers[i];
+      if (!s.signerName || !s.signerName.trim()) {
+        return res.status(400).json({ status: 'error', message: `Signer ${i + 1} (${s.signerRole || 'Unknown'}): Name is required.` });
+      }
+      if (!s.signerEmail || !validateEmailSyntax(s.signerEmail.trim())) {
+        return res.status(400).json({ status: 'error', message: `Signer ${i + 1} (${s.signerRole || 'Unknown'}): Valid email address is required.` });
+      }
+      if (!s.signerRole || !s.signerRole.trim()) {
+        return res.status(400).json({ status: 'error', message: `Signer ${i + 1}: Role is required.` });
+      }
     }
 
     const result = await createSignatureRequest({
@@ -540,13 +554,18 @@ export async function putUpdateSignerEmail(req: Request, res: Response, next: Ne
     const { signerId } = req.params;
     const { email } = req.body;
 
-    if (!email) {
+    if (!email || !email.trim()) {
       return res.status(400).json({ status: 'error', message: 'email is required.' });
+    }
+
+    const trimmed = email.trim();
+    if (!validateEmailSyntax(trimmed)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid email address format.' });
     }
 
     const result = await updateSignerEmail({
       signerId,
-      newEmail: email,
+      newEmail: trimmed,
       requestingUserId: user.userId,
       requestingUserRole: user.role,
       organizationId: user.organizationId

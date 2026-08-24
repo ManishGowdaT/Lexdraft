@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CreateSignerInput, SignerType, User, Client } from '../../types';
 import { dataRepository } from '../../services/dataRepository';
+import { validateEmailSyntax } from '../../utils/validation';
 
 interface SignatureConfigModalProps {
   taskId: string;
@@ -224,7 +225,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
         showToast(`Signer ${i + 1} (${s.signerRole}): Name is required.`, 'error');
         return;
       }
-      if (!s.signerEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.signerEmail)) {
+      if (!s.signerEmail.trim() || !validateEmailSyntax(s.signerEmail)) {
         showToast(`Signer ${i + 1} (${s.signerRole}): Valid email address is required.`, 'error');
         return;
       }

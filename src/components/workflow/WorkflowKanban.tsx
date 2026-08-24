@@ -88,6 +88,11 @@ export const WorkflowKanban: React.FC = () => {
   const [newMatterTitle, setNewMatterTitle] = useState('');
   const [isCreatingClient, setIsCreatingClient] = useState(false);
 
+  // Validation errors
+  const [newClientNameError, setNewClientNameError] = useState('');
+  const [newClientEmailError, setNewClientEmailError] = useState('');
+  const [newClientPhoneError, setNewClientPhoneError] = useState('');
+
   const columns: { id: TaskStatus; label: string; color: string }[] = [
     { id: 'assigned', label: 'Assigned', color: isDark ? 'bg-slate-900 border-slate-800' : 'bg-[#EEF1F4] border-[#E2E7ED]' },
     { id: 'in_progress', label: 'In Progress', color: isDark ? 'bg-slate-900 border-slate-800' : 'bg-[#EEF1F4] border-[#E2E7ED]' },
@@ -99,30 +104,40 @@ export const WorkflowKanban: React.FC = () => {
 
   const handleQuickCreateClient = async (e: React.FormEvent) => {
     e.preventDefault();
+    let hasError = false;
+    setNewClientNameError('');
+    setNewClientEmailError('');
+    setNewClientPhoneError('');
+
     if (!newClientName.trim()) {
-      showToast('Client name is required', 'warning');
-      return;
+      setNewClientNameError('Client name is required');
+      hasError = true;
     }
 
-    // Email Validation if provided
-    if (newClientEmail.trim() && !validateEmailSyntax(newClientEmail.trim())) {
-      showToast('Invalid email address format', 'warning');
-      return;
+    const emailInput = newClientEmail.trim();
+    if (!emailInput) {
+      setNewClientEmailError('Contact email is required');
+      hasError = true;
+    } else if (!validateEmailSyntax(emailInput)) {
+      setNewClientEmailError('Invalid email address format');
+      hasError = true;
     }
 
-    // Phone Validation if provided
     const phoneInput = newClientPhone.trim();
-    if (phoneInput) {
-      if (!validatePhone(phoneInput)) {
-        showToast('Invalid phone number format. Must contain 7 to 15 digits.', 'warning');
-        return;
-      }
+    if (!phoneInput) {
+      setNewClientPhoneError('Contact phone number is required');
+      hasError = true;
+    } else if (!validatePhone(phoneInput)) {
+      setNewClientPhoneError('Phone number must contain 7 to 15 digits');
+      hasError = true;
     }
+
+    if (hasError) return;
 
     setIsCreatingClient(true);
     try {
-      const email = newClientEmail.trim() || `${newClientName.toLowerCase().replace(/[^a-z0-9]/g, '')}@client.com`;
-      const phone = phoneInput ? normalizePhone(phoneInput) : '+919800000000';
+      const email = emailInput;
+      const phone = normalizePhone(phoneInput);
       const created = await createClient(newClientName.trim(), email, phone);
       if (created) {
         const mTitle = newMatterTitle.trim() || `${newClientName.trim()} - General Legal Retainer`;
@@ -508,26 +523,42 @@ export const WorkflowKanban: React.FC = () => {
                       <input
                         type="text"
                         placeholder="Client Full Name / Entity *"
+                        required
                         value={newClientName}
                         onChange={(e) => setNewClientName(e.target.value)}
                         className="w-full input-composer text-xs py-1.5"
                       />
+                      {newClientNameError && (
+                        <p className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{newClientNameError}</p>
+                      )}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="email"
-                        placeholder="Contact Email (Optional)"
-                        value={newClientEmail}
-                        onChange={(e) => setNewClientEmail(e.target.value)}
-                        className="w-full input-composer text-xs py-1.5"
-                      />
-                      <input
-                        type="tel"
-                        placeholder="Contact Phone (Optional)"
-                        value={newClientPhone}
-                        onChange={(e) => setNewClientPhone(e.target.value)}
-                        className="w-full input-composer text-xs py-1.5"
-                      />
+                      <div>
+                        <input
+                          type="email"
+                          placeholder="Contact Email *"
+                          required
+                          value={newClientEmail}
+                          onChange={(e) => setNewClientEmail(e.target.value)}
+                          className="w-full input-composer text-xs py-1.5"
+                        />
+                        {newClientEmailError && (
+                          <p className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{newClientEmailError}</p>
+                        )}
+                      </div>
+                      <div>
+                        <input
+                          type="tel"
+                          placeholder="Contact Phone *"
+                          required
+                          value={newClientPhone}
+                          onChange={(e) => setNewClientPhone(e.target.value)}
+                          className="w-full input-composer text-xs py-1.5"
+                        />
+                        {newClientPhoneError && (
+                          <p className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{newClientPhoneError}</p>
+                        )}
+                      </div>
                     </div>
                     <div>
                       <input
