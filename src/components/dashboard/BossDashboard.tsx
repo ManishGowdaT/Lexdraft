@@ -409,17 +409,12 @@ export const BossDashboard: React.FC = () => {
                   <div className="flex items-center space-x-3">
                     <div className="relative">
                       <img src={emp.avatar} alt={emp.name} className="w-8 h-8 rounded-full object-cover" />
-                      <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-mist-gray dark:ring-slate-900" />
                     </div>
                     <div>
                       <p className="text-xs font-semibold text-ink-black dark:text-paper-white">{emp.name}</p>
                       <p className="text-[10px] text-slate-405 font-light">{emp.title}</p>
                     </div>
                   </div>
-
-                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-medium uppercase tracking-wider">
-                    Online
-                  </span>
                 </div>
               ))}
             </div>

@@ -11,6 +11,8 @@ import { TaskPriority } from '../../types';
 import { compileHouseAgreement } from '../../utils/HouseAgreementCompiler';
 import { DEFAULT_HOUSE_WIZARD_STATE } from '../../types/houseWizardTypes';
 import { sanitizeHtml } from '../../utils/sanitize';
+import { CreateClientModal } from '../common/CreateClientModal';
+import { NumericInput } from '../common/NumericInput';
 
 export const DocumentGenerator: React.FC = () => {
   const {
@@ -37,6 +39,7 @@ export const DocumentGenerator: React.FC = () => {
   const [priority, setPriority] = useState<TaskPriority>('high');
   const [dueDate, setDueDate] = useState<string>(new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
   const [formValues, setFormValues] = useState<Record<string, any>>({});
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   useEffect(() => {
     if (selectedTaskId) {
@@ -321,7 +324,18 @@ export const DocumentGenerator: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 p-4 rounded-[20px] bg-mist-gray/40 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800">
               <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Client</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Client</label>
+                  {!selectedTaskId && (
+                    <button
+                      type="button"
+                      onClick={() => setIsCreateModalOpen(true)}
+                      className="text-[10px] font-bold text-blue-500 hover:text-blue-700 cursor-pointer"
+                    >
+                      + Create
+                    </button>
+                  )}
+                </div>
                 <select
                   disabled={!!selectedTaskId}
                   value={clientId}
@@ -408,9 +422,16 @@ export const DocumentGenerator: React.FC = () => {
                           <option key={opt} value={opt}>{opt}</option>
                         ))}
                       </select>
+                    ) : v.type === 'number' || v.type === 'currency' ? (
+                      <NumericInput
+                        value={formValues[v.key] ?? ''}
+                        onChange={val => handleInputChange(v.key, val)}
+                        placeholder={v.label}
+                        className="w-full input-composer text-xs"
+                      />
                     ) : (
                       <input
-                        type={v.type === 'date' ? 'date' : v.type === 'number' || v.type === 'currency' ? 'number' : 'text'}
+                        type={v.type === 'date' ? 'date' : 'text'}
                         value={formValues[v.key] || ''}
                         onChange={(e) => handleInputChange(v.key, e.target.value)}
                         placeholder={v.label}
@@ -507,6 +528,15 @@ export const DocumentGenerator: React.FC = () => {
           </div>
         </div>
       )}
+
+      <CreateClientModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onCreated={(client, matter) => {
+          setClientId(client.id);
+          setMatterId(matter.id);
+        }}
+      />
     </div>
   );
 };

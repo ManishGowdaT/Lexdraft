@@ -28,6 +28,9 @@ import {
   INDIAN_STATES,
   FAQ_CONTENT
 } from '../../config/agreements/houseRentalConfig';
+import { validateTabFields } from '../../utils/wizardValidation';
+import { CreateClientModal } from '../common/CreateClientModal';
+import { NumericInput } from '../common/NumericInput';
 import {
   compileHouseAgreement,
   wizardStateToVariables
@@ -198,7 +201,8 @@ const QuestionRenderer: React.FC<{
   state: HouseWizardState;
   onUpdate: (updates: Partial<HouseWizardState>) => void;
   onFocusField?: (fieldKey: string) => void;
-}> = ({ question, state, onUpdate, onFocusField }) => {
+  error?: string;
+}> = ({ question, state, onUpdate, onFocusField, error }) => {
   const key = question.id as keyof HouseWizardState;
   const value = state[key];
 
@@ -226,7 +230,11 @@ const QuestionRenderer: React.FC<{
               const selected = INDIAN_STATES.find(s => s.value === e.target.value);
               onUpdate({ governingLaw: e.target.value, governingLawLabel: selected?.label || '' });
             }}
-            className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`w-full px-3 py-2 border bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 ${
+              error
+                ? 'border-rose-500 focus:ring-rose-500'
+                : 'border-slate-200 dark:border-slate-800 focus:ring-blue-500'
+            }`}
           >
             <option value="">Select state or union territory...</option>
             {INDIAN_STATES.map(s => (
@@ -253,6 +261,7 @@ const QuestionRenderer: React.FC<{
               <span className="text-sm text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">{opt.label}</span>
             </label>
           ))}
+          {error && <p className="text-[10px] text-rose-500 mt-1">{error}</p>}
         </div>
       );
     }
@@ -266,6 +275,7 @@ const QuestionRenderer: React.FC<{
               onUpdate({ [key]: v } as Partial<HouseWizardState>);
             }}
           />
+          {error && <p className="text-[10px] text-rose-500 mt-1">{error}</p>}
         </div>
       );
 
@@ -278,79 +288,110 @@ const QuestionRenderer: React.FC<{
               onUpdate({ [key]: v } as Partial<HouseWizardState>);
             }}
           />
+          {error && <p className="text-[10px] text-rose-500 mt-1">{error}</p>}
         </div>
       );
 
     case 'checkbox':
       return (
-        <label className="flex items-center gap-3 cursor-pointer" onFocus={handleFocus}>
-          <input
-            type="checkbox"
-            checked={Boolean(value)}
-            onFocus={handleFocus}
-            onChange={e => {
-              onUpdate({ [key]: e.target.checked } as Partial<HouseWizardState>);
-            }}
-            className="w-4 h-4 accent-blue-600"
-          />
-          <span className="text-sm text-slate-700 dark:text-slate-300">{question.label}</span>
-        </label>
+        <div>
+          <label className="flex items-center gap-3 cursor-pointer" onFocus={handleFocus}>
+            <input
+              type="checkbox"
+              checked={Boolean(value)}
+              onFocus={handleFocus}
+              onChange={e => {
+                onUpdate({ [key]: e.target.checked } as Partial<HouseWizardState>);
+              }}
+              className="w-4 h-4 accent-blue-600"
+            />
+            <span className="text-sm text-slate-700 dark:text-slate-300">{question.label}</span>
+          </label>
+          {error && <p className="text-[10px] text-rose-500 mt-1">{error}</p>}
+        </div>
       );
 
     case 'text':
       return (
-        <input
-          type="text"
-          value={String(value ?? '')}
-          onFocus={handleFocus}
-          onChange={e => {
-            onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
-          }}
-          placeholder={question.placeholder}
-          className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
+        <div>
+          <input
+            type="text"
+            value={String(value ?? '')}
+            onFocus={handleFocus}
+            onChange={e => {
+              onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
+            }}
+            placeholder={question.placeholder}
+            className={`w-full px-3 py-2 border bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 ${
+              error
+                ? 'border-rose-500 focus:ring-rose-500'
+                : 'border-slate-200 dark:border-slate-800 focus:ring-blue-500'
+            }`}
+          />
+          {error && <p className="text-[10px] text-rose-500 mt-1">{error}</p>}
+        </div>
       );
 
     case 'number':
       return (
-        <input
-          type="number"
-          value={Number(value ?? 0)}
-          onFocus={handleFocus}
-          onChange={e => {
-            onUpdate({ [key]: Number(e.target.value) } as Partial<HouseWizardState>);
-          }}
-          placeholder={question.placeholder || '0'}
-          min={0}
-          className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
+        <div>
+          <NumericInput
+            value={value === undefined || value === null ? '' : Number(value)}
+            onFocus={handleFocus}
+            onChange={val => {
+              onUpdate({ [key]: val } as Partial<HouseWizardState>);
+            }}
+            placeholder={question.placeholder || '0'}
+            min={0}
+            className={`w-full px-3 py-2 border bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 ${
+              error
+                ? 'border-rose-500 focus:ring-rose-500'
+                : 'border-slate-200 dark:border-slate-800 focus:ring-blue-500'
+            }`}
+          />
+          {error && <p className="text-[10px] text-rose-500 mt-1">{error}</p>}
+        </div>
       );
 
     case 'date':
       return (
-        <input
-          type="date"
-          value={String(value ?? '')}
-          onFocus={handleFocus}
-          onChange={e => {
-            onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
-          }}
-          className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
+        <div>
+          <input
+            type="date"
+            value={String(value ?? '')}
+            onFocus={handleFocus}
+            onChange={e => {
+              onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
+            }}
+            className={`w-full px-3 py-2 border bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 ${
+              error
+                ? 'border-rose-500 focus:ring-rose-500'
+                : 'border-slate-200 dark:border-slate-800 focus:ring-blue-500'
+            }`}
+          />
+          {error && <p className="text-[10px] text-rose-500 mt-1">{error}</p>}
+        </div>
       );
 
     case 'textarea':
       return (
-        <textarea
-          value={String(value ?? '')}
-          onFocus={handleFocus}
-          onChange={e => {
-            onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
-          }}
-          placeholder={question.placeholder}
-          rows={3}
-          className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-        />
+        <div>
+          <textarea
+            value={String(value ?? '')}
+            onFocus={handleFocus}
+            onChange={e => {
+              onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
+            }}
+            placeholder={question.placeholder}
+            rows={3}
+            className={`w-full px-3 py-2 border bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 resize-none ${
+              error
+                ? 'border-rose-500 focus:ring-rose-500'
+                : 'border-slate-200 dark:border-slate-800 focus:ring-blue-500'
+            }`}
+          />
+          {error && <p className="text-[10px] text-rose-500 mt-1">{error}</p>}
+        </div>
       );
 
     case 'repeater': {
@@ -372,6 +413,7 @@ const QuestionRenderer: React.FC<{
               onUpdate({ [arrKey]: vals } as Partial<HouseWizardState>);
             }}
           />
+          {error && <p className="text-[10px] text-rose-500 mt-1">{error}</p>}
         </div>
       );
     }
@@ -403,6 +445,8 @@ export const HouseRentalWizard: React.FC = () => {
   const isDark = theme === 'dark';
 
   const [state, setState] = useState<HouseWizardState>(DEFAULT_HOUSE_WIZARD_STATE);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [currentTabIndex, setCurrentTabIndex] = useState(0);
   const [activeFaqKey, setActiveFaqKey] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
@@ -446,6 +490,13 @@ export const HouseRentalWizard: React.FC = () => {
 
   const updateState = useCallback((updates: Partial<HouseWizardState>) => {
     setState(prev => ({ ...prev, ...updates }));
+    setErrors(prev => {
+      const copy = { ...prev };
+      Object.keys(updates).forEach(k => {
+        delete copy[k];
+      });
+      return copy;
+    });
   }, []);
 
   // Map field key to agreement section for auto-scroll
@@ -533,6 +584,23 @@ export const HouseRentalWizard: React.FC = () => {
   }, []);
 
   const goNext = () => {
+    const currentTabQuestions = currentTab.groups.flatMap(g => g.questions);
+    const { isValid, errors: tabErrors } = validateTabFields(state, currentTabQuestions);
+
+    if (!isValid) {
+      setErrors(prev => ({ ...prev, ...tabErrors }));
+      const firstInvalidKey = Object.keys(tabErrors)[0];
+      if (firstInvalidKey) {
+        showToast('Please fill all required fields before proceeding.', 'error');
+        // Scroll only the left questionnaire panel to the first invalid field
+        const el = document.getElementById(`q-container-${firstInvalidKey}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+      return;
+    }
+
     if (currentTabIndex < tabs.length - 1) setCurrentTabIndex(i => i + 1);
   };
   const goBack = () => {
@@ -708,7 +776,7 @@ export const HouseRentalWizard: React.FC = () => {
                     const isInline = question.type === 'checkbox';
 
                     return (
-                      <div key={question.id} className="mb-5">
+                      <div key={question.id} id={`q-container-${question.id}`} className="mb-5">
                         {!isInline && (
                           <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                             {question.label}
@@ -720,6 +788,7 @@ export const HouseRentalWizard: React.FC = () => {
                           state={state}
                           onUpdate={updateState}
                           onFocusField={scrollToFieldInPreview}
+                          error={errors[question.id]}
                         />
                         {question.helpText && (
                           <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{question.helpText}</p>
@@ -741,7 +810,16 @@ export const HouseRentalWizard: React.FC = () => {
 
                 {/* Client selector */}
                 <div className="mb-4">
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Client</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Client</label>
+                    <button
+                      type="button"
+                      onClick={() => setIsCreateModalOpen(true)}
+                      className="text-xs font-bold text-blue-500 hover:text-blue-700 cursor-pointer"
+                    >
+                      + Create New Client
+                    </button>
+                  </div>
                   <select
                     value={selectedClientId}
                     onChange={e => {
@@ -848,6 +926,15 @@ export const HouseRentalWizard: React.FC = () => {
           </div>
         )}
       </div>
+
+      <CreateClientModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onCreated={(client, matter) => {
+          setSelectedClientId(client.id);
+          setSelectedMatterId(matter.id);
+        }}
+      />
     </div>
   );
 };

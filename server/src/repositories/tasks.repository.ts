@@ -21,7 +21,7 @@ export const findAllTasks = async (
       client: { select: { id: true, name: true, contactEmail: true, contactPhone: true } },
       matter: { select: { id: true, title: true, matterCode: true } },
       template: { select: { id: true, name: true, category: true } },
-      document: { select: { id: true, title: true, status: true, currentVersion: true } },
+      document: { select: { id: true, title: true, status: true, currentVersion: true, pdfExportUrl: true } },
       clientApprovals: {
         orderBy: { createdAt: 'desc' },
         take: 1,
@@ -55,7 +55,7 @@ export const findTaskById = async (
       client: { select: { id: true, name: true, contactEmail: true, contactPhone: true } },
       matter: { select: { id: true, title: true, matterCode: true } },
       template: { select: { id: true, name: true, category: true } },
-      document: { select: { id: true, title: true, status: true, currentVersion: true } },
+      document: { select: { id: true, title: true, status: true, currentVersion: true, pdfExportUrl: true } },
       clientApprovals: {
         orderBy: { createdAt: 'desc' },
         take: 1,
