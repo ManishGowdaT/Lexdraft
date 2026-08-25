@@ -84,7 +84,13 @@ export const TemplateStudio: React.FC = () => {
   const isBoss = currentUser.role === 'boss';
   const isDark = theme === 'dark';
 
-  const [activeSubTab, setActiveSubTab] = useState<'library' | 'ai_extract' | 'pending_approvals' | 'my_requests'>('library');
+  const hasPendingCustomizations = templates.some(t =>
+    t.pendingCustomizations?.some(c => c.status === 'pending')
+  );
+
+  const [activeSubTab, setActiveSubTab] = useState<'library' | 'ai_extract' | 'pending_approvals' | 'my_requests'>(
+    isBoss && hasPendingCustomizations ? 'pending_approvals' : 'library'
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchFilter, setSearchFilter] = useState('');
 
