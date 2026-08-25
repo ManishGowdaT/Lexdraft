@@ -62,13 +62,24 @@ export const EmployeeDashboard: React.FC = () => {
   const getUrgencyBadge = (priority: TaskPriority) => {
     switch (priority) {
       case 'urgent':
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-blush-peach text-sienna-brown border border-sienna-brown/10 uppercase flex items-center space-x-1"><AlertTriangle className="w-2.5 h-2.5" /><span>URGENT</span></span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase flex items-center gap-1" style={{ backgroundColor: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5' }}><AlertTriangle className="w-2.5 h-2.5" /><span>URGENT</span></span>;
       case 'high':
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-mist-gray dark:bg-slate-800 text-slate-500 uppercase">HIGH</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase" style={{ backgroundColor: '#ffedd5', color: '#c2410c', border: '1px solid #fed7aa' }}>HIGH</span>;
       case 'medium':
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-mist-gray dark:bg-slate-800 text-slate-500 uppercase">MEDIUM</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase" style={{ backgroundColor: 'var(--color-paper-mist)', color: 'var(--color-warm-gray)', border: '1px solid var(--color-stone-border)' }}>MEDIUM</span>;
       default:
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-mist-gray dark:bg-slate-800 text-slate-400 uppercase">LOW</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase" style={{ backgroundColor: 'var(--color-paper-mist)', color: 'var(--color-ash-gray)', border: '1px solid var(--color-stone-border)' }}>LOW</span>;
+    }
+  };
+
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return '';
+    try {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch {
+      return dateStr;
     }
   };
 
@@ -80,49 +91,42 @@ export const EmployeeDashboard: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
-      {/* Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E7ED] dark:border-slate-800 pb-5">
-        <div className="space-y-2">
-          <div className="flex items-center space-x-2">
-            <span className="text-[10px] uppercase tracking-widest text-slate-450 font-bold">
-              {isBoss ? 'Partner Workbench' : 'Lawyer Workbench'}
-            </span>
-            <span className="text-[10px] text-slate-350 dark:text-slate-550">• Workspace Tracker</span>
-          </div>
-          <h1 className="text-4xl serif-display font-light italic text-ink-black dark:text-paper-white mt-1">
-            {currentUser.name}, <span className="font-normal font-sohne not-italic text-slate-400">{currentUser.title || (isBoss ? 'Senior Partner' : 'Associate Lawyer')}</span>
+      {/* Page header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--color-stone-border)] pb-5">
+        <div className="space-y-1">
+          <p className="text-[11px] uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>
+            {isBoss ? 'Partner Workbench' : 'Lawyer Workbench'}
+          </p>
+          <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
+            {currentUser.name}
           </h1>
-          <p className="text-xs text-slate-405 dark:text-slate-500 font-light max-w-xl">
+          <p className="text-sm" style={{ color: 'var(--color-warm-gray)' }}>
             {isBoss ? (
-              <>Currently overseeing <span className="font-medium text-ink-black dark:text-white">{myTasks.length} active cases</span> firm-wide.</>
+              <><span className="font-medium" style={{ color: 'var(--color-ink-black)' }}>{myTasks.length} active cases</span> firm-wide under oversight.</>
             ) : (
-              <>Currently working on <span className="font-medium text-ink-black dark:text-white">{myTasks.filter(t => t.status !== 'completed').length} active assigned cases</span>. Use our templates to draft legal agreements.</>
+              <>Working on <span className="font-medium" style={{ color: 'var(--color-ink-black)' }}>{myTasks.filter(t => t.status !== 'completed').length} active cases</span>. Use templates to draft agreements.</>
             )}
           </p>
         </div>
 
-        <button
-          onClick={() => setActiveTab('document_generator')}
-          className="btn-filled rounded-full text-xs flex items-center space-x-1.5 cursor-pointer shrink-0"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>New AI Document</span>
-        </button>
       </div>
 
       {myExpiringDocs.length > 0 && (
-        <div className="card-accent space-y-2">
-          <div className="flex items-center space-x-2">
-            <AlertTriangle className="w-4 h-4 text-sienna-brown dark:text-blush-peach" />
-            <h2 className="text-xs font-bold uppercase tracking-wider text-sienna-brown dark:text-blush-peach">
+        <div
+          className="rounded-xl border p-4 space-y-2"
+          style={{ backgroundColor: '#fffbeb', borderColor: '#fde68a' }}
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4" style={{ color: '#b45309' }} />
+            <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#b45309' }}>
               Agreements Expiring Soon ({myExpiringDocs.length})
             </h2>
           </div>
-          <p className="text-[11px] font-light leading-normal">
+          <p className="text-xs leading-relaxed" style={{ color: '#92400e' }}>
             {isBoss ? (
-              <>Renew final agreements directly from the Vault or click the renew buttons below: {myExpiringDocs.map(d => `"${d.title}"`).join(', ')}.</>
+              <>Renew these agreements from the Vault: {myExpiringDocs.map(d => `"${d.title}"`).join(', ')}.</>
             ) : (
-              <>Please contact Rajesh Varma (Senior Partner) to authorize renewal cloning for: {myExpiringDocs.map(d => `"${d.title}"`).join(', ')}.</>
+              <>Contact the Senior Partner to authorize renewal for: {myExpiringDocs.map(d => `"${d.title}"`).join(', ')}.</>
             )}
           </p>
         </div>
@@ -139,8 +143,8 @@ export const EmployeeDashboard: React.FC = () => {
           const Icon = kpi.icon;
           const isActive = (kpi.id === 'assigned' && activeKpi === 'draft') || (kpi.id === activeKpi);
           return (
-            <div 
-              key={idx} 
+            <div
+              key={idx}
               onClick={() => {
                 if (kpi.id !== 'assigned') {
                   setActiveKpi(kpi.id as any);
@@ -148,18 +152,22 @@ export const EmployeeDashboard: React.FC = () => {
                   setActiveTab('workflow');
                 }
               }}
-              className={`p-5 bg-white dark:bg-slate-900 rounded-2xl border shadow-[0_4px_20px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_30px_rgba(15,23,42,0.09)] transition-all duration-200 cursor-pointer ${
-                isActive 
-                  ? 'border-sienna-brown dark:border-blush-peach ring-2 ring-sienna-brown/10 dark:ring-blush-peach/10 bg-slate-50/10 dark:bg-slate-950/10' 
-                  : 'border-[#E2E7ED] dark:border-slate-800'
-              }`}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click(); }}
+              className="p-4 rounded-xl border cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-cyan-signal)] focus-visible:outline-offset-2"
+              style={{
+                backgroundColor: 'var(--color-pure-white)',
+                borderColor: isActive ? 'var(--color-cyan-signal)' : 'var(--color-stone-border)',
+                boxShadow: isActive ? '0 0 0 3px rgba(45,143,212,0.12)' : 'var(--shadow-card)',
+              }}
             >
-              <div className="flex items-center justify-between text-slate-400 mb-3">
-                <span className="text-[10px] font-medium uppercase tracking-wider">{kpi.label}</span>
-                <Icon className="w-3.5 h-3.5 text-slate-405" />
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-xs font-medium" style={{ color: 'var(--color-warm-gray)' }}>{kpi.label}</span>
+                <Icon className="w-3.5 h-3.5 shrink-0" style={{ color: isActive ? 'var(--color-cyan-signal)' : 'var(--color-ash-gray)' }} />
               </div>
-              <p className="text-2xl font-bold text-ink-black dark:text-white leading-none">{kpi.val}</p>
-              <p className="text-[10px] text-slate-400 dark:text-slate-505 mt-2 font-light">{kpi.desc}</p>
+              <p className="text-2xl font-bold leading-none" style={{ color: 'var(--color-ink-black)' }}>{kpi.val}</p>
+              <p className="text-xs mt-2" style={{ color: 'var(--color-warm-gray)' }}>{kpi.desc}</p>
             </div>
           );
         })}
@@ -204,7 +212,7 @@ export const EmployeeDashboard: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-450 dark:text-slate-400">
                     <div>Client: <strong className="font-medium text-slate-600 dark:text-slate-300">{clients.find(c => c.id === t.clientId)?.name || 'Unknown'}</strong></div>
-                    <div>Target Due Date: <span className="font-mono">{t.dueDate}</span></div>
+                    <div>Target Due Date: <span className="font-mono">{formatDate(t.dueDate)}</span></div>
                     {isBoss && (
                       <div className="col-span-2">Assignee: <span className="font-medium text-slate-600 dark:text-slate-300">{t.assigneeName}</span></div>
                     )}

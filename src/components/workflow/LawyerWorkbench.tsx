@@ -33,6 +33,17 @@ export const LawyerWorkbench: React.FC = () => {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [expandedLawyers, setExpandedLawyers] = useState<Set<string>>(new Set());
 
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return '';
+    try {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch {
+      return dateStr;
+    }
+  };
+
   const lawyers = users.filter(u => u.role === 'employee');
 
   const getStatusColor = (status: string) => {
@@ -190,7 +201,7 @@ export const LawyerWorkbench: React.FC = () => {
                               </span>
                               <span className="flex items-center gap-1 font-mono">
                                 <Calendar className="w-3 h-3" />
-                                <span>Due: {task.dueDate}</span>
+                                <span>Due: {formatDate(task.dueDate)}</span>
                               </span>
                               {task.documentId && (
                                 <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
