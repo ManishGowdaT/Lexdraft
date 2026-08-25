@@ -193,11 +193,8 @@ const GLOBAL_CSS = `
   }
   .ld-hero h1 .stage{
     display:inline;
+    color:var(--ink);
   }
-  .ld-hero h1 .stage.s1{color:var(--ink);}
-  .ld-hero h1 .stage.s2{color:var(--slate-light);}
-  .ld-hero h1 .stage.s3{color:var(--gold);}
-  .ld-hero h1 .stage.s4{color:var(--seal);}
   .ld-hero .lede{
     font-size:18px;
     color:var(--slate);
