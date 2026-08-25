@@ -1,7 +1,7 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
-import { Scale, Sun, Moon, Lock, ArrowRight } from 'lucide-react';
+import { Scale, Sun, Moon, Lock, ArrowRight, X } from 'lucide-react';
 import { UserRole } from '../../types';
 
 /* ─── Design tokens ─────────────────────────────────────────────────────── */
@@ -135,7 +135,12 @@ export const LandingPage: React.FC = () => {
   const [forgotPasswordLoading, setForgotPasswordLoading]     = useState(false);
   const [hoveredRow, setHoveredRow]                 = useState<UserRole | null>(null);
 
-  const workspaceSectionRef = useRef<HTMLElement>(null);
+  // Workspace-selection overlay state
+  const [showWorkspaceOverlay, setShowWorkspaceOverlay] = useState(false);
+  const [overlayHoveredRow, setOverlayHoveredRow]       = useState<UserRole | null>(null);
+  const enterWorkspaceBtnRef  = useRef<HTMLButtonElement>(null);
+  const overlayPanelRef       = useRef<HTMLDivElement>(null);
+  const workspaceSectionRef   = useRef<HTMLElement>(null);
 
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,9 +169,57 @@ export const LandingPage: React.FC = () => {
     setShowAuthModal(true);
   };
 
-  const scrollToWorkspace = () => {
-    workspaceSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const closeWorkspaceOverlay = useCallback(() => {
+    setShowWorkspaceOverlay(false);
+    setOverlayHoveredRow(null);
+    setTimeout(() => enterWorkspaceBtnRef.current?.focus(), 50);
+  }, []);
+
+  const openWorkspaceOverlay = () => {
+    setShowWorkspaceOverlay(true);
   };
+
+  // Prevent body scroll when overlay is open
+  useEffect(() => {
+    if (showWorkspaceOverlay) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [showWorkspaceOverlay]);
+
+  // Escape key handler for workspace overlay
+  useEffect(() => {
+    if (!showWorkspaceOverlay) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeWorkspaceOverlay();
+      // Focus trap
+      if (e.key === 'Tab' && overlayPanelRef.current) {
+        const focusable = overlayPanelRef.current.querySelectorAll<HTMLElement>(
+          'button, [role="button"], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        const first = focusable[0];
+        const last  = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault(); last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault(); first.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [showWorkspaceOverlay, closeWorkspaceOverlay]);
+
+  // Auto-focus first focusable element when overlay opens
+  useEffect(() => {
+    if (showWorkspaceOverlay) {
+      setTimeout(() => {
+        overlayPanelRef.current?.querySelector<HTMLElement>('button,[role="button"]')?.focus();
+      }, 60);
+    }
+  }, [showWorkspaceOverlay]);
 
   // Token aliases
   const canvas    = isDark ? t.dCanvas    : t.canvas;
@@ -379,10 +432,12 @@ export const LandingPage: React.FC = () => {
 
               {/* CTAs */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                {/* Primary — scroll to workspace section */}
+                {/* Primary — opens workspace selection overlay */}
                 <button
+                  ref={enterWorkspaceBtnRef}
                   type="button"
-                  onClick={scrollToWorkspace}
+                  onClick={openWorkspaceOverlay}
+                  aria-haspopup="dialog"
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -1010,7 +1065,270 @@ export const LandingPage: React.FC = () => {
         </div>
       )}
 
-      {/* ── Responsive grid helper ── */}
+
+      {/* ══════════════════════════════════════════════
+          WORKSPACE SELECTION OVERLAY
+      ══════════════════════════════════════════════ */}
+      {showWorkspaceOverlay && (
+        /* Backdrop */
+        <div
+          aria-hidden="false"
+          onClick={closeWorkspaceOverlay}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 150,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            backgroundColor: isDark ? 'rgba(10,8,7,0.28)' : 'rgba(26,22,20,0.22)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            animation: 'lex-backdrop-in 200ms ease both',
+          }}
+        >
+          {/* Panel — stop clicks propagating to backdrop */}
+          <div
+            ref={overlayPanelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ws-overlay-heading"
+            onClick={e => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '860px',
+              backgroundColor: isDark ? t.dBone : t.bone,
+              border: isDark
+                ? '1px dashed rgba(240,237,232,0.12)'
+                : '1px dashed rgba(26,22,20,0.14)',
+              borderRadius: '4px',
+              overflow: 'hidden',
+              animation: 'lex-panel-in 400ms cubic-bezier(0.22,1,0.36,1) both',
+            }}
+          >
+            {/* Panel Header */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                padding: '28px 32px 20px',
+                borderBottom: isDark
+                  ? '1px dashed rgba(240,237,232,0.08)'
+                  : '1px dashed rgba(26,22,20,0.08)',
+              }}
+            >
+              <div>
+                <p style={{
+                  fontSize: '10px',
+                  fontFamily: mono,
+                  letterSpacing: '0.12em',
+                  textTransform: 'uppercase',
+                  color: muted,
+                  margin: '0 0 10px 0',
+                }}>
+                  02 · Enter Workspace
+                </p>
+                <h2
+                  id="ws-overlay-heading"
+                  style={{
+                    fontFamily: serif,
+                    fontWeight: 400,
+                    fontSize: 'clamp(28px, 3vw, 38px)',
+                    lineHeight: 1.08,
+                    letterSpacing: '-0.033em',
+                    color: ink,
+                    margin: '0 0 8px 0',
+                  }}
+                >
+                  Choose your role.
+                </h2>
+                <p style={{ fontSize: '15px', color: secondary, fontFamily: sans, margin: 0, lineHeight: 1.5 }}>
+                  Select the workspace aligned to your responsibilities.
+                </p>
+              </div>
+
+              {/* Close button */}
+              <button
+                type="button"
+                onClick={closeWorkspaceOverlay}
+                aria-label="Close workspace selection"
+                style={{
+                  flexShrink: 0,
+                  marginLeft: '16px',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '4px',
+                  border: `1px solid ${border}`,
+                  backgroundColor: 'transparent',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  color: muted,
+                  outline: 'none',
+                  transition: 'border-color 0.12s ease, color 0.12s ease',
+                }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = ink; e.currentTarget.style.color = ink; }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = border; e.currentTarget.style.color = muted; }}
+                onFocus={e => { e.currentTarget.style.boxShadow = '0 0 0 2px #e2e67d'; }}
+                onBlur={e => { e.currentTarget.style.boxShadow = 'none'; }}
+              >
+                <X style={{ width: '14px', height: '14px' }} />
+              </button>
+            </div>
+
+            {/* Role rows */}
+            <div>
+              {/* Partner row */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => { closeWorkspaceOverlay(); setTimeout(() => openAuthModal('boss'), 20); }}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWorkspaceOverlay(); setTimeout(() => openAuthModal('boss'), 20); } }}
+                onMouseEnter={() => setOverlayHoveredRow('boss')}
+                onMouseLeave={() => setOverlayHoveredRow(null)}
+                onFocus={() => setOverlayHoveredRow('boss')}
+                onBlur={() => setOverlayHoveredRow(null)}
+                aria-label="Enter Partner Workspace"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '24px',
+                  padding: '24px 32px',
+                  backgroundColor: overlayHoveredRow === 'boss'
+                    ? (isDark ? t.dCream : t.cream)
+                    : 'transparent',
+                  borderBottom: isDark
+                    ? '1px dashed rgba(240,237,232,0.08)'
+                    : '1px dashed rgba(26,22,20,0.08)',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.12s ease',
+                  outline: 'none',
+                }}
+              >
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{
+                    fontSize: '10px',
+                    fontFamily: mono,
+                    letterSpacing: '0.1em',
+                    textTransform: 'uppercase',
+                    color: quiet,
+                    margin: '0 0 6px 0',
+                  }}>
+                    Partner Workspace
+                  </p>
+                  <p style={{ fontSize: '15px', lineHeight: 1.5, color: secondary, margin: 0, fontFamily: sans }}>
+                    Oversee templates, approvals, firm operations, analytics, and team workflows.
+                  </p>
+                </div>
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  fontSize: '13px',
+                  fontFamily: sans,
+                  fontWeight: 500,
+                  color: overlayHoveredRow === 'boss' ? ink : secondary,
+                  padding: '7px 14px',
+                  borderRadius: '9999px',
+                  border: `1px solid ${overlayHoveredRow === 'boss' ? ink : border}`,
+                  transition: 'all 0.12s ease',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}>
+                  Continue as Partner
+                  <ArrowRight style={{
+                    width: '12px', height: '12px',
+                    transition: 'transform 0.12s ease',
+                    transform: overlayHoveredRow === 'boss' ? 'translateX(3px)' : 'translateX(0)',
+                  }} />
+                </span>
+              </div>
+
+              {/* Lawyer row */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => { closeWorkspaceOverlay(); setTimeout(() => openAuthModal('employee'), 20); }}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWorkspaceOverlay(); setTimeout(() => openAuthModal('employee'), 20); } }}
+                onMouseEnter={() => setOverlayHoveredRow('employee')}
+                onMouseLeave={() => setOverlayHoveredRow(null)}
+                onFocus={() => setOverlayHoveredRow('employee')}
+                onBlur={() => setOverlayHoveredRow(null)}
+                aria-label="Enter Lawyer Workbench"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '24px',
+                  padding: '24px 32px',
+                  backgroundColor: overlayHoveredRow === 'employee'
+                    ? (isDark ? t.dCream : t.cream)
+                    : 'transparent',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.12s ease',
+                  outline: 'none',
+                }}
+              >
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{
+                    fontSize: '10px',
+                    fontFamily: mono,
+                    letterSpacing: '0.1em',
+                    textTransform: 'uppercase',
+                    color: quiet,
+                    margin: '0 0 6px 0',
+                  }}>
+                    Lawyer Workbench
+                  </p>
+                  <p style={{ fontSize: '15px', lineHeight: 1.5, color: secondary, margin: 0, fontFamily: sans }}>
+                    Manage assigned matters, draft documents, and submit work for review.
+                  </p>
+                </div>
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  fontSize: '13px',
+                  fontFamily: sans,
+                  fontWeight: 400,
+                  color: overlayHoveredRow === 'employee' ? ink : secondary,
+                  padding: '7px 14px',
+                  borderRadius: '9999px',
+                  border: `1px solid ${overlayHoveredRow === 'employee' ? ink : border}`,
+                  transition: 'all 0.12s ease',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}>
+                  Continue as Lawyer
+                  <ArrowRight style={{
+                    width: '12px', height: '12px',
+                    transition: 'transform 0.12s ease',
+                    transform: overlayHoveredRow === 'employee' ? 'translateX(3px)' : 'translateX(0)',
+                  }} />
+                </span>
+              </div>
+            </div>
+
+            {/* Trust note */}
+            <div style={{
+              padding: '16px 32px',
+              borderTop: isDark
+                ? '1px dashed rgba(240,237,232,0.08)'
+                : '1px dashed rgba(26,22,20,0.08)',
+            }}>
+              <p style={{ fontSize: '11px', fontFamily: mono, color: muted, letterSpacing: '0.05em', margin: 0 }}>
+                Role-based access · Version history · Controlled workflows
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Responsive grid helper + animation keyframes ── */}
       <style>{`
         @media (min-width: 1024px) {
           .lex-hero-left {
@@ -1027,8 +1345,18 @@ export const LandingPage: React.FC = () => {
             align-items: flex-start;
           }
         }
+        @keyframes lex-backdrop-in {
+          from { opacity: 0; }
+          to   { opacity: 1; }
+        }
+        @keyframes lex-panel-in {
+          from { opacity: 0; transform: translateY(20px) scale(0.985); }
+          to   { opacity: 1; transform: translateY(0)    scale(1); }
+        }
         @media (prefers-reduced-motion: reduce) {
           * { transition: none !important; }
+          @keyframes lex-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+          @keyframes lex-panel-in    { from { opacity: 0; } to { opacity: 1; } }
         }
       `}</style>
     </div>
