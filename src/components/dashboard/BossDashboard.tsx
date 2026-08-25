@@ -104,14 +104,7 @@ export const BossDashboard: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            onClick={() => setActiveTab('template_studio')}
-            aria-label={`Templates Checker, ${pendingCustomizationsCount} pending`}
-            className="btn-ghost text-sm cursor-pointer"
-          >
-            <Wand2 className="w-3.5 h-3.5" />
-            <span>Templates ({pendingCustomizationsCount})</span>
-          </button>
+
 
           <button
             onClick={() => setActiveTab('workflow')}

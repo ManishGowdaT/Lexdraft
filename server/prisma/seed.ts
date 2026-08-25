@@ -7,6 +7,12 @@ const PASSWORD_HASH = '$2b$10$fXDZrRD9SlPcMc7v7.gx1.xNKNxBJoWCI6ADaHVYL2LkFdEjzi
 
 async function main() {
   console.log('Clearing database...');
+  await prisma.documentSigner.deleteMany();
+  await prisma.signatureRequest.deleteMany();
+  await prisma.clientAgreementApproval.deleteMany();
+  await prisma.emailLog.deleteMany();
+  await prisma.workspaceInvitation.deleteMany();
+  await prisma.passwordReset.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.activityLog.deleteMany();
   await prisma.reviewCycle.deleteMany();

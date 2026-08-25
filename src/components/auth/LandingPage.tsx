@@ -1227,9 +1227,9 @@ export const LandingPage: React.FC = () => {
                 <div className="ledger-row"><span className="goal">Reduce document drafting time</span><span className="outcome">Hours → minutes, via template variable forms</span></div>
                 <div className="ledger-row"><span className="goal">Ensure partner review before client delivery</span><span className="outcome">100% of documents pass an approval gate</span></div>
                 <div className="ledger-row"><span className="goal">Provide a complete audit trail</span><span className="outcome">Every action logged with user, time, detail</span></div>
-                <div className="ledger-row"><span className="goal">Centralize the firm's templates</span><span class="outcome">One master library, access-controlled</span></div>
-                <div className="ledger-row"><span className="goal">Preserve full review history</span><span class="outcome">Every rejection cycle retrievable, not overwritten</span></div>
-                <div className="ledger-row"><span className="goal">Close the loop to client execution</span><span class="outcome">Sealed documents export to PDF in-platform</span></div>
+                <div className="ledger-row"><span className="goal">Centralize the firm's templates</span><span className="outcome">One master library, access-controlled</span></div>
+                <div className="ledger-row"><span className="goal">Preserve full review history</span><span className="outcome">Every rejection cycle retrievable, not overwritten</span></div>
+                <div className="ledger-row"><span className="goal">Close the loop to client execution</span><span className="outcome">Sealed documents export to PDF in-platform</span></div>
               </div>
             </div>
           </section>

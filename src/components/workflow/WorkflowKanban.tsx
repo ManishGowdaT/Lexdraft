@@ -344,7 +344,7 @@ export const WorkflowKanban: React.FC = () => {
                           <button
                             onClick={() => handleSendToClient(t.id, t.documentId || undefined)}
                             disabled={sendingTaskId === t.id}
-                            className="w-full py-1.5 px-3 btn-action-outlined text-[11px] font-semibold flex items-center justify-center space-x-1.5 cursor-pointer disabled:opacity-50"
+                            className="w-full py-1.5 px-3 bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 rounded-full text-[11px] font-bold flex items-center justify-center space-x-1.5 cursor-pointer hover:bg-sky-100 dark:hover:bg-sky-900/40 transition-colors disabled:opacity-50"
                           >
                             <Send className="w-3 h-3" />
                             <span>{sendingTaskId === t.id ? 'Sending PDF...' : 'Send to Client for Review'}</span>
@@ -394,7 +394,7 @@ export const WorkflowKanban: React.FC = () => {
                                 setSigningDocumentTitle(t.title);
                                 setSigningClientId(t.clientId);
                               }}
-                              className="w-full py-1.5 px-3 btn-action-outlined text-[11px] font-semibold flex items-center justify-center space-x-1.5 cursor-pointer"
+                              className="w-full py-1.5 px-3 bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 rounded-full text-[11px] font-bold flex items-center justify-center space-x-1.5 cursor-pointer hover:bg-sky-100 dark:hover:bg-sky-900/40 transition-colors"
                             >
                               <CheckCircle2 className="w-3 h-3" />
                               <span>Start Signing Process</span>
