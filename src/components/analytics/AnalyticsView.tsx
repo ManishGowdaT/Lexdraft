@@ -9,18 +9,15 @@ export const AnalyticsView: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
-      {/* Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E7ED] dark:border-slate-800 pb-5">
+      {/* Page header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5" style={{ borderColor: 'var(--color-stone-border)' }}>
         <div className="space-y-1">
-          <div className="flex items-center space-x-2">
-            <span className="text-[10px] uppercase tracking-widest text-slate-450 font-bold">Firm Performance</span>
-            <span className="text-[10px] text-slate-355 dark:text-slate-550">• Turnaround Benchmarks</span>
-          </div>
-          <h1 className="text-4xl serif-display font-light italic text-ink-black dark:text-paper-white mt-1">
-            Analytics, <span className="font-normal font-sohne not-italic text-slate-400">Firm Operational Insights</span>
+          <p className="text-[11px] uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>Firm Performance · Turnaround Benchmarks</p>
+          <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
+            Firm Analytics
           </h1>
-          <p className="text-xs text-slate-450 dark:text-slate-500 font-light max-w-xl">
-            Track document preparation velocity, template reuse rates, turnaround benchmarks, and lawyer performance metrics.
+          <p className="text-sm" style={{ color: 'var(--color-warm-gray)' }}>
+            Document velocity, template reuse rates, turnaround benchmarks, and lawyer performance.
           </p>
         </div>
       </div>
@@ -70,10 +67,10 @@ export const AnalyticsView: React.FC = () => {
                   <span className="font-mono text-slate-400 font-medium">{tpl.usageCount} uses</span>
                 </div>
                 {/* Clean gestural line chart representation */}
-                <div className="w-full h-1 bg-mist-gray dark:bg-slate-800 rounded-full overflow-hidden">
+            <div className="w-full h-1 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--color-stone-border)' }}>
                   <div
-                    style={{ width: `${Math.min((tpl.usageCount / 100) * 100, 100)}%` }}
-                    className="bg-ink-black dark:bg-paper-white h-full rounded-full"
+                    style={{ width: `${Math.min((tpl.usageCount / 100) * 100, 100)}%`, backgroundColor: 'var(--color-cyan-signal)' }}
+                    className="h-full rounded-full"
                   />
                 </div>
               </div>

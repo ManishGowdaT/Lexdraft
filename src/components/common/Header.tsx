@@ -62,48 +62,43 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
   const isDark = theme === 'dark';
 
   return (
-    <header className="h-16 border-b border-[var(--color-ash)] px-6 flex items-center justify-between sticky top-0 z-30 transition-all bg-[var(--color-canvas-white)] text-[var(--color-charcoal)]">
-      {/* Left: Hamburger menu (mobile) + Brand & Workspace */}
-      <div className="flex items-center space-x-2">
+    <header className="h-12 border-b border-[var(--color-stone-border)] px-5 flex items-center justify-between sticky top-0 z-30 bg-[var(--bg-header)] text-[var(--color-ink-black)]">
+      {/* Left: Hamburger (mobile) + Brand */}
+      <div className="flex items-center gap-2">
         <button
           onClick={onToggleMobileSidebar}
-          className="p-2 mr-1 rounded-[var(--radius-buttons)] md:hidden block transition-colors hover:bg-[var(--color-paper-mist)] text-[var(--color-charcoal)]"
-          title="Toggle Navigation Menu"
+          className="p-1.5 rounded-md md:hidden block transition-colors hover:bg-[var(--color-paper-mist)] text-[var(--color-warm-gray)]"
+          aria-label="Toggle navigation"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-4.5 h-4.5" />
         </button>
-        <div 
-          className="flex items-center space-x-3 cursor-pointer" 
+        <div
+          className="flex items-center gap-2.5 cursor-pointer"
           onClick={() => setActiveTab(currentUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard')}
         >
-          <div className="w-8 h-8 rounded-lg bg-[var(--color-midnight-ink)] dark:bg-[var(--color-canvas-white)] dark:border dark:border-[var(--color-ash)] flex items-center justify-center transition-transform hover:scale-105">
-            <Scale className="w-4 h-4 text-[var(--color-canvas-white)] dark:text-[var(--color-midnight-ink)] stroke-[2]" />
+          <div className="w-6 h-6 rounded-md flex items-center justify-center" style={{ backgroundColor: 'var(--color-ink-black)' }}>
+            <Scale className="w-3.5 h-3.5" style={{ color: 'var(--color-pure-white)' }} />
           </div>
           <div>
-            <div className="flex items-center space-x-2">
-              <span className="font-sohne font-bold text-base tracking-tight">
-                Lex<span className="serif-display font-medium italic text-[var(--color-electric-blue)]">Draft</span>
-              </span>
-              <span className="px-1.5 py-0.5 text-[9px] font-medium bg-[var(--color-paper-mist)] border border-[var(--color-ash)] text-[var(--color-steel)] rounded-full uppercase tracking-wider">
-                SaaS
-              </span>
-            </div>
-            <p className="text-[10px] text-[var(--color-fog)] font-medium tracking-wide uppercase">{organization.name}</p>
+            <span className="font-semibold text-sm tracking-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
+              LexDraft
+            </span>
+            <p className="text-[11px] leading-none mt-0.5" style={{ color: 'var(--color-warm-gray)' }}>{organization.name}</p>
           </div>
         </div>
       </div>
 
-      {/* Center: Command Palette Trigger & Search (Dub Outlined Action style) */}
-      <div className="flex-1 max-w-sm mx-8 hidden md:block">
+      {/* Center: Command Palette Trigger */}
+      <div className="flex-1 max-w-xs mx-6 hidden md:block">
         <button
           onClick={() => setIsCommandPaletteOpen(true)}
-          className="w-full h-9 border border-[var(--color-ash)] rounded-[var(--radius-inputs)] px-3.5 flex items-center justify-between text-xs transition-all duration-150 group bg-[var(--color-canvas-white)] hover:bg-[var(--color-paper-mist)] text-[var(--color-fog)]"
+          className="w-full h-8 border border-[var(--color-stone-border)] rounded-full px-3.5 flex items-center justify-between text-xs transition-colors hover:bg-[var(--color-paper-mist)] bg-[var(--bg-header)] text-[var(--color-ash-gray)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-cyan-signal)] focus-visible:outline-offset-2"
         >
-          <div className="flex items-center space-x-2">
-            <Search className="w-3.5 h-3.5 text-[var(--color-fog)] group-hover:text-[var(--color-charcoal)] transition-colors" />
-            <span className="font-sohne font-light">Search templates, vault, logs...</span>
+          <div className="flex items-center gap-2">
+            <Search className="w-3 h-3" />
+            <span>Search documents, templates…</span>
           </div>
-          <div className="flex items-center space-x-1 border border-[var(--color-ash)] bg-[var(--color-paper-mist)] rounded px-1.5 py-0.5 text-[10px] font-mono text-[var(--color-fog)]">
+          <div className="flex items-center gap-0.5 border border-[var(--color-stone-border)] rounded px-1.5 py-0.5 text-[10px] font-mono">
             <Command className="w-2.5 h-2.5" />
             <span>K</span>
           </div>
@@ -112,8 +107,8 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
 
       {/* Right Actions: Role Switcher, Theme Toggle & User Profile */}
       <div className="flex items-center space-x-3">
-        {/* Quick Role Switcher Pills */}
-        <div className="hidden lg:flex items-center p-0.5 rounded-full border border-[var(--color-ash)] bg-[var(--color-paper-mist)]">
+        {/* Role Switcher Pills */}
+        <div className="hidden lg:flex items-center p-0.5 rounded-full border border-[var(--color-stone-border)] bg-[var(--color-paper-mist)]">
           <button
             onClick={() => {
               if (currentUser.role === 'boss') return;
@@ -123,10 +118,10 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
               setSwitchPassword('');
               setSwitchError(null);
             }}
-            className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center space-x-1 transition-all ${
+            className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 transition-all ${
               currentUser.role === 'boss'
-                ? 'bg-[var(--color-midnight-ink)] text-[var(--color-canvas-white)] shadow-sm'
-                : 'text-[var(--color-fog)] hover:text-[var(--color-charcoal)] cursor-pointer'
+                ? 'bg-[var(--color-ink-black)] text-[var(--color-pure-white)]'
+                : 'text-[var(--color-warm-gray)] hover:text-[var(--color-ink-black)] cursor-pointer'
             }`}
           >
             <ShieldCheck className="w-3 h-3" />
@@ -141,10 +136,10 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
               setSwitchPassword('');
               setSwitchError(null);
             }}
-            className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center space-x-1 transition-all ${
+            className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 transition-all ${
               currentUser.role === 'employee'
-                ? 'bg-[var(--color-midnight-ink)] text-[var(--color-canvas-white)] shadow-sm'
-                : 'text-[var(--color-fog)] hover:text-[var(--color-charcoal)] cursor-pointer'
+                ? 'bg-[var(--color-ink-black)] text-[var(--color-pure-white)]'
+                : 'text-[var(--color-warm-gray)] hover:text-[var(--color-ink-black)] cursor-pointer'
             }`}
           >
             <Briefcase className="w-3 h-3" />
@@ -152,24 +147,25 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
           </button>
         </div>
 
-        {/* Theme Switcher Button */}
+        {/* Theme Toggle */}
         <button
           onClick={toggleTheme}
-          className="p-2 rounded-[var(--radius-buttons)] border border-[var(--color-ash)] bg-[var(--color-canvas-white)] hover:bg-[var(--color-paper-mist)] text-[var(--color-charcoal)] transition-colors"
-          title={isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+          className="w-8 h-8 rounded-md border border-[var(--color-stone-border)] flex items-center justify-center transition-colors hover:bg-[var(--color-paper-mist)] text-[var(--color-warm-gray)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-cyan-signal)] focus-visible:outline-offset-2 cursor-pointer"
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
         >
           {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
         </button>
 
-        {/* Notifications Drawer Toggle */}
+        {/* Notifications */}
         <div className="relative">
           <button
             onClick={() => setShowNotifications(!showNotifications)}
-            className="w-9 h-9 rounded-[var(--radius-buttons)] border border-[var(--color-ash)] bg-[var(--color-canvas-white)] hover:bg-[var(--color-paper-mist)] flex items-center justify-center relative transition-colors text-[var(--color-charcoal)]"
+            aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
+            className="w-8 h-8 rounded-md border border-[var(--color-stone-border)] flex items-center justify-center relative transition-colors hover:bg-[var(--color-paper-mist)] text-[var(--color-warm-gray)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-cyan-signal)] focus-visible:outline-offset-2 cursor-pointer"
           >
             <Bell className="w-3.5 h-3.5" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[var(--color-tangerine)] text-white font-bold text-[8px] flex items-center justify-center ring-2 ring-[var(--color-canvas-white)]">
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full font-bold text-[8px] flex items-center justify-center ring-2 ring-white dark:ring-[#27241d]" style={{ backgroundColor: 'var(--color-cyan-signal)', color: '#fff' }}>
                 {unreadCount}
               </span>
             )}
@@ -220,7 +216,7 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
                         setShowNotifications(false);
                       }}
                       className={`p-3.5 hover:bg-[var(--color-paper-mist)] cursor-pointer transition-colors ${
-                        !n.read ? 'bg-[var(--color-paper-mist)]/50' : ''
+                        !n.read ? 'bg-[var(--color-paper-mist)] border-l-2 border-[var(--color-electric-blue)]' : ''
                       }`}
                     >
                       <div className="flex items-start justify-between mb-1">

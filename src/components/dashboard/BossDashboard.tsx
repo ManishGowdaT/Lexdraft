@@ -88,35 +88,35 @@ export const BossDashboard: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
-      {/* Editorial Welcome Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E7ED] dark:border-slate-800 pb-5">
-        <div className="space-y-2">
-          <div className="flex items-center space-x-2">
-            <span className="text-[10px] uppercase tracking-widest text-slate-450 font-bold">Partner command portal</span>
-            <span className="text-[10px] text-slate-350 dark:text-slate-550">• Real-time Firm Insights</span>
-          </div>
-          <h1 className="text-4xl serif-display font-light italic text-ink-black dark:text-paper-white mt-1">
-            Rajesh Varma, <span className="font-normal font-sohne not-italic text-slate-400">Senior Managing Partner</span>
+      {/* Page header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--color-stone-border)] pb-5">
+        <div className="space-y-1">
+          <p className="text-[11px] uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>Partner Dashboard</p>
+          <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
+            Rajesh Varma
           </h1>
-          <p className="text-xs text-slate-400 dark:text-slate-500 font-light max-w-xl">
-            Currently overseeing <span className="font-medium text-ink-black dark:text-white">{pendingReviews.length} pending document reviews</span> and <span className="font-medium text-ink-black dark:text-white">{pendingCustomizationsCount} customization requests</span>.
+          <p className="text-sm" style={{ color: 'var(--color-warm-gray)' }}>
+            <span className="font-medium" style={{ color: 'var(--color-ink-black)' }}>{pendingReviews.length} pending reviews</span>
+            {' '}and{' '}
+            <span className="font-medium" style={{ color: 'var(--color-ink-black)' }}>{pendingCustomizationsCount} customization requests</span>
+            {' '}awaiting attention.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             onClick={() => setActiveTab('template_studio')}
-            className={`btn-ghost rounded-full text-xs transition-all flex items-center space-x-1.5 cursor-pointer ${
-              pendingCustomizationsCount > 0 ? 'bg-blush-peach dark:bg-sienna-brown border-transparent text-sienna-brown dark:text-blush-peach' : ''
-            }`}
+            aria-label={`Templates Checker, ${pendingCustomizationsCount} pending`}
+            className="btn-ghost text-sm cursor-pointer"
           >
             <Wand2 className="w-3.5 h-3.5" />
-            <span>Templates Checker ({pendingCustomizationsCount})</span>
+            <span>Templates ({pendingCustomizationsCount})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('workflow')}
-            className="btn-filled rounded-full text-xs flex items-center space-x-1.5 cursor-pointer"
+            aria-label="Open Workflow Kanban"
+            className="btn-filled text-sm cursor-pointer"
           >
             <Kanban className="w-3.5 h-3.5" />
             <span>Workflow Kanban</span>
@@ -124,29 +124,34 @@ export const BossDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Accent Peach Card for Expiring Agreements (Treat as single chromatic accent per page) */}
+      {/* Expiring Agreements Alert */}
       {expiringDocs.length > 0 && (
-        <div className="card-accent space-y-4">
-          <div className="flex items-center space-x-2">
-            <AlertCircle className="w-4 h-4 text-sienna-brown dark:text-blush-peach" />
-            <h2 className="text-xs font-bold uppercase tracking-wider text-sienna-brown dark:text-blush-peach">
+        <div
+          className="rounded-xl border p-4 space-y-3"
+          style={{ backgroundColor: '#fffbeb', borderColor: '#fde68a' }}
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4" style={{ color: '#b45309' }} />
+            <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#b45309' }}>
               Agreements Expiring Soon ({expiringDocs.length})
             </h2>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {expiringDocs.map(doc => {
               const client = clients.find(c => c.id === doc.clientId);
               const diffTime = new Date(doc.expiryDate!).getTime() - new Date().getTime();
               const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
               return (
-                <div 
-                  key={doc.id} 
-                  className="bg-white/80 dark:bg-slate-900/60 backdrop-blur-xs p-4 rounded-2xl border border-sienna-brown/10 dark:border-blush-peach/10 flex items-center justify-between text-xs"
+                <div
+                  key={doc.id}
+                  className="bg-white rounded-lg border p-3.5 flex items-center justify-between text-xs"
+                  style={{ borderColor: '#fde68a' }}
                 >
                   <div className="space-y-1">
-                    <p className="font-semibold text-sienna-brown dark:text-blush-peach">{doc.title}</p>
-                    <p className="text-[10px] text-slate-500 mt-0.5">
-                      Client: {client?.name || 'Unknown'} • Expires in <span className="font-semibold text-sienna-brown dark:text-blush-peach">{diffDays} days</span>
+                    <p className="font-semibold" style={{ color: '#b45309' }}>{doc.title}</p>
+                    <p className="text-[11px]" style={{ color: 'var(--color-warm-gray)' }}>
+                      {client?.name || 'Unknown'} · Expires in{' '}
+                      <span className="font-semibold" style={{ color: '#b45309' }}>{diffDays} days</span>
                     </p>
                   </div>
                   <button
@@ -154,7 +159,8 @@ export const BossDashboard: React.FC = () => {
                       renewDocument(doc.id);
                       setActiveTab('documents');
                     }}
-                    className="px-3.5 py-1.5 bg-ink-black dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-[10px] font-medium transition-transform active:scale-95 flex items-center space-x-1 shrink-0"
+                    className="btn-ghost text-xs cursor-pointer ml-3 shrink-0"
+                    style={{ borderColor: '#fde68a', color: '#b45309' }}
                   >
                     <RefreshCw className="w-3 h-3" />
                     <span>Renew</span>
@@ -169,40 +175,46 @@ export const BossDashboard: React.FC = () => {
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
         {[
-          { label: 'Total Vault Documents', val: documents.length, desc: '+18% this month', icon: FileText, color: 'text-indigo-650' },
-          { label: 'Pending Reviews', val: pendingReviews.length, desc: 'Requires signature', icon: AlertCircle, color: 'text-rose-650', highlight: true },
-          { label: 'Active Associate Lawyers', val: activeEmployees.length, desc: 'All online', icon: Users, color: 'text-slate-500' },
-          { label: 'Legal Templates', val: templates.length, desc: 'Reused 170+ times', icon: Wand2, color: 'text-slate-500' },
-          { label: 'Customization Requests', val: pendingCustomizationsCount, desc: 'Pending checker approval', icon: Sparkles, color: 'text-slate-500' },
-          { label: 'Sign-off Approval Rate', val: '94.2%', desc: 'First-pass velocity', icon: TrendingUp, color: 'text-emerald-650' }
+          { label: 'Total Documents', val: documents.length, desc: '+18% this month', icon: FileText },
+          { label: 'Pending Reviews', val: pendingReviews.length, desc: 'Requires partner sign-off', icon: AlertCircle, alert: true },
+          { label: 'Active Lawyers', val: activeEmployees.length, desc: 'All online', icon: Users },
+          { label: 'Legal Templates', val: templates.length, desc: 'Reused 170+ times', icon: Wand2 },
+          { label: 'Pending Requests', val: pendingCustomizationsCount, desc: 'Customization queue', icon: Sparkles },
+          { label: 'Approval Rate', val: '94.2%', desc: 'First-pass velocity', icon: TrendingUp }
         ].map((kpi, idx) => {
           const Icon = kpi.icon;
           return (
-            <div 
-              key={idx} 
+            <div
+              key={idx}
               onClick={() => {
-                if (kpi.label === 'Total Vault Documents' || kpi.label === 'Pending Reviews') {
+                if (kpi.label === 'Total Documents' || kpi.label === 'Pending Reviews') {
                   setActiveTab('documents');
-                } else if (kpi.label === 'Active Associate Lawyers') {
+                } else if (kpi.label === 'Active Lawyers') {
                   setActiveTab('settings');
-                } else if (kpi.label === 'Legal Templates' || kpi.label === 'Customization Requests') {
+                } else if (kpi.label === 'Legal Templates' || kpi.label === 'Pending Requests') {
                   setActiveTab('template_studio');
-                } else if (kpi.label === 'Sign-off Approval Rate') {
+                } else if (kpi.label === 'Approval Rate') {
                   setActiveTab('analytics');
                 }
               }}
-              className={`p-5 rounded-2xl border transition-all duration-200 shadow-[0_4px_20px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_30px_rgba(15,23,42,0.09)] cursor-pointer hover:border-slate-350 dark:hover:border-slate-600 ${
-                kpi.highlight 
-                  ? 'bg-[#EEF4FA] border-[#E2E7ED] dark:bg-slate-900 dark:border-slate-800' 
-                  : 'bg-white border-[#E2E7ED] dark:bg-slate-900/40 dark:border-slate-900/60'
-              }`}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click(); }}
+              className="p-4 rounded-xl border cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-cyan-signal)] focus-visible:outline-offset-2"
+              style={{
+                backgroundColor: 'var(--color-pure-white)',
+                borderColor: (kpi as any).alert ? '#fca5a5' : 'var(--color-stone-border)',
+                boxShadow: 'var(--shadow-card)',
+              }}
+              onMouseEnter={e => (e.currentTarget.style.borderColor = (kpi as any).alert ? '#f87171' : 'var(--color-stone-muted)')}
+              onMouseLeave={e => (e.currentTarget.style.borderColor = (kpi as any).alert ? '#fca5a5' : 'var(--color-stone-border)')}
             >
-              <div className="flex items-center justify-between text-slate-400 mb-3">
-                <span className="text-[10px] font-medium uppercase tracking-wider">{kpi.label}</span>
-                <Icon className="w-3.5 h-3.5 text-slate-400" />
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-xs font-medium" style={{ color: 'var(--color-warm-gray)' }}>{kpi.label}</span>
+                <Icon className="w-3.5 h-3.5 shrink-0" style={{ color: (kpi as any).alert ? '#ef4444' : 'var(--color-ash-gray)' }} />
               </div>
-              <p className="text-2xl font-bold text-ink-black dark:text-white leading-none">{kpi.val}</p>
-              <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-2 font-light">{kpi.desc}</p>
+              <p className="text-2xl font-bold leading-none" style={{ color: (kpi as any).alert && (kpi.val as number) > 0 ? '#dc2626' : 'var(--color-ink-black)' }}>{kpi.val}</p>
+              <p className="text-xs mt-2" style={{ color: 'var(--color-warm-gray)' }}>{kpi.desc}</p>
             </div>
           );
         })}

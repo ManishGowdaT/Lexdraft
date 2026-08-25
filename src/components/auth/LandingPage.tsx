@@ -1,66 +1,141 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
-import {
-  Scale,
-  ShieldCheck,
-  Briefcase,
-  Wand2,
-  FileCheck2,
-  Lock,
-  ArrowRight,
-  Sparkles,
-  Users,
-  CheckCircle2,
-  Sun,
-  Moon,
-  ChevronDown,
-  ChevronUp
-} from 'lucide-react';
+import { Scale, Sun, Moon, Lock, ArrowRight } from 'lucide-react';
 import { UserRole } from '../../types';
 
+/* ─── Design tokens ─────────────────────────────────────────────────────── */
+const t = {
+  // Light
+  canvas:   '#d7d7d0',
+  cream:    '#f7f6f3',
+  bone:     '#fdfcfa',
+  ink:      '#1a1614',
+  secondary:'#66635f',
+  quiet:    '#53504c',
+  muted:    '#a8a7a1',
+  rule:     '#e3e3de',
+  chartreuse:'#e2e67d',
+  border:   '#c8c7c0',
+  // Dark overrides
+  dCanvas:  '#141210',
+  dCream:   '#1e1b18',
+  dBone:    '#252219',
+  dInk:     '#f0ede8',
+  dSecondary:'#a8a7a1',
+  dQuiet:   '#78756f',
+  dMuted:   '#57534e',
+  dRule:    '#2e2b26',
+  dBorder:  '#3d3a33',
+} as const;
+
+/* ─── Constellation SVG ─────────────────────────────────────────────────── */
+const ConstellationGraphic: React.FC<{ ink: string; muted: string }> = ({ ink, muted }) => {
+  const cx = 200, cy = 210;
+  const nodes: { x: number; y: number; r: number; fill: string; label?: string; labelDx?: number; labelDy?: number }[] = [
+    { x: cx,    y: cy,    r: 7,   fill: ink,               label: 'Workspace',   labelDx: 12,  labelDy: 4   },
+    { x: 62,    y: 68,    r: 5,   fill: t.chartreuse,      label: 'Template',    labelDx: 10,  labelDy: 4   },
+    { x: 340,   y: 72,    r: 5,   fill: ink,               label: 'Draft',       labelDx: 10,  labelDy: 4   },
+    { x: 368,   y: 210,   r: 5,   fill: muted,             label: 'Review',      labelDx: 10,  labelDy: 4   },
+    { x: 290,   y: 348,   r: 5,   fill: t.chartreuse,      label: 'Approve',     labelDx: 10,  labelDy: 4   },
+    { x: 68,    y: 340,   r: 5,   fill: ink,               label: 'Sign',        labelDx: 10,  labelDy: 4   },
+    { x: 148,   y: 110,   r: 3,   fill: muted                                                               },
+    { x: 268,   y: 130,   r: 3,   fill: muted                                                               },
+    { x: 310,   y: 275,   r: 3,   fill: t.chartreuse,                                                       },
+    { x: 142,   y: 298,   r: 3,   fill: muted                                                               },
+    { x: 90,    y: 190,   r: 3,   fill: ink                                                                 },
+    { x: 230,   y: 330,   r: 2.5, fill: muted                                                               },
+    { x: 50,    y: 180,   r: 2,   fill: muted                                                               },
+    { x: 350,   y: 145,   r: 2,   fill: muted                                                               },
+  ];
+
+  // Primary spokes from center to main workflow nodes
+  const spokes = [1, 2, 3, 4, 5].map(i => nodes[i]);
+  // Secondary thin threads between adjacent nodes
+  const threads: [number, number][] = [
+    [1, 6], [2, 7], [3, 7], [3, 8], [4, 8], [4, 9], [5, 9], [5, 10], [1, 10],
+    [6, 2], [7, 3], [9, 11], [0, 12], [2, 13],
+  ];
+
+  return (
+    <svg
+      viewBox="0 0 420 420"
+      aria-hidden="true"
+      className="w-full h-full"
+      style={{ maxWidth: 420, maxHeight: 420 }}
+    >
+      {/* Background faint ring */}
+      <circle cx={cx} cy={cy} r={155} fill="none" stroke={muted} strokeWidth="0.5" strokeDasharray="4 8" opacity="0.3" />
+      <circle cx={cx} cy={cy} r={90}  fill="none" stroke={muted} strokeWidth="0.5" strokeDasharray="3 6" opacity="0.2" />
+
+      {/* Secondary threads */}
+      {threads.map(([a, b], i) => (
+        <line
+          key={`thread-${i}`}
+          x1={nodes[a].x} y1={nodes[a].y}
+          x2={nodes[b].x} y2={nodes[b].y}
+          stroke={muted}
+          strokeWidth="0.6"
+          opacity="0.25"
+        />
+      ))}
+
+      {/* Primary spokes */}
+      {spokes.map((n, i) => (
+        <line
+          key={`spoke-${i}`}
+          x1={cx} y1={cy}
+          x2={n.x} y2={n.y}
+          stroke={muted}
+          strokeWidth="1"
+          opacity="0.4"
+        />
+      ))}
+
+      {/* Nodes */}
+      {nodes.map((n, i) => (
+        <g key={`node-${i}`}>
+          {/* Halo on main nodes */}
+          {n.r >= 5 && (
+            <circle cx={n.x} cy={n.y} r={n.r + 5} fill={n.fill} opacity="0.08" />
+          )}
+          <circle cx={n.x} cy={n.y} r={n.r} fill={n.fill} opacity={n.r <= 3 ? 0.55 : 0.9} />
+          {n.label && (
+            <text
+              x={n.x + (n.labelDx ?? 10)}
+              y={n.y + (n.labelDy ?? 4)}
+              fontSize="8"
+              fontFamily="ui-monospace, 'JetBrains Mono', monospace"
+              fill={muted}
+              opacity="0.75"
+            >
+              {n.label}
+            </text>
+          )}
+        </g>
+      ))}
+
+      {/* Center pulse ring */}
+      <circle cx={cx} cy={cy} r={14} fill="none" stroke={ink} strokeWidth="0.75" opacity="0.2" />
+    </svg>
+  );
+};
+
+/* ─── Main component ────────────────────────────────────────────────────── */
 export const LandingPage: React.FC = () => {
   const { login, theme, toggleTheme, showToast } = useApp();
   const isDark = theme === 'dark';
 
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
-  const [selectedRole, setSelectedRole] = useState<UserRole>('boss');
-  const [emailInput, setEmailInput] = useState('');
-  const [passwordInput, setPasswordInput] = useState('');
-
+  const [showAuthModal, setShowAuthModal]           = useState(false);
+  const [selectedRole, setSelectedRole]             = useState<UserRole>('boss');
+  const [emailInput, setEmailInput]                 = useState('');
+  const [passwordInput, setPasswordInput]           = useState('');
   const [showForgotPasswordModal, setShowForgotPasswordModal] = useState(false);
-  const [forgotPasswordEmail, setForgotPasswordEmail] = useState('');
-  const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false);
+  const [forgotPasswordEmail, setForgotPasswordEmail]         = useState('');
+  const [forgotPasswordLoading, setForgotPasswordLoading]     = useState(false);
+  const [hoveredRow, setHoveredRow]                 = useState<UserRole | null>(null);
 
-  const loginSectionRef = useRef<HTMLDivElement>(null);
-  const [isRevealed, setIsRevealed] = useState(false);
-  const [isWorkspaceFocus, setIsWorkspaceFocus] = useState(false);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsRevealed(true);
-        } else if (entry.boundingClientRect.top > 0) {
-          setIsRevealed(false);
-        }
-      },
-      { threshold: 0.1 }
-    );
-    if (loginSectionRef.current) {
-      observer.observe(loginSectionRef.current);
-    }
-    return () => observer.disconnect();
-  }, []);
-
-  const handleScrollToLogin = () => {
-    setIsWorkspaceFocus(true);
-  };
-
-  const handleScrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const workspaceSectionRef = useRef<HTMLElement>(null);
 
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,371 +157,745 @@ export const LandingPage: React.FC = () => {
     }
   };
 
+  const openAuthModal = (role: UserRole) => {
+    setSelectedRole(role);
+    setEmailInput('');
+    setPasswordInput('');
+    setShowAuthModal(true);
+  };
+
+  const scrollToWorkspace = () => {
+    workspaceSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // Token aliases
+  const canvas    = isDark ? t.dCanvas    : t.canvas;
+  const cream     = isDark ? t.dCream     : t.cream;
+  const bone      = isDark ? t.dBone      : t.bone;
+  const ink       = isDark ? t.dInk       : t.ink;
+  const secondary = isDark ? t.dSecondary : t.secondary;
+  const quiet     = isDark ? t.dQuiet     : t.quiet;
+  const muted     = isDark ? t.dMuted     : t.muted;
+  const rule      = isDark ? t.dRule      : t.rule;
+  const border    = isDark ? t.dBorder    : t.border;
+
+  const dashedRule = `1px dashed ${isDark ? 'rgba(240,237,232,0.08)' : 'rgba(26,22,20,0.10)'}`;
+
+  const serif  = `Georgia, 'Noto Serif', serif`;
+  const sans   = `Inter, system-ui, -apple-system, sans-serif`;
+  const mono   = `ui-monospace, 'JetBrains Mono', monospace`;
+
   return (
-    <div className={`min-h-screen flex flex-col transition-colors selection:bg-blue-900/10 selection:text-ink-black ${
-      isDark ? 'bg-slate-950 text-slate-100' : 'bg-[#F4F6F8] text-ink-black'
-    }`}>
-      {/* Header Bar */}
-      <header className={`h-20 border-b px-8 md:px-12 flex items-center justify-between sticky top-0 z-30 ${
-        isDark ? 'bg-slate-950 border-slate-900 text-slate-100' : 'bg-white border-[#E2E7ED] text-ink-black'
-      }`}>
-        <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-lg bg-ink-black dark:bg-paper-white flex items-center justify-center">
-            <Scale className="w-4 h-4 text-paper-white dark:text-ink-black" />
-          </div>
-          <div>
-            <span className="font-sohne font-bold text-base tracking-tight">
-              Lex<span className="serif-display font-light italic text-sienna-brown dark:text-blush-peach">Draft</span>
+    <div
+      style={{
+        minHeight: '100vh',
+        backgroundColor: canvas,
+        color: ink,
+        fontFamily: sans,
+        overflowX: 'hidden',
+      }}
+    >
+      {/* ══════════════════════════════════════════════
+          FLOATING NAV CAPSULE
+      ══════════════════════════════════════════════ */}
+      <div
+        style={{
+          position: 'fixed',
+          top: '20px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 100,
+          width: 'calc(100% - 40px)',
+          maxWidth: '880px',
+        }}
+      >
+        <nav
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '10px 18px',
+            borderRadius: '9999px',
+            border: `1px solid ${border}`,
+            backgroundColor: isDark ? 'rgba(26,22,20,0.82)' : 'rgba(215,215,208,0.82)',
+            backdropFilter: 'blur(14px)',
+            WebkitBackdropFilter: 'blur(14px)',
+            boxShadow: isDark
+              ? 'inset 0 1px 0 rgba(255,255,255,0.04), 0 2px 12px rgba(0,0,0,0.4)'
+              : 'inset 0 1px 0 rgba(255,255,255,0.5), 0 2px 8px rgba(0,0,0,0.06)',
+          }}
+        >
+          {/* Wordmark */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div
+              style={{
+                width: '24px',
+                height: '24px',
+                borderRadius: '6px',
+                backgroundColor: ink,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Scale style={{ width: '13px', height: '13px', color: canvas }} />
+            </div>
+            <span style={{ fontSize: '14px', fontWeight: 600, fontFamily: sans, color: ink, letterSpacing: '-0.01em' }}>
+              LexDraft
             </span>
-            <p className="text-[9px] text-slate-400 font-medium tracking-widest uppercase">AI Legal Template & Workflow Platform</p>
           </div>
-        </div>
 
-        <div className="flex items-center space-x-3">
-          <button
-            onClick={toggleTheme}
-            className={`p-2.5 rounded-full border transition-colors cursor-pointer ${
-              isDark ? 'bg-slate-900 border-slate-800 text-blush-peach hover:bg-slate-800' : 'bg-mist-gray/40 border-slate-200 text-slate-700 hover:bg-mist-gray/80 shadow-xs'
-            }`}
+          {/* Center label — desktop only */}
+          <span
+            className="hidden sm:block"
+            style={{ fontSize: '11px', fontFamily: mono, color: muted, letterSpacing: '0.04em' }}
           >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-
-          <button
-            onClick={() => {
-              setAuthMode('login');
-              setShowAuthModal(true);
-            }}
-            className="btn-filled text-xs rounded-full cursor-pointer flex items-center space-x-1"
-          >
-            <span>Sign In</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </header>
-
-      {/* Expanded Hero Section */}
-      <main className="flex-grow w-full px-8 md:px-16 lg:px-24 py-16 md:py-24 flex flex-col items-center justify-center text-center space-y-12 md:space-y-16 animate-page-fade">
-        <div className="space-y-6 w-full max-w-5xl">
-          <span className="px-3.5 py-1.5 rounded-full text-[9px] md:text-[10px] font-bold bg-blush-peach text-sienna-brown dark:bg-sienna-brown dark:text-blush-peach uppercase tracking-widest inline-flex items-center space-x-1.5 border border-sienna-brown/10 shadow-xs">
-            <Sparkles className="w-3 h-3" />
-            <span>Built for Modern Law Firms</span>
+            Legal workflow platform
           </span>
 
-          <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl serif-display font-light italic text-ink-black dark:text-paper-white leading-tight">
-            Convert Documents into <span className="font-normal font-sohne not-italic text-sienna-brown dark:text-blush-peach">AI Reusable Templates</span>
-          </h1>
+          {/* Theme toggle */}
+          <button
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '9999px',
+              border: `1px solid ${border}`,
+              backgroundColor: 'transparent',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: secondary,
+              outline: 'none',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.backgroundColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'; }}
+            onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+            onFocus={e => { e.currentTarget.style.boxShadow = '0 0 0 2px #e2e67d'; }}
+            onBlur={e => { e.currentTarget.style.boxShadow = 'none'; }}
+          >
+            {isDark ? <Sun style={{ width: '14px', height: '14px' }} /> : <Moon style={{ width: '14px', height: '14px' }} />}
+          </button>
+        </nav>
+      </div>
 
-          <p className="text-xs sm:text-sm md:text-base lg:text-lg leading-relaxed text-slate-450 dark:text-slate-500 font-light max-w-3xl mx-auto">
-            Eliminate repetitive legal drafting. Populate client agreements with automated variable extraction, partner review workflows, and system versioning.
-          </p>
+      {/* ══════════════════════════════════════════════
+          HERO SECTION
+      ══════════════════════════════════════════════ */}
+      <section
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          paddingTop: '100px',
+          paddingBottom: '60px',
+          paddingLeft: '24px',
+          paddingRight: '24px',
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            maxWidth: '1200px',
+            margin: '0 auto',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(12, 1fr)',
+            gap: '32px',
+            alignItems: 'center',
+          }}
+        >
+          {/* Left editorial copy */}
+          <div
+            className="col-span-12 lg:col-span-7"
+            style={{ gridColumn: 'span 12 / span 12' }}
+          >
+            {/* Using a media-query style workaround via className */}
+            <div className="lex-hero-left">
+              {/* Eyebrow */}
+              <p
+                style={{
+                  fontSize: '10px',
+                  fontFamily: mono,
+                  letterSpacing: '0.12em',
+                  textTransform: 'uppercase',
+                  color: muted,
+                  marginBottom: '28px',
+                  marginTop: 0,
+                }}
+              >
+                01 · LexDraft Legal Workspace
+              </p>
 
-          {/* Cue Button */}
-          <div className="pt-6 animate-pulse duration-3000">
-            <button
-              onClick={handleScrollToLogin}
-              className="group inline-flex flex-col items-center space-y-2 text-xs md:text-sm text-sienna-brown dark:text-blush-peach hover:opacity-80 transition-opacity cursor-pointer font-medium"
-            >
-              <span>Continue to Workspace</span>
-              <ChevronDown className="w-4 h-4 transform group-hover:translate-y-0.5 transition-transform" />
-            </button>
+              {/* Main headline */}
+              <h1
+                style={{
+                  fontFamily: serif,
+                  fontWeight: 400,
+                  fontSize: 'clamp(36px, 4.5vw, 58px)',
+                  lineHeight: 1.08,
+                  letterSpacing: '-0.037em',
+                  color: ink,
+                  margin: '0 0 28px 0',
+                  maxWidth: '640px',
+                }}
+              >
+                Every legal decision,{' '}
+                <span style={{ position: 'relative', display: 'inline-block' }}>
+                  clearly
+                  {/* Chartreuse highlight under "clearly" */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      bottom: '4px',
+                      left: '-2px',
+                      right: '-2px',
+                      height: '8px',
+                      backgroundColor: t.chartreuse,
+                      opacity: 0.6,
+                      zIndex: -1,
+                      borderRadius: '2px',
+                    }}
+                  />
+                </span>{' '}
+                controlled.
+              </h1>
+
+              {/* Supporting copy */}
+              <p
+                style={{
+                  fontSize: '16px',
+                  lineHeight: 1.62,
+                  color: secondary,
+                  margin: '0 0 40px 0',
+                  maxWidth: '520px',
+                  fontFamily: sans,
+                }}
+              >
+                Draft documents from trusted templates, route them for review, collect approvals, and complete secure signing in one firm workspace.
+              </p>
+
+              {/* CTAs */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                {/* Primary — scroll to workspace section */}
+                <button
+                  type="button"
+                  onClick={scrollToWorkspace}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '11px 24px',
+                    borderRadius: '9999px',
+                    backgroundColor: ink,
+                    color: cream,
+                    border: 'none',
+                    fontFamily: sans,
+                    fontSize: '14px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    letterSpacing: '-0.01em',
+                    outline: 'none',
+                    transition: 'background-color 0.15s ease',
+                  }}
+                  onMouseEnter={e => { e.currentTarget.style.backgroundColor = isDark ? '#3d3a33' : '#2a2724'; }}
+                  onMouseLeave={e => { e.currentTarget.style.backgroundColor = ink; }}
+                  onFocus={e => { e.currentTarget.style.boxShadow = '0 0 0 2px #e2e67d'; }}
+                  onBlur={e => { e.currentTarget.style.boxShadow = 'none'; }}
+                >
+                  Enter workspace
+                  <ArrowRight style={{ width: '14px', height: '14px' }} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Right constellation graphic */}
+          <div
+            className="hidden lg:flex"
+            style={{
+              gridColumn: 'span 12 / span 12',
+              display: 'none',
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: 0.85,
+            }}
+          >
+            <div style={{ width: '100%', maxWidth: '400px' }}>
+              <ConstellationGraphic ink={ink} muted={muted} />
+            </div>
           </div>
         </div>
+      </section>
 
-        {/* generic role workspace portal card options */}
-        <div 
-          ref={loginSectionRef}
-          className={`floating-artifact p-8 md:p-12 max-w-5xl w-full space-y-10 transition-all duration-[1200ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
-            isRevealed 
-              ? 'opacity-100 blur-none translate-y-0 scale-100' 
-              : 'opacity-30 blur-sm translate-y-8 scale-98 pointer-events-none'
-          }`}
-        >
-          <div className="text-center space-y-2">
-            <h3 className="text-base md:text-lg font-semibold serif-heading text-ink-black dark:text-paper-white flex items-center justify-center space-x-2">
-              <Lock className="w-4 h-4 text-slate-450" />
-              <span>Workspace Portal Entry</span>
-            </h3>
-            <p className="text-[11px] md:text-xs text-slate-400 dark:text-slate-550 font-light">
-              Select your firm workspace entry point to authenticate
+      {/* ══════════════════════════════════════════════
+          WORKSPACE ENTRY SECTION
+      ══════════════════════════════════════════════ */}
+      <section
+        ref={workspaceSectionRef}
+        id="workspace-entry"
+        style={{
+          backgroundColor: bone,
+          borderTop: dashedRule,
+          borderBottom: dashedRule,
+          padding: '64px 24px',
+        }}
+      >
+        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+
+          {/* Section header */}
+          <div style={{ marginBottom: '40px' }}>
+            <p
+              style={{
+                fontSize: '10px',
+                fontFamily: mono,
+                letterSpacing: '0.12em',
+                textTransform: 'uppercase',
+                color: muted,
+                marginBottom: '12px',
+                marginTop: 0,
+              }}
+            >
+              02 · Enter Workspace
+            </p>
+            <h2
+              style={{
+                fontFamily: serif,
+                fontWeight: 400,
+                fontSize: 'clamp(28px, 3vw, 38px)',
+                lineHeight: 1.1,
+                letterSpacing: '-0.03em',
+                color: ink,
+                margin: '0 0 10px 0',
+              }}
+            >
+              Choose your role.
+            </h2>
+            <p style={{ fontSize: '15px', color: secondary, fontFamily: sans, margin: 0, lineHeight: 1.5 }}>
+              Select the workspace aligned to your responsibilities.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Senior Partner Card */}
-            <div className="p-6 md:p-8 rounded-[24px] border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 text-left space-y-6 flex flex-col justify-between shadow-xs">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                    <ShieldCheck className="w-5 h-5 text-slate-500 dark:text-slate-400" />
-                  </div>
-                  <span className="px-3 py-0.5 rounded-full text-[9px] font-bold bg-[#F3D6C4] text-sienna-brown uppercase tracking-wider">
-                    Partner
-                  </span>
-                </div>
-                <div>
-                  <h4 className="text-sm md:text-base font-semibold text-ink-black dark:text-white">Partner Workspace</h4>
-                  <p className="text-[11px] md:text-xs text-slate-450 dark:text-slate-500 font-light mt-1">
-                    Manage firm workflows, templates, assignments, approvals and team settings.
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  setSelectedRole('boss');
-                  setEmailInput('');
-                  setPasswordInput('');
-                  setAuthMode('login');
-                  setShowAuthModal(true);
-                }}
-                className="w-full mt-6 py-3.5 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-xs font-semibold shadow-xs flex items-center justify-center space-x-1 transition-transform active:scale-95 cursor-pointer"
-              >
-                <span>Partner Login</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {/* Associate Lawyer Card */}
-            <div className="p-6 md:p-8 rounded-[24px] border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 text-left space-y-6 flex flex-col justify-between shadow-xs">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                    <Briefcase className="w-5 h-5 text-slate-500 dark:text-slate-400" />
-                  </div>
-                  <span className="px-3 py-0.5 rounded-full text-[9px] font-bold bg-[#EEF4FA] text-[#6F8FB8] uppercase tracking-wider">
-                    Lawyer
-                  </span>
-                </div>
-                <div>
-                  <h4 className="text-sm md:text-base font-semibold text-ink-black dark:text-white">Lawyer Workbench</h4>
-                  <p className="text-[11px] md:text-xs text-slate-450 dark:text-slate-500 font-light mt-1">
-                    Access assigned matters, drafting workspace and document workflows.
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  setSelectedRole('employee');
-                  setEmailInput('');
-                  setPasswordInput('');
-                  setAuthMode('login');
-                  setShowAuthModal(true);
-                }}
-                className="w-full mt-6 py-3.5 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-xs font-semibold shadow-xs flex items-center justify-center space-x-1 transition-transform active:scale-95 cursor-pointer"
-              >
-                <span>Lawyer Login</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Back to top option */}
-        <div className={`text-center pt-6 transition-all duration-[600ms] ease-out ${isRevealed ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
-          <button
-            onClick={handleScrollToTop}
-            className="inline-flex items-center space-x-1.5 text-xs text-slate-400 dark:text-slate-500 hover:text-sienna-brown dark:hover:text-[#6F8FB8] transition-colors cursor-pointer font-medium uppercase tracking-widest text-[9px]"
+          {/* Role rows */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0',
+              border: `1px solid ${border}`,
+              borderRadius: '4px',
+              overflow: 'hidden',
+              backgroundColor: cream,
+            }}
           >
-            <ChevronUp className="w-3.5 h-3.5" />
-            <span>Back to Top</span>
-          </button>
-        </div>
-      </main>
-
-      {/* Hybrid Focused Rising Login Panel overlay when cue is clicked */}
-      {/* Blurred & Dimmed Backdrop Layer */}
-      <div
-        className={`fixed inset-0 z-40 transition-all duration-[1000ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          isWorkspaceFocus
-            ? 'bg-slate-950/40 dark:bg-slate-950/70 backdrop-blur-md opacity-100'
-            : 'bg-transparent backdrop-blur-none opacity-0 pointer-events-none'
-        }`}
-        onClick={() => setIsWorkspaceFocus(false)}
-      />
-
-      {/* Centered Rising Login Panel */}
-      <div
-        className={`fixed inset-x-0 bottom-0 z-50 flex items-center justify-center p-4 md:p-8 transition-all duration-[1200ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          isWorkspaceFocus
-            ? 'translate-y-[-10vh] opacity-100 scale-100'
-            : 'translate-y-full opacity-0 scale-95 pointer-events-none'
-        }`}
-      >
-        {/* Out-of-bounds Click Area to close */}
-        <div className="absolute inset-0 -z-10" onClick={() => setIsWorkspaceFocus(false)} />
-
-        <div className="w-full max-w-5xl bg-white dark:bg-slate-900 border border-[#E2E7ED] dark:border-slate-800 rounded-[28px] shadow-[0_12px_40px_rgba(0,0,0,0.15)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.5)] p-8 md:p-12 space-y-8 text-center relative">
-          
-          {/* Close Header button inside Card */}
-          <div className="flex justify-between items-center border-b border-[#E2E7ED] dark:border-slate-800 pb-4">
-            <div className="flex items-center space-x-2">
-              <Lock className="w-4 h-4 text-slate-400" />
-              <h3 className="text-base md:text-lg font-semibold serif-heading text-ink-black dark:text-paper-white text-left">
-                Firm Workspace Portal Entry
-              </h3>
-            </div>
-            <button
-              onClick={() => setIsWorkspaceFocus(false)}
-              className="text-slate-405 hover:text-ink-black dark:hover:text-white px-3 py-1.5 border border-[#E2E7ED] dark:border-slate-800 rounded-full text-xs font-semibold cursor-pointer transition-colors"
+            {/* Partner row */}
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => openAuthModal('boss')}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAuthModal('boss'); } }}
+              onMouseEnter={() => setHoveredRow('boss')}
+              onMouseLeave={() => setHoveredRow(null)}
+              onFocus={() => setHoveredRow('boss')}
+              onBlur={() => setHoveredRow(null)}
+              aria-label="Enter Partner Workspace"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '24px',
+                padding: '28px 32px',
+                backgroundColor: hoveredRow === 'boss' ? bone : cream,
+                borderBottom: `1px solid ${border}`,
+                cursor: 'pointer',
+                transition: 'background-color 0.12s ease',
+                outline: 'none',
+                boxShadow: hoveredRow === 'boss' ? 'inset 0 0 0 1px ' + border : 'none',
+              }}
             >
-              ✕ Close View
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Senior Partner Card */}
-            <div className="p-6 md:p-8 rounded-[24px] border border-[#E2E7ED] dark:border-slate-800 bg-white dark:bg-slate-900 text-left space-y-6 flex flex-col justify-between shadow-xs">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                    <ShieldCheck className="w-5 h-5 text-slate-500 dark:text-slate-400" />
-                  </div>
-                  <span className="px-3 py-0.5 rounded-full text-[9px] font-bold bg-[#F3D6C4] text-sienna-brown uppercase tracking-wider">
-                    Partner
-                  </span>
-                </div>
-                <div>
-                  <h4 className="text-sm md:text-base font-semibold text-ink-black dark:text-white">Partner Workspace</h4>
-                  <p className="text-[11px] md:text-xs text-slate-455 dark:text-slate-500 font-light mt-1">
-                    Manage firm workflows, templates, assignments, approvals and team settings.
-                  </p>
-                </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p
+                  style={{
+                    fontSize: '10px',
+                    fontFamily: mono,
+                    letterSpacing: '0.1em',
+                    textTransform: 'uppercase',
+                    color: quiet,
+                    margin: '0 0 6px 0',
+                  }}
+                >
+                  Partner Workspace
+                </p>
+                <p
+                  style={{
+                    fontSize: '15px',
+                    lineHeight: 1.5,
+                    color: secondary,
+                    margin: 0,
+                    fontFamily: sans,
+                    maxWidth: '540px',
+                  }}
+                >
+                  Oversee templates, approvals, firm operations, analytics, and team workflows.
+                </p>
               </div>
-              <button
-                onClick={() => {
-                  setIsWorkspaceFocus(false);
-                  setSelectedRole('boss');
-                  setEmailInput('');
-                  setPasswordInput('');
-                  setAuthMode('login');
-                  setShowAuthModal(true);
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  flexShrink: 0,
                 }}
-                className="w-full mt-6 py-3.5 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-xs font-semibold shadow-xs flex items-center justify-center space-x-1 transition-transform active:scale-95 cursor-pointer"
               >
-                <span>Partner Login</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '13px',
+                    fontFamily: sans,
+                    fontWeight: 500,
+                    color: hoveredRow === 'boss' ? ink : secondary,
+                    padding: '8px 16px',
+                    borderRadius: '9999px',
+                    border: `1px solid ${hoveredRow === 'boss' ? ink : border}`,
+                    transition: 'all 0.12s ease',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Continue as Partner
+                  <ArrowRight
+                    style={{
+                      width: '13px',
+                      height: '13px',
+                      transition: 'transform 0.12s ease',
+                      transform: hoveredRow === 'boss' ? 'translateX(3px)' : 'translateX(0)',
+                    }}
+                  />
+                </span>
+              </div>
             </div>
 
-            {/* Associate Lawyer Card */}
-            <div className="p-6 md:p-8 rounded-[24px] border border-[#E2E7ED] dark:border-slate-800 bg-white dark:bg-slate-900 text-left space-y-6 flex flex-col justify-between shadow-xs">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                    <Briefcase className="w-5 h-5 text-slate-500 dark:text-slate-400" />
-                  </div>
-                  <span className="px-3 py-0.5 rounded-full text-[9px] font-bold bg-[#EEF4FA] text-[#6F8FB8] uppercase tracking-wider">
-                    Lawyer
-                  </span>
-                </div>
-                <div>
-                  <h4 className="text-sm md:text-base font-semibold text-ink-black dark:text-white">Lawyer Workbench</h4>
-                  <p className="text-[11px] md:text-xs text-slate-455 dark:text-slate-500 font-light mt-1">
-                    Access assigned matters, drafting workspace and document workflows.
-                  </p>
-                </div>
+            {/* Lawyer row */}
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => openAuthModal('employee')}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAuthModal('employee'); } }}
+              onMouseEnter={() => setHoveredRow('employee')}
+              onMouseLeave={() => setHoveredRow(null)}
+              onFocus={() => setHoveredRow('employee')}
+              onBlur={() => setHoveredRow(null)}
+              aria-label="Enter Lawyer Workbench"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '24px',
+                padding: '28px 32px',
+                backgroundColor: hoveredRow === 'employee' ? bone : cream,
+                cursor: 'pointer',
+                transition: 'background-color 0.12s ease',
+                outline: 'none',
+              }}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p
+                  style={{
+                    fontSize: '10px',
+                    fontFamily: mono,
+                    letterSpacing: '0.1em',
+                    textTransform: 'uppercase',
+                    color: quiet,
+                    margin: '0 0 6px 0',
+                  }}
+                >
+                  Lawyer Workbench
+                </p>
+                <p
+                  style={{
+                    fontSize: '15px',
+                    lineHeight: 1.5,
+                    color: secondary,
+                    margin: 0,
+                    fontFamily: sans,
+                    maxWidth: '540px',
+                  }}
+                >
+                  Manage assigned matters, draft documents, and submit work for review.
+                </p>
               </div>
-              <button
-                onClick={() => {
-                  setIsWorkspaceFocus(false);
-                  setSelectedRole('employee');
-                  setEmailInput('');
-                  setPasswordInput('');
-                  setAuthMode('login');
-                  setShowAuthModal(true);
-                }}
-                className="w-full mt-6 py-3.5 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-xs font-semibold shadow-xs flex items-center justify-center space-x-1 transition-transform active:scale-95 cursor-pointer"
-              >
-                <span>Lawyer Login</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '13px',
+                    fontFamily: sans,
+                    fontWeight: 400,
+                    color: hoveredRow === 'employee' ? ink : secondary,
+                    padding: '8px 16px',
+                    borderRadius: '9999px',
+                    border: `1px solid ${hoveredRow === 'employee' ? ink : border}`,
+                    transition: 'all 0.12s ease',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Continue as Lawyer
+                  <ArrowRight
+                    style={{
+                      width: '13px',
+                      height: '13px',
+                      transition: 'transform 0.12s ease',
+                      transform: hoveredRow === 'employee' ? 'translateX(3px)' : 'translateX(0)',
+                    }}
+                  />
+                </span>
+              </div>
             </div>
           </div>
-
         </div>
-      </div>
+      </section>
 
-      {/* Auth Credentials Modal Overlay */}
+      {/* ══════════════════════════════════════════════
+          WORKFLOW PROOF LINE
+      ══════════════════════════════════════════════ */}
+      <section
+        style={{
+          padding: '40px 24px',
+          backgroundColor: canvas,
+        }}
+      >
+        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+          {/* Workflow strip */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0',
+              flexWrap: 'wrap',
+              rowGap: '8px',
+              marginBottom: '20px',
+            }}
+          >
+            {['Trusted templates', 'Drafting', 'Review', 'Approval', 'Signing'].map((step, i, arr) => (
+              <React.Fragment key={step}>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontFamily: mono,
+                    color: secondary,
+                    letterSpacing: '0.06em',
+                  }}
+                >
+                  {step}
+                </span>
+                {i < arr.length - 1 && (
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: '24px',
+                      height: '1px',
+                      backgroundColor: 'transparent',
+                      borderBottom: dashedRule,
+                      margin: '0 12px',
+                      flexShrink: 0,
+                    }}
+                  />
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+
+          {/* Trust note */}
+          <p
+            style={{
+              fontSize: '11px',
+              fontFamily: mono,
+              color: muted,
+              letterSpacing: '0.05em',
+              margin: 0,
+            }}
+          >
+            Role-based access · Version history · Controlled workflows
+          </p>
+        </div>
+      </section>
+
+      {/* ══════════════════════════════════════════════
+          FOOTER
+      ══════════════════════════════════════════════ */}
+      <footer
+        style={{
+          borderTop: dashedRule,
+          padding: '16px 24px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: canvas,
+        }}
+      >
+        <span style={{ fontSize: '11px', fontFamily: mono, color: muted }}>© LexDraft</span>
+        <span style={{ fontSize: '11px', fontFamily: mono, color: muted }}>Legal Template & Workflow Platform</span>
+      </footer>
+
+      {/* ══════════════════════════════════════════════
+          AUTH MODAL — unchanged logic
+      ══════════════════════════════════════════════ */}
       {showAuthModal && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-md border border-slate-150 dark:border-slate-850 rounded-[24px] bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-6">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div className="flex items-center space-x-2">
-                <Scale className="w-4 h-4 text-slate-400" />
-                <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
-                  {authMode === 'login' ? 'Workspace Sign In' : 'Register Workspace'}
-                </h3>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sign in to LexDraft"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 200,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            backgroundColor: 'rgba(10, 8, 7, 0.65)',
+            backdropFilter: 'blur(3px)',
+            WebkitBackdropFilter: 'blur(3px)',
+          }}
+          onKeyDown={e => { if (e.key === 'Escape') setShowAuthModal(false); }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              borderRadius: '8px',
+              padding: '28px',
+              backgroundColor: bone,
+              border: `1px solid ${border}`,
+              boxShadow: '0 24px 64px rgba(0,0,0,0.22)',
+            }}
+          >
+            {/* Modal header */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingBottom: '16px',
+                marginBottom: '20px',
+                borderBottom: `1px solid ${rule}`,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Scale style={{ width: '15px', height: '15px', color: secondary }} />
+                <span style={{ fontSize: '14px', fontWeight: 600, color: ink, fontFamily: sans }}>
+                  Workspace Sign In
+                </span>
               </div>
-              <button onClick={() => setShowAuthModal(false)} className="text-slate-450 hover:text-ink-black dark:hover:text-white p-1 cursor-pointer">✕</button>
+              <button
+                onClick={() => setShowAuthModal(false)}
+                aria-label="Close sign-in dialog"
+                style={{
+                  width: '28px', height: '28px',
+                  borderRadius: '6px',
+                  border: `1px solid ${border}`,
+                  backgroundColor: 'transparent',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  cursor: 'pointer', color: muted, fontSize: '14px',
+                  outline: 'none',
+                }}
+                onFocus={e => { e.currentTarget.style.boxShadow = '0 0 0 2px #e2e67d'; }}
+                onBlur={e => { e.currentTarget.style.boxShadow = 'none'; }}
+              >
+                ✕
+              </button>
             </div>
 
-            <form onSubmit={handleAuthSubmit} className="space-y-4">
+            <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {/* Role selector */}
               <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Select Active Workspace Role</label>
-                <div className="grid grid-cols-2 gap-2 mt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedRole('boss');
-                    }}
-                    className={`py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                      selectedRole === 'boss' ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black' : 'bg-mist-gray dark:bg-slate-800 text-slate-500'
-                    }`}
-                  >
-                    Senior Partner
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedRole('employee');
-                    }}
-                    className={`py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                      selectedRole === 'employee' ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black' : 'bg-mist-gray dark:bg-slate-800 text-slate-500'
-                    }`}
-                  >
-                    Associate Lawyer
-                  </button>
+                <label style={{ display: 'block', fontSize: '11px', fontFamily: mono, color: quiet, marginBottom: '8px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Workspace Role
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  {(['boss', 'employee'] as UserRole[]).map(role => (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => setSelectedRole(role)}
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: '4px',
+                        border: `1px solid ${selectedRole === role ? ink : border}`,
+                        backgroundColor: selectedRole === role ? ink : 'transparent',
+                        color: selectedRole === role ? cream : secondary,
+                        fontFamily: sans,
+                        fontSize: '13px',
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                        transition: 'all 0.1s ease',
+                        outline: 'none',
+                      }}
+                      onFocus={e => { e.currentTarget.style.boxShadow = '0 0 0 2px #e2e67d'; }}
+                      onBlur={e => { e.currentTarget.style.boxShadow = 'none'; }}
+                    >
+                      {role === 'boss' ? 'Senior Partner' : 'Associate Lawyer'}
+                    </button>
+                  ))}
                 </div>
               </div>
 
+              {/* Email */}
               <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Firm Email Address</label>
+                <label htmlFor="auth-email" style={{ display: 'block', fontSize: '11px', fontFamily: mono, color: quiet, marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Firm Email
+                </label>
                 <input
+                  id="auth-email"
                   type="email"
                   required
+                  autoComplete="email"
                   value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full input-composer text-xs font-mono"
+                  onChange={e => setEmailInput(e.target.value)}
+                  className="input-composer"
+                  placeholder="name@firm.com"
                 />
               </div>
 
+              {/* Password */}
               <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Password</label>
+                <label htmlFor="auth-password" style={{ display: 'block', fontSize: '11px', fontFamily: mono, color: quiet, marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Password
+                </label>
                 <input
+                  id="auth-password"
                   type="password"
                   required
+                  autoComplete="current-password"
                   value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full input-composer text-xs font-mono"
+                  onChange={e => setPasswordInput(e.target.value)}
+                  className="input-composer"
+                  placeholder="••••••••"
                 />
               </div>
 
-              <div className="flex justify-end mt-1">
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowAuthModal(false);
-                    setShowForgotPasswordModal(true);
-                  }}
-                  className="text-xs text-sienna-brown dark:text-blush-peach hover:underline cursor-pointer font-medium"
+                  onClick={() => { setShowAuthModal(false); setShowForgotPasswordModal(true); }}
+                  style={{ fontSize: '12px', color: secondary, background: 'none', border: 'none', cursor: 'pointer', fontFamily: sans, outline: 'none', padding: '2px 0' }}
+                  onFocus={e => { e.currentTarget.style.textDecoration = 'underline'; }}
+                  onBlur={e => { e.currentTarget.style.textDecoration = 'none'; }}
                 >
-                  Forgot Password?
+                  Forgot password?
                 </button>
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black font-semibold text-xs rounded-full shadow-sm cursor-pointer"
+                className="btn-filled w-full text-sm justify-center cursor-pointer"
               >
                 Sign In to LexDraft
               </button>
@@ -455,54 +904,104 @@ export const LandingPage: React.FC = () => {
         </div>
       )}
 
-      {/* Forgot Password Modal Overlay */}
+      {/* ══════════════════════════════════════════════
+          FORGOT PASSWORD MODAL — unchanged logic
+      ══════════════════════════════════════════════ */}
       {showForgotPasswordModal && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-md border border-slate-150 dark:border-slate-850 rounded-[24px] bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-6 animate-page-fade">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div className="flex items-center space-x-2">
-                <Lock className="w-4 h-4 text-slate-400" />
-                <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
-                  Reset Password Request
-                </h3>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reset your password"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 200,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            backgroundColor: 'rgba(10, 8, 7, 0.65)',
+            backdropFilter: 'blur(3px)',
+            WebkitBackdropFilter: 'blur(3px)',
+          }}
+          onKeyDown={e => { if (e.key === 'Escape') setShowForgotPasswordModal(false); }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              borderRadius: '8px',
+              padding: '28px',
+              backgroundColor: bone,
+              border: `1px solid ${border}`,
+              boxShadow: '0 24px 64px rgba(0,0,0,0.22)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                paddingBottom: '16px', borderBottom: `1px solid ${rule}`,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Lock style={{ width: '15px', height: '15px', color: secondary }} />
+                <span style={{ fontSize: '14px', fontWeight: 600, color: ink, fontFamily: sans }}>Reset Password</span>
               </div>
-              <button onClick={() => setShowForgotPasswordModal(false)} className="text-slate-450 hover:text-ink-black dark:hover:text-white p-1 cursor-pointer">✕</button>
+              <button
+                onClick={() => setShowForgotPasswordModal(false)}
+                aria-label="Close reset password dialog"
+                style={{
+                  width: '28px', height: '28px', borderRadius: '6px',
+                  border: `1px solid ${border}`, backgroundColor: 'transparent',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  cursor: 'pointer', color: muted, fontSize: '14px', outline: 'none',
+                }}
+                onFocus={e => { e.currentTarget.style.boxShadow = '0 0 0 2px #e2e67d'; }}
+                onBlur={e => { e.currentTarget.style.boxShadow = 'none'; }}
+              >
+                ✕
+              </button>
             </div>
 
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Enter your workspace email address below. If an account is registered with this email, we will send you a password reset link.
+            <p style={{ fontSize: '14px', lineHeight: 1.6, color: secondary, fontFamily: sans, margin: 0 }}>
+              Enter your workspace email. We'll send a reset link if an account exists.
             </p>
 
-            <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
+            <form onSubmit={handleForgotPasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Firm Email Address</label>
+                <label htmlFor="forgot-email" style={{ display: 'block', fontSize: '11px', fontFamily: mono, color: quiet, marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Firm Email
+                </label>
                 <input
+                  id="forgot-email"
                   type="email"
                   required
                   placeholder="name@firm.com"
+                  autoComplete="email"
                   value={forgotPasswordEmail}
-                  onChange={(e) => setForgotPasswordEmail(e.target.value)}
-                  className="w-full input-composer text-xs font-mono"
+                  onChange={e => setForgotPasswordEmail(e.target.value)}
+                  className="input-composer"
                 />
               </div>
-
               <button
                 type="submit"
                 disabled={forgotPasswordLoading}
-                className="w-full py-3 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black font-semibold text-xs rounded-full shadow-sm cursor-pointer disabled:opacity-50"
+                className="btn-filled w-full text-sm justify-center cursor-pointer"
               >
-                {forgotPasswordLoading ? 'Sending link...' : 'Send Password Reset Link'}
+                {forgotPasswordLoading ? 'Sending…' : 'Send Reset Link'}
               </button>
             </form>
 
-            <div className="text-center pt-2">
+            <div style={{ textAlign: 'center' }}>
               <button
                 type="button"
-                onClick={() => {
-                  setShowForgotPasswordModal(false);
-                  setShowAuthModal(true);
-                }}
-                className="text-xs text-slate-450 hover:text-ink-black dark:hover:text-white cursor-pointer"
+                onClick={() => { setShowForgotPasswordModal(false); setShowAuthModal(true); }}
+                style={{ fontSize: '12px', color: secondary, background: 'none', border: 'none', cursor: 'pointer', fontFamily: sans, outline: 'none' }}
+                onFocus={e => { e.currentTarget.style.textDecoration = 'underline'; }}
+                onBlur={e => { e.currentTarget.style.textDecoration = 'none'; }}
               >
                 ← Back to Sign In
               </button>
@@ -510,6 +1009,28 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* ── Responsive grid helper ── */}
+      <style>{`
+        @media (min-width: 1024px) {
+          .lex-hero-left {
+            grid-column: span 7 / span 7;
+          }
+          .lex-hero-right {
+            display: flex !important;
+            grid-column: span 5 / span 5;
+          }
+        }
+        @media (max-width: 640px) {
+          [role="button"] {
+            flex-direction: column;
+            align-items: flex-start;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          * { transition: none !important; }
+        }
+      `}</style>
     </div>
   );
 };

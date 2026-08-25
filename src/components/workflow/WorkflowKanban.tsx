@@ -45,6 +45,17 @@ export const WorkflowKanban: React.FC = () => {
   const isBoss = currentUser.role === 'boss';
   const isDark = theme === 'dark';
   const [showAssignModal, setShowAssignModal] = useState(false);
+
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return '';
+    try {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch {
+      return dateStr;
+    }
+  };
   const [taskTitle, setTaskTitle] = useState('');
   const [sendingTaskId, setSendingTaskId] = useState<string | null>(null);
   const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
@@ -204,17 +215,14 @@ export const WorkflowKanban: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
-      {/* Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E7ED] dark:border-slate-800 pb-5">
+      {/* Page header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5" style={{ borderColor: 'var(--color-stone-border)' }}>
         <div className="space-y-1">
-          <div className="flex items-center space-x-2">
-            <span className="text-[10px] uppercase tracking-widest text-slate-450 font-bold">Firm Workflow</span>
-            <span className="text-[10px] text-slate-350 dark:text-slate-550">• Status Columns</span>
-          </div>
-          <h1 className="text-4xl serif-display font-light italic text-ink-black dark:text-paper-white mt-1">
-            Pipeline, <span className="font-normal font-sohne not-italic text-slate-400">Task Kanban Board</span>
+          <p className="text-[11px] uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>Firm Workflow · Status Columns</p>
+          <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
+            Workflow Kanban
           </h1>
-          <p className="text-xs text-slate-400 dark:text-slate-505 font-light max-w-xl">
+          <p className="text-sm" style={{ color: 'var(--color-warm-gray)' }}>
             Track document status transitions from assignment, drafting, to partner review and client delivery.
           </p>
         </div>
@@ -222,13 +230,13 @@ export const WorkflowKanban: React.FC = () => {
         {isBoss ? (
           <button
             onClick={() => setShowAssignModal(true)}
-            className="btn-filled rounded-full text-xs flex items-center space-x-1.5 cursor-pointer shadow-sm"
+            className="btn-filled text-sm cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Assign New Task</span>
           </button>
         ) : (
-          <div className="px-4.5 py-2.5 bg-mist-gray dark:bg-slate-900 text-slate-500 rounded-full text-xs font-medium flex items-center space-x-2 border border-slate-200 dark:border-slate-800">
+          <div className="px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2" style={{ backgroundColor: 'var(--color-paper-mist)', color: 'var(--color-warm-gray)', border: '1px solid var(--color-stone-border)' }}>
             <Lock className="w-3.5 h-3.5" />
             <span>Task creation restricted to Partners</span>
           </div>
@@ -240,14 +248,18 @@ export const WorkflowKanban: React.FC = () => {
         {columns.map((col) => {
           const columnTasks = tasks.filter(t => t.status === col.id);
           return (
-            <div 
-              key={col.id} 
-              className={`rounded-[24px] border border-dashed p-4 min-h-[500px] flex flex-col space-y-4 ${col.color}`}
+          <div
+              key={col.id}
+              className="rounded-xl border p-3 min-h-[480px] flex flex-col space-y-3"
+              style={{
+                backgroundColor: 'var(--color-stone-canvas)',
+                borderColor: 'var(--color-stone-border)',
+              }}
             >
               {/* Column Title */}
-              <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-semibold text-ink-black dark:text-white capitalize">{col.label}</span>
-                <span className="px-2 py-0.5 text-[10px] font-semibold bg-white dark:bg-slate-950 border border-slate-100 dark:border-slate-800 rounded-full leading-none">
+              <div className="flex items-center justify-between px-1 pb-2" style={{ borderBottom: '1px solid var(--color-stone-border)' }}>
+                <span className="text-xs font-semibold capitalize" style={{ color: 'var(--color-ink-black)' }}>{col.label}</span>
+                <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full leading-none" style={{ backgroundColor: 'var(--color-pure-white)', color: 'var(--color-warm-gray)', border: '1px solid var(--color-stone-border)' }}>
                   {columnTasks.length}
                 </span>
               </div>
@@ -264,20 +276,24 @@ export const WorkflowKanban: React.FC = () => {
                   const isSigningActive = signatureMap[t.id] && signatureMap[t.id]?.status !== 'CANCELLED' && signatureMap[t.id]?.status !== 'COMPLETED';
                   
                   return (
-                    <div 
+                    <div
                       key={t.id}
-                      className="floating-artifact p-4.5 space-y-3.5 hover:border-slate-350 dark:hover:border-slate-700 transition-all duration-200 group"
+                      className="floating-artifact p-4 space-y-3 hover:border-[var(--color-stone-muted)] transition-colors duration-150 group cursor-pointer"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className={`text-[10px] font-bold uppercase tracking-wider ${
-                            t.priority === 'urgent' ? 'text-sienna-brown dark:text-blush-peach' : 'text-slate-400'
-                          }`}>
+                          <span className="text-[10px] font-semibold uppercase tracking-wide"
+                            style={{
+                              color: t.priority === 'urgent' ? '#b91c1c'
+                                : t.priority === 'high' ? '#c2410c'
+                                : 'var(--color-ash-gray)'
+                            }}
+                          >
                             {t.priority}
                           </span>
-                          {t.documentId && <span title="Locked to Document"><Lock className="w-3 h-3 text-slate-450" /></span>}
+                          {t.documentId && <span title="Locked to Document"><Lock className="w-3 h-3" style={{ color: 'var(--color-ash-gray)' }} /></span>}
                         </div>
-                        <h4 className="text-xs font-semibold text-ink-black dark:text-paper-white leading-snug">
+                        <h4 className="text-xs font-semibold leading-snug" style={{ color: 'var(--color-ink-black)' }}>
                           {t.title}
                         </h4>
                       </div>
@@ -293,7 +309,7 @@ export const WorkflowKanban: React.FC = () => {
                         </div>
                         <div className="flex items-center space-x-1.5">
                           <Calendar className="w-3 h-3 text-slate-400" />
-                          <span className="font-mono">Due: {t.dueDate}</span>
+                          <span className="font-mono">Due: {formatDate(t.dueDate)}</span>
                         </div>
                       </div>
 

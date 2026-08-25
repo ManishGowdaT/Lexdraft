@@ -379,8 +379,8 @@ const SigningPage: React.FC = () => {
                     padding: '12px',
                     border: 'none',
                     background: 'none',
-                    borderBottom: `2px solid ${activeTab === tab ? '#2563eb' : 'transparent'}`,
-                    color: activeTab === tab ? '#2563eb' : '#737373',
+                    borderBottom: `2px solid ${activeTab === tab ? '#2d8fd4' : 'transparent'}`,
+                    color: activeTab === tab ? '#2d8fd4' : '#737373',
                     fontWeight: activeTab === tab ? 700 : 400,
                     fontSize: '13px',
                     cursor: 'pointer',
@@ -549,9 +549,9 @@ const SigningPage: React.FC = () => {
 const PageShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div style={{
     minHeight: '100vh',
-    background: '#ffffff',
+    background: '#fafaf9',
     padding: '24px 16px',
-    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: 'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
   }}>
     {/* Logo bar */}
     <div style={{ textAlign: 'center', marginBottom: '24px' }}>
@@ -587,7 +587,7 @@ const LoadingScreen: React.FC<{ message?: string }> = ({ message = 'Loading sign
         height: '48px',
         borderRadius: '50%',
         border: '1px solid #eee9e2',
-        borderTopColor: '#0061fe',
+        borderTopColor: '#2d8fd4',
         margin: '0 auto 16px',
         animation: 'spin 1s linear infinite'
       }} />
@@ -615,10 +615,10 @@ const StatusScreen: React.FC<{ code: string; message: string }> = ({ code, messa
 };
 
 const cardStyle: React.CSSProperties = {
-  background: 'var(--color-canvas-white)',
-  borderRadius: 'var(--radius-cards)',
-  border: '1px solid var(--color-ash)',
-  boxShadow: 'none',
+  background: '#ffffff',
+  borderRadius: '10px',
+  border: '1px solid #e8e6e5',
+  boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
   overflow: 'hidden'
 };
 

@@ -48,13 +48,13 @@ export const DocumentsList: React.FC = () => {
   const getStatusBadge = (status: DocumentStatus) => {
     switch (status) {
       case 'approved':
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-[var(--color-soft-mint)] text-[var(--color-vivid-green)] border border-[var(--color-ash)] uppercase tracking-wider">Sealed</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide" style={{ backgroundColor: '#d1fae5', color: '#15803d', border: '1px solid #a7f3d0' }}>Sealed</span>;
       case 'under_review':
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-[rgba(234,88,12,0.1)] text-[var(--color-tangerine)] border border-[var(--color-ash)] uppercase tracking-wider">In Review</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide" style={{ backgroundColor: '#ffedd5', color: '#c2410c', border: '1px solid #fed7aa' }}>In Review</span>;
       case 'rejected':
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-[rgba(124,58,237,0.1)] text-[var(--color-lavender)] border border-[var(--color-ash)] uppercase tracking-wider">Revisions</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide" style={{ backgroundColor: '#ede9fe', color: '#6d28d9', border: '1px solid #ddd6fe' }}>Revisions</span>;
       default:
-        return <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-[var(--color-paper-mist)] text-[var(--color-slate)] border border-[var(--color-ash)] uppercase tracking-wider">Draft</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide" style={{ backgroundColor: 'var(--color-paper-mist)', color: 'var(--color-warm-gray)', border: '1px solid var(--color-stone-border)' }}>Draft</span>;
     }
   };
 
@@ -62,19 +62,21 @@ export const DocumentsList: React.FC = () => {
   if (activeDoc) {
     return (
       <div className="flex flex-col h-full animate-page-fade">
-        <div className={`p-3 border-b px-6 flex items-center justify-between ${
-          isDark ? 'bg-slate-950 border-slate-900' : 'bg-white border-slate-100'
-        }`}>
+        <div
+          className="h-10 px-5 flex items-center justify-between border-b shrink-0"
+          style={{ backgroundColor: 'var(--color-pure-white)', borderColor: 'var(--color-stone-border)' }}
+        >
           <button
             onClick={() => setSelectedDocumentId(null)}
-            className="btn-ghost py-1.5 px-4 rounded-full text-xs flex items-center space-x-1 cursor-pointer"
+            className="btn-ghost text-xs cursor-pointer"
+            style={{ padding: '4px 12px' }}
           >
             <ChevronLeft className="w-3.5 h-3.5" />
-            <span>Vault</span>
+            <span>Document Vault</span>
           </button>
 
-          <span className="text-[10px] text-slate-400 uppercase tracking-widest font-semibold">
-            Rich Legal Editor • Version Snapshot Control
+          <span className="text-xs" style={{ color: 'var(--color-ash-gray)' }}>
+            Rich Legal Editor · Version Snapshot Control
           </span>
         </div>
 
@@ -85,28 +87,18 @@ export const DocumentsList: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
-      {/* Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E7ED] dark:border-slate-800 pb-5">
+      {/* Page header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5" style={{ borderColor: 'var(--color-stone-border)' }}>
         <div className="space-y-1">
-          <div className="flex items-center space-x-2">
-            <span className="text-[10px] uppercase tracking-widest text-slate-450 font-bold">Firm Archives</span>
-            <span className="text-[10px] text-slate-350 dark:text-slate-550">• Secure Vault</span>
-          </div>
-          <h1 className="text-4xl serif-display font-light italic text-ink-black dark:text-paper-white mt-1">
-            Vault, <span className="font-normal font-sohne not-italic text-slate-400">Legal Documents</span>
+          <p className="text-[11px] uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>Firm Archives · Secure Vault</p>
+          <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
+            Document Vault
           </h1>
-          <p className="text-xs text-slate-400 dark:text-slate-505 font-light max-w-xl">
-            Integrated Repository with version history, line diff comparisons, and partner approval sign-off.
+          <p className="text-sm" style={{ color: 'var(--color-warm-gray)' }}>
+            Version history, line diff comparisons, and partner approval sign-off.
           </p>
         </div>
 
-        <button
-          onClick={() => setActiveTab('document_generator')}
-          className="btn-filled rounded-full text-xs flex items-center space-x-1.5 cursor-pointer shadow-sm"
-        >
-          <PlusCircle className="w-3.5 h-3.5" />
-          <span>New AI Document</span>
-        </button>
       </div>
 
       {/* Filters Toolbar */}
@@ -174,13 +166,14 @@ export const DocumentsList: React.FC = () => {
       {/* Document Catalog Artifact */}
       <div className="floating-artifact p-0 overflow-hidden">
         {filteredDocs.length === 0 ? (
-          <div className="p-12 text-center text-slate-400 text-xs font-light">No documents found.</div>
+          <div className="p-12 text-center text-sm" style={{ color: 'var(--color-ash-gray)' }}>No documents found matching your filters.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className={`font-semibold border-b uppercase tracking-wider text-[10px] ${
-                isDark ? 'bg-slate-950 text-slate-400 border-slate-800' : 'bg-mist-gray/40 text-slate-505 border-slate-100'
-              }`}>
+          <thead
+              className="text-xs font-semibold border-b uppercase tracking-wider"
+              style={{ backgroundColor: 'var(--color-paper-mist)', color: 'var(--color-warm-gray)', borderColor: 'var(--color-stone-border)' }}
+            >
                 <tr>
                   <th className="p-4 pl-6">Document Title & Client</th>
                   <th className="p-4">Category</th>

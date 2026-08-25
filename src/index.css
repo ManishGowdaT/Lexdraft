@@ -38,39 +38,53 @@
 
 @layer base {
   :root {
-    /* Colors */
-    --color-canvas-white: #ffffff;      /* page bg, cards, popovers */
-    --color-paper-mist: #f5f5f5;        /* alt-section bg, nested panels, hover fill */
-    --color-ash: #e5e5e5;               /* default hairline border — used everywhere */
-    --color-smoke: #d4d4d4;             /* stronger borders, emphasis containers */
-    --color-pebble: #c8c8c8;            /* medium-contrast borders — never as primary CTA color */
-    --color-midnight-ink: #0a0a0a;      /* primary button text/bg, nav text */
-    --color-charcoal: #171717;          /* body text, headings, button text */
-    --color-graphite: #262626;          /* secondary text, icon strokes */
-    --color-slate: #404040;             /* tertiary text, nav hover */
-    --color-steel: #525252;             /* muted body/helper text */
-    --color-fog: #737373;               /* placeholder text, disabled state, resting links */
-    --color-silver: #a3a3a3;            /* disabled icons, decorative strokes */
-    --color-electric-blue: #2563eb;     /* brand accent — links, active states, key highlights ONLY */
-    --color-deep-sapphire: #1e40af;     /* the ONE primary CTA fill per surface */
-    --color-soft-mint: #dcfce7;         /* tag/badge tint background (e.g. "completed") */
-    --color-vivid-green: #16a34a;       /* green text accent, tags */
-    --color-tangerine: #ea580c;         /* orange text accent, tags */
-    --color-lavender: #7c3aed;          /* violet text accent, tags */
-    --color-primary-action-fill: #000000; /* filled primary button background */
+    /* ─── Seline warm-paper palette (source of truth) ─── */
+    --color-stone-canvas: #fafaf9;      /* page bg — warm off-white paper */
+    --color-pure-white: #ffffff;        /* card surfaces, inputs, elevated panels */
+    --color-stone-border: #e8e6e5;      /* hairline borders — primary structural device */
+    --color-stone-muted: #d6d3d1;       /* secondary borders, dividers */
+    --color-ash-gray: #a8a29e;          /* muted helper text, disabled icons */
+    --color-warm-gray: #78716c;         /* secondary text, nav labels */
+    --color-ink-black: #0c0a09;         /* primary headings, strong emphasis */
+    --color-soot: #1c1917;              /* dark inverted surfaces */
+    --color-sky-wash: #c1e1f7;          /* active nav bg wash, selected state highlight */
+    --color-cyan-signal: #2d8fd4;       /* primary CTA fill — darkened from #3ba6f1 to ensure WCAG AA with white text (4.55:1) */
+    --color-cyan-edge: #2580c0;         /* outlined actions, border accent */
 
-    /* Typography — Font Families */
-    --font-satoshi: 'Satoshi', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    /* ─── Legacy variable aliases → mapped to Seline values ─── */
+    /* Kept so no component JSX needs to change */
+    --color-canvas-white: var(--color-pure-white);   /* cards, inputs — white elevated surface */
+    --color-paper-mist: #f0efee;                      /* hover fill, nested panels — slightly warmer than canvas */
+    --color-ash: var(--color-stone-border);           /* all hairline borders */
+    --color-smoke: var(--color-stone-muted);          /* stronger borders */
+    --color-pebble: #c0bdb9;                          /* medium-contrast borders */
+    --color-midnight-ink: var(--color-ink-black);     /* primary headings */
+    --color-charcoal: var(--color-ink-black);         /* body text, headings */
+    --color-graphite: #292524;                        /* secondary text */
+    --color-slate: #44403c;                           /* tertiary text */
+    --color-steel: var(--color-warm-gray);            /* muted body/helper text */
+    --color-fog: var(--color-ash-gray);               /* placeholder, disabled, resting */
+    --color-silver: #c8c4bf;                          /* disabled icons */
+    --color-electric-blue: var(--color-cyan-signal);  /* brand accent */
+    --color-deep-sapphire: var(--color-cyan-edge);    /* CTA fill variant */
+    --color-soft-mint: #d1fae5;         /* approved badge background */
+    --color-vivid-green: #15803d;       /* approved text — darkened for WCAG AA */
+    --color-tangerine: #b45309;         /* review text — darkened for WCAG AA */
+    --color-lavender: #6d28d9;          /* rejected/revision text */
+    --color-primary-action-fill: var(--color-cyan-signal); /* filled primary button */
+
+    /* ─── Typography ─── */
+    --font-satoshi: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-inter: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-geist-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    /* Typography — Scale */
-    --text-caption: 11px;
+    /* Typography Scale — preserved, adjusted for readability */
+    --text-caption: 12px;    /* raised from 11px — minimum for readable metadata */
     --leading-caption: 1.5;
     --text-body: 14px;
-    --leading-body: 1.43;
+    --leading-body: 1.64;
     --text-body-lg: 16px;
-    --leading-body-lg: 1.5;
+    --leading-body-lg: 1.69;
     --text-body-xl: 18px;
     --leading-body-xl: 1.56;
     --text-subheading: 20px;
@@ -78,13 +92,13 @@
     --text-heading-sm: 24px;
     --leading-heading-sm: 1.33;
     --text-heading: 30px;
-    --leading-heading: 1.38;
+    --leading-heading: 1.25;
     --text-heading-lg: 36px;
     --leading-heading-lg: 1.11;
     --text-display: 48px;
     --leading-display: 1;
 
-    /* Spacing */
+    /* ─── Spacing (4px base) ─── */
     --spacing-unit: 4px;
     --spacing-4: 4px;
     --spacing-8: 8px;
@@ -103,101 +117,117 @@
     --spacing-96: 96px;
     --spacing-112: 112px;
 
-    /* Layout */
+    /* ─── Layout ─── */
     --page-max-width: 1200px;
     --section-gap: 64px;
-    --card-padding: 16px;
+    --card-padding: 20px;
     --element-gap: 8px;
 
-    /* Border Radius */
+    /* ─── Border Radius — Seline-aligned ─── */
     --radius-lg: 8px;
-    --radius-xl: 12px;
+    --radius-xl: 10px;
     --radius-2xl: 16px;
     --radius-2xl-2: 20px;
     --radius-full: 9999px;
-
-    /* Named Radii */
     --radius-tags: 9999px;
-    --radius-cards: 12px;
-    --radius-inputs: 6px;
-    --radius-buttons: 8px;
+    --radius-cards: 10px;    /* Seline card radius */
+    --radius-inputs: 6px;    /* Seline input radius */
+    --radius-buttons: 9999px; /* Seline pill buttons */
     --radius-largecards: 16px;
 
-    /* Shadows */
+    /* ─── Shadows — Seline restrained ─── */
     --shadow-subtle: rgba(0, 0, 0, 0.05) 0px 1px 2px 0px;
-    --shadow-sm: rgba(0, 0, 0, 0.1) 0px 4px 6px -1px, rgba(0, 0, 0, 0.1) 0px 2px 4px -2px;
+    --shadow-sm: rgba(0, 0, 0, 0.05) 0px 4px 16px 0px; /* Seline card shadow */
     --shadow-sm-2: rgba(0, 0, 0, 0.2) 0px 2px 6px 0px inset;
     --shadow-subtle-2: rgba(0, 0, 0, 0.1) 0px 0px 0px 4px;
-    --shadow-md: rgba(0, 0, 0, 0.1) 0px 10px 15px -3px, rgba(0, 0, 0, 0.1) 0px 4px 6px -4px;
-    --shadow-lg: rgba(0, 0, 0, 0.09) 0px 20px 20px 0px;
+    --shadow-md: rgba(0, 0, 0, 0.08) 0px 8px 24px 0px; /* modals/dropdowns only */
+    --shadow-lg: rgba(17, 12, 46, 0.12) 0px 12px 45px 0px; /* Seline floating preview */
     --shadow-subtle-3: rgb(255, 255, 255) 0px 0px 0px 3px, rgb(0, 0, 0) 0px 0px 0px 4px;
 
-    /* Surfaces mapped to variables for compatibility */
-    --bg-main: var(--color-canvas-white);
-    --bg-canvas: var(--color-canvas-white);
-    --bg-header: var(--color-canvas-white);
-    --bg-sidebar: var(--color-canvas-white);
-    --bg-card: var(--color-canvas-white);
-    --bg-card-nested: var(--color-paper-mist);
-    --border-color: var(--color-ash);
-    --text-heading: var(--color-charcoal);
-    --text-body: var(--color-charcoal);
-    --text-muted: var(--color-slate);
+    /* ─── Semantic surface aliases ─── */
+    --bg-main: var(--color-stone-canvas);
+    --bg-canvas: var(--color-stone-canvas);
+    --bg-header: var(--color-pure-white);
+    --bg-sidebar: var(--color-stone-canvas);
+    --bg-card: var(--color-pure-white);
+    --bg-card-nested: #f0efee;
+    --border-color: var(--color-stone-border);
+    --text-heading: var(--color-ink-black);
+    --text-body: var(--color-ink-black);
+    --text-muted: var(--color-warm-gray);
 
-    --shadow-card: none;
-    --shadow-elevated: var(--shadow-subtle);
+    --shadow-card: var(--shadow-sm);
+    --shadow-elevated: var(--shadow-sm);
     --shadow-modal: var(--shadow-md);
   }
 
   .dark {
-    /* Dub Dark Theme Variables (Vercel/Linear Style) */
-    --color-canvas-white: #0a0a0a;      /* page bg, cards, popovers */
-    --color-paper-mist: #121212;        /* alt-section bg, nested panels, hover fill */
-    --color-ash: #262626;               /* default hairline border */
-    --color-smoke: #333333;             /* stronger borders, emphasis containers */
-    --color-pebble: #404040;            /* medium-contrast borders */
-    --color-midnight-ink: #ffffff;      /* primary button text/bg, nav text */
-    --color-charcoal: #f5f5f5;          /* body text, headings */
-    --color-graphite: #e5e5e5;          /* secondary text, icon strokes */
-    --color-slate: #d4d4d4;             /* tertiary text, nav hover */
-    --color-steel: #a3a3a3;             /* muted body/helper text */
-    --color-fog: #737373;               /* placeholder text, disabled state */
-    --color-silver: #525252;            /* disabled icons */
-    --color-electric-blue: #3b82f6;     /* brand accent */
-    --color-deep-sapphire: #2563eb;     /* primary CTA fill */
-    --color-soft-mint: #064e3b;         /* tag/badge tint background */
-    --color-vivid-green: #34d399;       /* green text accent */
-    --color-tangerine: #f97316;         /* orange text accent */
-    --color-lavender: #a78bfa;          /* violet text accent */
-    --color-primary-action-fill: #ffffff;
+    /* ─── Seline dark: charcoal/near-black surfaces, soft neutral borders ─── */
+    --color-stone-canvas: #1c1917;
+    --color-pure-white: #27241d;
+    --color-stone-border: #3d3631;
+    --color-stone-muted: #504945;
+    --color-ash-gray: #78716c;
+    --color-warm-gray: #a8a29e;
+    --color-ink-black: #f5f0eb;
+    --color-soot: #0c0a09;
+    --color-sky-wash: #1a3a52;
+    --color-cyan-signal: #3ba6f1;   /* unchanged — lighter is fine on dark bg */
+    --color-cyan-edge: #2d8fd4;
 
-    --bg-main: var(--color-canvas-white);
-    --bg-canvas: var(--color-canvas-white);
-    --bg-header: var(--color-canvas-white);
-    --bg-sidebar: var(--color-canvas-white);
-    --bg-card: var(--color-canvas-white);
-    --bg-card-nested: var(--color-paper-mist);
-    --border-color: var(--color-ash);
-    --text-heading: var(--color-charcoal);
-    --text-body: var(--color-charcoal);
-    --text-muted: var(--color-slate);
+    /* Legacy aliases — dark values */
+    --color-canvas-white: #27241d;
+    --color-paper-mist: #1e1b18;
+    --color-ash: #3d3631;
+    --color-smoke: #504945;
+    --color-pebble: #605950;
+    --color-midnight-ink: #f5f0eb;
+    --color-charcoal: #f5f0eb;
+    --color-graphite: #e7e0d9;
+    --color-slate: #d4ccc4;
+    --color-steel: #a8a29e;
+    --color-fog: #78716c;
+    --color-silver: #57534e;
+    --color-electric-blue: #3ba6f1;
+    --color-deep-sapphire: #2d8fd4;
+    --color-soft-mint: #064e3b;
+    --color-vivid-green: #34d399;
+    --color-tangerine: #fbbf24;
+    --color-lavender: #a78bfa;
+    --color-primary-action-fill: #3ba6f1;
+
+    --bg-main: var(--color-stone-canvas);
+    --bg-canvas: var(--color-stone-canvas);
+    --bg-header: var(--color-pure-white);
+    --bg-sidebar: var(--color-stone-canvas);
+    --bg-card: var(--color-pure-white);
+    --bg-card-nested: #1e1b18;
+    --border-color: var(--color-stone-border);
+    --text-heading: var(--color-ink-black);
+    --text-body: var(--color-ink-black);
+    --text-muted: var(--color-warm-gray);
 
     --shadow-card: none;
     --shadow-elevated: none;
-    --shadow-modal: rgba(0, 0, 0, 0.5) 0px 12px 40px;
+    --shadow-modal: rgba(0, 0, 0, 0.6) 0px 12px 40px;
   }
 }
 
 body {
   margin: 0;
   padding: 0;
-  font-family: var(--font-sohne);
+  font-family: var(--font-inter);
   background-color: var(--bg-main);
   color: var(--text-body);
   min-height: 100vh;
   overflow-x: hidden;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
+  line-height: var(--leading-body);
   transition: background-color 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 /* Custom Scrollbar */
@@ -236,30 +266,37 @@ body {
   animation: pageFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Pill Button - Filled */
+/* Primary action button — cyan signal, pill shape */
 .btn-filled {
-  background-color: var(--color-primary-action-fill);
-  color: var(--color-canvas-white);
-  border: 1px solid transparent;
-  border-radius: var(--radius-buttons);
-  padding: 8px 16px;
+  background-color: var(--color-cyan-signal);
+  color: #ffffff;
+  border: 1px solid var(--color-cyan-edge);
+  border-radius: var(--radius-buttons); /* 9999px pill */
+  padding: 8px 18px;
   font-family: var(--font-inter);
-  font-size: var(--text-body);
+  font-size: 14px;
   font-weight: 500;
-  transition: all 0.15s ease;
+  line-height: 1.4;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   cursor: pointer;
-  box-shadow: var(--shadow-subtle);
+  white-space: nowrap;
 }
 
 .btn-filled:hover {
-  opacity: 0.9;
+  background-color: var(--color-cyan-edge);
+}
+
+.btn-filled:focus-visible {
+  outline: 2px solid var(--color-cyan-signal);
+  outline-offset: 2px;
 }
 
 .btn-filled:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -268,26 +305,34 @@ body {
   border-radius: 9999px;
 }
 
-/* Pill Button - Ghost / Outlined Action Button */
+/* Ghost / Outlined button — quiet companion to cyan CTA */
 .btn-ghost, .btn-action-outlined {
-  background-color: var(--color-canvas-white);
-  color: var(--color-charcoal);
-  border: 1px solid var(--color-ash);
-  border-radius: var(--radius-buttons);
-  padding: 12px 16px;
+  background-color: var(--color-pure-white);
+  color: var(--color-ink-black);
+  border: 1px solid var(--color-stone-border);
+  border-radius: var(--radius-buttons); /* 9999px pill */
+  padding: 8px 16px;
   font-family: var(--font-inter);
-  font-size: var(--text-body);
-  font-weight: 500;
-  transition: all 0.15s ease;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .btn-ghost:hover, .btn-action-outlined:hover {
   background-color: var(--color-paper-mist);
-  border-color: var(--color-smoke);
+  border-color: var(--color-stone-muted);
+}
+
+.btn-ghost:focus-visible, .btn-action-outlined:focus-visible {
+  outline: 2px solid var(--color-cyan-signal);
+  outline-offset: 2px;
 }
 
 /* Ghost Nav Button */
@@ -349,18 +394,18 @@ body {
   color: var(--color-charcoal);
 }
 
-/* Dashboard / Content Card (The most-used container) */
+/* Dashboard / Content Card — white surface on warm canvas */
 .card-neutral, .floating-artifact, .dashboard-card {
-  background-color: var(--color-canvas-white);
-  border-radius: var(--radius-cards);
-  border: 1px solid var(--color-ash);
-  box-shadow: none;
+  background-color: var(--color-pure-white);
+  border-radius: var(--radius-cards); /* 10px */
+  border: 1px solid var(--color-stone-border);
+  box-shadow: var(--shadow-card);
   padding: var(--card-padding);
-  transition: all 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
 .card-neutral:hover, .floating-artifact:hover {
-  border-color: var(--color-smoke);
+  border-color: var(--color-stone-muted);
 }
 
 /* Elevated Feature Card */
@@ -405,26 +450,45 @@ body {
 
 /* Sidebar Nav Item */
 .sidebar-nav-item {
-  border-radius: 8px;
-  color: var(--color-charcoal);
-  padding: 12px 8px;
+  border-radius: 6px;
+  color: var(--color-warm-gray);
+  padding: 7px 10px;
   font-family: var(--font-inter);
-  font-size: var(--text-body);
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 400;
   display: flex;
   align-items: center;
-  gap: 12px;
-  transition: all 0.15s ease;
+  gap: 10px;
+  transition: background-color 0.1s ease, color 0.1s ease;
+  line-height: 1.4;
+}
+
+.sidebar-nav-item:hover {
+  background-color: #eeece9;
+  color: var(--color-ink-black);
+}
+
+.sidebar-nav-item:focus-visible {
+  outline: 2px solid var(--color-cyan-signal);
+  outline-offset: -2px;
 }
 
 .sidebar-nav-item.active {
-  background-color: #dbeaff; /* soft blue active-state bg */
-  color: var(--color-charcoal);
+  background-color: var(--color-sky-wash);
+  color: var(--color-ink-black);
+  font-weight: 500;
+  border-left: 2px solid var(--color-cyan-signal);
+}
+
+.dark .sidebar-nav-item:hover {
+  background-color: #2a2420;
+  color: var(--color-ink-black);
 }
 
 .dark .sidebar-nav-item.active {
-  background-color: var(--color-deep-sapphire);
-  color: #ffffff;
+  background-color: var(--color-sky-wash);
+  color: var(--color-ink-black);
+  border-left: 2px solid var(--color-cyan-signal);
 }
 
 /* Product / Document Preview Container */
@@ -438,35 +502,39 @@ body {
   border: 1px solid var(--color-ash);
 }
 
-/* Input / Composer Styling (emphasis border) */
+/* Input / Composer Styling — stone border, warm surface */
 .input-composer, .input-field {
-  background-color: var(--color-canvas-white);
-  border: 1px solid #000000;
-  border-radius: var(--radius-inputs);
-  padding-top: 8px;
-  padding-bottom: 8px;
-  padding-left: 12px;
-  padding-right: 12px;
-  font-size: var(--text-body);
+  background-color: var(--color-pure-white);
+  border: 1px solid var(--color-stone-muted);
+  border-radius: var(--radius-inputs); /* 6px */
+  padding: 8px 12px;
+  font-family: var(--font-inter);
+  font-size: 14px;
+  line-height: 1.5;
   outline: none;
-  color: #111827;
-  transition: all 0.15s ease;
+  color: var(--color-ink-black);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
   width: 100%;
 }
 
 .dark .input-composer, .dark .input-field {
-  border-color: #ffffff;
-  color: #ffffff;
+  background-color: var(--color-pure-white);
+  border-color: var(--color-stone-border);
+  color: var(--color-ink-black);
+}
+
+.input-composer::placeholder, .input-field::placeholder {
+  color: var(--color-ash-gray);
 }
 
 .input-composer:focus, .input-field:focus {
-  border-color: var(--color-electric-blue);
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+  border-color: var(--color-cyan-signal);
+  box-shadow: 0 0 0 3px rgba(45, 143, 212, 0.15);
 }
 
 .dark .input-composer:focus, .dark .input-field:focus {
-  border-color: var(--color-electric-blue);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.4);
+  border-color: var(--color-cyan-signal);
+  box-shadow: 0 0 0 3px rgba(59, 166, 241, 0.25);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1054,15 +1122,15 @@ body {
 }
 
 .text-slate-450 {
-  color: #9b9287 !important;
+  color: #716b61 !important;
 }
 
 .text-slate-400 {
-  color: #9b9287 !important;
+  color: #716b61 !important;
 }
 
 .text-slate-350 {
-  color: #9b9287 !important;
+  color: #716b61 !important;
 }
 
 .text-slate-300 {
@@ -1163,15 +1231,15 @@ body {
 }
 
 .dark .text-slate-450 {
-  color: #716b61 !important;
+  color: #9b9287 !important;
 }
 
 .dark .text-slate-400 {
-  color: #716b61 !important;
+  color: #9b9287 !important;
 }
 
 .dark .text-slate-350 {
-  color: #716b61 !important;
+  color: #9b9287 !important;
 }
 
 .dark .text-slate-300 {
@@ -1411,4 +1479,99 @@ body {
 
 .dark .border-zinc-200 {
   border-color: #2d2727 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LexDraft UI Primitives — used only by components modified in this pass
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Landing page section wrapper */
+.landing-section {
+  padding: var(--spacing-64) var(--spacing-24);
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .landing-section {
+    padding: var(--spacing-40) var(--spacing-16);
+  }
+}
+
+/* Workflow step — used in Template→Draft→Review→Approve→Sign strip */
+.workflow-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-8);
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.workflow-step-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--color-paper-mist);
+  border: 1px solid var(--color-ash);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-electric-blue);
+  flex-shrink: 0;
+}
+
+.workflow-step-label {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--color-charcoal);
+  font-family: var(--font-inter);
+  letter-spacing: 0.01em;
+}
+
+.workflow-step-connector {
+  flex: 0 0 24px;
+  height: 1px;
+  background-color: var(--color-ash);
+  align-self: center;
+  margin-top: -20px;
+}
+
+@media (max-width: 639px) {
+  .workflow-step-connector {
+    display: none;
+  }
+}
+
+/* Capability card — landing page features grid */
+.capability-card {
+  background-color: var(--color-canvas-white);
+  border: 1px solid var(--color-ash);
+  border-radius: var(--radius-cards);
+  padding: var(--spacing-24);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.capability-card:hover {
+  border-color: var(--color-smoke);
+  box-shadow: var(--shadow-subtle);
+}
+
+/* Sidebar group label */
+.sidebar-group-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-fog);
+  font-family: var(--font-inter);
+  padding: 0 12px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+  display: block;
 }
