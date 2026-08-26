@@ -34,35 +34,50 @@ const SUGGESTED_CUSTOMIZATIONS = [
     label: 'Lock-in Minimum Period (Months)',
     type: 'number' as VariableType,
     defaultValue: '11',
-    reason: 'Client standard clause requiring minimum mandatory occupancy period before termination notice.'
+    reason: 'Client standard clause requiring minimum mandatory occupancy period before termination notice.',
+    clause: '<p>The tenancy shall have a minimum lock-in period of <strong>{{Lockin_Period_Months}}</strong> months.</p>',
+    insertionStrategy: 'SECTION_ANCHOR' as const,
+    insertionTarget: '2. TERM AND RENT'
   },
   {
     key: 'Pet_Deposit_Amount',
     label: 'Pet Damage Security Deposit (₹)',
     type: 'currency' as VariableType,
     defaultValue: '15000',
-    reason: 'Clause addition for pet-friendly tenancy with refundable pet damage deposit.'
+    reason: 'Clause addition for pet-friendly tenancy with refundable pet damage deposit.',
+    clause: '<p>The Tenant shall pay a refundable pet damage security deposit of <strong>₹{{Pet_Deposit_Amount}}</strong>.</p>',
+    insertionStrategy: 'TEXT_ANCHOR' as const,
+    insertionTarget: 'refundable security deposit of <strong>₹{{Security_Deposit}}</strong> with the Lessor.'
   },
   {
     key: 'Society_Maintenance_Charges',
     label: 'Monthly Society Maintenance (₹)',
     type: 'currency' as VariableType,
     defaultValue: '3500',
-    reason: 'Explicitly demarcates RWA / society maintenance separate from base rental.'
+    reason: 'Explicitly demarcates RWA / society maintenance separate from base rental.',
+    clause: '<p>The Tenant shall pay monthly society maintenance charges of <strong>₹{{Society_Maintenance_Charges}}</strong>.</p>',
+    insertionStrategy: 'TEXT_ANCHOR' as const,
+    insertionTarget: 'monthly rent of <strong>₹{{Monthly_Rent}}</strong>'
   },
   {
     key: 'Painting_Deduction_Cap',
     label: 'Painting Cost Deduction Cap (₹)',
     type: 'currency' as VariableType,
     defaultValue: '10000',
-    reason: 'Standardized wear-and-tear painting deduction at tenancy conclusion.'
+    reason: 'Standardized wear-and-tear painting deduction at tenancy conclusion.',
+    clause: '<p>Any painting cost deduction at the end of the tenancy shall be capped at <strong>₹{{Painting_Deduction_Cap}}</strong>.</p>',
+    insertionStrategy: 'SECTION_ANCHOR' as const,
+    insertionTarget: '2. TERM AND RENT'
   },
   {
     key: 'Commercial_Usage_Prohibition',
     label: 'Commercial & Subletting Restrictions',
     type: 'text' as VariableType,
     defaultValue: 'Strictly prohibited without prior written consent',
-    reason: 'Enforces strict residential zoning compliance under local state tenancy laws.'
+    reason: 'Enforces strict residential zoning compliance under local state tenancy laws.',
+    clause: '<p>Commercial usage and subletting are <strong>{{Commercial_Usage_Prohibition}}</strong>.</p>',
+    insertionStrategy: 'END_OF_DOCUMENT' as const,
+    insertionTarget: ''
   }
 ];
 
@@ -182,6 +197,9 @@ export const TemplateStudio: React.FC = () => {
   const [customVarType, setCustomVarType] = useState<VariableType>('text');
   const [customVarDefault, setCustomVarDefault] = useState('');
   const [customReason, setCustomReason] = useState('');
+  const [customClause, setCustomClause] = useState('');
+  const [customInsertionStrategy, setCustomInsertionStrategy] = useState<'SECTION_ANCHOR' | 'TEXT_ANCHOR' | 'REPLACE_EXISTING' | 'END_OF_DOCUMENT'>('END_OF_DOCUMENT');
+  const [customInsertionTarget, setCustomInsertionTarget] = useState('');
 
   // Version History Modal State
   const [selectedTemplateForHistory, setSelectedTemplateForHistory] = useState<LegalTemplate | null>(null);
@@ -256,19 +274,25 @@ export const TemplateStudio: React.FC = () => {
     setCustomVarType(preset.type);
     setCustomVarDefault(preset.defaultValue);
     setCustomReason(preset.reason);
+    setCustomClause(preset.clause || '');
+    setCustomInsertionStrategy(preset.insertionStrategy || 'END_OF_DOCUMENT');
+    setCustomInsertionTarget(preset.insertionTarget || '');
   };
 
   const handleSubmitCustomizationRequest = (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetTemplateForCustomization || !customVarKey || !customVarLabel) return;
 
-    const newVar: TemplateVariable = {
+    const newVar: any = {
       id: `v_custom_${Date.now()}`,
       key: customVarKey.trim().replace(/\s+/g, '_'),
       label: customVarLabel.trim(),
       type: customVarType,
       required: false,
-      defaultValue: customVarDefault.trim() || undefined
+      defaultValue: customVarDefault.trim() || undefined,
+      clause: customClause.trim() || undefined,
+      insertionStrategy: customInsertionStrategy,
+      insertionTarget: customInsertionStrategy !== 'END_OF_DOCUMENT' ? customInsertionTarget.trim() : undefined
     };
 
     requestTemplateCustomization(
@@ -282,6 +306,9 @@ export const TemplateStudio: React.FC = () => {
     setCustomVarLabel('');
     setCustomVarDefault('');
     setCustomReason('');
+    setCustomClause('');
+    setCustomInsertionStrategy('END_OF_DOCUMENT');
+    setCustomInsertionTarget('');
   };
 
   const handleDraftFromTemplate = (tpl: LegalTemplate) => {
@@ -592,12 +619,28 @@ export const TemplateStudio: React.FC = () => {
                         <span className="text-[10px] text-slate-400 uppercase tracking-wider font-bold block">Proposed Variables & Clauses:</span>
                         <div className="flex flex-wrap gap-2">
                           {req.customVariables.map((v, i) => (
-                            <div key={i} className="px-2.5 py-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs flex items-center space-x-2">
-                              <span className="font-mono font-bold text-ink-black dark:text-paper-white">{v.key}</span>
-                              <span className="text-slate-400 text-[10px]">({v.label})</span>
-                              <span className="px-1.5 py-0.2 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[9px] rounded font-semibold uppercase">{v.type}</span>
-                              {v.defaultValue && (
-                                <span className="text-slate-400 font-mono text-[10px]">Default: "{v.defaultValue}"</span>
+                            <div key={i} className="flex flex-col space-y-1.5 p-3 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs w-full">
+                              <div className="flex items-center space-x-2">
+                                <span className="font-mono font-bold text-ink-black dark:text-paper-white">{v.key}</span>
+                                <span className="text-slate-400 text-[10px]">({v.label})</span>
+                                <span className="px-1.5 py-0.2 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[9px] rounded font-semibold uppercase">{v.type}</span>
+                                {v.defaultValue && (
+                                  <span className="text-slate-400 font-mono text-[10px]">Default: "{v.defaultValue}"</span>
+                                )}
+                              </div>
+                              {v.clause && (
+                                <div className="mt-1 p-2 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-850 rounded font-mono text-[11px] text-slate-600 dark:text-slate-350">
+                                  <strong>Proposed Clause:</strong>
+                                  <pre className="whitespace-pre-wrap mt-0.5">{v.clause}</pre>
+                                </div>
+                              )}
+                              {v.insertionStrategy && (
+                                <div className="text-[10px] text-slate-450 mt-1">
+                                  <span>Strategy: <strong className="text-slate-600 dark:text-slate-300">{v.insertionStrategy}</strong></span>
+                                  {v.insertionTarget && (
+                                    <span className="ml-3">Target Anchor: <strong className="text-slate-600 dark:text-slate-300">"{v.insertionTarget}"</strong></span>
+                                  )}
+                                </div>
                               )}
                             </div>
                           ))}
@@ -918,6 +961,50 @@ export const TemplateStudio: React.FC = () => {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                  Proposed Clause / Content Template
+                </label>
+                <textarea
+                  rows={2}
+                  value={customClause}
+                  onChange={(e) => setCustomClause(e.target.value)}
+                  placeholder="e.g. <p>The tenancy shall have a minimum lock-in period of <strong>{{Lockin_Period_Months}}</strong> months.</p>"
+                  className="w-full input-composer text-xs h-16 resize-none leading-relaxed font-mono"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Insertion Strategy</label>
+                  <select
+                    value={customInsertionStrategy}
+                    onChange={(e) => setCustomInsertionStrategy(e.target.value as any)}
+                    className="w-full input-composer text-xs py-2"
+                  >
+                    <option value="END_OF_DOCUMENT">End of Document</option>
+                    <option value="SECTION_ANCHOR">Insert in Section (SECTION_ANCHOR)</option>
+                    <option value="TEXT_ANCHOR">Insert relative to text (TEXT_ANCHOR)</option>
+                    <option value="REPLACE_EXISTING">Replace existing text (REPLACE_EXISTING)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                    Insertion Target Anchor {customInsertionStrategy !== 'END_OF_DOCUMENT' && <span className="text-rose-500">*</span>}
+                  </label>
+                  <input
+                    type="text"
+                    required={customInsertionStrategy !== 'END_OF_DOCUMENT'}
+                    disabled={customInsertionStrategy === 'END_OF_DOCUMENT'}
+                    value={customInsertionTarget}
+                    onChange={(e) => setCustomInsertionTarget(e.target.value)}
+                    placeholder={customInsertionStrategy === 'SECTION_ANCHOR' ? "e.g. 2. TERM AND RENT" : "e.g. Rent to be paid"}
+                    className="w-full input-composer text-xs disabled:opacity-50"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
                   Client Requirement Rationale / Justification <span className="text-rose-500">*</span>
                 </label>
                 <textarea
@@ -1001,6 +1088,19 @@ export const TemplateStudio: React.FC = () => {
                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-light">
                       {ver.changeSummary}
                     </p>
+
+                     {ver.variablesSnapshot && ver.variablesSnapshot.length > 0 && (
+                      <div className="mt-2 space-y-1">
+                        <span className="text-[9px] text-slate-405 dark:text-slate-400 uppercase font-semibold block">Variables Snapshot:</span>
+                        <div className="flex flex-wrap gap-1">
+                          {ver.variablesSnapshot.map((v: any) => (
+                            <span key={v.key} className="text-[9px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-550 dark:text-slate-300 px-1.5 py-0.2 rounded border border-slate-200 dark:border-slate-800" title={v.label}>
+                              {v.key}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="text-[10px] text-slate-400 font-light flex items-center space-x-1 pt-1 border-t border-slate-100 dark:border-slate-900">
                       <User className="w-3 h-3 text-slate-400" />

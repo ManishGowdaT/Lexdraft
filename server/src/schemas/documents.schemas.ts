@@ -30,7 +30,8 @@ export const generateDocumentSchema = z.object({
     .record(z.string(), z.string())
     .refine((val) => typeof val === 'object' && val !== null, {
       message: 'Variables must be a key-value object.'
-    })
+    }),
+  templateVersion: z.string().optional()
 });
 
 export type GenerateDocumentInput = z.infer<typeof generateDocumentSchema>;

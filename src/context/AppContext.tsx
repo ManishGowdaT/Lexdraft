@@ -82,7 +82,7 @@ interface AppContextType {
   rejectTemplateCustomization: (customizationId: string) => Promise<void>;
 
   // Document Actions
-  generateDocument: (templateId: string, clientId: string, matterId: string, variables: Record<string, string>, priority?: TaskPriority, dueDate?: string, taskId?: string) => Promise<LegalDocument | null>;
+  generateDocument: (templateId: string, clientId: string, matterId: string, variables: Record<string, string>, priority?: TaskPriority, dueDate?: string, taskId?: string, templateVersion?: string) => Promise<LegalDocument | null>;
   saveDocumentDraft: (id: string, content: string, variables: Record<string, string>, changeDescription?: string) => Promise<void>;
   restoreDocumentVersion: (documentId: string, versionNumber: number) => Promise<void>;
   submitDocumentForReview: (id: string) => Promise<void>;
@@ -498,7 +498,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     variables: Record<string, string>,
     priority: TaskPriority = 'high',
     dueDate?: string,
-    taskId?: string
+    taskId?: string,
+    templateVersion?: string
   ): Promise<LegalDocument | null> => {
     try {
       const res = await api.post('/documents/generate', {
@@ -508,7 +509,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         taskId,
         priority: priority.toLowerCase(),
         dueDate,
-        variables
+        variables,
+        templateVersion
       });
 
       const newDoc = res.data.document;

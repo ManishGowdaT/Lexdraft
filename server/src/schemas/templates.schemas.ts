@@ -39,7 +39,10 @@ export const templateVariableSchema = z.object({
     .array(z.string().min(1).max(100))
     .max(50, 'At most 50 options are allowed.')
     .optional()
-    .default([])
+    .default([]),
+  clause: z.string().optional(),
+  insertionStrategy: z.enum(['SECTION_ANCHOR', 'TEXT_ANCHOR', 'REPLACE_EXISTING', 'END_OF_DOCUMENT']).optional(),
+  insertionTarget: z.string().max(300).optional()
 });
 
 export type TemplateVariableInput = z.infer<typeof templateVariableSchema>;

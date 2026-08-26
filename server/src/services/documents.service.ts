@@ -89,6 +89,19 @@ export const generateDocument = async (
     throw new AppError('Cannot generate documents from an inactive template.', 422);
   }
 
+  // 1.2. Load specific template version and variablesSnapshot if requested
+  let contentTemplate = template.contentTemplate;
+  let variables = template.variables;
+  if (data.templateVersion && data.templateVersion !== 'latest') {
+    const historicalVersion = await prisma.templateVersion.findFirst({
+      where: { templateId: template.id, version: data.templateVersion }
+    });
+    if (historicalVersion) {
+      contentTemplate = historicalVersion.versionText;
+      variables = (historicalVersion.variablesSnapshot as any[]) || [];
+    }
+  }
+
   // 2. Verify client belongs to this organization
   const client = await prisma.client.findFirst({
     where: { id: data.clientId, organizationId }
@@ -118,16 +131,27 @@ export const generateDocument = async (
     }
   }
 
-  // 5. Validate required template variables
+  // 5. Resolve and validate template variables
+  const resolvedVariables: Record<string, string> = {};
   const missingVariables: string[] = [];
-  for (const v of template.variables) {
-    if (v.required) {
-      const val = data.variables[v.key];
-      if (val === undefined || val === null || String(val).trim() === '') {
-        missingVariables.push(`${v.label} (${v.key})`);
-      }
+
+  for (const v of variables) {
+    const val = data.variables[v.key];
+    const hasProvided = val !== undefined && val !== null && String(val).trim() !== '';
+    const hasDefault = v.defaultValue !== undefined && v.defaultValue !== null && String(v.defaultValue).trim() !== '';
+
+    if (hasProvided) {
+      resolvedVariables[v.key] = String(val);
+    } else if (hasDefault) {
+      resolvedVariables[v.key] = String(v.defaultValue);
+    } else if (v.required) {
+      missingVariables.push(`${v.label} (${v.key})`);
+    } else {
+      // optional + empty + no default -> resolve safely to empty string (preventing raw placeholder)
+      resolvedVariables[v.key] = '';
     }
   }
+
   if (missingVariables.length > 0) {
     throw new AppError(
       `Validation error: The following required variables are missing: ${missingVariables.join(', ')}.`,
@@ -135,17 +159,17 @@ export const generateDocument = async (
     );
   }
 
-  // 6. Compile template HTML with supplied variables
-  let compiledHtml = data.variables.__content__ || template.contentTemplate;
+  // 6. Compile template HTML with resolved variables
+  let compiledHtml = data.variables.__content__ || contentTemplate;
   if (!data.variables.__content__) {
     if (compiledHtml.trim() === '{{__content__}}' || compiledHtml.trim() === '{{ __content__ }}' || compiledHtml.trim().startsWith('<!-- WIZARD_GENERATED')) {
-      const landlord = data.variables.landlordName || data.variables.Landlord_Name || 'Adv. Suresh Oberoi';
-      const tenant = data.variables.tenantName || data.variables.Tenant_Name || client.name;
-      const address = data.variables.propertyAddress || data.variables.Property_Address || 'Flat 402, Lotus Towers, MG Road, Bengaluru';
-      const rent = data.variables.monthlyRent || data.variables.Monthly_Rent || '45000';
-      const deposit = data.variables.securityDeposit || data.variables.Security_Deposit || '270000';
-      const startDate = data.variables.leaseStartDate || data.variables.Lease_Start_Date || new Date().toISOString().split('T')[0];
-      const city = data.variables.Jurisdiction_City || data.variables.jurisdictionCity || 'Bengaluru';
+      const landlord = resolvedVariables.landlordName || resolvedVariables.Landlord_Name || 'Adv. Suresh Oberoi';
+      const tenant = resolvedVariables.tenantName || resolvedVariables.Tenant_Name || client.name;
+      const address = resolvedVariables.propertyAddress || resolvedVariables.Property_Address || 'Flat 402, Lotus Towers, MG Road, Bengaluru';
+      const rent = resolvedVariables.monthlyRent || resolvedVariables.Monthly_Rent || '45000';
+      const deposit = resolvedVariables.securityDeposit || resolvedVariables.Security_Deposit || '270000';
+      const startDate = resolvedVariables.leaseStartDate || resolvedVariables.Lease_Start_Date || new Date().toISOString().split('T')[0];
+      const city = resolvedVariables.Jurisdiction_City || resolvedVariables.jurisdictionCity || 'Bengaluru';
       
       compiledHtml = `<h1>RESIDENTIAL & COMMERCIAL LEASE AGREEMENT</h1>
 <p>This Lease Agreement is made and executed on <strong>${startDate}</strong> at <strong>${city}</strong> by and between:</p>
@@ -159,11 +183,22 @@ export const generateDocument = async (
 <h2>3. JURISDICTION</h2>
 <p>This agreement shall be governed by the laws of India and courts in <strong>${city}</strong> shall have jurisdiction.</p>`;
     } else {
-      for (const [k, v] of Object.entries(data.variables)) {
+      // Replace all template variables with their resolved values
+      for (const [k, v] of Object.entries(resolvedVariables)) {
         const regex = new RegExp(`{{\\s*${k}\\s*}}`, 'g');
-        compiledHtml = compiledHtml.replace(regex, `<strong>${v || `[${k}]`}</strong>`);
+        compiledHtml = compiledHtml.replace(regex, v !== '' ? `<strong>${v}</strong>` : '');
       }
     }
+  }
+
+  // 6.2 Check for any remaining unresolved placeholders
+  const unresolvedMatches = [...compiledHtml.matchAll(/{{\s*([a-zA-Z0-9_]+)\s*}}/g)];
+  if (unresolvedMatches.length > 0) {
+    const unresolvedKeys = [...new Set(unresolvedMatches.map(m => m[1]))];
+    throw new AppError(
+      `Validation error: Unresolved placeholders remain in template: ${unresolvedKeys.join(', ')}`,
+      400
+    );
   }
 
   // 7. Determine document title
@@ -178,7 +213,7 @@ export const generateDocument = async (
   // 9. Execute generation transaction
   return generateDocumentTx({
     templateId: template.id,
-    templateVersion: template.version,
+    templateVersion: data.templateVersion || template.version,
     templateName: template.name,
     title,
     clientId: client.id,

@@ -234,30 +234,35 @@ model LegalTemplate {
 }
 
 model TemplateVariable {
-  id           String        @id @default(uuid())
-  templateId   String
-  template     LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  key          String
-  label        String
-  type         VariableType
-  required     Boolean
-  defaultValue String?
-  options      String[]      // For select type variables
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id                String        @id @default(uuid())
+  templateId        String
+  template          LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  key               String
+  label             String
+  type              VariableType
+  required          Boolean
+  defaultValue      String?
+  options           String[]      // For select type variables
+  clause            String?
+  insertionStrategy String?
+  insertionTarget   String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   @@unique([templateId, key])
 }
 
 model TemplateVersion {
-  id            String        @id @default(uuid())
-  templateId    String
-  template      LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  versionText   String
-  changeSummary String
-  editedById    String
-  editedBy      User          @relation(fields: [editedById], references: [id])
-  editedAt      DateTime      @default(now())
+  id                String        @id @default(uuid())
+  templateId        String
+  template          LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  version           String        @default("1.0")
+  variablesSnapshot Json?
+  versionText       String
+  changeSummary     String
+  editedById        String
+  editedBy          User          @relation(fields: [editedById], references: [id])
+  editedAt          DateTime      @default(now())
 }
 
 model CustomizationRequest {

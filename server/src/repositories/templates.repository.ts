@@ -2,6 +2,76 @@ import { LegalTemplate, TemplateVariable, CustomizationRequest } from '@prisma/c
 import { prisma } from '../lib/prisma';
 import { CreateTemplateInput, UpdateTemplateInput, TemplateVariableInput } from '../schemas/templates.schemas';
 
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function insertClause(
+  contentTemplate: string,
+  clause: string,
+  strategy: 'SECTION_ANCHOR' | 'TEXT_ANCHOR' | 'REPLACE_EXISTING' | 'END_OF_DOCUMENT',
+  target?: string
+): string {
+  if (strategy === 'END_OF_DOCUMENT') {
+    return `${contentTemplate.trim()}\n${clause}`;
+  }
+
+  if (!target) {
+    throw new Error(`Target anchor is required for strategy: ${strategy}`);
+  }
+
+  if (strategy === 'REPLACE_EXISTING') {
+    const index = contentTemplate.indexOf(target);
+    if (index === -1) {
+      throw new Error(`Target anchor "${target}" not found in template.`);
+    }
+    return contentTemplate.replace(target, clause);
+  }
+
+  if (strategy === 'TEXT_ANCHOR') {
+    const index = contentTemplate.indexOf(target);
+    if (index === -1) {
+      throw new Error(`Target anchor "${target}" not found in template.`);
+    }
+    const insertPos = index + target.length;
+    return contentTemplate.substring(0, insertPos) + '\n' + clause + contentTemplate.substring(insertPos);
+  }
+
+  if (strategy === 'SECTION_ANCHOR') {
+    // Find the header tag containing the target. Target can be e.g. "2. TERM AND RENT"
+    // We construct a regex to match: <h[1-6]...> ...target... </h[1-6]>
+    const escapedTarget = escapeRegExp(target);
+    
+    // Fallback: match open heading and target followed by closing heading of same level
+    const openHeadingRegex = new RegExp(`<h([1-6])\\b[^>]*>[\\s\\S]*?${escapedTarget}[\\s\\S]*?</h\\1>`, 'i');
+    
+    const match = contentTemplate.match(openHeadingRegex);
+    if (!match || match.index === undefined) {
+      throw new Error(`Target section heading containing "${target}" not found in template.`);
+    }
+
+    const headingTag = match[0];
+    const headingLevel = match[1]; // e.g. "2"
+    const headingIndex = match.index;
+
+    // Find the next heading of the SAME level after this heading
+    const searchStartIndex = headingIndex + headingTag.length;
+    const restContent = contentTemplate.substring(searchStartIndex);
+    
+    const nextHeadingRegex = new RegExp(`<h${headingLevel}\\b[^>]*>`, 'i');
+    const nextMatch = restContent.match(nextHeadingRegex);
+
+    if (!nextMatch || nextMatch.index === undefined) {
+      throw new Error(`Boundary error: Next heading of the same level (h${headingLevel}) not found after section "${target}".`);
+    }
+
+    const nextHeadingPos = searchStartIndex + nextMatch.index;
+    return contentTemplate.substring(0, nextHeadingPos) + '\n' + clause + '\n' + contentTemplate.substring(nextHeadingPos);
+  }
+
+  throw new Error(`Unknown insertion strategy: ${strategy}`);
+}
+
 // ─── Shared include shapes ────────────────────────────────────────────────────
 
 const templateFullInclude = {
@@ -13,14 +83,19 @@ const templateFullInclude = {
       type: true,
       required: true,
       defaultValue: true,
-      options: true
+      options: true,
+      clause: true,
+      insertionStrategy: true,
+      insertionTarget: true
     },
     orderBy: { createdAt: 'asc' as const }
   },
   versions: {
     select: {
       id: true,
+      version: true,
       versionText: true,
+      variablesSnapshot: true,
       changeSummary: true,
       editedAt: true,
       editedBy: { select: { id: true, name: true } }
@@ -145,6 +220,8 @@ export const createTemplate = async (
     await tx.templateVersion.create({
       data: {
         templateId: template.id,
+        version: '1.0',
+        variablesSnapshot: (data.variables || []) as any,
         versionText: data.contentTemplate,
         changeSummary: 'Initial template creation.',
         editedById: createdById
@@ -212,9 +289,15 @@ export const updateTemplate = async (
 
     // 3. Snapshot: store the current contentTemplate (post-update) as a new TemplateVersion
     const newContent = updates.contentTemplate ?? template.contentTemplate;
+    const currentVars = await tx.templateVariable.findMany({
+      where: { templateId: template.id },
+      orderBy: { createdAt: 'asc' }
+    });
     await tx.templateVersion.create({
       data: {
         templateId: template.id,
+        version: newVersion,
+        variablesSnapshot: currentVars as any,
         versionText: newContent,
         changeSummary: updates.changeSummary ?? 'Template updated.',
         editedById: editorId
@@ -299,36 +382,59 @@ export const approveCustomizationRequest = async (
       data: { status: 'approved' }
     });
 
-    // 2. Merge variables
-    const incomingVars = request.customVariables as TemplateVariableInput[];
+    // 2. Load the template content and apply clause insertions (skip static insert for wizard-based templates)
+    let updatedContent = request.template.contentTemplate;
+    const incomingVars = request.customVariables as any[];
     if (incomingVars && incomingVars.length > 0) {
+      for (const v of incomingVars) {
+        if (v.clause && v.insertionStrategy && !updatedContent.includes('{{__content__}}')) {
+          updatedContent = insertClause(updatedContent, v.clause, v.insertionStrategy, v.insertionTarget);
+        }
+      }
+
+      // 3. Merge variables into TemplateVariable
       await tx.templateVariable.createMany({
         data: incomingVars.map((v) => ({
           templateId: request.templateId,
           key: v.key,
           label: v.label,
           type: v.type,
-          required: v.required,
+          required: v.required ?? false,
           defaultValue: v.defaultValue ?? null,
-          options: v.options ?? []
+          options: v.options ?? [],
+          clause: v.clause ?? null,
+          insertionStrategy: v.insertionStrategy ?? null,
+          insertionTarget: v.insertionTarget ?? null
         }))
       });
     }
 
-    // 3. Bump template minor version
+    // 4. Bump template minor version
     const [major, minor] = request.template.version.split('.').map(Number);
     const newVersion = `${major}.${(minor ?? 0) + 1}`;
 
+    // 5. Update LegalTemplate's contentTemplate and version
     await tx.legalTemplate.update({
       where: { id: request.templateId },
-      data: { version: newVersion }
+      data: {
+        version: newVersion,
+        contentTemplate: updatedContent
+      }
     });
 
-    // 4. Create TemplateVersion snapshot
+    // 6. Snapshot all active variables for the new version
+    const currentVars = await tx.templateVariable.findMany({
+      where: { templateId: request.templateId },
+      orderBy: { createdAt: 'asc' }
+    });
+
+    // 7. Create TemplateVersion snapshot
     await tx.templateVersion.create({
       data: {
         templateId: request.templateId,
-        versionText: request.template.contentTemplate,
+        version: newVersion,
+        variablesSnapshot: currentVars as any,
+        versionText: updatedContent,
         changeSummary: `Customization approved: merged ${incomingVars.length} variable(s). Reason: ${request.reason}`,
         editedById: approverId
       }
