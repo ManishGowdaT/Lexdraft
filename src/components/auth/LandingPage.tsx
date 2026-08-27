@@ -5,662 +5,283 @@ import { Scale, Lock, ArrowRight, X } from 'lucide-react';
 import { UserRole } from '../../types';
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   Global styles injected once — matching the user's exact specification
+   Global styles injected once — matching the user's landing page specification
    ───────────────────────────────────────────────────────────────────────────── */
 const GLOBAL_CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&display=swap');
 
-  .ld-body{
-    --ink: var(--color-ink-black);
-    --ink-950: var(--color-soot);
-    --ink-800: var(--color-paper-mist);
-    --paper: var(--color-stone-canvas);
-    --paper-dim: var(--color-paper-mist);
-    --card: var(--color-pure-white);
-    --seal: var(--color-cyan-signal);
-    --seal-dark: var(--color-cyan-edge);
-    --seal-tint: var(--color-sky-wash);
-    --gold: var(--color-tangerine);
-    --gold-tint: #fffbeb;
-    --slate: var(--color-warm-gray);
-    --slate-light: var(--color-ash-gray);
-    --line: var(--color-stone-border);
-    --line-dark: var(--color-stone-muted);
-    --radius-s: var(--radius-inputs);
-    --radius-m: var(--radius-cards);
-    --radius-l: var(--radius-largecards);
-    --maxw: 1180px;
-    --shadow-card: var(--shadow-sm);
-    margin:0;
-    background:var(--paper);
-    color:var(--ink);
-    font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
-    font-size:16px;
-    line-height:1.55;
-    -webkit-font-smoothing:antialiased;
-    overflow-x:hidden;
-    min-height:100vh;
+  :root {
+    --paper: #f7f6f2;
+    --paper-deep: #efede7;
+    --ink: #151718;
+    --muted: #676b6c;
+    --rule: #d9d8d1;
+    --blue: #1975ad;
+    --blue-deep: #0d5e91;
+    --blue-pale: #e8f2f8;
+    --mint: #dff4e9;
+    --mint-ink: #176445;
+    --serif: Georgia, 'Times New Roman', serif;
+    --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    --shadow: 0 18px 60px rgba(16, 27, 34, .09), 0 2px 9px rgba(16, 27, 34, .06);
+    --radius: 4px;
   }
 
-  .ld-body ::selection{background:var(--gold-bright, var(--gold));color:#fff;}
-
-  .ld-body h1, .ld-body h2, .ld-body h3, .ld-body h4 {
-    font-family:'Fraunces',serif;
-    font-weight:600;
-    letter-spacing:-0.01em;
-    margin:0;
-    color:var(--ink);
+  .dark {
+    --paper: #12131c;
+    --paper-deep: #1e1f29;
+    --ink: #f7f6f2;
+    --muted: #9ba0a3;
+    --rule: #2a2c3a;
+    --blue: #3ba4e6;
+    --blue-deep: #258fd4;
+    --blue-pale: #1a2333;
+    --mint: #173d2a;
+    --mint-ink: #55c28f;
+    --serif: Georgia, 'Times New Roman', serif;
+    --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    --shadow: 0 18px 60px rgba(0, 0, 0, .4), 0 2px 9px rgba(0, 0, 0, .2);
+    --radius: 4px;
   }
 
-  .ld-wrap{max-width:var(--maxw);margin:0 auto;padding:0 32px;}
-  @media (max-width:640px){.ld-wrap{padding:0 20px;}}
-
-  .ld-eyebrow{
-    display:inline-flex;
-    align-items:center;
-    gap:10px;
-    font-family:'IBM Plex Mono',monospace;
-    font-size:12px;
-    letter-spacing:0.14em;
-    text-transform:uppercase;
-    color:var(--seal);
-    font-weight:500;
-  }
-  .ld-eyebrow::before{
-    content:"";
-    width:16px; height:1px;
-    background:var(--seal);
-    display:inline-block;
-    flex-shrink:0;
+  .ld-landing-body {
+    margin: 0;
+    overflow-x: hidden;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.5;
   }
 
-  /* ---------- Buttons ---------- */
-  .ld-btn {
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    gap:8px;
-    padding:13px 26px;
-    border-radius:var(--radius-s);
-    font-family:'Inter',sans-serif;
-    font-size:14.5px;
-    font-weight:600;
-    cursor:pointer;
-    border:1px solid transparent;
-    transition:transform .18s ease, background .18s ease, border-color .18s ease, color .18s ease;
-    text-decoration:none;
-    outline:none;
-  }
-  .ld-btn:active{transform:translateY(1px);}
-  .ld-btn-primary{
-    background:var(--seal);
-    color:#fff;
-  }
-  .ld-btn-primary:hover{background:var(--seal-dark);}
-  .ld-btn-ghost{
-    background:transparent;
-    color:var(--ink);
-    border-color:var(--line);
-  }
-  .ld-btn-ghost:hover{border-color:var(--ink);}
-  .ld-btn-on-dark{
-    background:transparent;
-    color:var(--paper);
-    border-color:rgba(247,245,239,0.35);
-  }
-  .ld-btn-on-dark:hover{border-color:var(--paper);}
+  .ld-landing-body * { box-sizing: border-box; }
+  .ld-landing-body a { color: inherit; text-decoration: none; }
+  .ld-landing-body button { font: inherit; }
+  .ld-landing-body a:focus-visible, .ld-landing-body button:focus-visible, .ld-landing-body summary:focus-visible { outline: 3px solid #9bd3f3; outline-offset: 4px; }
 
-  /* ---------- Nav ---------- */
-  header.ld-site{
-    position:sticky;
-    top:0;
-    z-index:100;
-    background:rgba(247,245,239,0.88);
-    backdrop-filter:blur(10px);
-    border-bottom:1px solid var(--line);
+  .wrap { width: min(1560px, calc(100% - 96px)); margin-inline: auto; transition: width 0.3s ease; }
+  @media (max-width: 1600px) {
+    .wrap { width: min(1320px, calc(100% - 80px)); }
   }
-  .dark.ld-body header.ld-site {
-    background:rgba(18,19,28,0.88);
+  @media (max-width: 1200px) {
+    .wrap { width: min(1024px, calc(100% - 48px)); }
   }
-  .ld-nav{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    height:72px;
-  }
-  .ld-wordmark{
-    font-family:'Fraunces',serif;
-    font-weight:600;
-    font-size:22px;
-    letter-spacing:-0.01em;
-    display:flex;
-    align-items:baseline;
-    gap:2px;
-  }
-  .ld-wordmark .ld-dot{color:var(--seal);}
-  .ld-nav-links{
-    display:flex;
-    align-items:center;
-    gap:36px;
-    font-size:14.5px;
-    font-weight:500;
-    color:var(--slate);
-  }
-  .ld-nav-links a{transition:color .15s ease; cursor:pointer;}
-  .ld-nav-links a:hover{color:var(--ink);}
-  .ld-nav-links .ld-btn{display:none;}
-  .ld-nav-right{display:flex;align-items:center;gap:18px;}
-  .ld-nav-toggle{display:none;background:none;border:none;cursor:pointer;padding:6px;}
-  .ld-nav-toggle span{display:block;width:22px;height:2px;background:var(--ink);margin:5px 0;transition:.2s;}
+  .eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; color: var(--blue); font: 700 11px/1.2 var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+  .eyebrow::before { width: 16px; height: 1px; background: currentColor; content: ''; }
+  .section-heading { max-width: 800px; margin: 0; font: 400 clamp(38px, 4.8vw, 64px)/1.03 var(--serif); letter-spacing: -.045em; color: var(--ink); }
+  .section-copy { max-width: 680px; margin: 22px 0 0; color: var(--muted); font-size: 17.5px; line-height: 1.6; }
 
-  @media (max-width:860px){
-    .ld-nav-links{
-      position:absolute;
-      top:72px;left:0;right:0;
-      background:var(--paper);
-      border-bottom:1px solid var(--line);
-      flex-direction:column;
-      align-items:flex-start;
-      padding:20px 20px 28px;
-      gap:18px;
-      display:none;
+  .site-header { position: sticky; z-index: 20; top: 0; border-bottom: 1px solid var(--rule); background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(12px); }
+  .nav { display: flex; min-height: 72px; align-items: center; justify-content: space-between; gap: 24px; }
+  .brand { font: 700 25px/1 var(--serif); letter-spacing: -.04em; white-space: nowrap; }
+  .brand i { color: var(--blue); font-style: normal; }
+  .nav-links { display: flex; align-items: center; gap: clamp(20px, 3vw, 48px); margin-left: auto; }
+  .nav-links a { color: var(--muted); font-size: 14px; font-weight: 500; cursor: pointer; }
+  .nav-links a:hover { color: var(--ink); }
+  .button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 9px; padding: 0 19px; border: 1px solid transparent; border-radius: var(--radius); font-size: 14px; font-weight: 700; transition: transform .2s ease, background .2s ease, border-color .2s ease; cursor: pointer; }
+  .button:hover { transform: translateY(-2px); }
+  .button-primary { background: var(--blue); color: #fff; box-shadow: 0 7px 18px rgba(25, 117, 173, .16); }
+  .button-primary:hover { background: var(--blue-deep); }
+  .button-secondary { border-color: var(--rule); background: transparent; color: var(--ink); }
+  .button-secondary:hover { background: var(--paper-deep); border-color: #bbbdb8; }
+  .nav-cta { margin-left: 4px; }
+  .mobile-nav { display: none; }
+
+  .hero { padding: clamp(88px, 12vw, 160px) 0 88px; }
+  .hero-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; align-items: center; gap: clamp(48px, 8vw, 150px); }
+  @media (max-width: 1200px) {
+    .hero-grid { grid-template-columns: 1.05fr 0.95fr; gap: 48px; }
+  }
+  @media (max-width: 960px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 64px; }
+  }
+  .hero h1 { max-width: 820px; margin: 0; font: 400 clamp(54px, 6.2vw, 92px)/.94 var(--serif); letter-spacing: -.06em; color: var(--ink); }
+  .hero h1 em { font-style: italic; }
+  .hero .lede { max-width: 620px; margin: 29px 0 0; color: var(--muted); font-size: clamp(18px, 1.6vw, 21px); line-height: 1.58; }
+  .actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 38px; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 48px 0 0; color: var(--muted); font: 11px/1.5 var(--mono); }
+  .hero-meta span { white-space: nowrap; }
+  .hero-meta strong { color: var(--ink); font-weight: 600; }
+
+  .product-visual-container { position: relative; width: 100%; display: flex; justify-content: center; }
+  .product-visual { position: relative; z-index: 10; width: 100%; max-width: 520px; min-height: 418px; padding: 32px 24px 24px; border: 1px solid var(--rule); border-radius: 5px; background: var(--paper-deep); box-shadow: var(--shadow); transform: rotate(-1.5deg); transition: transform 0.3s ease; }
+  .product-visual:hover { transform: rotate(0deg); }
+  .product-visual::before { position: absolute; inset: 10px -9px -9px 10px; z-index: -1; border: 1px solid var(--rule); border-radius: 4px; content: ''; }
+  .visual-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--rule); }
+  .visual-label { font: 600 10px/1 var(--mono); letter-spacing: .11em; text-transform: uppercase; color: var(--muted); }
+  .status { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 99px; background: var(--mint); color: var(--mint-ink); font: 700 9px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+  .status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ''; }
+  .matter-title { margin: 17px 0 4px; font: 600 19px/1.2 var(--serif); color: var(--ink); }
+  .matter-meta { color: var(--muted); font: 10px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+  .document-lines { display: grid; gap: 9px; margin-top: 29px; }
+  .document-lines i { display: block; height: 7px; border-radius: 1px; background: var(--paper); opacity: 0.6; }
+  .document-lines i:nth-child(1) { width: 93%; } .document-lines i:nth-child(2) { width: 77%; } .document-lines i:nth-child(3) { width: 86%; } .document-lines i:nth-child(4) { width: 61%; }
+  .review-note { display: flex; align-items: flex-start; gap: 10px; margin-top: 26px; padding: 12px; border-left: 2px solid var(--blue); background: var(--blue-pale); color: var(--ink); }
+  .review-note b { display: block; margin-bottom: 2px; font-size: 11px; }
+  .review-note span { display: block; color: var(--muted); font-size: 10px; line-height: 1.4; }
+  .visual-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 29px; color: var(--muted); font: 10px/1.4 var(--mono); }
+  .seal { display: grid; width: 78px; height: 78px; place-items: center; border: 2px solid rgba(25, 117, 173, .52); border-radius: 50%; color: var(--blue); font: 700 10px/1 var(--serif); letter-spacing: .05em; transform: rotate(-14deg); position: relative; }
+  .seal::before { position: absolute; width: 62px; height: 62px; border: 1px solid rgba(25, 117, 173, .48); border-radius: 50%; content: ''; }
+  .seal span { z-index: 1; text-align: center; }
+
+  .audit-card {
+    position: absolute;
+    bottom: -32px;
+    right: -48px;
+    width: 280px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 18px;
+    box-shadow: var(--shadow);
+    z-index: 15;
+    transform: rotate(2deg);
+    transition: transform 0.3s ease, z-index 0.3s ease;
+  }
+  .audit-card:hover {
+    transform: rotate(0deg) scale(1.03);
+    z-index: 25;
+  }
+  .audit-card h4 {
+    margin: 0 0 10px 0;
+    font: 700 9px/1.2 var(--mono);
+    color: var(--blue);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    border-bottom: 1px dashed var(--rule);
+    padding-bottom: 6px;
+  }
+  .audit-log-item {
+    font-size: 11px;
+    line-height: 1.4;
+    margin-bottom: 8px;
+    padding-left: 8px;
+    border-left: 2px solid var(--rule);
+  }
+  .audit-log-item:last-child { margin-bottom: 0; }
+  .audit-log-item.success { border-left-color: var(--blue); }
+  .audit-log-item b { display: block; color: var(--ink); font-weight: 600; }
+  .audit-log-item span { display: block; color: var(--muted); font-size: 10px; }
+
+  @media (max-width: 800px) {
+    .audit-card {
+      position: static;
+      width: 100%;
+      margin-top: 16px;
+      transform: none;
     }
-    .ld-nav-links.open{display:flex;}
-    .ld-nav-links .ld-btn{display:inline-flex;width:100%;margin-top:12px;}
-    .ld-nav-toggle{display:block;}
-    .ld-nav-right .ld-btn-ghost{display:none;}
   }
 
-  /* ---------- Hero ---------- */
-  .ld-hero{
-    padding:88px 0 96px;
-    position:relative;
-    overflow:hidden;
-  }
-  .ld-hero-grid{
-    display:grid;
-    grid-template-columns:1.05fr 0.85fr;
-    gap:64px;
-    align-items:center;
-  }
-  @media (max-width:960px){
-    .ld-hero-grid{grid-template-columns:1fr;gap:56px;}
-  }
-  .ld-hero h1{
-    font-size:clamp(38px,5.4vw,64px);
-    line-height:1.04;
-    margin:20px 0 24px;
-  }
-  .ld-hero h1 .stage{
-    display:inline;
-    color:var(--ink);
-  }
-  .ld-hero .lede{
-    font-size:18px;
-    color:var(--slate);
-    max-width:520px;
-    margin-bottom:36px;
-  }
-  .ld-hero .cta-row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:40px;}
-  .ld-hero .meta-line{
-    display:flex;
-    gap:28px;
-    flex-wrap:wrap;
-    font-family:'IBM Plex Mono',monospace;
-    font-size:12.5px;
-    color:var(--slate-light);
-  }
-  .ld-hero .meta-line b{color:var(--slate);font-weight:500;}
+  .statement { padding: 115px 0; border-block: 1px solid var(--rule); background: var(--paper-deep); }
+  .problem-grid { display: grid; grid-template-columns: minmax(220px, .65fr) 1.35fr; gap: clamp(42px, 8vw, 130px); }
+  .exhibits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 48px; border: none; background: transparent; }
+  .exhibit { min-height: 180px; padding: 32px; background: var(--paper-deep); border: 1px solid var(--rule); border-radius: var(--radius); transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  .exhibit:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .exhibit code { color: var(--blue); font: 700 10px/1 var(--mono); letter-spacing: .09em; }
+  .exhibit h3 { margin: 24px 0 5px; font: 400 24px/1 var(--serif); color: var(--ink); }
+  .exhibit p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
 
-  /* hero doc card */
-  .doc-card{
-    background:var(--card);
-    border:1px solid var(--line);
-    border-radius:var(--radius-m);
-    box-shadow:var(--shadow-card);
-    overflow:hidden;
-    position:relative;
-    transform:rotate(1.2deg);
-  }
-  .doc-card::after{
-    content:"";
-    position:absolute;
-    inset:0;
-    border-radius:var(--radius-m);
-    box-shadow:inset 0 0 0 1px rgba(20,33,61,0.03);
-  }
-  .doc-card-head{
-    display:flex;
-    justify-content:space-between;
-    align-items:flex-start;
-    padding:22px 24px 18px;
-    border-bottom:1px solid var(--line);
-  }
-  .doc-card-head .title{
-    font-family:'Fraunces',serif;
-    font-size:17px;
-    font-weight:600;
-    margin-bottom:6px;
-  }
-  .doc-card-head .sub{
-    font-family:'IBM Plex Mono',monospace;
-    font-size:11px;
-    color:var(--slate-light);
-    letter-spacing:0.03em;
-  }
-  .pill{
-    font-family:'IBM Plex Mono',monospace;
-    font-size:10.5px;
-    letter-spacing:0.06em;
-    text-transform:uppercase;
-    padding:5px 10px;
-    border-radius:20px;
-    font-weight:500;
-    white-space:nowrap;
-    transition: all 0.3s ease;
-  }
-  .pill-review{background:var(--gold-tint);color:var(--gold);}
-  .pill-sealed{background:var(--seal-tint);color:var(--color-vivid-green);background-color:var(--color-soft-mint);}
-  .doc-card-body{padding:22px 24px;}
-  .skel-line{height:9px;border-radius:2px;background:var(--paper-dim);margin-bottom:10px;}
-  .skel-line.w1{width:92%;}
-  .skel-line.w2{width:78%;}
-  .skel-line.w3{width:85%;}
-  .skel-line.w4{width:60%;}
-  .doc-card-foot{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    padding:16px 24px;
-    border-top:1px solid var(--line);
-    background:var(--paper-dim);
-  }
-  .version-tag{
-    font-family:'IBM Plex Mono',monospace;
-    font-size:11.5px;
-    color:var(--slate);
-  }
-  .avatars{display:flex;}
-  .avatars span{
-    width:24px;height:24px;border-radius:50%;
-    background:var(--ink-800);
-    border:2px solid var(--card);
-    margin-left:-6px;
-  }
-  .avatars span:first-child{margin-left:0;}
-  .avatars span:nth-child(2){background:var(--seal);}
+  .workflow { padding: 120px 0; }
+  .workflow-heading { display: flex; align-items: end; justify-content: space-between; gap: 32px; }
+  .workflow-heading .section-copy { margin-bottom: 3px; }
+  .workflow-list { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); margin-top: 64px; gap: 24px; }
+  .workflow-list::before { position: absolute; top: 25px; right: 10%; left: 10%; height: 1px; background: var(--rule); content: ''; }
+  .workflow-step { position: relative; padding: 0; }
+  .step-number { display: grid; position: relative; z-index: 1; width: 51px; height: 51px; place-items: center; border: 1px solid var(--muted); border-radius: 50%; background: var(--paper); color: var(--blue); font: 700 12px/1 var(--mono); }
+  .workflow-step h3 { margin: 21px 0 8px; font: 400 22px/1.1 var(--serif); color: var(--ink); }
+  .workflow-step p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+  .revision-callout { display: flex; gap: 18px; align-items: flex-start; margin-top: 61px; padding: 19px 22px; border: 1px solid #cddde8; background: var(--blue-pale); color: var(--ink); font-size: 14.5px; }
+  .revision-callout b { color: var(--blue); font: 700 13px/1.5 var(--mono); }
 
-  .seal-float{
-    position:absolute;
-    right:-18px;
-    bottom:-26px;
-    width:118px;
-    height:118px;
-    opacity:0;
-    transform:scale(0.7) rotate(-18deg);
-    transition:opacity .5s ease, transform .6s cubic-bezier(.2,1.4,.4,1);
-    pointer-events: none;
-  }
-  .seal-float.in{opacity:1;transform:scale(1) rotate(-9deg);}
+  .roles { padding: 120px 0; background: #18252d; color: #f4f5f1; }
+  .roles .eyebrow { color: #85bee0; }
+  .roles .section-heading { color: #fff; }
+  .roles .section-copy { color: #b9c1c4; }
+  .role-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 36px; margin-top: 55px; }
+  .role-card { padding: clamp(32px, 5vw, 56px); background: #1f2f38; border: 1px solid rgba(255,255,255,0.08); border-radius: var(--radius); cursor: pointer; transition: transform .2s ease, border-color .2s ease, box-shadow 0.2s ease; }
+  .role-card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.25); box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
+  .role-type { color: #85bee0; font: 700 10px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+  .role-card h3 { margin: 17px 0 10px; color: #fff; font: 400 clamp(32px, 3.5vw, 44px)/1 var(--serif); letter-spacing: -.03em; }
+  .role-card > p { max-width: 450px; margin: 0; color: #b9c1c4; font-size: 16px; line-height: 1.6; }
+  .role-card ul { display: grid; gap: 12px; margin: 36px 0 0; padding: 0; list-style: none; color: #e2e7e8; font-size: 15px; }
+  .role-card li { display: flex; gap: 11px; }
+  .role-card li::before { color: #85bee0; content: '—'; }
 
-  /* ---------- Sections generic ---------- */
-  .ld-section{padding:104px 0;}
-  @media (max-width:640px){.ld-section{padding:72px 0;}}
-  .section-head{max-width:680px;margin-bottom:56px;}
-  .section-head h2{
-    font-size:clamp(28px,3.4vw,40px);
-    line-height:1.12;
-    margin-top:14px;
-  }
-  .section-head .desc{
-    color:var(--slate);
-    font-size:16.5px;
-    margin-top:16px;
-    max-width:560px;
-  }
-  .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease, transform .6s ease;}
-  .reveal.in{opacity:1;transform:translateY(0);}
+  .platform { padding: 120px 0 100px; }
+  .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 60px; border: none; }
+  .feature { min-height: 220px; padding: 32px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper); transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease; }
+  .feature:hover { transform: translateY(-2px); box-shadow: var(--shadow); background: var(--paper-deep); }
+  .feature-no { color: var(--blue); font: 700 10px/1 var(--mono); letter-spacing: .12em; }
+  .feature h3 { margin: 34px 0 8px; font: 400 25px/1 var(--serif); letter-spacing: -.025em; color: var(--ink); }
+  .feature p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
 
-  /* ---------- Problem / Exhibits ---------- */
-  .problem{background:var(--ink);color:var(--paper);}
-  .problem .eyebrow{color:var(--gold);}
-  .problem .eyebrow::before{background:var(--gold);}
-  .problem .section-head h2{color:var(--paper);}
-  .problem .section-head .desc{color:#B7C0D4;}
-  .exhibits{
-    display:grid;
-    grid-template-columns:repeat(3,1fr);
-    gap:1px;
-    background:var(--line-dark);
-    border:1px solid var(--line-dark);
-    border-radius:var(--radius-m);
-    overflow:hidden;
-  }
-  @media (max-width:860px){.exhibits{grid-template-columns:repeat(2,1fr);}}
-  @media (max-width:560px){.exhibits{grid-template-columns:1fr;}}
-  .exhibit{
-    background:var(--ink-950);
-    padding:30px 26px;
-  }
-  .exhibit .tag{
-    font-family:'IBM Plex Mono',monospace;
-    font-size:11.5px;
-    color:var(--gold);
-    letter-spacing:0.08em;
-    margin-bottom:14px;
-    display:block;
-  }
-  .exhibit h4{
-    color:var(--paper);
-    font-size:18px;
-    font-weight:600;
-    margin-bottom:10px;
-  }
-  .exhibit p{
-    color:#9AA5BC;
-    font-size:14.5px;
-    line-height:1.55;
+  .trust { padding: 120px 0; border-block: 1px solid var(--rule); background: var(--paper-deep); }
+  .trust-grid { display: grid; grid-template-columns: .95fr 1.05fr; gap: clamp(48px, 8vw, 160px); }
+  .trust-points { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+  .trust-points li { display: grid; grid-template-columns: 48px 1fr; gap: 20px; padding: 24px 0; border-bottom: 1px solid var(--rule); }
+  .trust-points b { color: var(--blue); font: 700 11px/1.5 var(--mono); }
+  .trust-points h3 { margin: 0 0 4px; font: 400 22px/1.1 var(--serif); color: var(--ink); }
+  .trust-points p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+
+  .cta { padding: 125px 0; }
+  .cta-panel { position: relative; overflow: hidden; padding: clamp(48px, 8vw, 96px); background: var(--blue); color: #fff; border-radius: var(--radius); }
+  .cta-panel::after { position: absolute; top: -160px; right: -100px; width: 480px; height: 480px; border: 1px solid rgba(255,255,255,.23); border-radius: 50%; content: ''; pointer-events: none; }
+  .cta-panel .eyebrow { color: #c3e1f3; }
+  .cta-panel h2 { position: relative; z-index: 1; max-width: 850px; margin: 0; font: 400 clamp(44px, 5.8vw, 76px)/.98 var(--serif); letter-spacing: -.05em; color: #fff; }
+  .cta-panel p { position: relative; z-index: 1; max-width: 600px; margin: 24px 0 0; color: #e4f2fa; font-size: 18.5px; line-height: 1.6; }
+  .cta-panel .button-primary { background: #fff; color: var(--blue-deep); box-shadow: none; }
+  .cta-panel .button-primary:hover { background: var(--paper); }
+  .cta-panel .button-secondary { border-color: rgba(255,255,255,.55); color: #fff; }
+  .cta-panel .button-secondary:hover { background: rgba(255,255,255,.12); border-color: #fff; }
+
+  footer { padding: 56px 0 40px; border-top: 1px solid var(--rule); }
+  .footer-grid { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 48px; }
+  .footer-copy { max-width: 340px; margin: 15px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+  .footer-heading { margin: 4px 0 14px; color: var(--ink); font: 700 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+  .footer-links { display: grid; gap: 10px; font-size: 14px; color: var(--muted); }
+  .footer-links a:hover { color: var(--blue); }
+  .copyright { margin: 48px 0 0; padding-top: 24px; border-top: 1px solid var(--rule); color: var(--muted); font: 10px/1.5 var(--mono); letter-spacing: .03em; }
+
+  /* Animation and Interaction Classes */
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+  .reveal.in { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 800px) {
+    .wrap { width: min(100% - 36px, 620px); }
+    .nav-links, .nav-cta { display: none; }
+    .mobile-nav { display: block; position: relative; }
+    .mobile-nav summary { cursor: pointer; list-style: none; border: 1px solid var(--rule); padding: 8px 11px; font-size: 13px; border-radius: var(--radius); }
+    .mobile-nav summary::-webkit-details-marker { display: none; }
+    .mobile-nav nav { position: absolute; top: 43px; right: 0; display: grid; min-width: 210px; padding: 8px; border: 1px solid var(--rule); background: var(--paper); box-shadow: var(--shadow); border-radius: var(--radius); }
+    .mobile-nav a { padding: 10px; font-size: 14px; font-weight: 500; }
+    .hero { padding-top: 75px; }
+    .hero-grid, .problem-grid, .trust-grid { grid-template-columns: 1fr; }
+    .hero-grid { gap: 52px; }
+    .product-visual { max-width: 520px; margin-inline: auto; }
+    .workflow-heading { display: block; }
+    .workflow-list { grid-template-columns: repeat(3, 1fr); gap: 33px 15px; }
+    .workflow-list::before { display: none; }
+    .workflow-step { padding-right: 5px; }
+    .exhibits, .feature-grid { grid-template-columns: repeat(2, 1fr); }
+    .role-grid { grid-template-columns: 1fr; }
   }
 
-  /* ---------- Workflow ---------- */
-  .workflow-track{
-    position:relative;
-    margin-top:16px;
-  }
-  .stages{
-    display:grid;
-    grid-template-columns:repeat(6,1fr);
-    gap:0;
-    position:relative;
-  }
-  @media (max-width:960px){
-    .stages{grid-template-columns:1fr;gap:0;}
-  }
-  .stage-col{
-    position:relative;
-    padding:0 16px 0 0;
-  }
-  .stage-col:not(:last-child) .stage-line{
-    position:absolute;
-    top:19px;
-    left:calc(50% + 19px);
-    right:calc(-50% + 19px);
-    height:1px;
-    background:var(--line);
-  }
-  @media (max-width:960px){
-    .stage-col{padding:0 0 30px 44px;border-left:1px solid var(--line);margin-left:19px;}
-    .stage-col:last-child{border-left:1px solid transparent;}
-    .stage-col:not(:last-child) .stage-line{display:none;}
-  }
-  .stage-num{
-    width:38px;height:38px;
-    border-radius:50%;
-    border:1px solid var(--ink);
-    display:flex;align-items:center;justify-content:center;
-    font-family:'IBM Plex Mono',monospace;
-    font-size:13px;
-    background:var(--paper);
-    position:relative;
-    z-index:2;
-    margin-bottom:16px;
-  }
-  @media (max-width:960px){
-    .stage-num{position:absolute;left:-19px;top:-1px;margin-bottom:0;}
-  }
-  .stage-col.sealed .stage-num{background:var(--seal);border-color:var(--seal);color:#fff;}
-  .stage-col h4{font-size:15.5px;margin-bottom:6px;}
-  .stage-col p{font-size:13.5px;color:var(--slate);}
-  .revision-note{
-    margin-top:34px;
-    display:flex;
-    align-items:center;
-    gap:10px;
-    font-family:'IBM Plex Mono',monospace;
-    font-size:12.5px;
-    color:var(--slate-light);
-    border-top:1px dashed var(--line);
-    padding-top:20px;
-  }
-  .revision-note b{color:var(--seal);font-weight:500;}
-
-  /* ---------- Roles ---------- */
-  .roles-grid{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:24px;
-  }
-  @media (max-width:760px){.roles-grid{grid-template-columns:1fr;}}
-  .role-card{
-    background:var(--card);
-    border:1px solid var(--line);
-    border-radius:var(--radius-m);
-    padding:34px 32px;
-    cursor:pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-  }
-  .role-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-card);
-  }
-  .role-card.partner{border-top:3px solid var(--seal);}
-  .role-card.lawyer{border-top:3px solid var(--gold);}
-  .role-card .role-kicker{
-    font-family:'IBM Plex Mono',monospace;
-    font-size:11.5px;
-    letter-spacing:0.08em;
-    text-transform:uppercase;
-    color:var(--slate-light);
-    margin-bottom:8px;
-    display:block;
-  }
-  .role-card h3{font-size:22px;margin-bottom:4px;}
-  .role-card .role-sub{color:var(--slate);font-size:14px;margin-bottom:24px;}
-  .perm-list{list-style:none;margin:0;padding:0;}
-  .perm-list li{
-    display:flex;
-    align-items:flex-start;
-    gap:12px;
-    padding:11px 0;
-    border-top:1px solid var(--line);
-    font-size:14.5px;
-  }
-  .perm-list li:first-child{border-top:none;}
-  .perm-list .mark{
-    width:18px;height:18px;
-    flex:none;
-    margin-top:1px;
-    border-radius:4px;
-    display:flex;align-items:center;justify-content:center;
-  }
-  .mark.yes{background:var(--seal-tint);color:var(--seal-dark);}
-  .role-card.lawyer .mark.yes{background:var(--gold-tint);color:#7A5F26;}
-  .mark.no{background:var(--paper-dim);color:var(--slate-light);}
-  .mark svg{width:11px;height:11px;}
-
-  /* ---------- Features ---------- */
-  .feat-grid{
-    display:grid;
-    grid-template-columns:repeat(3,1fr);
-    gap:1px;
-    background:var(--line);
-    border:1px solid var(--line);
-    border-radius:var(--radius-m);
-    overflow:hidden;
-  }
-  @media (max-width:860px){.feat-grid{grid-template-columns:repeat(2,1fr);}}
-  @media (max-width:560px){.feat-grid{grid-template-columns:1fr;}}
-  .feat-card{
-    background:var(--card);
-    padding:32px 28px;
-    transition: transform 0.2s ease;
-  }
-  .feat-card:hover {
-    transform: translateY(-2px);
-  }
-  .feat-card .icon{
-    width:38px;height:38px;
-    border-radius:9px;
-    background:var(--paper-dim);
-    display:flex;align-items:center;justify-content:center;
-    margin-bottom:20px;
-    color:var(--ink);
-  }
-  .feat-card h4{font-size:17px;margin-bottom:10px;}
-  .feat-card p{font-size:14.5px;color:var(--slate);line-height:1.6;}
-
-  /* ---------- Trust ---------- */
-  .trust{background:var(--paper-dim);}
-  .trust-grid{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:44px;
-  }
-  @media (max-width:860px){.trust-grid{grid-template-columns:1fr;}}
-  .trust-list{list-style:none;margin:0;padding:0;}
-  .trust-list li{
-    display:flex;
-    gap:16px;
-    padding:22px 0;
-    border-top:1px solid var(--line);
-  }
-  .trust-list li:first-child{border-top:none;}
-  .trust-list .num{
-    font-family:'IBM Plex Mono',monospace;
-    font-size:12px;
-    color:var(--seal);
-    padding-top:2px;
-    flex:none;
-    width:26px;
-  }
-  .trust-list h4{font-size:15.5px;margin-bottom:6px;}
-  .trust-list p{font-size:14px;color:var(--slate);}
-
-  /* ledger */
-  .ledger{
-    background:var(--card);
-    border:1px solid var(--line);
-    border-radius:var(--radius-m);
-    padding:8px 0;
-  }
-  .ledger-row{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:20px;
-    padding:18px 28px;
-    border-top:1px solid var(--line);
-    font-size:14px;
-  }
-  .ledger-row:first-child{border-top:none;}
-  @media (max-width:640px){.ledger-row{grid-template-columns:1fr;gap:6px;}}
-  .ledger-row .goal{color:var(--ink);font-weight:500;}
-  .ledger-row .outcome{
-    font-family:'IBM Plex Mono',monospace;
-    font-size:12.5px;
-    color:var(--slate);
+  @media (max-width: 510px) {
+    .wrap { width: min(100% - 32px, 450px); }
+    .hero h1 { font-size: clamp(48px, 14vw, 65px); }
+    .product-visual { min-height: 369px; padding: 22px 15px 16px; }
+    .matter-title { font-size: 16px; }
+    .exhibits, .role-grid, .feature-grid { grid-template-columns: 1fr; }
+    .exhibit { min-height: 135px; }
+    .workflow-list { grid-template-columns: repeat(2, 1fr); }
+    .workflow-step h3 { font-size: 19px; }
+    .footer-grid { grid-template-columns: 1fr 1fr; }
+    .footer-grid > :first-child { grid-column: 1 / -1; }
+    .actions .button { width: 100%; }
   }
 
-  /* ---------- CTA / seal moment ---------- */
-  .cta-seal{
-    background:var(--ink-950);
-    color:var(--paper);
-    text-align:center;
-    position:relative;
-    overflow:hidden;
-  }
-  .cta-seal .ld-wrap{position:relative;z-index:2;}
-  .big-seal{
-    width:168px;height:168px;
-    margin:0 auto 36px;
-    opacity:0;
-    transform:scale(0.6) rotate(-20deg);
-    transition:opacity .7s ease, transform .8s cubic-bezier(.2,1.5,.3,1);
-  }
-  .big-seal.in{opacity:1;transform:scale(1) rotate(-6deg);}
-  .cta-seal h2{
-    color:var(--paper);
-    font-size:clamp(30px,4vw,46px);
-    max-width:680px;
-    margin:0 auto 18px;
-    line-height:1.14;
-  }
-  .cta-seal .desc{
-    color:#AEB7CB;
-    max-width:520px;
-    margin:0 auto 40px;
-    font-size:16.5px;
-  }
-  .cta-seal .cta-row{justify-content:center; display:flex; gap:14px;}
-
-  /* ---------- Footer ---------- */
-  footer.ld-site{
-    background:var(--ink-950);
-    color:#8A93A8;
-    border-top:1px solid var(--line-dark);
-    padding:56px 0 40px;
-  }
-  .footer-top{
-    display:flex;
-    justify-content:space-between;
-    align-items:flex-start;
-    flex-wrap:wrap;
-    gap:32px;
-    padding-bottom:36px;
-    border-bottom:1px solid var(--line-dark);
-    margin-bottom:28px;
-  }
-  .footer-top .ld-wordmark{color:var(--paper);}
-  .footer-top .ld-wordmark .ld-dot{color:var(--gold);}
-  .footer-tagline{font-size:13.5px;color:#8A93A8;margin-top:8px;max-width:280px;}
-  .footer-links{display:flex;gap:48px;flex-wrap:wrap;}
-  .footer-col h5{
-    font-family:'IBM Plex Mono',monospace;
-    font-size:11px;
-    letter-spacing:0.08em;
-    text-transform:uppercase;
-    color:#5E6880;
-    margin-bottom:14px;
-    font-weight:500;
-  }
-  .footer-col ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:13.5px;}
-  .footer-col a:hover{color:var(--paper);cursor:pointer;}
-  .footer-bottom{
-    display:flex;
-    justify-content:space-between;
-    flex-wrap:wrap;
-    gap:12px;
-    font-family:'IBM Plex Mono',monospace;
-    font-size:11.5px;
-    color:#5E6880;
-  }
-
-  /* ---------- Workspace overlay ---------- */
-  .ws-overlay-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 150;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    background-color: var(--ink-950);
-    background-color: rgba(11,18,32,0.65);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    animation: lex-backdrop-in 200ms ease both;
-  }
-  .ws-overlay-panel {
-    width: 100%;
-    max-width: 860px;
-    background-color: var(--card);
-    border: 1px dashed var(--line);
-    border-radius: 10px;
-    overflow: hidden;
-    animation: lex-panel-in 400ms cubic-bezier(0.22,1,0.36,1) both;
-    box-shadow: 0 24px 64px rgba(20,33,61,0.22);
-  }
-
-  /* ---------- Auth Modal ---------- */
+  /* Modals Layout */
   .auth-modal-backdrop {
     position: fixed;
     inset: 0;
@@ -670,17 +291,62 @@ const GLOBAL_CSS = `
     justify-content: center;
     padding: 16px;
     background-color: rgba(11,18,32,0.7);
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
   }
   .auth-modal-panel {
     width: 100%;
     max-width: 420px;
-    border-radius: 10px;
+    border-radius: 8px;
     padding: 28px;
-    background-color: var(--card);
-    border: 1px solid var(--line);
+    background-color: var(--paper);
+    border: 1px solid var(--rule);
     box-shadow: 0 24px 64px rgba(20,33,61,0.22);
+  }
+
+  .ld-input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--rule);
+    background: var(--paper-deep);
+    color: var(--ink);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.12s ease;
+    margin-top: 4px;
+  }
+  .ld-input:focus {
+    border-color: var(--blue);
+  }
+
+  /* Workspace selection overlay */
+  .ws-overlay-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background-color: rgba(11,18,32,0.65);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    animation: lex-backdrop-in 200ms ease both;
+  }
+  .ws-overlay-panel {
+    width: 100%;
+    max-width: 860px;
+    background-color: var(--paper);
+    border: 1px dashed var(--rule);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 24px 64px rgba(20,33,61,0.22);
+  }
+
+  @keyframes lex-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 `;
 
@@ -698,15 +364,10 @@ export const LandingPage: React.FC = () => {
   const [forgotPasswordLoading, setForgotPasswordLoading]     = useState(false);
   const [showWorkspaceOverlay, setShowWorkspaceOverlay]       = useState(false);
   const [overlayHoveredRow, setOverlayHoveredRow]             = useState<UserRole | null>(null);
-  
-  const [mobileMenuOpen, setMobileMenuOpen]                   = useState(false);
-  const [pillStatus, setPillStatus]                           = useState<'Under Review' | 'Approved & Sealed'>('Under Review');
-  const [bigSealIn, setBigSealIn]                             = useState(false);
 
   /* ── Refs ── */
   const enterWorkspaceBtnRef  = useRef<HTMLAnchorElement>(null);
   const overlayPanelRef       = useRef<HTMLDivElement>(null);
-  const bigSealRef            = useRef<HTMLDivElement>(null);
 
   /* ── Handlers ── */
   const handleAuthSubmit = (e: React.FormEvent) => {
@@ -739,7 +400,6 @@ export const LandingPage: React.FC = () => {
   const closeWorkspaceOverlay = useCallback(() => {
     setShowWorkspaceOverlay(false);
     setOverlayHoveredRow(null);
-    setTimeout(() => enterWorkspaceBtnRef.current?.focus(), 50);
   }, []);
 
   const openWorkspaceOverlay = (e: React.MouseEvent) => {
@@ -753,52 +413,7 @@ export const LandingPage: React.FC = () => {
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     }
-    setMobileMenuOpen(false);
   };
-
-  /* ── Animated status cycle inside hero card ── */
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setPillStatus('Approved & Sealed');
-    }, 2200);
-    return () => clearTimeout(timer);
-  }, []);
-
-  /* ── Body scroll lock ── */
-  useEffect(() => {
-    document.body.style.overflow = showWorkspaceOverlay ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
-  }, [showWorkspaceOverlay]);
-
-  /* ── Escape key / focus trap ── */
-  useEffect(() => {
-    if (!showWorkspaceOverlay) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { closeWorkspaceOverlay(); return; }
-      if (e.key === 'Tab' && overlayPanelRef.current) {
-        const focusable = overlayPanelRef.current.querySelectorAll<HTMLElement>(
-          'button,[role="button"],input,select,textarea,[tabindex]:not([tabindex="-1"])'
-        );
-        if (focusable.length > 0) {
-          const first = focusable[0];
-          const last  = focusable[focusable.length - 1];
-          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [showWorkspaceOverlay, closeWorkspaceOverlay]);
-
-  /* ── Auto-focus first overlay button ── */
-  useEffect(() => {
-    if (showWorkspaceOverlay) {
-      setTimeout(() => {
-        overlayPanelRef.current?.querySelector<HTMLElement>('button,[role="button"]')?.focus();
-      }, 60);
-    }
-  }, [showWorkspaceOverlay]);
 
   /* ── Intersection observer for scroll reveals ── */
   useEffect(() => {
@@ -815,144 +430,135 @@ export const LandingPage: React.FC = () => {
       { threshold: 0.15 }
     );
     revealEls.forEach(el => io.observe(el));
-    
-    // Observer for big seal
-    const sealObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          setBigSealIn(true);
-          sealObserver.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.3 });
-    if (bigSealRef.current) {
-      sealObserver.observe(bigSealRef.current);
-    }
-
-    return () => {
-      io.disconnect();
-      sealObserver.disconnect();
-    };
+    return () => io.disconnect();
   }, []);
 
-  /* ── Colours ── */
-  const bone      = isDark ? '#27241d' : '#ffffff';
-  const inkColor  = isDark ? '#f5f0eb' : '#0c0a09';
-  const secondary = isDark ? '#a8a29e' : '#78716c';
-  const mutedCol  = isDark ? '#78716c' : '#a8a29e';
-  const borderCol = isDark ? '#3d3631' : '#e8e6e5';
-  const rule      = isDark ? '#504945' : '#d6d3d1';
+  /* ── Body scroll lock when overlay is open ── */
+  useEffect(() => {
+    document.body.style.overflow = showWorkspaceOverlay ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [showWorkspaceOverlay]);
+
+  /* ── Escape key listener ── */
+  useEffect(() => {
+    if (!showWorkspaceOverlay) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { closeWorkspaceOverlay(); }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [showWorkspaceOverlay, closeWorkspaceOverlay]);
 
   return (
     <>
       <style>{GLOBAL_CSS}</style>
 
-      <div className={`ld-body ${isDark ? 'dark' : ''}`}>
+      <div className={`ld-landing-body ${isDark ? 'dark' : ''}`}>
 
         {/* ═══════════════════════════════════════════════════
             NAVIGATION
         ═══════════════════════════════════════════════════ */}
-        <header className="ld-site">
-          <div className="ld-wrap ld-nav">
-            <a href="#top" className="ld-wordmark" onClick={scrollToSection('top')}>
-              LexDraft<span className="ld-dot">.</span>
-            </a>
-            <nav className={`ld-nav-links ${mobileMenuOpen ? 'open' : ''}`} id="navLinks">
+        <header className="site-header">
+          <div className="wrap nav" aria-label="Primary navigation">
+            <a className="brand" href="#top" aria-label="LexDraft home">LexDraft<i>.</i></a>
+            <nav className="nav-links" aria-label="Main navigation">
               <a href="#workflow" onClick={scrollToSection('workflow')}>Workflow</a>
               <a href="#roles" onClick={scrollToSection('roles')}>Roles</a>
-              <a href="#features" onClick={scrollToSection('features')}>Platform</a>
-              <a href="#trust" onClick={scrollToSection('trust')}>Security</a>
-              <a className="ld-btn ld-btn-primary" href="#cta" onClick={openWorkspaceOverlay} style={{ marginTop: '6px' }}>
-                Enter Workspace →
-              </a>
+              <a href="#platform" onClick={scrollToSection('platform')}>Platform</a>
+              <a href="#governance" onClick={scrollToSection('governance')}>Governance</a>
             </nav>
-            <div className="ld-nav-right">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               <button 
                 onClick={toggleTheme} 
-                style={{ background: 'none', border: 'none', color: 'var(--slate)', cursor: 'pointer', fontFamily: 'inherit', fontSize: '14px', fontWeight: 500 }}
+                style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: '13px', fontWeight: 500 }}
               >
                 {isDark ? 'Light theme' : 'Dark theme'}
               </button>
-              <a href="#cta" className="ld-btn ld-btn-primary" onClick={openWorkspaceOverlay}>Enter Workspace</a>
-              <button 
-                className="ld-nav-toggle" 
-                id="navToggle" 
-                aria-label="Toggle menu"
-                onClick={() => setMobileMenuOpen(prev => !prev)}
-              >
-                <span></span><span></span><span></span>
+              <button className="button button-primary nav-cta" onClick={openWorkspaceOverlay}>
+                Enter workspace <span aria-hidden="true">→</span>
               </button>
             </div>
+            
+            <details className="mobile-nav">
+              <summary>Menu</summary>
+              <nav aria-label="Mobile navigation">
+                <a href="#workflow" onClick={scrollToSection('workflow')}>Workflow</a>
+                <a href="#roles" onClick={scrollToSection('roles')}>Roles</a>
+                <a href="#platform" onClick={scrollToSection('platform')}>Platform</a>
+                <a href="#governance" onClick={scrollToSection('governance')}>Governance</a>
+                <a href="#cta" onClick={openWorkspaceOverlay}>Enter workspace →</a>
+              </nav>
+            </details>
           </div>
         </header>
 
-        <main id="top">
-
+        <main>
           {/* ═══════════════════════════════════════════════════
               HERO
           ═══════════════════════════════════════════════════ */}
-          <section className="ld-hero">
-            <div className="ld-wrap ld-hero-grid">
+          <section className="hero" aria-labelledby="hero-title">
+            <div className="wrap hero-grid">
               <div>
-                <span className="ld-eyebrow">Legal Document Automation &amp; Workflow Management</span>
-                <h1>
-                  <span className="stage s1">Draft.</span>{' '}
-                  <span className="stage s2">Review.</span>{' '}
-                  <span className="stage s3">Seal.</span>{' '}
-                  <span className="stage s4">Deliver.</span>
-                </h1>
-                <p className="lede">
-                  LexDraft turns your firm's master templates into a controlled production line. Associates generate documents from tracked variables, partners review and sign off, and nothing reaches a client until it's sealed.
-                </p>
-                <div className="cta-row">
-                  <a href="#cta" className="ld-btn ld-btn-primary" onClick={openWorkspaceOverlay} ref={enterWorkspaceBtnRef}>
-                    Enter Workspace →
-                  </a>
-                  <a href="#workflow" className="ld-btn ld-btn-ghost" onClick={scrollToSection('workflow')}>
-                    See the Workflow
-                  </a>
+                <p className="eyebrow">Legal document automation &amp; workflow management</p>
+                <h1 id="hero-title">Draft. Review.<br /><em>Approve.</em> Deliver.</h1>
+                <p className="lede">LexDraft turns your firm’s master templates into a controlled production line. Generate documents from tracked variables, review them in context, and keep a permanent record of how every client-ready PDF came to be.</p>
+                <div className="actions">
+                  <button className="button button-primary" onClick={openWorkspaceOverlay}>
+                    Enter workspace <span aria-hidden="true">→</span>
+                  </button>
+                  <a className="button button-secondary" href="#workflow" onClick={scrollToSection('workflow')}>See the workflow</a>
                 </div>
-                <div className="meta-line">
-                  <span><b>Plan tier</b> — Enterprise</span>
-                  <span><b>Roles</b> — Partner &amp; Associate</span>
-                  <span><b>Export</b> — Client-ready PDF</span>
+                <div className="hero-meta" aria-label="Product highlights">
+                  <span><strong>Templates</strong> — versioned</span>
+                  <span><strong>Roles</strong> — partner &amp; associate</span>
+                  <span><strong>Export</strong> — client-ready PDF</span>
                 </div>
               </div>
-              <div style={{ position: 'relative' }}>
-                <div className="doc-card reveal in" id="heroCard">
-                  <div className="doc-card-head">
+              <div className="product-visual-container">
+                <div className="product-visual" aria-label="Illustration of an approved LexDraft document">
+                  <div className="visual-top">
+                    <span className="visual-label">Matter · AM-2026-0142</span>
+                    <span className="status">Approved &amp; sealed</span>
+                  </div>
+                  <h2 className="matter-title">Commercial Lease — Aarav Mehta</h2>
+                  <div className="matter-meta">Template version 2.1 · Document v3</div>
+                  <div className="document-lines" aria-hidden="true">
+                    <i></i><i></i><i></i><i></i>
+                  </div>
+                  <div className="review-note">
                     <div>
-                      <div className="title">Commercial Lease — Aarav Mehta</div>
-                      <div className="sub">MATTER · AM-2026-0142</div>
+                      <b>Partner review complete</b>
+                      <span>Final clause language accepted. Document is ready for delivery.</span>
                     </div>
-                    <span className={`pill ${pillStatus === 'Under Review' ? 'pill-review' : 'pill-sealed'}`} id="pillStatus">
-                      {pillStatus}
-                    </span>
                   </div>
-                  <div className="doc-card-body">
-                    <div className="skel-line w1"></div>
-                    <div className="skel-line w2"></div>
-                    <div className="skel-line w3"></div>
-                    <div className="skel-line w4"></div>
-                  </div>
-                  <div className="doc-card-foot">
-                    <span className="version-tag">v3 · templateVersion 2.1</span>
-                    <div className="avatars"><span></span><span></span></div>
+                  <div className="visual-footer">
+                    <span>Version history retained<br />Activity recorded</span>
+                    <div className="seal"><span>LD<br />SEALED</span></div>
                   </div>
                 </div>
-                <div className={`seal-float ${pillStatus === 'Approved & Sealed' ? 'in' : ''}`} id="heroSeal">
-                  <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
-                    <defs>
-                      <path id="sealArcHero" d="M 12,60 A 48,48 0 1,1 108,60 A 48,48 0 1,1 12,60" />
-                    </defs>
-                    <circle cx="60" cy="60" r="56" fill="none" stroke="var(--seal)" strokeWidth="1.4" opacity="0.9"/>
-                    <circle cx="60" cy="60" r="46" fill="none" stroke="var(--seal)" strokeWidth="1" opacity="0.55"/>
-                    <text fontFamily="IBM Plex Mono, monospace" fontSize="8.6" letterSpacing="2.4" fill="var(--seal)">
-                      <textPath href="#sealArcHero" startOffset="2">SEALED · SEALED · SEALED</textPath>
-                    </text>
-                    <text x="60" y="56" textAnchor="middle" fontFamily="Fraunces, serif" fontWeight="600" fontSize="17" fill="var(--seal)">LD</text>
-                    <text x="60" y="72" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.5" letterSpacing="1.5" fill="var(--seal)">APPROVED</text>
-                  </svg>
+
+                <div className="audit-card" aria-label="Document Audit Log history">
+                  <h4>Activity &amp; Audit Trail</h4>
+                  <div className="audit-log-item success">
+                    <b>Approved &amp; Sealed</b>
+                    <span>Rajesh Varma (Partner) · v3</span>
+                  </div>
+                  <div className="audit-log-item">
+                    <b>Draft Submitted</b>
+                    <span>Ananya Roy (Associate) · v3</span>
+                  </div>
+                  <div className="audit-log-item">
+                    <b>Revisions Requested</b>
+                    <span>Rajesh Varma (Partner) · v2</span>
+                  </div>
+                  <div className="audit-log-item">
+                    <b>Draft Saved (Auto-Vault)</b>
+                    <span>Ananya Roy (Associate) · v2</span>
+                  </div>
+                  <div className="audit-log-item">
+                    <b>Customization Approved (v1.3)</b>
+                    <span>Rajesh Varma (Partner)</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -961,348 +567,264 @@ export const LandingPage: React.FC = () => {
           {/* ═══════════════════════════════════════════════════
               PROBLEM
           ═══════════════════════════════════════════════════ */}
-          <section className="ld-section problem">
-            <div className="ld-wrap">
-              <div className="section-head reveal">
-                <span className="ld-eyebrow">The Problem</span>
-                <h2>Most firms draft the same five ways — all of them fragile</h2>
-                <p className="desc">Lease agreements, NDAs, employment contracts: high-volume, repetitive, and still handled by hand. Every one of these gaps is a place work goes missing.</p>
+          <section className="statement" aria-labelledby="problem-title">
+            <div className="wrap problem-grid">
+              <div>
+                <p className="eyebrow">The problem</p>
+                <h2 className="section-heading" id="problem-title" style={{ color: 'var(--ink)' }}>A legal document should never depend on the last file someone could find.</h2>
               </div>
-              <div className="exhibits reveal">
-                <div className="exhibit">
-                  <span className="tag">EXHIBIT A</span>
-                  <h4>Slow</h4>
-                  <p>Lawyers retype or copy-paste from old files instead of generating from a controlled template.</p>
-                </div>
-                <div className="exhibit">
-                  <span className="tag">EXHIBIT B</span>
-                  <h4>Error-prone</h4>
-                  <p>Variables — rent amounts, dates, party names — get missed or mistyped with no check before they go out.</p>
-                </div>
-                <div className="exhibit">
-                  <span className="tag">EXHIBIT C</span>
-                  <h4>Untracked</h4>
-                  <p>No reliable version history, and no record of who changed what, or when.</p>
-                </div>
-                <div className="exhibit">
-                  <span className="tag">EXHIBIT D</span>
-                  <h4>Unsupervised</h4>
-                  <p>Associates can send drafts to clients without a partner ever reviewing them.</p>
-                </div>
-                <div className="exhibit">
-                  <span className="tag">EXHIBIT E</span>
-                  <h4>Siloed</h4>
-                  <p>Tasks, templates, and documents live in separate places with nothing tying them together.</p>
-                </div>
-                <div className="exhibit">
-                  <span className="tag">EXHIBIT F</span>
-                  <h4>Stale</h4>
-                  <p>A master template moves on; documents already drafted from an older version quietly fall out of sync.</p>
-                </div>
+              <div>
+                <p className="section-copy">High-volume agreements are too often recreated by hand, reviewed across disconnected channels, and delivered with no reliable account of the process. LexDraft gives the firm one structured path from approved template to final document.</p>
               </div>
+            </div>
+            <div className="wrap exhibits" aria-label="Common drafting challenges">
+              <article className="exhibit">
+                <code>EXHIBIT A</code>
+                <h3>Slow</h3>
+                <p>Lawyers copy and adapt old files instead of generating from a controlled template.</p>
+              </article>
+              <article className="exhibit">
+                <code>EXHIBIT B</code>
+                <h3>Fragile</h3>
+                <p>Names, dates, and commercial variables can be missed without a governed process.</p>
+              </article>
+              <article className="exhibit">
+                <code>EXHIBIT C</code>
+                <h3>Untracked</h3>
+                <p>Version history and review decisions disappear across folders, messages, and email.</p>
+              </article>
             </div>
           </section>
 
           {/* ═══════════════════════════════════════════════════
               WORKFLOW
           ═══════════════════════════════════════════════════ */}
-          <section className="ld-section" id="workflow">
-            <div className="ld-wrap">
-              <div className="section-head reveal">
-                <span className="ld-eyebrow">The Workflow</span>
-                <h2>One pipeline, from assignment to a sealed, client-ready PDF</h2>
-                <p className="desc">Every document moves through the same six stages, whether you're looking at one associate's board or the whole firm's.</p>
-              </div>
-              <div className="workflow-track reveal">
-                <div className="stages">
-                  <div className="stage-col">
-                    <div className="stage-line"></div>
-                    <div className="stage-num">1</div>
-                    <h4>Assigned</h4>
-                    <p>Partner sets template, client, priority, and due date. Lawyer is notified.</p>
-                  </div>
-                  <div className="stage-col">
-                    <div className="stage-line"></div>
-                    <div className="stage-num">2</div>
-                    <h4>In Progress</h4>
-                    <p>Lawyer reviews the brief and starts drafting.</p>
-                  </div>
-                  <div className="stage-col">
-                    <div className="stage-line"></div>
-                    <div className="stage-num">3</div>
-                    <h4>Draft Ready</h4>
-                    <p>Document is generated from the template and saved as v1 in the vault.</p>
-                  </div>
-                  <div className="stage-col">
-                    <div className="stage-line"></div>
-                    <div className="stage-num">4</div>
-                    <h4>Under Review</h4>
-                    <p>Submitted to the partner, who reads it and comments inline.</p>
-                  </div>
-                  <div className="stage-col sealed">
-                    <div className="stage-line"></div>
-                    <div className="stage-num">5</div>
-                    <h4>Approved &amp; Sealed</h4>
-                    <p>Content locks. A client-ready PDF is generated automatically.</p>
-                  </div>
-                  <div className="stage-col">
-                    <div className="stage-num">6</div>
-                    <h4>Completed</h4>
-                    <p>Partner marks the document delivered to the client.</p>
-                  </div>
+          <section className="workflow" id="workflow" aria-labelledby="workflow-title">
+            <div className="wrap">
+              <div className="workflow-heading">
+                <div>
+                  <p className="eyebrow">The workflow</p>
+                  <h2 className="section-heading" id="workflow-title">One clear pipeline, from assignment to client-ready PDF.</h2>
                 </div>
-                <div className="revision-note">
-                  <span>↩</span>
-                  <span><b>If a partner requests revisions</b> — the document returns to In Progress, the review cycle is appended (never overwritten), and the lawyer sees the full comment history before resubmitting.</span>
-                </div>
+                <p className="section-copy">Every document follows the same visible lifecycle, whether a lawyer is managing their own work or a partner is overseeing the firm.</p>
               </div>
+              <div className="workflow-list">
+                <article className="workflow-step">
+                  <div className="step-number">01</div>
+                  <h3>Assigned</h3>
+                  <p>A partner sets the template, matter, priority, and due date.</p>
+                </article>
+                <article className="workflow-step">
+                  <div className="step-number">02</div>
+                  <h3>In progress</h3>
+                  <p>The assigned lawyer reviews the brief and begins drafting.</p>
+                </article>
+                <article className="workflow-step">
+                  <div className="step-number">03</div>
+                  <h3>Draft ready</h3>
+                  <p>The document is generated and saved into version history.</p>
+                </article>
+                <article className="workflow-step">
+                  <div className="step-number">04</div>
+                  <h3>Under review</h3>
+                  <p>The draft is submitted for partner review and inline comments.</p>
+                </article>
+                <article className="workflow-step">
+                  <div className="step-number">05</div>
+                  <h3>Approved &amp; sealed</h3>
+                  <p>Approved content locks and a client-ready PDF is produced.</p>
+                </article>
+                <article className="workflow-step">
+                  <div className="step-number">06</div>
+                  <h3>Completed</h3>
+                  <p>The final document is marked delivered to the client.</p>
+                </article>
+              </div>
+              <aside className="revision-callout">
+                <b>↩</b>
+                <span>If revisions are requested, the document returns to drafting and the review cycle is appended—not overwritten—so the full comment history remains available before resubmission.</span>
+              </aside>
             </div>
           </section>
 
           {/* ═══════════════════════════════════════════════════
               ROLES
           ═══════════════════════════════════════════════════ */}
-          <section className="ld-section" id="roles" style={{ background: 'var(--paper-dim)' }}>
-            <div className="ld-wrap">
-              <div className="section-head reveal">
-                <span className="ld-eyebrow">Two Roles, One Record</span>
-                <h2>Every action is role-gated — and logged either way</h2>
-                <p className="desc">LexDraft runs on exactly two roles. What each one can do is fixed, not configured per user.</p>
-              </div>
-              <div className="roles-grid reveal">
-                {/* Partner card */}
-                <div className="role-card partner" onClick={() => openAuthModal('boss')}>
-                  <span className="role-kicker">Role · Boss</span>
+          <section className="roles" id="roles" aria-labelledby="roles-title">
+            <div className="wrap">
+              <p className="eyebrow">Two roles, one record</p>
+              <h2 className="section-heading" id="roles-title">Every action is role-gated, and every outcome is recorded.</h2>
+              <p className="section-copy">LexDraft’s workflow separates the work of drafting from the authority to approve it.</p>
+              <div className="role-grid">
+                <article className="role-card" onClick={() => openAuthModal('boss')}>
+                  <div className="role-type">Role · oversight</div>
                   <h3>Senior Managing Partner</h3>
-                  <p className="role-sub">Assigns work, reviews drafts, and is the only role that can seal a document.</p>
-                  <ul className="perm-list">
-                    <li><span className="mark yes"><svg viewBox="0 0 12 12"><path d="M2 6.5L4.5 9 10 3" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg></span>Assign workflow tasks to lawyers</li>
-                    <li><span className="mark yes"><svg viewBox="0 0 12 12"><path d="M2 6.5L4.5 9 10 3" stroke="currentColor" strokeWidth="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Approve &amp; seal documents</li>
-                    <li><span className="mark yes"><svg viewBox="0 0 12 12"><path d="M2 6.5L4.5 9 10 3" stroke="currentColor" strokeWidth="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Create, edit, and delete master templates</li>
-                    <li><span className="mark yes"><svg viewBox="0 0 12 12"><path d="M2 6.5L4.5 9 10 3" stroke="currentColor" strokeWidth="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Approve or decline customization requests</li>
-                    <li><span className="mark yes"><svg viewBox="0 0 12 12"><path d="M2 6.5L4.5 9 10 3" stroke="currentColor" strokeWidth="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>View firm-wide activity and audit logs</li>
-                    <li><span className="mark no">✕</span>Submit their own documents for review</li>
+                  <p>Assigns work, governs the firm’s master template library, and is the only role that can approve and seal a document.</p>
+                  <ul>
+                    <li>Assign workflow tasks to lawyers</li>
+                    <li>Review drafts and comment inline</li>
+                    <li>Approve and seal client-ready documents</li>
+                    <li>Manage master templates and customisation requests</li>
+                    <li>View firm-wide activity and audit history</li>
                   </ul>
-                </div>
-
-                {/* Associate card */}
-                <div className="role-card lawyer" onClick={() => openAuthModal('employee')}>
-                  <span className="role-kicker">Role · Employee</span>
+                </article>
+                <article className="role-card" onClick={() => openAuthModal('employee')}>
+                  <div className="role-type">Role · drafting</div>
                   <h3>Associate Lawyer</h3>
-                  <p className="role-sub">Drafts, versions, and submits documents — never approves their own work.</p>
-                  <ul className="perm-list">
-                    <li><span className="mark yes"><svg viewBox="0 0 12 12"><path d="M2 6.5L4.5 9 10 3" stroke="currentColor" strokeWidth="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Generate documents from templates</li>
-                    <li><span className="mark yes"><svg viewBox="0 0 12 12"><path d="M2 6.5L4.5 9 10 3" stroke="currentColor" strokeWidth="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Save and restore version snapshots</li>
-                    <li><span className="mark yes"><svg viewBox="0 0 12 12"><path d="M2 6.5L4.5 9 10 3" stroke="currentColor" strokeWidth="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Submit drafts for partner review</li>
-                    <li><span className="mark yes"><svg viewBox="0 0 12 12"><path d="M2 6.5L4.5 9 10 3" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Request template customizations</li>
-                    <li><span className="mark yes"><svg viewBox="0 0 12 12"><path d="M2 6.5L4.5 9 10 3" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Update their own Kanban cards</li>
-                    <li><span className="mark no">✕</span>Approve &amp; seal, or modify master templates</li>
+                  <p>Generates documents, keeps versions, and submits work for review without being able to approve their own documents.</p>
+                  <ul>
+                    <li>Generate documents from templates</li>
+                    <li>Save and restore version snapshots</li>
+                    <li>Submit drafts for partner review</li>
+                    <li>Reply to comments in their review thread</li>
+                    <li>Request changes to template fields</li>
                   </ul>
-                </div>
+                </article>
               </div>
             </div>
           </section>
 
           {/* ═══════════════════════════════════════════════════
-              FEATURES (PLATFORM)
+              PLATFORM
           ═══════════════════════════════════════════════════ */}
-          <section className="ld-section" id="features">
-            <div className="ld-wrap">
-              <div className="section-head reveal">
-                <span className="ld-eyebrow">The Platform</span>
-                <h2>Built around the shape of the work, not a generic doc editor</h2>
-                <p className="desc">Six parts of LexDraft, each addressing a specific gap the old process left open.</p>
-              </div>
-              <div className="feat-grid reveal">
-                <div className="feat-card">
-                  <div className="icon">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                      <rect x="3" y="2" width="14" height="16" rx="1.5" stroke="currentColor" strokeWidth="1.3"/>
-                      <path d="M6.5 6.5h7M6.5 9.5h7M6.5 12.5h4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-                    </svg>
-                  </div>
-                  <h4>Document Generator</h4>
-                  <p>Select a template, fill in the variables, compile the preview. Every variable placeholder is replaced in one pass — no manual find-and-replace.</p>
-                </div>
-                <div className="feat-card">
-                  <div className="icon">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                      <path d="M4 6l6-3 6 3-6 3-6-3z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
-                      <path d="M4 10l6 3 6-3M4 14l6 3 6-3" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
-                    </svg>
-                  </div>
-                  <h4>Vault &amp; Version History</h4>
-                  <p>Every save creates a version — author, timestamp, and change note. Restoring an old version adds a new entry; it never silently overwrites.</p>
-                </div>
-                <div className="feat-card">
-                  <div className="icon">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                      <path d="M3 4h14v9H8l-4 3v-3H3V4z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
-                    </svg>
-                  </div>
-                  <h4>Threaded Review Comments</h4>
-                  <p>Partners highlight text and comment inline. Lawyers reply directly under a specific note — the thread stays attached to the passage, not lost in a sidebar.</p>
-                </div>
-                <div className="feat-card">
-                  <div className="icon">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                      <rect x="2.5" y="3" width="4" height="14" rx="1" stroke="currentColor" strokeWidth="1.3"/>
-                      <rect x="8" y="3" width="4" height="9" rx="1" stroke="currentColor" strokeWidth="1.3"/>
-                      <rect x="13.5" y="3" width="4" height="6" rx="1" stroke="currentColor" strokeWidth="1.3"/>
-                    </svg>
-                  </div>
-                  <h4>Workflow Kanban</h4>
-                  <p>Six columns, from Assigned to Completed. A lawyer sees their own board; a partner sees every case, every lawyer, firm-wide.</p>
-                </div>
-                <div className="feat-card">
-                  <div className="icon">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                      <path d="M3 3h14v14H3z" stroke="currentColor" strokeWidth="1.3"/>
-                      <path d="M3 8h14" stroke="currentColor" strokeWidth="1.3"/>
-                      <path d="M7 8v9" stroke="currentColor" strokeWidth="1.3"/>
-                    </svg>
-                  </div>
-                  <h4>Template Studio</h4>
-                  <p>One master library, versioned. Editing a template increments its version; associates can request new fields, but only a partner merges them in.</p>
-                </div>
-                <div className="feat-card">
-                  <div className="icon">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                      <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.3"/>
-                      <path d="M10 6v4l3 2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-                    </svg>
-                  </div>
-                  <h4>Lifecycle Tracking</h4>
-                  <p>Documents with a term or expiry date are watched after sealing. The assigned lawyer and partner are alerted 30 and 7 days out, with one-click renewal.</p>
-                </div>
+          <section className="platform" id="platform" aria-labelledby="platform-title">
+            <div className="wrap">
+              <p className="eyebrow">The platform</p>
+              <h2 className="section-heading" id="platform-title">Built around the shape of legal work—not a generic document editor.</h2>
+              <p className="section-copy">Each part of the workspace closes a specific operational gap in a firm’s drafting process.</p>
+              <div className="feature-grid">
+                <article className="feature">
+                  <div className="feature-no">01</div>
+                  <h3>Document generator</h3>
+                  <p>Select a template, enter variables, and compile a populated document without manual find-and-replace.</p>
+                </article>
+                <article className="feature">
+                  <div className="feature-no">02</div>
+                  <h3>Vault &amp; versions</h3>
+                  <p>Each save records the author, timestamp, and change note. Restoring history creates a new record.</p>
+                </article>
+                <article className="feature">
+                  <div className="feature-no">03</div>
+                  <h3>Threaded review</h3>
+                  <p>Partners can comment against highlighted text and lawyers can respond in context.</p>
+                </article>
+                <article className="feature">
+                  <div className="feature-no">04</div>
+                  <h3>Workflow Kanban</h3>
+                  <p>A six-column view keeps work visible from assignment through client delivery.</p>
+                </article>
+                <article className="feature">
+                  <div className="feature-no">05</div>
+                  <h3>Template studio</h3>
+                  <p>A versioned master library gives partners control of the source documents their firm uses.</p>
+                </article>
+                <article className="feature">
+                  <div className="feature-no">06</div>
+                  <h3>Lifecycle tracking</h3>
+                  <p>Documents with terms or expiry dates can be monitored after sealing, with advance alerts for renewal.</p>
+                </article>
               </div>
             </div>
           </section>
 
           {/* ═══════════════════════════════════════════════════
-              TRUST & SECURITY
+              GOVERNANCE
           ═══════════════════════════════════════════════════ */}
-          <section id="trust" className="ld-section trust">
-            <div className="ld-wrap trust-grid">
-              <div className="reveal">
-                <span className="ld-eyebrow">Built for Oversight</span>
-                <h2 style={{ fontSize: 'clamp(26px,3vw,34px)', marginTop: '14px', lineHeight: 1.15 }}>Nothing ships to a client without a record of how it got there</h2>
-                <p className="desc" style={{ marginTop: '16px' }}>Security in LexDraft isn't a settings toggle — it's how the workflow itself is built.</p>
+          <section className="trust" id="governance" aria-labelledby="governance-title">
+            <div className="wrap trust-grid">
+              <div>
+                <p className="eyebrow">Built for oversight</p>
+                <h2 className="section-heading" id="governance-title">Nothing moves forward without a record of how it got there.</h2>
+                <p className="section-copy">Governance is embedded in the work itself: permissions, approvals, versions, and activity history follow the document through its lifecycle.</p>
               </div>
-              <ul className="trust-list reveal">
+              <ol className="trust-points">
                 <li>
-                  <span className="num">01</span>
-                  <div><h4>Role-gated, everywhere</h4><p>Associates never see partner-only controls. Access is enforced by role, not convention.</p></div>
+                  <b>01</b>
+                  <div>
+                    <h3>Role-gated actions</h3>
+                    <p>Partner-only controls are enforced by role rather than relying on convention.</p>
+                  </div>
                 </li>
                 <li>
-                  <span className="num">02</span>
-                  <div><h4>No self-approval</h4><p>A lawyer can draft a document, but only a partner can approve and seal it.</p></div>
+                  <b>02</b>
+                  <div>
+                    <h3>No self-approval</h3>
+                    <p>A lawyer can draft and submit work, but only a partner can approve and seal it.</p>
+                  </div>
                 </li>
                 <li>
-                  <span className="num">03</span>
-                  <div><h4>Immutable once sealed</h4><p>Approved content is locked. Further changes require a new version branch, never an in-place edit.</p></div>
+                  <b>03</b>
+                  <div>
+                    <h3>Sealed content stays intact</h3>
+                    <p>Approved documents are locked; later changes require a new version rather than an in-place edit.</p>
+                  </div>
                 </li>
                 <li>
-                  <span className="num">04</span>
-                  <div><h4>Full audit trail</h4><p>Every generate, save, submit, approve, and reject is logged with user, timestamp, and detail.</p></div>
+                  <b>04</b>
+                  <div>
+                    <h3>Full activity history</h3>
+                    <p>Generation, saving, submission, approval, and rejection events are recorded with details.</p>
+                  </div>
                 </li>
                 <li>
-                  <span className="num">05</span>
-                  <div><h4>Staleness warnings</h4><p>If a draft was built from a template that's since changed, the reviewing partner sees a warning before they approve it.</p></div>
+                  <b>05</b>
+                  <div>
+                    <h3>Template staleness warnings</h3>
+                    <p>Reviewers can see when a draft was created from a template that has since changed.</p>
+                  </div>
                 </li>
-              </ul>
+              </ol>
             </div>
           </section>
 
           {/* ═══════════════════════════════════════════════════
-              OUTCOMES LEDGER
+              CTA
           ═══════════════════════════════════════════════════ */}
-          <section className="ld-section">
-            <div className="ld-wrap">
-              <div className="section-head reveal">
-                <span className="ld-eyebrow">What It's Measured Against</span>
-                <h2>The outcomes LexDraft is built to hold itself to</h2>
-              </div>
-              <div className="ledger reveal">
-                <div className="ledger-row"><span className="goal">Reduce document drafting time</span><span className="outcome">Hours → minutes, via template variable forms</span></div>
-                <div className="ledger-row"><span className="goal">Ensure partner review before client delivery</span><span className="outcome">100% of documents pass an approval gate</span></div>
-                <div className="ledger-row"><span className="goal">Provide a complete audit trail</span><span className="outcome">Every action logged with user, time, detail</span></div>
-                <div className="ledger-row"><span className="goal">Centralize the firm's templates</span><span className="outcome">One master library, access-controlled</span></div>
-                <div className="ledger-row"><span className="goal">Preserve full review history</span><span className="outcome">Every rejection cycle retrievable, not overwritten</span></div>
-                <div className="ledger-row"><span className="goal">Close the loop to client execution</span><span className="outcome">Sealed documents export to PDF in-platform</span></div>
+          <section className="cta" aria-labelledby="cta-title">
+            <div className="wrap">
+              <div className="cta-panel">
+                <p className="eyebrow">LexDraft workspace</p>
+                <h2 id="cta-title">Bring your firm’s drafting process into one governed workspace.</h2>
+                <p>From the first variable to the final PDF, keep the template, workflow, review, approval, and document record connected.</p>
+                <div className="actions">
+                  <button className="button button-primary" onClick={openWorkspaceOverlay}>
+                    Enter workspace <span aria-hidden="true">→</span>
+                  </button>
+                  <a className="button button-secondary" href="#workflow" onClick={scrollToSection('workflow')}>Explore the workflow</a>
+                </div>
               </div>
             </div>
           </section>
-
-          {/* ═══════════════════════════════════════════════════
-              CTA / SEAL MOMENT
-          ═══════════════════════════════════════════════════ */}
-          <section id="cta" className="ld-section cta-seal">
-            <div className="ld-wrap">
-              <div className={`big-seal ${bigSealIn ? 'in' : ''}`} ref={bigSealRef} id="bigSeal">
-                <svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
-                  <defs><path id="sealArcBig" d="M 16,80 A 64,64 0 1,1 144,80 A 64,64 0 1,1 16,80" /></defs>
-                  <circle cx="80" cy="80" r="74" fill="none" stroke="#A6803D" strokeWidth="1.4" opacity="0.85"/>
-                  <circle cx="80" cy="80" r="61" fill="none" stroke="#A6803D" strokeWidth="1" opacity="0.5"/>
-                  <text fontFamily="IBM Plex Mono, monospace" fontSize="10.5" letterSpacing="3.2" fill="#D8C79B">
-                    <textPath href="#sealArcBig" startOffset="2">LEXDRAFT · LEXDRAFT · LEXDRAFT</textPath>
-                  </text>
-                  <text x="80" y="76" textAnchor="middle" fontFamily="Fraunces, serif" fontWeight="600" fontSize="24" fill="#F7F5EF">LD</text>
-                  <text x="80" y="97" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" letterSpacing="2" fill="#D8C79B">APPROVED &amp; SEALED</text>
-                </svg>
-              </div>
-              <h2>See your firm's drafting pipeline sealed end to end.</h2>
-              <p className="desc">A walkthrough of the workbench, the vault, and the approval flow — set up for your templates, your roles, your firm.</p>
-              <div className="cta-row">
-                <a href="#" className="ld-btn ld-btn-primary" onClick={openWorkspaceOverlay}>Enter Workspace →</a>
-                <a href="#top" className="ld-btn ld-btn-on-dark" onClick={scrollToSection('top')}>Back to Top</a>
-              </div>
-            </div>
-          </section>
-
         </main>
 
         {/* ═══════════════════════════════════════════════════
             FOOTER
         ═══════════════════════════════════════════════════ */}
-        <footer className="ld-site">
-          <div className="ld-wrap">
-            <div className="footer-top">
+        <footer>
+          <div className="wrap">
+            <div className="footer-grid">
               <div>
-                <a href="#top" className="ld-wordmark" onClick={scrollToSection('top')}>
-                  LexDraft<span className="ld-dot">.</span>
-                </a>
-                <p className="footer-tagline">Legal document automation and workflow management for firms that draft at volume.</p>
+                <a className="brand" href="#top">LexDraft<i>.</i></a>
+                <p className="footer-copy">Legal document automation and workflow management for firms that draft at volume.</p>
               </div>
-              <div className="footer-links">
-                <div className="footer-col">
-                  <h5>Platform</h5>
-                  <ul>
-                    <li><a href="#workflow" onClick={scrollToSection('workflow')}>Workflow</a></li>
-                    <li><a href="#roles" onClick={scrollToSection('roles')}>Roles &amp; Permissions</a></li>
-                    <li><a href="#features" onClick={scrollToSection('features')}>Features</a></li>
-                  </ul>
-                </div>
-                <div className="footer-col">
-                  <h5>Trust</h5>
-                  <ul>
-                    <li><a href="#trust" onClick={scrollToSection('trust')}>Security &amp; Audit</a></li>
-                    <li><a href="#cta" onClick={scrollToSection('cta')}>Enter Workspace</a></li>
-                  </ul>
-                </div>
-                <div className="footer-col">
-                  <h5>Prepared For</h5>
-                  <ul>
-                    <li>Apex Legal Advocates &amp; Solicitors</li>
-                    <li>Plan Tier — Enterprise</li>
-                  </ul>
-                </div>
+              <div>
+                <h2 className="footer-heading">Platform</h2>
+                <nav className="footer-links" aria-label="Platform links">
+                  <a href="#workflow" onClick={scrollToSection('workflow')}>Workflow</a>
+                  <a href="#roles" onClick={scrollToSection('roles')}>Roles &amp; permissions</a>
+                  <a href="#platform" onClick={scrollToSection('platform')}>Platform capabilities</a>
+                </nav>
+              </div>
+              <div>
+                <h2 className="footer-heading">Governance</h2>
+                <nav className="footer-links" aria-label="Governance links">
+                  <a href="#governance" onClick={scrollToSection('governance')}>Review and approvals</a>
+                  <a href="#governance" onClick={scrollToSection('governance')}>Version history</a>
+                  <a href="#governance" onClick={scrollToSection('governance')}>Activity record</a>
+                </nav>
               </div>
             </div>
-            <div className="footer-bottom">
-              <span>© 2026 LexDraft. All rights reserved.</span>
-              <span>PRODUCT REQUIREMENTS · V2.0 · REVISED MVP</span>
-            </div>
+            <p className="copyright">© 2026 LexDraft. All rights reserved.</p>
           </div>
         </footer>
 
@@ -1316,23 +838,21 @@ export const LandingPage: React.FC = () => {
             onKeyDown={e => { if (e.key === 'Escape') setShowAuthModal(false); }}
           >
             <div className="auth-modal-panel">
-              {/* Header */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', marginBottom: '20px', borderBottom: `1px solid ${rule}` }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', marginBottom: '20px', borderBottom: `1px solid var(--rule)` }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Scale style={{ width: '15px', height: '15px', color: mutedCol }} />
-                  <span style={{ fontSize: '14px', fontWeight: 600, color: inkColor, fontFamily: "'Inter',sans-serif" }}>Workspace Sign In</span>
+                  <Scale style={{ width: '15px', height: '15px', color: 'var(--muted)' }} />
+                  <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)' }}>Workspace Sign In</span>
                 </div>
                 <button
                   onClick={() => setShowAuthModal(false)}
                   aria-label="Close sign-in dialog"
-                  style={{ width: '28px', height: '28px', borderRadius: '6px', border: `1px solid ${borderCol}`, backgroundColor: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: mutedCol, fontSize: '14px', outline: 'none' }}
+                  style={{ width: '28px', height: '28px', borderRadius: '6px', border: `1px solid var(--rule)`, backgroundColor: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--muted)', fontSize: '14px', outline: 'none' }}
                 >✕</button>
               </div>
 
               <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {/* Role */}
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: mutedCol, marginBottom: '8px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  <label style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: 'var(--muted)', marginBottom: '8px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
                     Workspace Role
                   </label>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -1341,9 +861,9 @@ export const LandingPage: React.FC = () => {
                         key={role} type="button" onClick={() => setSelectedRole(role)}
                         style={{
                           padding: '8px 12px', borderRadius: '6px',
-                          border: `1px solid ${selectedRole === role ? '#A6803D' : borderCol}`,
-                          backgroundColor: selectedRole === role ? 'var(--ink)' : 'transparent',
-                          color: selectedRole === role ? 'var(--paper)' : secondary,
+                          border: `1px solid ${selectedRole === role ? 'var(--blue)' : 'var(--rule)'}`,
+                          backgroundColor: selectedRole === role ? 'var(--blue)' : 'transparent',
+                          color: selectedRole === role ? '#fff' : 'var(--muted)',
                           fontFamily: "'Inter',sans-serif", fontSize: '13px', fontWeight: 500,
                           cursor: 'pointer', transition: 'all 0.1s ease', outline: 'none',
                         }}
@@ -1353,23 +873,25 @@ export const LandingPage: React.FC = () => {
                     ))}
                   </div>
                 </div>
-                {/* Email */}
+
                 <div>
-                  <label htmlFor="auth-email" style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: mutedCol, marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Firm Email</label>
-                  <input id="auth-email" type="email" required autoComplete="email" value={emailInput} onChange={e => setEmailInput(e.target.value)} className="ld-input" placeholder="name@firm.com" style={{ backgroundColor: bone, color: inkColor, borderColor: borderCol }} />
+                  <label htmlFor="auth-email" style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Firm Email</label>
+                  <input id="auth-email" type="email" required autoComplete="email" value={emailInput} onChange={e => setEmailInput(e.target.value)} className="ld-input" placeholder="name@firm.com" />
                 </div>
-                {/* Password */}
+
                 <div>
-                  <label htmlFor="auth-password" style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: mutedCol, marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Password</label>
-                  <input id="auth-password" type="password" required autoComplete="current-password" value={passwordInput} onChange={e => setPasswordInput(e.target.value)} className="ld-input" placeholder="••••••••" style={{ backgroundColor: bone, color: inkColor, borderColor: borderCol }} />
+                  <label htmlFor="auth-password" style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Password</label>
+                  <input id="auth-password" type="password" required autoComplete="current-password" value={passwordInput} onChange={e => setPasswordInput(e.target.value)} className="ld-input" placeholder="••••••••" />
                 </div>
+
                 <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <button type="button" onClick={() => { setShowAuthModal(false); setShowForgotPasswordModal(true); }}
-                    style={{ fontSize: '12px', color: secondary, background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'Inter',sans-serif", outline: 'none', padding: '2px 0' }}>
+                    style={{ fontSize: '12px', color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'Inter',sans-serif", outline: 'none', padding: '2px 0' }}>
                     Forgot password?
                   </button>
                 </div>
-                <button type="submit" className="ld-btn ld-btn-primary" style={{ justifyContent: 'center', borderRadius: '6px', width: '100%' }}>
+
+                <button type="submit" className="button button-primary" style={{ justifyContent: 'center', borderRadius: '6px', width: '100%' }}>
                   Sign In to LexDraft
                 </button>
               </form>
@@ -1387,31 +909,31 @@ export const LandingPage: React.FC = () => {
             onKeyDown={e => { if (e.key === 'Escape') setShowForgotPasswordModal(false); }}
           >
             <div className="auth-modal-panel" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', borderBottom: `1px solid ${rule}` }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', borderBottom: `1px solid var(--rule)` }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Lock style={{ width: '15px', height: '15px', color: mutedCol }} />
-                  <span style={{ fontSize: '14px', fontWeight: 600, color: inkColor, fontFamily: "'Inter',sans-serif" }}>Reset Password</span>
+                  <Lock style={{ width: '15px', height: '15px', color: 'var(--muted)' }} />
+                  <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)' }}>Reset Password</span>
                 </div>
                 <button onClick={() => setShowForgotPasswordModal(false)} aria-label="Close reset password dialog"
-                  style={{ width: '28px', height: '28px', borderRadius: '6px', border: `1px solid ${borderCol}`, backgroundColor: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: mutedCol, fontSize: '14px', outline: 'none' }}>
+                  style={{ width: '28px', height: '28px', borderRadius: '6px', border: `1px solid var(--rule)`, backgroundColor: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--muted)', fontSize: '14px', outline: 'none' }}>
                   ✕
                 </button>
               </div>
-              <p style={{ fontSize: '14px', lineHeight: 1.6, color: secondary, fontFamily: "'Inter',sans-serif", margin: 0 }}>
+              <p style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--muted)', fontFamily: "'Inter',sans-serif", margin: 0 }}>
                 Enter your workspace email. We'll send a reset link if an account exists.
               </p>
               <form onSubmit={handleForgotPasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div>
-                  <label htmlFor="forgot-email" style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: mutedCol, marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Firm Email</label>
-                  <input id="forgot-email" type="email" required placeholder="name@firm.com" autoComplete="email" value={forgotPasswordEmail} onChange={e => setForgotPasswordEmail(e.target.value)} className="ld-input" style={{ backgroundColor: bone, color: inkColor, borderColor: borderCol }} />
+                  <label htmlFor="forgot-email" style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Firm Email</label>
+                  <input id="forgot-email" type="email" required placeholder="name@firm.com" autoComplete="email" value={forgotPasswordEmail} onChange={e => setForgotPasswordEmail(e.target.value)} className="ld-input" />
                 </div>
-                <button type="submit" disabled={forgotPasswordLoading} className="ld-btn ld-btn-primary" style={{ justifyContent: 'center', borderRadius: '6px', opacity: forgotPasswordLoading ? 0.6 : 1, width: '100%' }}>
+                <button type="submit" disabled={forgotPasswordLoading} className="button button-primary" style={{ justifyContent: 'center', borderRadius: '6px', opacity: forgotPasswordLoading ? 0.6 : 1, width: '100%' }}>
                   {forgotPasswordLoading ? 'Sending…' : 'Send Reset Link'}
                 </button>
               </form>
               <div style={{ textAlign: 'center' }}>
                 <button type="button" onClick={() => { setShowForgotPasswordModal(false); setShowAuthModal(true); }}
-                  style={{ fontSize: '12px', color: secondary, background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'Inter',sans-serif", outline: 'none' }}>
+                  style={{ fontSize: '12px', color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'Inter',sans-serif", outline: 'none' }}>
                   ← Back to Sign In
                 </button>
               </div>
@@ -1435,23 +957,21 @@ export const LandingPage: React.FC = () => {
               className="ws-overlay-panel"
             >
               {/* Panel header */}
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '28px 32px 20px', borderBottom: isDark ? '1px dashed rgba(240,237,232,0.08)' : '1px dashed rgba(26,22,20,0.08)' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '28px 32px 20px', borderBottom: `1px dashed var(--rule)` }}>
                 <div>
-                  <p style={{ fontSize: '10px', fontFamily: "'IBM Plex Mono',monospace", letterSpacing: '0.12em', textTransform: 'uppercase', color: mutedCol, margin: '0 0 10px 0' }}>
+                  <p style={{ fontSize: '10px', fontFamily: "'IBM Plex Mono',monospace", letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 10px 0' }}>
                     02 · Enter Workspace
                   </p>
-                  <h2 id="ws-overlay-heading" style={{ fontFamily: "'Fraunces',serif", fontWeight: 600, fontSize: 'clamp(28px,3vw,38px)', lineHeight: 1.08, letterSpacing: '-0.033em', color: inkColor, margin: '0 0 8px 0' }}>
+                  <h2 id="ws-overlay-heading" style={{ fontFamily: "'Fraunces',serif", fontWeight: 600, fontSize: 'clamp(28px,3vw,38px)', lineHeight: 1.08, letterSpacing: '-0.033em', color: 'var(--ink)', margin: '0 0 8px 0' }}>
                     Choose your role.
                   </h2>
-                  <p style={{ fontSize: '15px', color: secondary, fontFamily: "'Inter',sans-serif", margin: 0, lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '15px', color: 'var(--muted)', fontFamily: "'Inter',sans-serif", margin: 0, lineHeight: 1.5 }}>
                     Select the workspace aligned to your responsibilities.
                   </p>
                 </div>
                 <button
                   type="button" onClick={closeWorkspaceOverlay} aria-label="Close workspace selection"
-                  style={{ flexShrink: 0, marginLeft: '16px', width: '32px', height: '32px', borderRadius: '4px', border: `1px solid ${borderCol}`, backgroundColor: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: mutedCol, outline: 'none', transition: 'border-color 0.12s ease' }}
-                  onMouseEnter={e => { e.currentTarget.style.borderColor = inkColor; e.currentTarget.style.color = inkColor; }}
-                  onMouseLeave={e => { e.currentTarget.style.borderColor = borderCol; e.currentTarget.style.color = mutedCol; }}
+                  style={{ flexShrink: 0, marginLeft: '16px', width: '32px', height: '32px', borderRadius: '4px', border: `1px solid var(--rule)`, backgroundColor: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--muted)', outline: 'none' }}
                 >
                   <X style={{ width: '14px', height: '14px' }} />
                 </button>
@@ -1466,16 +986,14 @@ export const LandingPage: React.FC = () => {
                   onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWorkspaceOverlay(); setTimeout(() => openAuthModal('boss'), 20); } }}
                   onMouseEnter={() => setOverlayHoveredRow('boss')}
                   onMouseLeave={() => setOverlayHoveredRow(null)}
-                  onFocus={() => setOverlayHoveredRow('boss')}
-                  onBlur={() => setOverlayHoveredRow(null)}
                   aria-label="Enter Partner Workspace"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '24px 32px', backgroundColor: overlayHoveredRow === 'boss' ? (isDark ? '#252219' : 'var(--paper-dim)') : 'transparent', borderBottom: isDark ? '1px dashed rgba(240,237,232,0.08)' : '1px dashed rgba(26,22,20,0.08)', cursor: 'pointer', transition: 'background-color 0.12s ease', outline: 'none' }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '24px 32px', backgroundColor: overlayHoveredRow === 'boss' ? 'var(--paper-deep)' : 'transparent', borderBottom: `1px dashed var(--rule)`, cursor: 'pointer', transition: 'background-color 0.12s ease', outline: 'none' }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontSize: '10px', fontFamily: "'IBM Plex Mono',monospace", letterSpacing: '0.1em', textTransform: 'uppercase', color: mutedCol, margin: '0 0 6px 0' }}>Partner Workspace</p>
-                    <p style={{ fontSize: '15px', lineHeight: 1.5, color: secondary, margin: 0, fontFamily: "'Inter',sans-serif" }}>Oversee templates, approvals, firm operations, analytics, and team workflows.</p>
+                    <p style={{ fontSize: '10px', fontFamily: "'IBM Plex Mono',monospace", letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 6px 0' }}>Partner Workspace</p>
+                    <p style={{ fontSize: '15px', lineHeight: 1.5, color: 'var(--muted)', margin: 0, fontFamily: "'Inter',sans-serif" }}>Oversee templates, approvals, firm operations, analytics, and team workflows.</p>
                   </div>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontFamily: "'Inter',sans-serif", fontWeight: 500, color: overlayHoveredRow === 'boss' ? inkColor : secondary, padding: '7px 14px', borderRadius: '9999px', border: `1px solid ${overlayHoveredRow === 'boss' ? inkColor : borderCol}`, transition: 'all 0.12s ease', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontFamily: "'Inter',sans-serif", fontWeight: 500, color: 'var(--ink)', padding: '7px 14px', borderRadius: '9999px', border: `1px solid var(--rule)`, transition: 'all 0.12s ease', whiteSpace: 'nowrap', flexShrink: 0 }}>
                     Continue as Partner <ArrowRight style={{ width: '12px', height: '12px', transform: overlayHoveredRow === 'boss' ? 'translateX(3px)' : 'translateX(0)', transition: 'transform 0.12s ease' }} />
                   </span>
                 </div>
@@ -1487,24 +1005,22 @@ export const LandingPage: React.FC = () => {
                   onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWorkspaceOverlay(); setTimeout(() => openAuthModal('employee'), 20); } }}
                   onMouseEnter={() => setOverlayHoveredRow('employee')}
                   onMouseLeave={() => setOverlayHoveredRow(null)}
-                  onFocus={() => setOverlayHoveredRow('employee')}
-                  onBlur={() => setOverlayHoveredRow(null)}
                   aria-label="Enter Lawyer Workbench"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '24px 32px', backgroundColor: overlayHoveredRow === 'employee' ? (isDark ? '#252219' : 'var(--paper-dim)') : 'transparent', cursor: 'pointer', transition: 'background-color 0.12s ease', outline: 'none' }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '24px 32px', backgroundColor: overlayHoveredRow === 'employee' ? 'var(--paper-deep)' : 'transparent', cursor: 'pointer', transition: 'background-color 0.12s ease', outline: 'none' }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontSize: '10px', fontFamily: "'IBM Plex Mono',monospace", letterSpacing: '0.1em', textTransform: 'uppercase', color: mutedCol, margin: '0 0 6px 0' }}>Lawyer Workbench</p>
-                    <p style={{ fontSize: '15px', lineHeight: 1.5, color: secondary, margin: 0, fontFamily: "'Inter',sans-serif" }}>Manage assigned matters, draft documents, and submit work for review.</p>
+                    <p style={{ fontSize: '10px', fontFamily: "'IBM Plex Mono',monospace", letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 6px 0' }}>Lawyer Workspace</p>
+                    <p style={{ fontSize: '15px', lineHeight: 1.5, color: 'var(--muted)', margin: 0, fontFamily: "'Inter',sans-serif" }}>Manage assigned matters, draft documents, and submit work for review.</p>
                   </div>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontFamily: "'Inter',sans-serif", fontWeight: 400, color: overlayHoveredRow === 'employee' ? inkColor : secondary, padding: '7px 14px', borderRadius: '9999px', border: `1px solid ${overlayHoveredRow === 'employee' ? inkColor : borderCol}`, transition: 'all 0.12s ease', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontFamily: "'Inter',sans-serif", fontWeight: 500, color: 'var(--ink)', padding: '7px 14px', borderRadius: '9999px', border: `1px solid var(--rule)`, transition: 'all 0.12s ease', whiteSpace: 'nowrap', flexShrink: 0 }}>
                     Continue as Lawyer <ArrowRight style={{ width: '12px', height: '12px', transform: overlayHoveredRow === 'employee' ? 'translateX(3px)' : 'translateX(0)', transition: 'transform 0.12s ease' }} />
                   </span>
                 </div>
               </div>
 
               {/* Trust note */}
-              <div style={{ padding: '16px 32px', borderTop: isDark ? '1px dashed rgba(240,237,232,0.08)' : '1px dashed rgba(26,22,20,0.08)' }}>
-                <p style={{ fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: mutedCol, letterSpacing: '0.05em', margin: 0 }}>
+              <div style={{ padding: '16px 32px', borderTop: `1px dashed var(--rule)` }}>
+                <p style={{ fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: 'var(--muted)', letterSpacing: '0.05em', margin: 0 }}>
                   Role-based access · Version history · Controlled workflows
                 </p>
               </div>
