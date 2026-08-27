@@ -180,7 +180,7 @@ async function main() {
       description: 'A guided step-by-step wizard for creating legally structured Residential House Rental Agreements in India. Covers all standard clauses with full conditional question flow — term, rent, deposit, utilities, use of property, termination, governing law, and governing jurisdiction.',
       originalFileName: 'House_Rental_Agreement_Wizard_v1.0',
       contentTemplate: '{{__content__}}',
-      version: '1.0',
+      version: '1.2',
       usageCount: 0,
       status: 'active',
       organizationId: org.id
@@ -231,6 +231,9 @@ async function main() {
       { templateId: templateHouseRental.id, key: 'inspectionReport', label: 'Inspection Report?', type: VariableType.select, required: false, defaultValue: 'dns', options: ['yes','no','dns'] },
       { templateId: templateHouseRental.id, key: 'signingCity', label: 'Signing City', type: VariableType.text, required: false, defaultValue: 'Bengaluru' },
       { templateId: templateHouseRental.id, key: 'longformDate', label: 'Signing Date', type: VariableType.date, required: false, defaultValue: '2026-09-01' },
+      // Custom variables for tpl_house_rental
+      { templateId: templateHouseRental.id, key: 'Commercial_Usage_Prohibition', label: 'Commercial & Subletting Restrictions', type: VariableType.text, required: false, defaultValue: 'Strictly prohibited without prior written consent', clause: '<p>Commercial usage and subletting are <strong>{{Commercial_Usage_Prohibition}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: 'Term' },
+      { templateId: templateHouseRental.id, key: 'Painting_Deduction_Cap', label: 'Painting Cost Deduction Cap (₹)', type: VariableType.currency, required: false, defaultValue: '10000', clause: '<p>Any painting cost deduction at the end of the tenancy shall be capped at <strong>₹{{Painting_Deduction_Cap}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: '2. TERM AND RENT' }
     ]
   });
 
@@ -292,7 +295,18 @@ async function main() {
       { templateId: templateNda.id, version: '1.0', variablesSnapshot: ndaVars as any, versionText: 'v1.0 NDA version text', changeSummary: 'Initial standard NDA draft.', editedById: partner.id },
       { templateId: templateNda.id, version: '2.0', variablesSnapshot: ndaVars as any, versionText: 'v2.0 NDA version text', changeSummary: 'Upgraded mutual diligence clauses to modern corporate compliance norms.', editedById: partner.id },
       // House Rental Wizard — v1.0 initial snapshot
-      { templateId: templateHouseRental.id, version: '1.0', variablesSnapshot: houseRentalVars as any, versionText: '<!-- WIZARD_GENERATED: v1.0 — Residential House Rental Agreement. Data-driven wizard with 6 tabs, 24 conditional branches, live preview compiler. -->', changeSummary: 'Initial House Rental Agreement Wizard v1.0. Full question flow, 12-section document structure, conditional clause engine.', editedById: partner.id },
+      { templateId: templateHouseRental.id, version: '1.0', variablesSnapshot: houseRentalVars as any, versionText: '{{__content__}}', changeSummary: 'Initial House Rental Agreement Wizard v1.0. Full question flow, 12-section document structure, conditional clause engine.', editedById: partner.id },
+      // House Rental Wizard — v1.1 snapshot
+      { templateId: templateHouseRental.id, version: '1.1', variablesSnapshot: [
+        ...houseRentalVars,
+        { key: 'Commercial_Usage_Prohibition', label: 'Commercial & Subletting Restrictions', type: 'text', required: false, defaultValue: 'Strictly prohibited without prior written consent', clause: '<p>Commercial usage and subletting are <strong>{{Commercial_Usage_Prohibition}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: 'Term' }
+      ] as any, versionText: '{{__content__}}', changeSummary: 'Customization approved: merged 1 variable(s). Reason: Enforces strict residential zoning compliance under local state tenancy laws.', editedById: partner.id },
+      // House Rental Wizard — v1.2 snapshot
+      { templateId: templateHouseRental.id, version: '1.2', variablesSnapshot: [
+        ...houseRentalVars,
+        { key: 'Commercial_Usage_Prohibition', label: 'Commercial & Subletting Restrictions', type: 'text', required: false, defaultValue: 'Strictly prohibited without prior written consent', clause: '<p>Commercial usage and subletting are <strong>{{Commercial_Usage_Prohibition}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: 'Term' },
+        { key: 'Painting_Deduction_Cap', label: 'Painting Cost Deduction Cap (₹)', type: 'currency', required: false, defaultValue: '10000', clause: '<p>Any painting cost deduction at the end of the tenancy shall be capped at <strong>₹{{Painting_Deduction_Cap}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: '2. TERM AND RENT' }
+      ] as any, versionText: '{{__content__}}', changeSummary: 'Customization approved: merged 1 variable(s). Reason: Standardized wear-and-tear painting deduction at tenancy conclusion.', editedById: partner.id },
     ]
   });
 

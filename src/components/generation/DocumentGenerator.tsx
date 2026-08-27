@@ -8,7 +8,7 @@ import {
   Edit3
 } from 'lucide-react';
 import { TaskPriority } from '../../types';
-import { compileHouseAgreement } from '../../utils/HouseAgreementCompiler';
+import { compileHouseAgreement, insertClause, formatAsNumberedClause, renumberClauses } from '../../utils/HouseAgreementCompiler';
 import { DEFAULT_HOUSE_WIZARD_STATE } from '../../types/houseWizardTypes';
 import { sanitizeHtml } from '../../utils/sanitize';
 import { CreateClientModal } from '../common/CreateClientModal';
@@ -190,7 +190,34 @@ export const DocumentGenerator: React.FC = () => {
       if (finalValues.Security_Deposit || finalValues.securityDeposit || finalValues.securityDepositAmount) {
         state.securityDepositAmount = Number(finalValues.Security_Deposit || finalValues.securityDeposit || finalValues.securityDepositAmount) || 270000;
       }
-      finalValues.__content__ = compileHouseAgreement(state);
+      let html = compileHouseAgreement(state);
+
+      // Process custom variable clause insertions
+      const STANDARD_KEYS = new Set([
+        'governingLaw', 'leaseTermType', 'leaseStartDate', 'fixedEndDateEnd', 'possessionDate', 
+        'renewalTermType', 'propertyAddress', 'furnished', 'landlordName', 'landlordType', 
+        'landlordAddress', 'tenantName', 'tenantCurrentAddress', 'rent', 'rentPaymentPeriod', 
+        'securityDeposit', 'securityDepositAmount', 'pets', 'smoking', 'subletting', 
+        'terminationNotice', 'guarantorRequired', 'inspectionReport', 'signingCity', 'longformDate'
+      ]);
+
+      const customVars = variablesToRender.filter((v: any) => !STANDARD_KEYS.has(v.key));
+      try {
+        customVars.forEach((v: any) => {
+          if (v.clause && v.insertionStrategy) {
+            const userVal = finalValues[v.key] ?? v.defaultValue ?? '';
+            // For final document compilation, use bold format directly (no edit spans needed)
+            const wrappedVal = `<strong>${userVal || `[${v.label}]`}</strong>`;
+            const resolvedClause = v.clause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
+            const formattedClause = formatAsNumberedClause(resolvedClause);
+            html = insertClause(html, formattedClause, v.insertionStrategy, v.insertionTarget);
+          }
+        });
+      } catch (e) {
+        console.warn('Clause insertion generator warning:', e);
+      }
+
+      finalValues.__content__ = renumberClauses(html);
     }
 
     const doc = await generateDocument(

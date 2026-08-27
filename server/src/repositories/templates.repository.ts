@@ -38,31 +38,135 @@ export function insertClause(
   }
 
   if (strategy === 'SECTION_ANCHOR') {
-    // Find the header tag containing the target. Target can be e.g. "2. TERM AND RENT"
-    // We construct a regex to match: <h[1-6]...> ...target... </h[1-6]>
     const escapedTarget = escapeRegExp(target);
     
-    // Fallback: match open heading and target followed by closing heading of same level
-    const openHeadingRegex = new RegExp(`<h([1-6])\\b[^>]*>[\\s\\S]*?${escapedTarget}[\\s\\S]*?</h\\1>`, 'i');
+    // 1. Try standard h1-h6 tags first (non-crossing regex)
+    const openHnRegex = new RegExp(`<h([1-6])\\b[^>]*>(?:(?!<h[1-6])\\s)*?${escapedTarget}(?:(?!<\\/h\\1>)\\s)*?<\\/h\\1>`, 'i');
+    let match = contentTemplate.match(openHnRegex);
     
-    const match = contentTemplate.match(openHeadingRegex);
-    if (!match || match.index === undefined) {
+    if (match && match.index !== undefined) {
+      const headingTag = match[0];
+      const headingLevel = match[1];
+      const headingIndex = match.index;
+
+      const searchStartIndex = headingIndex + headingTag.length;
+      const restContent = contentTemplate.substring(searchStartIndex);
+      
+      const nextHeadingRegex = new RegExp(`<h${headingLevel}\\b[^>]*>`, 'i');
+      const nextMatch = restContent.match(nextHeadingRegex);
+
+      if (!nextMatch || nextMatch.index === undefined) {
+        throw new Error(`Boundary error: Next heading of the same level (h${headingLevel}) not found after section "${target}".`);
+      }
+
+      const nextHeadingPos = searchStartIndex + nextMatch.index;
+      return contentTemplate.substring(0, nextHeadingPos) + '\n' + clause + '\n' + contentTemplate.substring(nextHeadingPos);
+    }
+
+    // 2. Try paragraph-based wizard headings (non-crossing regex)
+    const openPRegex = new RegExp(`<p class="section-heading"[^>]*>(?:(?!<p class="section-heading")[\\s\\S])*?${escapedTarget}(?:(?!<\\/p>)[\\s\\S])*?<\\/p>`, 'i');
+    let pMatch = contentTemplate.match(openPRegex);
+    let headingTag = "";
+    let headingIndex = -1;
+
+    if (pMatch && pMatch.index !== undefined) {
+      headingTag = pMatch[0];
+      headingIndex = pMatch.index;
+    } else {
+      // Flexible lookup: find all headings (h1-6 or paragraph-based) and perform a loose match
+      const headings: { tag: string; text: string; index: number; type: 'hn' | 'p'; level?: string }[] = [];
+      
+      // Collect standard h1-6 headings
+      const hnRegex = /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
+      let hMatch;
+      while ((hMatch = hnRegex.exec(contentTemplate)) !== null) {
+        headings.push({
+          tag: hMatch[0],
+          text: hMatch[2].replace(/<[^>]*>/g, '').trim(),
+          index: hMatch.index,
+          type: 'hn',
+          level: hMatch[1]
+        });
+      }
+
+      // Collect wizard paragraph headings
+      const pRegex = /<p class="section-heading"[^>]*>([\s\S]*?)<\/p>/gi;
+      let pHeadingMatch;
+      while ((pHeadingMatch = pRegex.exec(contentTemplate)) !== null) {
+        headings.push({
+          tag: pHeadingMatch[0],
+          text: pHeadingMatch[1].replace(/<[^>]*>/g, '').trim(),
+          index: pHeadingMatch.index,
+          type: 'p'
+        });
+      }
+
+      if (headings.length > 0) {
+        const cleanTarget = target.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
+        const targetWords = cleanTarget.split(/\s+/).filter(w => w.length > 2 && w !== 'and' && w !== 'the');
+        
+        let bestMatch = null;
+        let maxScore = 0;
+
+        for (const h of headings) {
+          const cleanHeading = h.text.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
+          
+          if (cleanTarget.includes(cleanHeading) || cleanHeading.includes(cleanTarget)) {
+            bestMatch = h;
+            break;
+          }
+
+          const headingWords = cleanHeading.split(/\s+/);
+          let score = 0;
+          targetWords.forEach(tw => {
+            if (headingWords.includes(tw) || headingWords.some(hw => hw.includes(tw) || tw.includes(hw))) {
+              score += 2;
+            }
+          });
+
+          if (score > maxScore) {
+            maxScore = score;
+            bestMatch = h;
+          }
+        }
+
+        const selectedHeading = bestMatch || headings[0];
+        if (selectedHeading) {
+          headingTag = selectedHeading.tag;
+          headingIndex = selectedHeading.index;
+
+          // If the best matched heading is h1-6, run same-level hn logic
+          if (selectedHeading.type === 'hn' && selectedHeading.level) {
+            const searchStartIndex = headingIndex + headingTag.length;
+            const restContent = contentTemplate.substring(searchStartIndex);
+            
+            const nextHeadingRegex = new RegExp(`<h${selectedHeading.level}\\b[^>]*>`, 'i');
+            const nextMatch = restContent.match(nextHeadingRegex);
+
+            if (!nextMatch || nextMatch.index === undefined) {
+              throw new Error(`Boundary error: Next heading of the same level (h${selectedHeading.level}) not found after section "${target}".`);
+            }
+
+            const nextHeadingPos = searchStartIndex + nextMatch.index;
+            return contentTemplate.substring(0, nextHeadingPos) + '\n' + clause + '\n' + contentTemplate.substring(nextHeadingPos);
+          }
+        }
+      }
+    }
+
+    if (headingIndex === -1) {
       throw new Error(`Target section heading containing "${target}" not found in template.`);
     }
 
-    const headingTag = match[0];
-    const headingLevel = match[1]; // e.g. "2"
-    const headingIndex = match.index;
-
-    // Find the next heading of the SAME level after this heading
+    // Find the next heading after this heading
     const searchStartIndex = headingIndex + headingTag.length;
     const restContent = contentTemplate.substring(searchStartIndex);
     
-    const nextHeadingRegex = new RegExp(`<h${headingLevel}\\b[^>]*>`, 'i');
+    const nextHeadingRegex = new RegExp(`<p class="section-heading"[^>]*>`, 'i');
     const nextMatch = restContent.match(nextHeadingRegex);
 
     if (!nextMatch || nextMatch.index === undefined) {
-      throw new Error(`Boundary error: Next heading of the same level (h${headingLevel}) not found after section "${target}".`);
+      throw new Error(`Boundary error: Next heading not found after section "${target}".`);
     }
 
     const nextHeadingPos = searchStartIndex + nextMatch.index;
@@ -529,3 +633,26 @@ export const rejectCustomizationRequest = async (
     });
   });
 };
+
+/** Wraps a raw paragraph/clause text in standard numbered clause markup if it is not already wrapped. */
+export function formatAsNumberedClause(clauseText: string): string {
+  const trimmed = clauseText.trim();
+  if (trimmed.includes('class="clause"') || trimmed.includes("class='clause'")) {
+    return trimmed;
+  }
+  
+  let innerText = trimmed;
+  if (innerText.startsWith('<p>') && innerText.endsWith('</p>')) {
+    innerText = innerText.substring(3, innerText.length - 4).trim();
+  }
+  
+  return `<div class="clause"><span class="cnum"></span><span class="cbody">${innerText}</span></div>`;
+}
+
+/** Scans the final HTML document and dynamically re-numbers all main clauses sequentially. */
+export function renumberClauses(html: string): string {
+  let count = 1;
+  return html.replace(/<span class="cnum">[\s\S]*?<\/span>/gi, () => {
+    return `<span class="cnum">${count++}.</span>`;
+  });
+}
