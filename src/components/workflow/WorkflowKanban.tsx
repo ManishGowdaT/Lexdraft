@@ -6,7 +6,6 @@ import { SignatureStatusBadge } from '../signatures/SignatureStatusBadge';
 import { dataRepository } from '../../services/dataRepository';
 import { SignatureRequest } from '../../types';
 import {
-  Kanban as KanbanIcon,
   Plus,
   ChevronRight,
   X,
@@ -66,7 +65,6 @@ export const WorkflowKanban: React.FC = () => {
   const [signingClientId, setSigningClientId] = useState<string | null>(null);
   // signatureMap: taskId -> SignatureRequest
   const [signatureMap, setSignatureMap] = useState<Record<string, SignatureRequest | null>>({});
-  const [expandedStatusTaskId, setExpandedStatusTaskId] = useState<string | null>(null);
   const [statusModalRequest, setStatusModalRequest] = useState<SignatureRequest | null>(null);
 
   const [templateId, setTemplateId] = useState(templates[0]?.id || '');

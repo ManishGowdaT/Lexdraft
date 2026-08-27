@@ -391,7 +391,7 @@ export const getDocumentSealedPdf = async (
     }
 
     // 7. Stream with secure, non-caching headers
-    const cleanTitle = doc.title.replace(/[^a-zA-Z0-9_\-]/g, '_');
+    const cleanTitle = doc.title.replace(/[^a-zA-Z0-9_-]/g, '_');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${cleanTitle}_Sealed.pdf"`);
     res.setHeader('X-Content-Type-Options', 'nosniff');

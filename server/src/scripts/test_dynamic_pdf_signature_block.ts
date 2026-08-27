@@ -1,14 +1,11 @@
 import * as dotenv from 'dotenv';
 dotenv.config();
 
-import { prisma } from '../lib/prisma';
 import fs from 'fs';
 import path from 'path';
-import crypto from 'crypto';
 import { injectSignaturesIntoHtml } from '../services/signature.service';
 import { generatePdfFromHtml } from '../services/pdf.service';
 
-const ARTIFACTS_DIR = 'C:\\Users\\Manish gowda\\.gemini\\antigravity-ide\\[conversation-id]'; // Will be resolved dynamically
 const CONVERSATION_ID = '73dda3ce-9d87-4669-a376-274cbce65846';
 const RESOLVED_ARTIFACTS_DIR = `C:\\Users\\Manish gowda\\.gemini\\antigravity-ide\\brain\\${CONVERSATION_ID}`;
 

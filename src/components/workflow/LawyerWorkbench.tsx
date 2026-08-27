@@ -19,16 +19,13 @@ export const LawyerWorkbench: React.FC = () => {
     tasks,
     users,
     clients,
-    theme,
     deleteTask,
     setSelectedDocumentId,
     setSelectedTaskId,
     setSelectedTemplateId,
-    setActiveTab,
-    currentUser
+    setActiveTab
   } = useApp();
 
-  const isDark = theme === 'dark';
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [expandedLawyers, setExpandedLawyers] = useState<Set<string>>(new Set());

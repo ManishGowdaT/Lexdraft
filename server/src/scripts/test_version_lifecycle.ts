@@ -2,7 +2,6 @@
 import puppeteer from 'puppeteer';
 import { execSync } from 'child_process';
 import path from 'path';
-import fs from 'fs';
 
 async function runCommand(cmd: string, cwd: string): Promise<string> {
   console.log(`Running: ${cmd} in ${cwd}`);
