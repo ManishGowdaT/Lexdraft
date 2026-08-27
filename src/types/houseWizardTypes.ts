@@ -154,7 +154,8 @@ export interface WizardQuestion {
     | 'textarea'
     | 'repeater'
     | 'utility_grid'
-    | 'readonly';
+    | 'readonly'
+    | 'select';
   options?: { value: string; label: string }[];
   required?: boolean;
   placeholder?: string;

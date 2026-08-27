@@ -38,7 +38,10 @@ const mapTemplate = (t: any): LegalTemplate => ({
     type: v.type.toLowerCase(),
     required: v.required ?? true,
     defaultValue: v.defaultValue || undefined,
-    options: v.options || undefined
+    options: v.options || undefined,
+    clause: v.clause || undefined,
+    insertionStrategy: v.insertionStrategy || undefined,
+    insertionTarget: v.insertionTarget || undefined
   })),
   contentTemplate: t.contentTemplate || '',
   createdBy: t.createdById || '',
@@ -48,10 +51,12 @@ const mapTemplate = (t: any): LegalTemplate => ({
   usageCount: t.usageCount ?? 0,
   status: (t.status || 'ACTIVE').toLowerCase() as 'active' | 'inactive',
   versionHistory: (t.versions || []).map((v: any, idx: number) => ({
-    version: v.versionNumber ? `v${v.versionNumber}` : `v${t.version || '1.0'}`,
+    version: v.version ? `${v.version}` : (v.versionNumber ? `${v.versionNumber}` : `${t.version || '1.0'}`),
     editedBy: v.editedBy?.name || 'Senior Partner',
     editedAt: v.editedAt || v.createdAt || new Date().toISOString(),
-    changeSummary: v.changeSummary || 'Master template snapshot'
+    changeSummary: v.changeSummary || 'Master template snapshot',
+    variablesSnapshot: v.variablesSnapshot || undefined,
+    versionText: v.versionText || undefined
   })),
   pendingCustomizations: (t.customizationRequests || [])
     .map((cr: any) => ({

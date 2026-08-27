@@ -17,6 +17,7 @@ import { useApp } from '../../context/AppContext';
 import {
   HouseWizardState,
   WizardQuestion,
+  WizardGroup,
   DEFAULT_HOUSE_WIZARD_STATE,
   HouseTabId,
   UtilityResponsibility,
@@ -33,7 +34,10 @@ import { CreateClientModal } from '../common/CreateClientModal';
 import { NumericInput } from '../common/NumericInput';
 import {
   compileHouseAgreement,
-  wizardStateToVariables
+  wizardStateToVariables,
+  insertClause,
+  formatAsNumberedClause,
+  renumberClauses
 } from '../../utils/HouseAgreementCompiler';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -318,6 +322,7 @@ const QuestionRenderer: React.FC<{
             type="text"
             value={String(value ?? '')}
             onFocus={handleFocus}
+            onClick={handleFocus}
             onChange={e => {
               onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
             }}
@@ -338,6 +343,7 @@ const QuestionRenderer: React.FC<{
           <NumericInput
             value={value === undefined || value === null ? '' : Number(value)}
             onFocus={handleFocus}
+            onClick={handleFocus}
             onChange={val => {
               onUpdate({ [key]: val } as Partial<HouseWizardState>);
             }}
@@ -360,6 +366,7 @@ const QuestionRenderer: React.FC<{
             type="date"
             value={String(value ?? '')}
             onFocus={handleFocus}
+            onClick={handleFocus}
             onChange={e => {
               onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
             }}
@@ -373,12 +380,38 @@ const QuestionRenderer: React.FC<{
         </div>
       );
 
+    case 'select':
+      return (
+        <div>
+          <select
+            value={String(value ?? '')}
+            onFocus={handleFocus}
+            onClick={handleFocus}
+            onChange={e => {
+              onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
+            }}
+            className={`w-full px-3 py-2 border bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 ${
+              error
+                ? 'border-rose-500 focus:ring-rose-500'
+                : 'border-slate-200 dark:border-slate-800 focus:ring-blue-500'
+            }`}
+          >
+            <option value="">Select option...</option>
+            {question.options?.map((opt: any) => (
+              <option key={opt.value || opt} value={opt.value || opt}>{opt.label || opt}</option>
+            ))}
+          </select>
+          {error && <p className="text-[10px] text-rose-500 mt-1">{error}</p>}
+        </div>
+      );
+
     case 'textarea':
       return (
         <div>
           <textarea
             value={String(value ?? '')}
             onFocus={handleFocus}
+            onClick={handleFocus}
             onChange={e => {
               onUpdate({ [key]: e.target.value } as Partial<HouseWizardState>);
             }}
@@ -426,6 +459,8 @@ const QuestionRenderer: React.FC<{
   }
 };
 
+
+
 // ─── Main Wizard Component ────────────────────────────────────────────────────
 
 export const HouseRentalWizard: React.FC = () => {
@@ -439,10 +474,15 @@ export const HouseRentalWizard: React.FC = () => {
     setActiveTab,
     setSelectedDocumentId,
     theme,
-    showToast
+    showToast,
+    templates
   } = useApp();
 
   const isDark = theme === 'dark';
+
+  const selectedTemplate = templates.find(t => t.id === 'tpl_house_rental') || templates.find(t => t.id === 'tpl_rental') || templates[0];
+
+  const [selectedVersion, setSelectedVersion] = useState<string>('latest');
 
   const [state, setState] = useState<HouseWizardState>(DEFAULT_HOUSE_WIZARD_STATE);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -451,6 +491,75 @@ export const HouseRentalWizard: React.FC = () => {
   const [activeFaqKey, setActiveFaqKey] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const STANDARD_KEYS = useMemo(() => new Set([
+    'governingLaw', 'leaseTermType', 'leaseStartDate', 'fixedEndDateEnd', 'possessionDate', 
+    'renewalTermType', 'propertyAddress', 'furnished', 'landlordName', 'landlordType', 
+    'landlordAddress', 'tenantName', 'tenantCurrentAddress', 'rent', 'rentPaymentPeriod', 
+    'securityDeposit', 'securityDepositAmount', 'pets', 'smoking', 'subletting', 
+    'terminationNotice', 'guarantorRequired', 'inspectionReport', 'signingCity', 'longformDate'
+  ]), []);
+
+  const versionsList = useMemo(() => {
+    if (!selectedTemplate) return [];
+    const history = selectedTemplate.versionHistory ? [...selectedTemplate.versionHistory] : [];
+    
+    // Check if the base version is in the history
+    const baseVersion = selectedTemplate.id === 'tpl_rental' ? '1.2' : (selectedTemplate.id === 'tpl_nda' ? '2.0' : '1.0');
+    const hasBase = history.some(h => h.version === baseVersion);
+    if (!hasBase) {
+      history.push({
+        version: baseVersion,
+        editedBy: 'System Seed',
+        editedAt: selectedTemplate.createdAt || new Date().toISOString(),
+        changeSummary: 'Original master template',
+        variablesSnapshot: selectedTemplate.extractedVariables.filter(v => STANDARD_KEYS.has(v.key)),
+        versionText: selectedTemplate.id === 'tpl_house_rental' ? '{{__content__}}' : selectedTemplate.contentTemplate
+      });
+    }
+    
+    return history.sort((a, b) => b.version.localeCompare(a.version));
+  }, [selectedTemplate, STANDARD_KEYS]);
+
+  const variablesToRender = useMemo(() => {
+    if (!selectedTemplate) return [];
+    if (selectedVersion === 'latest') {
+      return selectedTemplate.extractedVariables;
+    }
+    const snap = versionsList.find(v => v.version === selectedVersion);
+    return (snap?.variablesSnapshot as any[]) || selectedTemplate.extractedVariables;
+  }, [selectedTemplate, selectedVersion, versionsList]);
+
+  const customVariables = useMemo(() => {
+    return variablesToRender.filter((v: any) => !STANDARD_KEYS.has(v.key));
+  }, [variablesToRender, STANDARD_KEYS]);
+
+  // Track which custom variable keys have been initialized to prevent infinite loops
+  const initializedCustomKeysRef = useRef<Set<string>>(new Set());
+
+  // Reset version selection and initialized-keys tracker when template changes
+  useEffect(() => {
+    setSelectedVersion('latest');
+    initializedCustomKeysRef.current = new Set();
+  }, [selectedTemplate]);
+
+  // Initialize custom variables directly inside state (only once per key)
+  useEffect(() => {
+    if (customVariables.length > 0) {
+      const updates: Record<string, any> = {};
+      let needsUpdate = false;
+      customVariables.forEach((v: any) => {
+        if (!initializedCustomKeysRef.current.has(v.key)) {
+          updates[v.key] = v.defaultValue || '';
+          initializedCustomKeysRef.current.add(v.key);
+          needsUpdate = true;
+        }
+      });
+      if (needsUpdate) {
+        setState(prev => ({ ...prev, ...updates }));
+      }
+    }
+  }, [customVariables]);
 
   // Client / matter selection for vault submission
   const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || '');
@@ -496,12 +605,62 @@ export const HouseRentalWizard: React.FC = () => {
   const previewIframeRef = useRef<HTMLIFrameElement>(null);
   const lastFocusedFieldRef = useRef<string | null>(null);
 
-  const tabs = HOUSE_WIZARD_TABS;
+  const tabs = useMemo(() => {
+    return HOUSE_WIZARD_TABS.map(tab => {
+      if (tab.label === 'Terms') {
+        const hasCustomGroup = tab.groups.some(g => g.id === 'custom_version_variables');
+        if (!hasCustomGroup && customVariables.length > 0) {
+          const customGroup: WizardGroup = {
+            id: 'custom_version_variables',
+            title: `Custom Version Variables (v${selectedVersion === 'latest' ? (selectedTemplate?.version ?? '1.0') : selectedVersion})`,
+            questions: customVariables.map((v: any) => ({
+              id: v.key,
+              label: v.label,
+              type: (v.type === 'multiline' ? 'textarea' : v.type === 'select' ? 'select' : v.type === 'date' ? 'date' : (v.type === 'number' || v.type === 'currency' || v.type === 'integer') ? 'number' : 'text') as any,
+              required: v.required ?? false,
+              options: v.options ? v.options.map((opt: any) => ({ value: opt, label: opt })) : undefined,
+              placeholder: v.label,
+              helpText: v.clause ? `This clause will be inserted dynamically using strategy: ${v.insertionStrategy}` : undefined
+            }))
+          };
+          return {
+            ...tab,
+            groups: [...tab.groups, customGroup]
+          };
+        }
+      }
+      return tab;
+    });
+  }, [customVariables, selectedVersion, selectedTemplate]);
+
   const currentTab = tabs[currentTabIndex];
   const progress = ((currentTabIndex + 1) / tabs.length) * 100;
 
-  // Live preview — recompiles on every state change
-  const compiledHtml = useMemo(() => compileHouseAgreement(state), [state]);
+  // Live preview — recompiles on every state change and updates custom variables
+  const compiledHtml = useMemo(() => {
+    let html = compileHouseAgreement(state);
+
+    // Process clause insertions for custom variables of the selected version
+    try {
+      customVariables.forEach((v: any) => {
+        if (v.clause && v.insertionStrategy) {
+          // Resolve custom variable inside its clause template
+          const userVal = state[v.key as keyof HouseWizardState] ?? v.defaultValue ?? '';
+          
+          // Wrap in draft-var span for scrolling & highlighting in preview!
+          const wrappedVal = `<span class="draft-var" data-field="${v.key}"><strong>${userVal || `[${v.label}]`}</strong></span>`;
+          
+          const resolvedClause = v.clause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
+          const formattedClause = formatAsNumberedClause(resolvedClause);
+          html = insertClause(html, formattedClause, v.insertionStrategy, v.insertionTarget);
+        }
+      });
+    } catch (e) {
+      console.warn('Clause insertion preview warning:', e);
+    }
+
+    return renumberClauses(html);
+  }, [state, customVariables]);
 
   const updateState = useCallback((updates: Partial<HouseWizardState>) => {
     setState(prev => ({ ...prev, ...updates }));
@@ -585,18 +744,24 @@ export const HouseRentalWizard: React.FC = () => {
       signingCity: { targetText: 'IN WITNESS WHEREOF' },
     };
 
-    const target = fieldMap[fieldKey];
-    if (target) {
+    let target = fieldMap[fieldKey];
+    if (!target) {
+      const customVar = customVariables.find((v: any) => v.key === fieldKey);
+      if (customVar) {
+        target = { targetText: customVar.insertionTarget || undefined };
+      }
+    }
+    if (target || customVariables.some((v: any) => v.key === fieldKey)) {
       previewIframeRef.current.contentWindow.postMessage({
         type: 'lexdraft-scroll-to',
-        targetId: target.targetId,
-        targetText: target.targetText,
+        targetId: target?.targetId,
+        targetText: target?.targetText,
         fieldKey,
         smooth,
         flash,
       }, '*');
     }
-  }, []);
+  }, [customVariables]);
 
   const goNext = () => {
     const currentTabQuestions = currentTab.groups.flatMap(g => g.questions);
@@ -643,13 +808,14 @@ export const HouseRentalWizard: React.FC = () => {
       const activeTask = selectedTaskId ? tasks.find(t => t.id === selectedTaskId) : null;
 
       const doc = await generateDocument(
-        'tpl_house_rental',
+        selectedTemplate.id,
         selectedClientId,
         mId,
         variables,
         activeTask?.priority || 'high',
         activeTask?.dueDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        selectedTaskId || undefined
+        selectedTaskId || undefined,
+        selectedVersion
       );
       if (doc) {
         setSelectedDocumentId(doc.id);
@@ -682,6 +848,27 @@ export const HouseRentalWizard: React.FC = () => {
             </div>
             <span className="text-slate-500 text-xs">|</span>
             <span className="text-sm font-semibold text-slate-200">Residential Rental Agreement</span>
+            {selectedTemplate && (
+              <>
+                <span className="text-slate-650 text-xs">•</span>
+                <div className="flex items-center space-x-1.5 ml-1">
+                  <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Version:</span>
+                  <select
+                    value={selectedVersion}
+                    onChange={(e) => {
+                      setSelectedVersion(e.target.value);
+                      initializedCustomKeysRef.current = new Set();
+                    }}
+                    className="bg-slate-800 border border-slate-700 text-[10px] font-bold rounded-lg px-2 py-0.5 focus:outline-none cursor-pointer text-slate-200"
+                  >
+                    <option value="latest">v{selectedTemplate.version} (Latest)</option>
+                    {versionsList.filter(h => h.version !== selectedTemplate.version).map(h => (
+                      <option key={h.version} value={h.version}>v{h.version}</option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -860,6 +1047,8 @@ export const HouseRentalWizard: React.FC = () => {
                     {availableMatters.map(m => <option key={m.id} value={m.id}>{m.title} ({m.matterCode})</option>)}
                   </select>
                 </div>
+
+
 
                 <div className="flex gap-3 mt-4">
                   <button

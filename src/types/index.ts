@@ -48,6 +48,9 @@ export interface TemplateVariable {
   required: boolean;
   defaultValue?: string;
   options?: string[];
+  clause?: string;
+  insertionStrategy?: 'SECTION_ANCHOR' | 'TEXT_ANCHOR' | 'REPLACE_EXISTING' | 'END_OF_DOCUMENT';
+  insertionTarget?: string;
 }
 
 export interface TemplateCustomizationRequest {
@@ -67,6 +70,8 @@ export interface TemplateVersionEntry {
   editedBy: string;
   editedAt: string; // ISO timestamp
   changeSummary: string;
+  variablesSnapshot?: TemplateVariable[];
+  versionText?: string;
 }
 
 export interface LegalTemplate {

@@ -8,6 +8,7 @@ interface NumericInputProps {
   min?: number;
   max?: number;
   onFocus?: () => void;
+  onClick?: () => void;
 }
 
 export const NumericInput: React.FC<NumericInputProps> = ({
@@ -17,7 +18,8 @@ export const NumericInput: React.FC<NumericInputProps> = ({
   placeholder,
   min,
   max,
-  onFocus
+  onFocus,
+  onClick
 }) => {
   // Local string state preserves empty inputs and formatting details (e.g., decimals) during typing
   const [localValue, setLocalValue] = useState<string>(
@@ -77,6 +79,7 @@ export const NumericInput: React.FC<NumericInputProps> = ({
       onChange={handleChange}
       onBlur={handleBlur}
       onFocus={onFocus}
+      onClick={onClick}
       placeholder={placeholder}
       min={min}
       max={max}

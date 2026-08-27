@@ -2,6 +2,180 @@ import { LegalTemplate, TemplateVariable, CustomizationRequest } from '@prisma/c
 import { prisma } from '../lib/prisma';
 import { CreateTemplateInput, UpdateTemplateInput, TemplateVariableInput } from '../schemas/templates.schemas';
 
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function insertClause(
+  contentTemplate: string,
+  clause: string,
+  strategy: 'SECTION_ANCHOR' | 'TEXT_ANCHOR' | 'REPLACE_EXISTING' | 'END_OF_DOCUMENT',
+  target?: string
+): string {
+  if (strategy === 'END_OF_DOCUMENT') {
+    return `${contentTemplate.trim()}\n${clause}`;
+  }
+
+  if (!target) {
+    throw new Error(`Target anchor is required for strategy: ${strategy}`);
+  }
+
+  if (strategy === 'REPLACE_EXISTING') {
+    const index = contentTemplate.indexOf(target);
+    if (index === -1) {
+      throw new Error(`Target anchor "${target}" not found in template.`);
+    }
+    return contentTemplate.replace(target, clause);
+  }
+
+  if (strategy === 'TEXT_ANCHOR') {
+    const index = contentTemplate.indexOf(target);
+    if (index === -1) {
+      throw new Error(`Target anchor "${target}" not found in template.`);
+    }
+    const insertPos = index + target.length;
+    return contentTemplate.substring(0, insertPos) + '\n' + clause + contentTemplate.substring(insertPos);
+  }
+
+  if (strategy === 'SECTION_ANCHOR') {
+    const escapedTarget = escapeRegExp(target);
+    
+    // 1. Try standard h1-h6 tags first (non-crossing regex)
+    const openHnRegex = new RegExp(`<h([1-6])\\b[^>]*>(?:(?!<h[1-6])\\s)*?${escapedTarget}(?:(?!<\\/h\\1>)\\s)*?<\\/h\\1>`, 'i');
+    let match = contentTemplate.match(openHnRegex);
+    
+    if (match && match.index !== undefined) {
+      const headingTag = match[0];
+      const headingLevel = match[1];
+      const headingIndex = match.index;
+
+      const searchStartIndex = headingIndex + headingTag.length;
+      const restContent = contentTemplate.substring(searchStartIndex);
+      
+      const nextHeadingRegex = new RegExp(`<h${headingLevel}\\b[^>]*>`, 'i');
+      const nextMatch = restContent.match(nextHeadingRegex);
+
+      if (!nextMatch || nextMatch.index === undefined) {
+        throw new Error(`Boundary error: Next heading of the same level (h${headingLevel}) not found after section "${target}".`);
+      }
+
+      const nextHeadingPos = searchStartIndex + nextMatch.index;
+      return contentTemplate.substring(0, nextHeadingPos) + '\n' + clause + '\n' + contentTemplate.substring(nextHeadingPos);
+    }
+
+    // 2. Try paragraph-based wizard headings (non-crossing regex)
+    const openPRegex = new RegExp(`<p class="section-heading"[^>]*>(?:(?!<p class="section-heading")[\\s\\S])*?${escapedTarget}(?:(?!<\\/p>)[\\s\\S])*?<\\/p>`, 'i');
+    let pMatch = contentTemplate.match(openPRegex);
+    let headingTag = "";
+    let headingIndex = -1;
+
+    if (pMatch && pMatch.index !== undefined) {
+      headingTag = pMatch[0];
+      headingIndex = pMatch.index;
+    } else {
+      // Flexible lookup: find all headings (h1-6 or paragraph-based) and perform a loose match
+      const headings: { tag: string; text: string; index: number; type: 'hn' | 'p'; level?: string }[] = [];
+      
+      // Collect standard h1-6 headings
+      const hnRegex = /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
+      let hMatch;
+      while ((hMatch = hnRegex.exec(contentTemplate)) !== null) {
+        headings.push({
+          tag: hMatch[0],
+          text: hMatch[2].replace(/<[^>]*>/g, '').trim(),
+          index: hMatch.index,
+          type: 'hn',
+          level: hMatch[1]
+        });
+      }
+
+      // Collect wizard paragraph headings
+      const pRegex = /<p class="section-heading"[^>]*>([\s\S]*?)<\/p>/gi;
+      let pHeadingMatch;
+      while ((pHeadingMatch = pRegex.exec(contentTemplate)) !== null) {
+        headings.push({
+          tag: pHeadingMatch[0],
+          text: pHeadingMatch[1].replace(/<[^>]*>/g, '').trim(),
+          index: pHeadingMatch.index,
+          type: 'p'
+        });
+      }
+
+      if (headings.length > 0) {
+        const cleanTarget = target.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
+        const targetWords = cleanTarget.split(/\s+/).filter(w => w.length > 2 && w !== 'and' && w !== 'the');
+        
+        let bestMatch = null;
+        let maxScore = 0;
+
+        for (const h of headings) {
+          const cleanHeading = h.text.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
+          
+          if (cleanTarget.includes(cleanHeading) || cleanHeading.includes(cleanTarget)) {
+            bestMatch = h;
+            break;
+          }
+
+          const headingWords = cleanHeading.split(/\s+/);
+          let score = 0;
+          targetWords.forEach(tw => {
+            if (headingWords.includes(tw) || headingWords.some(hw => hw.includes(tw) || tw.includes(hw))) {
+              score += 2;
+            }
+          });
+
+          if (score > maxScore) {
+            maxScore = score;
+            bestMatch = h;
+          }
+        }
+
+        const selectedHeading = bestMatch || headings[0];
+        if (selectedHeading) {
+          headingTag = selectedHeading.tag;
+          headingIndex = selectedHeading.index;
+
+          // If the best matched heading is h1-6, run same-level hn logic
+          if (selectedHeading.type === 'hn' && selectedHeading.level) {
+            const searchStartIndex = headingIndex + headingTag.length;
+            const restContent = contentTemplate.substring(searchStartIndex);
+            
+            const nextHeadingRegex = new RegExp(`<h${selectedHeading.level}\\b[^>]*>`, 'i');
+            const nextMatch = restContent.match(nextHeadingRegex);
+
+            if (!nextMatch || nextMatch.index === undefined) {
+              throw new Error(`Boundary error: Next heading of the same level (h${selectedHeading.level}) not found after section "${target}".`);
+            }
+
+            const nextHeadingPos = searchStartIndex + nextMatch.index;
+            return contentTemplate.substring(0, nextHeadingPos) + '\n' + clause + '\n' + contentTemplate.substring(nextHeadingPos);
+          }
+        }
+      }
+    }
+
+    if (headingIndex === -1) {
+      throw new Error(`Target section heading containing "${target}" not found in template.`);
+    }
+
+    // Find the next heading after this heading
+    const searchStartIndex = headingIndex + headingTag.length;
+    const restContent = contentTemplate.substring(searchStartIndex);
+    
+    const nextHeadingRegex = new RegExp(`<p class="section-heading"[^>]*>`, 'i');
+    const nextMatch = restContent.match(nextHeadingRegex);
+
+    if (!nextMatch || nextMatch.index === undefined) {
+      throw new Error(`Boundary error: Next heading not found after section "${target}".`);
+    }
+
+    const nextHeadingPos = searchStartIndex + nextMatch.index;
+    return contentTemplate.substring(0, nextHeadingPos) + '\n' + clause + '\n' + contentTemplate.substring(nextHeadingPos);
+  }
+
+  throw new Error(`Unknown insertion strategy: ${strategy}`);
+}
+
 // ─── Shared include shapes ────────────────────────────────────────────────────
 
 const templateFullInclude = {
@@ -13,14 +187,19 @@ const templateFullInclude = {
       type: true,
       required: true,
       defaultValue: true,
-      options: true
+      options: true,
+      clause: true,
+      insertionStrategy: true,
+      insertionTarget: true
     },
     orderBy: { createdAt: 'asc' as const }
   },
   versions: {
     select: {
       id: true,
+      version: true,
       versionText: true,
+      variablesSnapshot: true,
       changeSummary: true,
       editedAt: true,
       editedBy: { select: { id: true, name: true } }
@@ -145,6 +324,8 @@ export const createTemplate = async (
     await tx.templateVersion.create({
       data: {
         templateId: template.id,
+        version: '1.0',
+        variablesSnapshot: (data.variables || []) as any,
         versionText: data.contentTemplate,
         changeSummary: 'Initial template creation.',
         editedById: createdById
@@ -212,9 +393,15 @@ export const updateTemplate = async (
 
     // 3. Snapshot: store the current contentTemplate (post-update) as a new TemplateVersion
     const newContent = updates.contentTemplate ?? template.contentTemplate;
+    const currentVars = await tx.templateVariable.findMany({
+      where: { templateId: template.id },
+      orderBy: { createdAt: 'asc' }
+    });
     await tx.templateVersion.create({
       data: {
         templateId: template.id,
+        version: newVersion,
+        variablesSnapshot: currentVars as any,
         versionText: newContent,
         changeSummary: updates.changeSummary ?? 'Template updated.',
         editedById: editorId
@@ -299,36 +486,59 @@ export const approveCustomizationRequest = async (
       data: { status: 'approved' }
     });
 
-    // 2. Merge variables
-    const incomingVars = request.customVariables as TemplateVariableInput[];
+    // 2. Load the template content and apply clause insertions (skip static insert for wizard-based templates)
+    let updatedContent = request.template.contentTemplate;
+    const incomingVars = request.customVariables as any[];
     if (incomingVars && incomingVars.length > 0) {
+      for (const v of incomingVars) {
+        if (v.clause && v.insertionStrategy && !updatedContent.includes('{{__content__}}')) {
+          updatedContent = insertClause(updatedContent, v.clause, v.insertionStrategy, v.insertionTarget);
+        }
+      }
+
+      // 3. Merge variables into TemplateVariable
       await tx.templateVariable.createMany({
         data: incomingVars.map((v) => ({
           templateId: request.templateId,
           key: v.key,
           label: v.label,
           type: v.type,
-          required: v.required,
+          required: v.required ?? false,
           defaultValue: v.defaultValue ?? null,
-          options: v.options ?? []
+          options: v.options ?? [],
+          clause: v.clause ?? null,
+          insertionStrategy: v.insertionStrategy ?? null,
+          insertionTarget: v.insertionTarget ?? null
         }))
       });
     }
 
-    // 3. Bump template minor version
+    // 4. Bump template minor version
     const [major, minor] = request.template.version.split('.').map(Number);
     const newVersion = `${major}.${(minor ?? 0) + 1}`;
 
+    // 5. Update LegalTemplate's contentTemplate and version
     await tx.legalTemplate.update({
       where: { id: request.templateId },
-      data: { version: newVersion }
+      data: {
+        version: newVersion,
+        contentTemplate: updatedContent
+      }
     });
 
-    // 4. Create TemplateVersion snapshot
+    // 6. Snapshot all active variables for the new version
+    const currentVars = await tx.templateVariable.findMany({
+      where: { templateId: request.templateId },
+      orderBy: { createdAt: 'asc' }
+    });
+
+    // 7. Create TemplateVersion snapshot
     await tx.templateVersion.create({
       data: {
         templateId: request.templateId,
-        versionText: request.template.contentTemplate,
+        version: newVersion,
+        variablesSnapshot: currentVars as any,
+        versionText: updatedContent,
         changeSummary: `Customization approved: merged ${incomingVars.length} variable(s). Reason: ${request.reason}`,
         editedById: approverId
       }
@@ -423,3 +633,26 @@ export const rejectCustomizationRequest = async (
     });
   });
 };
+
+/** Wraps a raw paragraph/clause text in standard numbered clause markup if it is not already wrapped. */
+export function formatAsNumberedClause(clauseText: string): string {
+  const trimmed = clauseText.trim();
+  if (trimmed.includes('class="clause"') || trimmed.includes("class='clause'")) {
+    return trimmed;
+  }
+  
+  let innerText = trimmed;
+  if (innerText.startsWith('<p>') && innerText.endsWith('</p>')) {
+    innerText = innerText.substring(3, innerText.length - 4).trim();
+  }
+  
+  return `<div class="clause"><span class="cnum"></span><span class="cbody">${innerText}</span></div>`;
+}
+
+/** Scans the final HTML document and dynamically re-numbers all main clauses sequentially. */
+export function renumberClauses(html: string): string {
+  let count = 1;
+  return html.replace(/<span class="cnum">[\s\S]*?<\/span>/gi, () => {
+    return `<span class="cnum">${count++}.</span>`;
+  });
+}

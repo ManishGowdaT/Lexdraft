@@ -180,7 +180,7 @@ async function main() {
       description: 'A guided step-by-step wizard for creating legally structured Residential House Rental Agreements in India. Covers all standard clauses with full conditional question flow — term, rent, deposit, utilities, use of property, termination, governing law, and governing jurisdiction.',
       originalFileName: 'House_Rental_Agreement_Wizard_v1.0',
       contentTemplate: '{{__content__}}',
-      version: '1.0',
+      version: '1.2',
       usageCount: 0,
       status: 'active',
       organizationId: org.id
@@ -231,20 +231,82 @@ async function main() {
       { templateId: templateHouseRental.id, key: 'inspectionReport', label: 'Inspection Report?', type: VariableType.select, required: false, defaultValue: 'dns', options: ['yes','no','dns'] },
       { templateId: templateHouseRental.id, key: 'signingCity', label: 'Signing City', type: VariableType.text, required: false, defaultValue: 'Bengaluru' },
       { templateId: templateHouseRental.id, key: 'longformDate', label: 'Signing Date', type: VariableType.date, required: false, defaultValue: '2026-09-01' },
+      // Custom variables for tpl_house_rental
+      { templateId: templateHouseRental.id, key: 'Commercial_Usage_Prohibition', label: 'Commercial & Subletting Restrictions', type: VariableType.text, required: false, defaultValue: 'Strictly prohibited without prior written consent', clause: '<p>Commercial usage and subletting are <strong>{{Commercial_Usage_Prohibition}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: 'Term' },
+      { templateId: templateHouseRental.id, key: 'Painting_Deduction_Cap', label: 'Painting Cost Deduction Cap (₹)', type: VariableType.currency, required: false, defaultValue: '10000', clause: '<p>Any painting cost deduction at the end of the tenancy shall be capped at <strong>₹{{Painting_Deduction_Cap}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: '2. TERM AND RENT' }
     ]
   });
 
   // 7. Create Template Versions
+  const rentalVars = [
+    { key: 'Landlord_Name', label: 'Landlord / Lessor Name', type: 'text', required: true, defaultValue: 'Adv. Suresh Oberoi' },
+    { key: 'Tenant_Name', label: 'Tenant / Lessee Name', type: 'text', required: true, defaultValue: 'Aarav Mehta' },
+    { key: 'Property_Address', label: 'Premises Address', type: 'address', required: true, defaultValue: 'Flat 402, Lotus Towers, MG Road, Bengaluru' },
+    { key: 'Monthly_Rent', label: 'Monthly Rent (₹)', type: 'currency', required: true, defaultValue: '45000' },
+    { key: 'Security_Deposit', label: 'Security Deposit (₹)', type: 'currency', required: true, defaultValue: '270000' },
+    { key: 'Lease_Start_Date', label: 'Lease Commencement Date', type: 'date', required: true, defaultValue: '2026-09-01' },
+    { key: 'Lease_Term_Months', label: 'Lease Duration (Months)', type: 'number', required: true, defaultValue: '11' },
+    { key: 'Notice_Period_Months', label: 'Notice Period (Months)', type: 'number', required: true, defaultValue: '2' },
+    { key: 'Jurisdiction_City', label: 'Court Jurisdiction City', type: 'text', required: true, defaultValue: 'Bengaluru' }
+  ];
+
+  const ndaVars = [
+    { key: 'Party_A_Name', label: 'Disclosing Party Name', type: 'text', required: true, defaultValue: 'Apex Legal Advocates' },
+    { key: 'Party_B_Name', label: 'Receiving Party Name', type: 'text', required: true, defaultValue: 'TechCorp Solutions Inc' },
+    { key: 'Purpose', label: 'Evaluation Purpose', type: 'multiline', required: true, defaultValue: 'Evaluating potential merger and technical API integration.' },
+    { key: 'Confidentiality_Years', label: 'Term Duration (Years)', type: 'number', required: true, defaultValue: '3' },
+    { key: 'Effective_Date', label: 'Effective Date', type: 'date', required: true, defaultValue: '2026-08-04' }
+  ];
+
+  const houseRentalVars = [
+    { key: 'governingLaw', label: 'State / Union Territory', type: 'select', required: true, defaultValue: 'KA', options: ['AN','AP','AR','AS','BR','CH','CT','DN','DL','GA','GJ','HR','HP','JK','JH','KA','KL','LA','LD','MP','MH','MN','ML','MZ','NL','OD','PY','PB','RJ','SK','TN','TG','TR','UP','UK','WB'] },
+    { key: 'leaseTermType', label: 'Lease Term Type', type: 'select', required: true, defaultValue: 'fixedTerm', options: ['fixedTerm', 'automaticRenewal'] },
+    { key: 'leaseStartDate', label: 'Rental Start Date', type: 'date', required: true, defaultValue: '2026-09-01' },
+    { key: 'fixedEndDateEnd', label: 'Rental End Date', type: 'date', required: false, defaultValue: '2027-07-31' },
+    { key: 'possessionDate', label: 'Possession Date', type: 'date', required: true, defaultValue: '2026-09-01' },
+    { key: 'renewalTermType', label: 'Renewal Term', type: 'select', required: false, defaultValue: '11months', options: ['11months','1month','3months','6months','1year','other'] },
+    { key: 'propertyAddress', label: 'Rental Property Address', type: 'address', required: true, defaultValue: '' },
+    { key: 'furnished', label: 'Furnishing Level', type: 'select', required: true, defaultValue: 'unfurnished', options: ['fully','semi','unfurnished'] },
+    { key: 'landlordName', label: 'Landlord Full Name', type: 'text', required: true, defaultValue: '' },
+    { key: 'landlordType', label: 'Landlord Type', type: 'select', required: true, defaultValue: 'individual', options: ['individual','company'] },
+    { key: 'landlordAddress', label: 'Landlord Address', type: 'address', required: false, defaultValue: '' },
+    { key: 'tenantName', label: 'Tenant Full Name', type: 'text', required: true, defaultValue: '' },
+    { key: 'tenantCurrentAddress', label: 'Tenant Current Address', type: 'address', required: false, defaultValue: '' },
+    { key: 'rent', label: 'Monthly Rent (₹)', type: 'currency', required: true, defaultValue: '0' },
+    { key: 'rentPaymentPeriod', label: 'Rent Payment Frequency', type: 'select', required: true, defaultValue: 'monthly', options: ['monthly','weekly','daily'] },
+    { key: 'securityDeposit', label: 'Security Deposit Required?', type: 'select', required: false, defaultValue: 'no', options: ['yes','no'] },
+    { key: 'securityDepositAmount', label: 'Security Deposit Amount (₹)', type: 'currency', required: false, defaultValue: '0' },
+    { key: 'pets', label: 'Pets Policy', type: 'select', required: false, defaultValue: 'withconsent', options: ['withconsent','yes','no'] },
+    { key: 'smoking', label: 'Smoking Allowed?', type: 'select', required: false, defaultValue: 'no', options: ['yes','no'] },
+    { key: 'subletting', label: 'Subletting Allowed?', type: 'select', required: false, defaultValue: 'no', options: ['yes','no'] },
+    { key: 'terminationNotice', label: 'Termination Notice Required?', type: 'select', required: false, defaultValue: 'dns', options: ['yes','no','dns'] },
+    { key: 'guarantorRequired', label: 'Guarantor Required?', type: 'select', required: false, defaultValue: 'no', options: ['yes','no'] },
+    { key: 'inspectionReport', label: 'Inspection Report?', type: 'select', required: false, defaultValue: 'dns', options: ['yes','no','dns'] },
+    { key: 'signingCity', label: 'Signing City', type: 'text', required: false, defaultValue: 'Bengaluru' },
+    { key: 'longformDate', label: 'Signing Date', type: 'date', required: false, defaultValue: '2026-09-01' }
+  ];
+
   await prisma.templateVersion.createMany({
     data: [
-      { templateId: templateRental.id, versionText: 'v1.0 version text placeholder', changeSummary: 'Initial standard template creation.', editedById: partner.id },
-      { templateId: templateRental.id, versionText: 'v1.1 version text placeholder', changeSummary: 'Updated demised premises description.', editedById: partner.id },
-      { templateId: templateRental.id, versionText: 'v1.2 version text placeholder', changeSummary: 'Merged security deposit variables and added lease term field.', editedById: partner.id },
+      { templateId: templateRental.id, version: '1.0', variablesSnapshot: rentalVars as any, versionText: 'v1.0 version text placeholder', changeSummary: 'Initial standard template creation.', editedById: partner.id },
+      { templateId: templateRental.id, version: '1.1', variablesSnapshot: rentalVars as any, versionText: 'v1.1 version text placeholder', changeSummary: 'Updated demised premises description.', editedById: partner.id },
+      { templateId: templateRental.id, version: '1.2', variablesSnapshot: rentalVars as any, versionText: 'v1.2 version text placeholder', changeSummary: 'Merged security deposit variables and added lease term field.', editedById: partner.id },
       // NDA
-      { templateId: templateNda.id, versionText: 'v1.0 NDA version text', changeSummary: 'Initial standard NDA draft.', editedById: partner.id },
-      { templateId: templateNda.id, versionText: 'v2.0 NDA version text', changeSummary: 'Upgraded mutual diligence clauses to modern corporate compliance norms.', editedById: partner.id },
+      { templateId: templateNda.id, version: '1.0', variablesSnapshot: ndaVars as any, versionText: 'v1.0 NDA version text', changeSummary: 'Initial standard NDA draft.', editedById: partner.id },
+      { templateId: templateNda.id, version: '2.0', variablesSnapshot: ndaVars as any, versionText: 'v2.0 NDA version text', changeSummary: 'Upgraded mutual diligence clauses to modern corporate compliance norms.', editedById: partner.id },
       // House Rental Wizard — v1.0 initial snapshot
-      { templateId: templateHouseRental.id, versionText: '<!-- WIZARD_GENERATED: v1.0 — Residential House Rental Agreement. Data-driven wizard with 6 tabs, 24 conditional branches, live preview compiler. -->', changeSummary: 'Initial House Rental Agreement Wizard v1.0. Full question flow, 12-section document structure, conditional clause engine.', editedById: partner.id },
+      { templateId: templateHouseRental.id, version: '1.0', variablesSnapshot: houseRentalVars as any, versionText: '{{__content__}}', changeSummary: 'Initial House Rental Agreement Wizard v1.0. Full question flow, 12-section document structure, conditional clause engine.', editedById: partner.id },
+      // House Rental Wizard — v1.1 snapshot
+      { templateId: templateHouseRental.id, version: '1.1', variablesSnapshot: [
+        ...houseRentalVars,
+        { key: 'Commercial_Usage_Prohibition', label: 'Commercial & Subletting Restrictions', type: 'text', required: false, defaultValue: 'Strictly prohibited without prior written consent', clause: '<p>Commercial usage and subletting are <strong>{{Commercial_Usage_Prohibition}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: 'Term' }
+      ] as any, versionText: '{{__content__}}', changeSummary: 'Customization approved: merged 1 variable(s). Reason: Enforces strict residential zoning compliance under local state tenancy laws.', editedById: partner.id },
+      // House Rental Wizard — v1.2 snapshot
+      { templateId: templateHouseRental.id, version: '1.2', variablesSnapshot: [
+        ...houseRentalVars,
+        { key: 'Commercial_Usage_Prohibition', label: 'Commercial & Subletting Restrictions', type: 'text', required: false, defaultValue: 'Strictly prohibited without prior written consent', clause: '<p>Commercial usage and subletting are <strong>{{Commercial_Usage_Prohibition}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: 'Term' },
+        { key: 'Painting_Deduction_Cap', label: 'Painting Cost Deduction Cap (₹)', type: 'currency', required: false, defaultValue: '10000', clause: '<p>Any painting cost deduction at the end of the tenancy shall be capped at <strong>₹{{Painting_Deduction_Cap}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: '2. TERM AND RENT' }
+      ] as any, versionText: '{{__content__}}', changeSummary: 'Customization approved: merged 1 variable(s). Reason: Standardized wear-and-tear painting deduction at tenancy conclusion.', editedById: partner.id },
     ]
   });
 

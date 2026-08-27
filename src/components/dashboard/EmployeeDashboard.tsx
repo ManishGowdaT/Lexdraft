@@ -234,7 +234,7 @@ export const EmployeeDashboard: React.FC = () => {
                         } else {
                           setSelectedTaskId(t.id);
                           setSelectedTemplateId(t.templateId);
-                          if (t.templateId === 'tpl_house_rental') {
+                          if (t.templateId === 'tpl_house_rental' || t.templateId === 'tpl_rental') {
                             setActiveTab('house_rental_wizard');
                           } else {
                             setActiveTab('document_generator');

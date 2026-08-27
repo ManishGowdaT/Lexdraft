@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   Wand2,
@@ -8,7 +8,7 @@ import {
   Edit3
 } from 'lucide-react';
 import { TaskPriority } from '../../types';
-import { compileHouseAgreement } from '../../utils/HouseAgreementCompiler';
+import { compileHouseAgreement, insertClause, formatAsNumberedClause, renumberClauses } from '../../utils/HouseAgreementCompiler';
 import { DEFAULT_HOUSE_WIZARD_STATE } from '../../types/houseWizardTypes';
 import { sanitizeHtml } from '../../utils/sanitize';
 import { CreateClientModal } from '../common/CreateClientModal';
@@ -34,6 +34,7 @@ export const DocumentGenerator: React.FC = () => {
   const isDark = theme === 'dark';
   const [step, setStep] = useState<1 | 2 | 3>(selectedTemplateId ? 2 : 1);
   const [activeTemplateId, setActiveTemplateId] = useState<string>(selectedTemplateId || (templates[0]?.id || ''));
+  const [selectedVersion, setSelectedVersion] = useState<string>('latest');
   const [clientId, setClientId] = useState<string>('');
   const [matterId, setMatterId] = useState<string>('');
   const [priority, setPriority] = useState<TaskPriority>('high');
@@ -61,15 +62,36 @@ export const DocumentGenerator: React.FC = () => {
 
   const selectedTemplate = templates.find(t => t.id === activeTemplateId) || templates[0];
 
+  const variablesToRender = useMemo(() => {
+    if (!selectedTemplate) return [];
+    if (selectedVersion === 'latest') {
+      return selectedTemplate.extractedVariables;
+    }
+    const snap = selectedTemplate.versionHistory?.find(v => v.version === selectedVersion);
+    return snap?.variablesSnapshot || selectedTemplate.extractedVariables;
+  }, [selectedTemplate, selectedVersion]);
+
+  const contentTemplateToRender = useMemo(() => {
+    if (!selectedTemplate) return '';
+    if (selectedVersion === 'latest') return selectedTemplate.contentTemplate;
+    const snap = selectedTemplate.versionHistory?.find(v => v.version === selectedVersion);
+    return snap?.versionText || selectedTemplate.contentTemplate;
+  }, [selectedTemplate, selectedVersion]);
+
+  // Reset version selection when template selection changes
+  useEffect(() => {
+    setSelectedVersion('latest');
+  }, [activeTemplateId]);
+
   useEffect(() => {
     if (selectedTemplate) {
       const initial: Record<string, any> = {};
-      selectedTemplate.extractedVariables.forEach(v => {
+      variablesToRender.forEach((v: any) => {
         initial[v.key] = v.defaultValue || '';
       });
       setFormValues(initial);
     }
-  }, [activeTemplateId, selectedTemplate]);
+  }, [selectedTemplate, variablesToRender]);
 
   const handleInputChange = (key: string, value: any) => {
     setFormValues(prev => ({ ...prev, [key]: value }));
@@ -127,7 +149,7 @@ export const DocumentGenerator: React.FC = () => {
   const handleNavigateToPreview = () => {
     if (!selectedTemplate) return;
     const missing: string[] = [];
-    selectedTemplate.extractedVariables.forEach(v => {
+    variablesToRender.forEach((v: any) => {
       if (v.required) {
         const val = formValues[v.key];
         if (val === undefined || val === null || String(val).trim() === '') {
@@ -168,7 +190,34 @@ export const DocumentGenerator: React.FC = () => {
       if (finalValues.Security_Deposit || finalValues.securityDeposit || finalValues.securityDepositAmount) {
         state.securityDepositAmount = Number(finalValues.Security_Deposit || finalValues.securityDeposit || finalValues.securityDepositAmount) || 270000;
       }
-      finalValues.__content__ = compileHouseAgreement(state);
+      let html = compileHouseAgreement(state);
+
+      // Process custom variable clause insertions
+      const STANDARD_KEYS = new Set([
+        'governingLaw', 'leaseTermType', 'leaseStartDate', 'fixedEndDateEnd', 'possessionDate', 
+        'renewalTermType', 'propertyAddress', 'furnished', 'landlordName', 'landlordType', 
+        'landlordAddress', 'tenantName', 'tenantCurrentAddress', 'rent', 'rentPaymentPeriod', 
+        'securityDeposit', 'securityDepositAmount', 'pets', 'smoking', 'subletting', 
+        'terminationNotice', 'guarantorRequired', 'inspectionReport', 'signingCity', 'longformDate'
+      ]);
+
+      const customVars = variablesToRender.filter((v: any) => !STANDARD_KEYS.has(v.key));
+      try {
+        customVars.forEach((v: any) => {
+          if (v.clause && v.insertionStrategy) {
+            const userVal = finalValues[v.key] ?? v.defaultValue ?? '';
+            // For final document compilation, use bold format directly (no edit spans needed)
+            const wrappedVal = `<strong>${userVal || `[${v.label}]`}</strong>`;
+            const resolvedClause = v.clause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
+            const formattedClause = formatAsNumberedClause(resolvedClause);
+            html = insertClause(html, formattedClause, v.insertionStrategy, v.insertionTarget);
+          }
+        });
+      } catch (e) {
+        console.warn('Clause insertion generator warning:', e);
+      }
+
+      finalValues.__content__ = renumberClauses(html);
     }
 
     const doc = await generateDocument(
@@ -178,7 +227,8 @@ export const DocumentGenerator: React.FC = () => {
       finalValues,
       priority,
       dueDate,
-      selectedTaskId || undefined
+      selectedTaskId || undefined,
+      selectedVersion
     );
     if (doc) {
       setSelectedDocumentId(doc.id);
@@ -310,7 +360,23 @@ export const DocumentGenerator: React.FC = () => {
                   <FileText className="w-4 h-4 text-slate-400" />
                   <span>Configure Variable Values</span>
                 </h2>
-                <p className="text-[11px] text-slate-400 mt-0.5 font-light">{selectedTemplate.name}</p>
+                <div className="flex items-center space-x-2 mt-1">
+                  <p className="text-[11px] text-slate-400 font-light">{selectedTemplate.name}</p>
+                  <span className="text-slate-300 dark:text-slate-700 text-[10px]">•</span>
+                  <div className="flex items-center space-x-1.5">
+                    <span className="text-[10px] text-slate-400 font-medium">Version:</span>
+                    <select
+                      value={selectedVersion}
+                      onChange={(e) => setSelectedVersion(e.target.value)}
+                      className="bg-mist-gray dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[10px] font-bold rounded-lg px-2 py-0.5 focus:outline-none cursor-pointer text-slate-700 dark:text-slate-300"
+                    >
+                      <option value="latest">v{selectedTemplate.version} (Latest)</option>
+                      {selectedTemplate.versionHistory?.filter(h => h.version !== selectedTemplate.version).map(h => (
+                        <option key={h.version} value={h.version}>v{h.version}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
               </div>
 
               <button
@@ -396,7 +462,7 @@ export const DocumentGenerator: React.FC = () => {
               <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Variable Input Form</h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {selectedTemplate.extractedVariables.map((v) => (
+                {variablesToRender.map((v: any) => (
                   <div key={v.id} className={v.type === 'multiline' || v.type === 'address' ? 'sm:col-span-2' : ''}>
                     <label className="text-xs font-semibold flex items-center justify-between mb-1 text-slate-650 dark:text-slate-350">
                       <span>
@@ -418,7 +484,7 @@ export const DocumentGenerator: React.FC = () => {
                         onChange={(e) => handleInputChange(v.key, e.target.value)}
                         className="w-full input-composer text-xs py-2"
                       >
-                        {v.options?.map(opt => (
+                        {v.options?.map((opt: string) => (
                           <option key={opt} value={opt}>{opt}</option>
                         ))}
                       </select>
@@ -522,7 +588,7 @@ export const DocumentGenerator: React.FC = () => {
               dangerouslySetInnerHTML={{
                 __html: sanitizeHtml(Object.entries(formValues).reduce((acc, [k, v]) => {
                   return acc.replace(new RegExp(`{{\\s*${k}\\s*}}`, 'g'), `<strong>${v || `[${k}]`}</strong>`);
-                }, selectedTemplate.contentTemplate))
+                }, contentTemplateToRender))
               }}
             />
           </div>
