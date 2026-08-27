@@ -16,6 +16,13 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.string().transform((val) => parseInt(val, 10)).default('500'),
   RATE_LIMIT_WINDOW_MS: z.string().transform((val) => parseInt(val, 10)).default('900000'), // 15 mins
   FRONTEND_URL: z.string().optional(),
+  STORAGE_DRIVER: z.enum(['local', 'persistent_disk', 's3']).default('local'),
+  STORAGE_PATH: z.string().optional(),
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().optional(),
+  S3_ENDPOINT: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
 });
 
 const parseEnv = () => {

@@ -936,11 +936,25 @@ export async function sendSignatureDeclinedEmail(params: {
   signerRole: string;
   declineReason?: string;
   documentId?: string;
+  organizationId?: string;
 }): Promise<void> {
-  // Find all BOSS users in the org to notify — use prisma directly
   const { prisma: db } = await import('../lib/prisma');
+  
+  let orgId = params.organizationId;
+  if (!orgId && params.documentId) {
+    const doc = await db.legalDocument.findUnique({
+      where: { id: params.documentId },
+      select: { organizationId: true }
+    });
+    orgId = doc?.organizationId;
+  }
+
+  // Find only BOSS users in the document's organization
   const bossUsers = await db.user.findMany({
-    where: { role: 'BOSS' },
+    where: {
+      role: 'BOSS',
+      ...(orgId ? { organizationId: orgId } : {})
+    },
     select: { email: true }
   });
   if (bossUsers.length === 0) return;

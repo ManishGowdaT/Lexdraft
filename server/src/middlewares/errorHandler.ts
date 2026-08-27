@@ -67,7 +67,7 @@ export const errorHandler = (
 
   res.status(statusCode).json({
     status: 'error',
-    message: err instanceof Error ? err.message : message,
-    stack: err instanceof Error ? err.stack : undefined
+    message,
+    ...(env.NODE_ENV !== 'production' && err instanceof Error && { stack: err.stack }),
   });
 };

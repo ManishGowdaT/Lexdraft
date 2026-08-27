@@ -176,6 +176,8 @@ model RefreshToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model Client {
@@ -312,6 +314,13 @@ model LegalDocument {
   aiReviews                   DocumentReview[]
   createdAt                   DateTime                  @default(now())
   updatedAt                   DateTime                  @updatedAt
+
+  @@index([organizationId])
+  @@index([authorId])
+  @@index([clientId])
+  @@index([matterId])
+  @@index([templateId])
+  @@index([status])
 }
 
 model DocumentVersion {
@@ -378,6 +387,13 @@ model WorkflowTask {
   signatureRequests SignatureRequest[]
   createdAt        DateTime                  @default(now())
   updatedAt        DateTime                  @updatedAt
+
+  @@index([organizationId])
+  @@index([assigneeId])
+  @@index([assignedById])
+  @@index([clientId])
+  @@index([matterId])
+  @@index([status])
 }
 
 model ClientAgreementApproval {
@@ -493,6 +509,9 @@ model ActivityLog {
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id])
   timestamp      DateTime     @default(now())
+
+  @@index([organizationId])
+  @@index([userId])
 }
 
 model Notification {
@@ -505,6 +524,9 @@ model Notification {
   linkId     String
   read       Boolean          @default(false)
   createdAt  DateTime         @default(now())
+
+  @@index([userId])
+  @@index([read])
 }
 
 // ─── Digital Signature Models ─────────────────────────────────────────────────

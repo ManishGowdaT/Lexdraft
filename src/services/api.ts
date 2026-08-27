@@ -43,25 +43,56 @@ const performFetch = async (path: string, options: RequestInit = {}): Promise<an
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-    credentials: 'include' // crucial for reading/writing the httpOnly refresh cookie
-  });
+  const timeoutMs = 60000; // 60 seconds timeout
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
 
-  let data: any = null;
-  const contentType = response.headers.get('content-type');
-  if (contentType && contentType.includes('application/json')) {
-    data = await response.json();
-  } else {
-    data = await response.text();
+  let signal = controller.signal;
+  if (options.signal) {
+    const userSignal = options.signal;
+    userSignal.addEventListener('abort', () => {
+      controller.abort();
+    });
+    if (userSignal.aborted) {
+      controller.abort();
+    }
   }
 
-  if (!response.ok) {
-    throw new ApiError(data?.message || response.statusText, response.status, data);
-  }
+  try {
+    const response = await fetch(url, {
+      ...options,
+      headers,
+      credentials: 'include', // crucial for reading/writing the httpOnly refresh cookie
+      signal
+    });
 
-  return data;
+    clearTimeout(timeoutId);
+
+    let data: any = null;
+    const contentType = response.headers.get('content-type');
+    if (contentType && contentType.includes('application/json')) {
+      data = await response.json();
+    } else {
+      data = await response.text();
+    }
+
+    if (!response.ok) {
+      throw new ApiError(data?.message || response.statusText, response.status, data);
+    }
+
+    return data;
+  } catch (err: any) {
+    clearTimeout(timeoutId);
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      if (options.signal?.aborted) {
+        throw err; // User/component cancelled
+      }
+      throw new ApiError('Request timed out. Please try again.', 408, null);
+    }
+    throw err;
+  }
 };
 
 export const api = {

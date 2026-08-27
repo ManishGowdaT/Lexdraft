@@ -23,6 +23,7 @@
 import { HouseWizardState } from '../types/houseWizardTypes';
 import { INDIAN_STATES } from '../config/agreements/houseRentalConfig';
 import { KARNATAKA_STAMP_PAPER_DATA_URI } from '../assets/karnatakaStampPaper';
+import { TemplateVariable } from '../types';
 
 // ─── Utility helpers ──────────────────────────────────────────────────────────
 
@@ -1089,7 +1090,7 @@ ${body}
       document.documentElement.scrollHeight,
       document.body.scrollHeight
     );
-    try { window.parent.postMessage({ type: 'lexdraft-iframe-height', height: h + 48 }, '*'); } catch (e) {}
+    try { window.parent.postMessage({ type: 'lexdraft-iframe-height', height: h + 48 }, '*'); } catch (e) { console.warn('lexdraft-iframe-height postMessage failed:', e); }
   }
   window.addEventListener('load', function () { setTimeout(report, 150); });
   if (typeof ResizeObserver !== 'undefined') {
@@ -1101,12 +1102,12 @@ ${body}
   var scrollDebounce;
   window.addEventListener('scroll', function() {
     if (!isProgrammaticScroll) {
-      try { sessionStorage.removeItem('lexdraft_active_target'); } catch(e) {}
+      try { sessionStorage.removeItem('lexdraft_active_target'); } catch(e) { console.warn('sessionStorage removeItem failed:', e); }
     }
     isProgrammaticScroll = false;
     clearTimeout(scrollDebounce);
     scrollDebounce = setTimeout(function() {
-      try { sessionStorage.setItem('lexdraft_preview_scroll_y', String(window.scrollY)); } catch(e) {}
+      try { sessionStorage.setItem('lexdraft_preview_scroll_y', String(window.scrollY)); } catch(e) { console.warn('sessionStorage setItem failed:', e); }
     }, 40);
   }, { passive: true });
 
@@ -1224,7 +1225,7 @@ ${body}
       if (savedY !== null && savedY !== undefined) {
         window.scrollTo({ top: parseInt(savedY, 10), behavior: 'instant' });
       }
-    } catch (e) {}
+    } catch (e) { console.warn('Restore scroll position failed:', e); }
   }
 
   window.addEventListener('DOMContentLoaded', restorePosition);
@@ -1241,7 +1242,7 @@ ${body}
       var fieldKey = event.data.fieldKey;
       try {
         sessionStorage.setItem('lexdraft_active_target', JSON.stringify({ targetId: targetId, targetText: targetText, fieldKey: fieldKey }));
-      } catch (e) {}
+      } catch (e) { console.warn('Save active target failed:', e); }
       scrollToTarget(targetId, targetText, fieldKey, event.data.smooth !== false, event.data.flash !== false);
     }
   });
@@ -1410,5 +1411,33 @@ export function renumberClauses(html: string): string {
   return html.replace(/<span class="cnum">[\s\S]*?<\/span>/gi, () => {
     return `<span class="cnum">${count++}.</span>`;
   });
+}
+
+/** Compiles the rental agreement template and processes dynamic insertions for custom variables. */
+export function compileHouseAgreementWithCustomVariables(
+  state: HouseWizardState,
+  customVariables: TemplateVariable[]
+): string {
+  let html = compileHouseAgreement(state);
+
+  // Process clause insertions for custom variables of the selected version
+  try {
+    customVariables.forEach((v: TemplateVariable) => {
+      if (v.clause && v.insertionStrategy) {
+        // Resolve custom variable inside its clause template
+        const userVal = (state as any)[v.key] ?? v.defaultValue ?? '';
+        
+        // Wrap in draft-var span for scrolling & highlighting in preview!
+        const wrappedVal = `<span class="draft-var" data-field="${v.key}"><strong>${userVal || `[${v.label}]`}</strong></span>`;
+        
+        const resolvedClause = v.clause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
+        const formattedClause = formatAsNumberedClause(resolvedClause);
+        html = insertClause(html, formattedClause, v.insertionStrategy, v.insertionTarget);
+      }
+    });
+  } catch (e) {
+    console.warn('Clause insertion preview warning:', e);
+  }
+  return renumberClauses(html);
 }
 

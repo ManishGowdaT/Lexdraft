@@ -552,13 +552,14 @@ export async function declineSignature(params: {
     }
   });
 
-  // Notify internal lawyers of the decline
+  // Notify internal lawyers of the decline (scoped to organization)
   await sendSignatureDeclinedEmail({
     documentTitle: doc.title,
     signerName: signer.signerName,
     signerRole: signer.signerRole,
     declineReason: params.declineReason,
-    documentId: doc.id
+    documentId: doc.id,
+    organizationId: doc.organizationId
   }).catch((e) => console.error('Failed to send signature declined email:', e));
 
   return { success: true, message: 'Your decision has been recorded.' };
@@ -737,8 +738,34 @@ async function completeSignatureRequest(
 
 /**
  * Returns the full SignatureRequest for a given document (for Kanban display).
+ * Enforces organization boundary and author/assignee-level IDOR checks for EMPLOYEE.
  */
-export async function getSignatureRequestForDocument(documentId: string) {
+export async function getSignatureRequestForDocument(
+  documentId: string,
+  organizationId?: string,
+  userId?: string,
+  role?: string
+) {
+  const doc = await prisma.legalDocument.findUnique({
+    where: { id: documentId },
+    include: { tasks: true }
+  });
+  if (!doc) {
+    return null;
+  }
+
+  if (organizationId && doc.organizationId !== organizationId) {
+    throw new AppError('Access denied: Document belongs to another organization.', 403);
+  }
+
+  if (role === 'EMPLOYEE' && userId) {
+    const isAuthor = doc.authorId === userId;
+    const isAssigned = doc.tasks?.some((t) => t.assigneeId === userId || t.assignedById === userId);
+    if (!isAuthor && !isAssigned) {
+      throw new AppError('Access denied: You are not authorized to view this signature request.', 403);
+    }
+  }
+
   return prisma.signatureRequest.findFirst({
     where: { documentId, status: { in: ['PENDING', 'IN_PROGRESS', 'COMPLETED'] } },
     include: { signers: { orderBy: { signingOrder: 'asc' } } },
@@ -748,8 +775,32 @@ export async function getSignatureRequestForDocument(documentId: string) {
 
 /**
  * Returns all signature requests for a given task (for Kanban display).
+ * Enforces organization boundary and task assignment checks.
  */
-export async function getSignatureRequestsForTask(taskId: string) {
+export async function getSignatureRequestsForTask(
+  taskId: string,
+  organizationId?: string,
+  userId?: string,
+  role?: string
+) {
+  const task = await prisma.workflowTask.findUnique({
+    where: { id: taskId }
+  });
+  if (!task) {
+    return [];
+  }
+
+  if (organizationId && task.organizationId !== organizationId) {
+    throw new AppError('Access denied: Task belongs to another organization.', 403);
+  }
+
+  if (role === 'EMPLOYEE' && userId) {
+    const isAssigned = task.assigneeId === userId || task.assignedById === userId;
+    if (!isAssigned) {
+      throw new AppError('Access denied: You are not assigned to this task.', 403);
+    }
+  }
+
   return prisma.signatureRequest.findMany({
     where: { taskId },
     include: { signers: { orderBy: { signingOrder: 'asc' } } },

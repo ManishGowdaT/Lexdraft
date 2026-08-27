@@ -4,6 +4,7 @@
 import {
   AIFinding,
   AIProvider,
+  AIProviderStatus,
   CategorySummary,
   DocumentReviewRequest,
   DocumentReviewResponse,
@@ -25,6 +26,24 @@ function newId(): string {
   } catch {
     return Math.random().toString(36).slice(2, 10);
   }
+}
+
+interface GeminiGenerateContentResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{
+        text?: string;
+      }>;
+    };
+  }>;
+}
+
+interface OpenAIChatCompletionResponse {
+  choices?: Array<{
+    message?: {
+      content?: string;
+    };
+  }>;
 }
 
 // ─── Gemini Provider ─────────────────────────────────────────────────────────
@@ -51,8 +70,8 @@ class GeminiAIProvider implements IAIProvider {
       const isQuotaExhausted = err.message.includes('PerDay') || err.message.includes('RESOURCE_EXHAUSTED') || err.message.includes('quota') || err.message.includes('429');
       const status = isQuotaExhausted ? 'GEMINI_QUOTA_EXHAUSTED' : 'GEMINI_ERROR';
       const label = isQuotaExhausted
-        ? 'Gemini daily quota exhausted. Rule-based analysis is being used until the quota resets.'
-        : 'Rule-based analysis — AI provider error';
+         ? 'Gemini daily quota exhausted. Rule-based analysis is being used until the quota resets.'
+         : 'Rule-based analysis — AI provider error';
 
       console.warn(`[Gemini] Review failed (${status}: ${err.message}). Falling back to DeterministicRuleProvider.`);
       return new DeterministicRuleProvider(status, label).reviewDocument(request);
@@ -90,8 +109,8 @@ class GeminiAIProvider implements IAIProvider {
       const isQuotaExhausted = err.message.includes('PerDay') || err.message.includes('RESOURCE_EXHAUSTED') || err.message.includes('quota') || err.message.includes('429');
       const status = isQuotaExhausted ? 'GEMINI_QUOTA_EXHAUSTED' : 'GEMINI_ERROR';
       const label = isQuotaExhausted
-        ? 'Gemini daily quota exhausted. Rule-based analysis is being used until the quota resets.'
-        : 'Rule-based analysis — AI provider error';
+         ? 'Gemini daily quota exhausted. Rule-based analysis is being used until the quota resets.'
+         : 'Rule-based analysis — AI provider error';
 
       console.warn(`[Gemini] Rewrite failed (${status}: ${err.message}). Falling back to DeterministicRuleProvider.`);
       return new DeterministicRuleProvider(status, label).rewriteText(request);
@@ -112,7 +131,7 @@ class GeminiAIProvider implements IAIProvider {
     });
 
     if (response.ok) {
-      const data = (await response.json()) as any;
+      const data = (await response.json()) as GeminiGenerateContentResponse;
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
       if (text) return text;
     }
@@ -184,7 +203,7 @@ class OpenAIProvider implements IAIProvider {
       throw new Error(`OpenAI API error ${response.status}: ${err}`);
     }
 
-    const data = await response.json() as any;
+    const data = await response.json() as OpenAIChatCompletionResponse;
     return data?.choices?.[0]?.message?.content ?? '';
   }
 }
@@ -194,10 +213,10 @@ class OpenAIProvider implements IAIProvider {
 class DeterministicRuleProvider implements IAIProvider {
   readonly provider: AIProvider = 'rule_based';
   readonly model = 'heuristic-v1';
-  private customStatus: any;
+  private customStatus: AIProviderStatus;
   private customLabel: string;
 
-  constructor(status: any = 'RULE_BASED', label = 'Rule-based analysis — AI provider unavailable') {
+  constructor(status: AIProviderStatus = 'RULE_BASED', label = 'Rule-based analysis — AI provider unavailable') {
     this.customStatus = status;
     this.customLabel = label;
   }
@@ -417,7 +436,7 @@ class GroqProvider implements IAIProvider {
       throw new Error(`Groq API error ${response.status}: ${err}`);
     }
 
-    const data = (await response.json()) as any;
+    const data = (await response.json()) as OpenAIChatCompletionResponse;
     return data?.choices?.[0]?.message?.content ?? '';
   }
 }

@@ -402,7 +402,9 @@ export const LegalDocumentEditor: React.FC = () => {
       setIsItalic(document.queryCommandState('italic'));
       setIsUnderline(document.queryCommandState('underline'));
       setIsStrike(document.queryCommandState('strikeThrough'));
-    } catch (_) {}
+    } catch (err) {
+      console.warn('Failed to query document command states:', err);
+    }
   };
 
   // Execute rich text command on the contentEditable surface
@@ -987,7 +989,9 @@ export const LegalDocumentEditor: React.FC = () => {
             sel.removeAllRanges();
             sel.addRange(range);
           }
-        } catch (_) {}
+        } catch (err) {
+          console.warn('Failed to select text node range for highlighting:', err);
+        }
 
         const parentEl = node.parentElement;
         const originalBg = parentEl.style.backgroundColor;

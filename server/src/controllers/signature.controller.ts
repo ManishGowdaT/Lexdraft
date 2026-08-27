@@ -64,11 +64,13 @@ export async function postCreateSignatureRequest(req: Request, res: Response, ne
 /**
  * GET /api/signatures/document/:documentId
  * Returns the active signature request for a document (for Kanban/Editor display).
+ * Enforces organization boundary and author-level IDOR checks.
  */
 export async function getDocumentSignatureRequest(req: Request, res: Response, next: NextFunction) {
   try {
     const { documentId } = req.params;
-    const result = await getSignatureRequestForDocument(documentId);
+    const user = req.user!;
+    const result = await getSignatureRequestForDocument(documentId, user.organizationId, user.userId, user.role);
     return res.status(200).json({ status: 'success', data: { signatureRequest: result } });
   } catch (err) {
     next(err);
@@ -78,11 +80,13 @@ export async function getDocumentSignatureRequest(req: Request, res: Response, n
 /**
  * GET /api/signatures/task/:taskId
  * Returns all signature requests for a task.
+ * Enforces organization boundary and task assignment checks.
  */
 export async function getTaskSignatureRequests(req: Request, res: Response, next: NextFunction) {
   try {
     const { taskId } = req.params;
-    const result = await getSignatureRequestsForTask(taskId);
+    const user = req.user!;
+    const result = await getSignatureRequestsForTask(taskId, user.organizationId, user.userId, user.role);
     return res.status(200).json({ status: 'success', data: { signatureRequests: result } });
   } catch (err) {
     next(err);

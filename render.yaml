@@ -5,7 +5,7 @@ services:
     runtime: node
     rootDir: server
     buildCommand: npm install && npx prisma generate && npm run build
-    startCommand: npx prisma db push --accept-data-loss && npm start
+    startCommand: npx prisma migrate deploy && npm start
     envVars:
       - key: NODE_ENV
         value: production
@@ -31,6 +31,14 @@ services:
         sync: false # Point to this backend web service URL (e.g., https://lexdraft-backend.onrender.com)
       - key: CLIENT_APPROVAL_TOKEN_EXPIRY_DAYS
         value: "7"
+      - key: STORAGE_DRIVER
+        value: "persistent_disk"
+      - key: STORAGE_PATH
+        value: "/var/data/exports"
+    disk:
+      name: lexdraft-exports
+      mountPath: /var/data/exports
+      sizeGB: 10
 
   # 2. React + Vite Frontend Static Site
   - type: web

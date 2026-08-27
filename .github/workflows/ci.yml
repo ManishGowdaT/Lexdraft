@@ -1,0 +1,52 @@
+﻿name: CI
+
+on:
+  push:
+    branches: [main, master, develop, 'feature/**']
+  pull_request:
+    branches: [main, master, develop]
+
+jobs:
+  quality:
+    name: Quality Gate - Lint / Typecheck / Test / Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      # Frontend
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Lint (frontend)
+        run: npm run lint
+
+      - name: Typecheck (frontend)
+        run: npm run typecheck
+
+      - name: Unit + Integration Tests
+        run: npm run test
+
+      - name: Production Build
+        run: npm run build
+
+      # Backend
+
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: server
+
+      - name: Typecheck (backend)
+        run: npm run typecheck
+        working-directory: server
+
+      # NOTE: E2E tests (Playwright) require a live PostgreSQL database and
+      # running backend server. Run npm run test:e2e locally before merging.

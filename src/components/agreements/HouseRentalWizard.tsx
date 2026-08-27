@@ -29,11 +29,13 @@ import {
   INDIAN_STATES,
   FAQ_CONTENT
 } from '../../config/agreements/houseRentalConfig';
+import { TemplateVariable } from '../../types';
 import { validateTabFields } from '../../utils/wizardValidation';
 import { CreateClientModal } from '../common/CreateClientModal';
 import { NumericInput } from '../common/NumericInput';
 import {
   compileHouseAgreement,
+  compileHouseAgreementWithCustomVariables,
   wizardStateToVariables,
   insertClause,
   formatAsNumberedClause,
@@ -527,11 +529,11 @@ export const HouseRentalWizard: React.FC = () => {
       return selectedTemplate.extractedVariables;
     }
     const snap = versionsList.find(v => v.version === selectedVersion);
-    return (snap?.variablesSnapshot as any[]) || selectedTemplate.extractedVariables;
+    return (snap?.variablesSnapshot as TemplateVariable[]) || selectedTemplate.extractedVariables;
   }, [selectedTemplate, selectedVersion, versionsList]);
 
   const customVariables = useMemo(() => {
-    return variablesToRender.filter((v: any) => !STANDARD_KEYS.has(v.key));
+    return variablesToRender.filter((v: TemplateVariable) => !STANDARD_KEYS.has(v.key));
   }, [variablesToRender, STANDARD_KEYS]);
 
   // Track which custom variable keys have been initialized to prevent infinite loops
@@ -546,9 +548,9 @@ export const HouseRentalWizard: React.FC = () => {
   // Initialize custom variables directly inside state (only once per key)
   useEffect(() => {
     if (customVariables.length > 0) {
-      const updates: Record<string, any> = {};
+      const updates: Record<string, string> = {};
       let needsUpdate = false;
-      customVariables.forEach((v: any) => {
+      customVariables.forEach((v: TemplateVariable) => {
         if (!initializedCustomKeysRef.current.has(v.key)) {
           updates[v.key] = v.defaultValue || '';
           initializedCustomKeysRef.current.add(v.key);
@@ -613,12 +615,12 @@ export const HouseRentalWizard: React.FC = () => {
           const customGroup: WizardGroup = {
             id: 'custom_version_variables',
             title: `Custom Version Variables (v${selectedVersion === 'latest' ? (selectedTemplate?.version ?? '1.0') : selectedVersion})`,
-            questions: customVariables.map((v: any) => ({
+            questions: customVariables.map((v: TemplateVariable) => ({
               id: v.key,
               label: v.label,
-              type: (v.type === 'multiline' ? 'textarea' : v.type === 'select' ? 'select' : v.type === 'date' ? 'date' : (v.type === 'number' || v.type === 'currency' || v.type === 'integer') ? 'number' : 'text') as any,
+              type: (v.type === 'multiline' ? 'textarea' : v.type === 'select' ? 'select' : v.type === 'date' ? 'date' : (v.type === 'number' || v.type === 'currency' || (v.type as string) === 'integer') ? 'number' : 'text') as WizardQuestion['type'],
               required: v.required ?? false,
-              options: v.options ? v.options.map((opt: any) => ({ value: opt, label: opt })) : undefined,
+              options: v.options ? v.options.map((opt: string) => ({ value: opt, label: opt })) : undefined,
               placeholder: v.label,
               helpText: v.clause ? `This clause will be inserted dynamically using strategy: ${v.insertionStrategy}` : undefined
             }))
@@ -638,28 +640,7 @@ export const HouseRentalWizard: React.FC = () => {
 
   // Live preview — recompiles on every state change and updates custom variables
   const compiledHtml = useMemo(() => {
-    let html = compileHouseAgreement(state);
-
-    // Process clause insertions for custom variables of the selected version
-    try {
-      customVariables.forEach((v: any) => {
-        if (v.clause && v.insertionStrategy) {
-          // Resolve custom variable inside its clause template
-          const userVal = state[v.key as keyof HouseWizardState] ?? v.defaultValue ?? '';
-          
-          // Wrap in draft-var span for scrolling & highlighting in preview!
-          const wrappedVal = `<span class="draft-var" data-field="${v.key}"><strong>${userVal || `[${v.label}]`}</strong></span>`;
-          
-          const resolvedClause = v.clause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
-          const formattedClause = formatAsNumberedClause(resolvedClause);
-          html = insertClause(html, formattedClause, v.insertionStrategy, v.insertionTarget);
-        }
-      });
-    } catch (e) {
-      console.warn('Clause insertion preview warning:', e);
-    }
-
-    return renumberClauses(html);
+    return compileHouseAgreementWithCustomVariables(state, customVariables);
   }, [state, customVariables]);
 
   const updateState = useCallback((updates: Partial<HouseWizardState>) => {

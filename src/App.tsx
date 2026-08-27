@@ -88,6 +88,7 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage';
 const AppShellContent: React.FC = () => {
   const { isAuthenticated, theme } = useApp();
   const isDark = theme === 'dark';
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
 
   const path = window.location.pathname;
   const isAcceptInvitation = path.startsWith('/accept-invitation/');
@@ -110,8 +111,6 @@ const AppShellContent: React.FC = () => {
       </div>
     );
   }
-
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
 
   return (
     <div className={`h-screen flex flex-col selection:bg-blue-900/30 selection:text-blue-900 transition-colors ${
