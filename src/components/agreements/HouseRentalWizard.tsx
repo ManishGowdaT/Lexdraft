@@ -797,7 +797,7 @@ export const HouseRentalWizard: React.FC = () => {
         setActiveTab('document_editor');
         showToast(submit ? 'Agreement saved and submitted for Partner review!' : 'Agreement saved to Document Vault!', 'success');
       }
-    } catch (_err) {
+    } catch {
       showToast('Failed to save agreement. Please try again.', 'error');
     } finally {
       setIsSubmitting(false);
