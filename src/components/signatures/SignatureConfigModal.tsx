@@ -12,7 +12,8 @@ import {
   X,
   Check,
   Loader2,
-  Sparkles
+  Sparkles,
+  ChevronRight
 } from 'lucide-react';
 
 interface SignatureConfigModalProps {
@@ -26,21 +27,7 @@ interface SignatureConfigModalProps {
   showToast: (message: string, type?: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
-// ─── Brand Design Tokens ─────────────────────────────────────────────────────
-const TOKENS = {
-  ink: '#14213D',
-  inkSoft: '#3A4A6B',
-  slate: '#4B5565',
-  slateLight: '#8891A0',
-  paper: '#F7F5EF',
-  paperDim: '#EFEBE0',
-  card: '#FFFFFF',
-  line: '#E4DFD2',
-  seal: '#8B1E3F',
-  sealTint: '#F7E7EB',
-  gold: '#A6803D',
-  goldTint: '#F1E8D6',
-};
+// ─── Role constants ─────────────────────────────────────────────────────────
 
 const COMMON_ROLES = [
   'Owner',
@@ -149,6 +136,36 @@ function buildSignerForRole(
     signingOrder: order
   };
 }
+
+// ─── Shared style helpers (inline, using CSS custom properties) ───────────────
+
+const css = {
+  label: {
+    display: 'block',
+    fontSize: '11px',
+    fontWeight: 600,
+    fontFamily: 'var(--font-geist-mono)',
+    color: 'var(--color-warm-gray)',
+    textTransform: 'uppercase' as const,
+    letterSpacing: '0.06em',
+    marginBottom: '6px',
+  },
+  input: {
+    width: '100%',
+    boxSizing: 'border-box' as const,
+    padding: '9px 12px',
+    fontSize: '13.5px',
+    fontFamily: 'var(--font-inter)',
+    color: 'var(--color-ink-black)',
+    background: 'var(--color-pure-white)',
+    border: '1px solid var(--color-stone-muted)',
+    borderRadius: '6px',
+    outline: 'none',
+    transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+  },
+};
+
+// ─── Component ────────────────────────────────────────────────────────────────
 
 export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
   taskId,
@@ -291,532 +308,359 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
     }
   };
 
-  const overlayStyle: React.CSSProperties = {
-    position: 'fixed',
-    inset: 0,
-    background: 'rgba(20, 33, 61, 0.72)',
-    backdropFilter: 'blur(8px)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 9999,
-    padding: '16px'
-  };
-
-  const modalStyle: React.CSSProperties = {
-    background: TOKENS.paper,
-    borderRadius: '16px',
-    border: `1px solid ${TOKENS.line}`,
-    width: '100%',
-    maxWidth: '740px',
-    maxHeight: '92vh',
-    overflow: 'hidden',
-    display: 'flex',
-    flexDirection: 'column',
-    boxShadow: '0 24px 64px rgba(20, 33, 61, 0.28)'
-  };
+  const displayedRoles = detectedRoles.length > 0
+    ? detectedRoles
+    : ['Owner', 'Tenant', 'Manager', 'Lawyer', 'Witness'];
 
   return (
-    <div style={overlayStyle} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(12, 10, 9, 0.55)',
+        backdropFilter: 'blur(6px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 9999,
+        padding: '16px',
+      }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap');
-        .lexdraft-config-input:focus {
-          border-color: ${TOKENS.gold} !important;
-          box-shadow: 0 0 0 3px rgba(166, 128, 61, 0.15) !important;
-          outline: none !important;
+        @keyframes sigModalIn {
+          from { opacity: 0; transform: translateY(10px) scale(0.98); }
+          to   { opacity: 1; transform: translateY(0)   scale(1); }
         }
-        .lexdraft-btn-hover:hover {
-          background-color: ${TOKENS.paperDim} !important;
+        .sig-input:focus {
+          border-color: var(--color-cyan-signal) !important;
+          box-shadow: 0 0 0 3px rgba(45,143,212,0.15) !important;
         }
-        .lexdraft-role-pill:hover {
-          background-color: #E8DAC0 !important;
-          border-color: ${TOKENS.gold} !important;
+        .sig-type-btn:hover {
+          border-color: var(--color-stone-muted) !important;
+          background: var(--color-paper-mist) !important;
+        }
+        .sig-role-chip:hover {
+          border-color: var(--color-stone-muted) !important;
+          background: var(--color-paper-mist) !important;
+        }
+        .sig-add-btn:hover {
+          background: var(--color-paper-mist) !important;
+          border-color: var(--color-stone-muted) !important;
+        }
+        .sig-cancel-btn:hover {
+          background: var(--color-paper-mist) !important;
+        }
+        .sig-remove-btn:hover {
+          background: #fee2e2 !important;
+          border-color: #fca5a5 !important;
+        }
+        .sig-detected-chip:hover {
+          background: var(--color-paper-mist) !important;
+          border-color: var(--color-cyan-signal) !important;
+          color: var(--color-cyan-signal) !important;
         }
       `}</style>
-      <div style={modalStyle}>
-        {/* Header */}
+
+      <div
+        style={{
+          width: '100%',
+          maxWidth: '820px',
+          maxHeight: '92vh',
+          background: 'var(--color-stone-canvas)',
+          borderRadius: '14px',
+          border: '1px solid var(--color-stone-border)',
+          boxShadow: '0 20px 60px rgba(12,10,9,0.18), 0 4px 16px rgba(12,10,9,0.08)',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          animation: 'sigModalIn 0.18s cubic-bezier(0.16,1,0.3,1)',
+        }}
+      >
+        {/* ── Header ── */}
         <div style={{
-          background: TOKENS.ink,
-          borderBottom: `1px solid rgba(228, 223, 210, 0.15)`,
-          padding: '22px 28px',
-          flexShrink: 0
+          background: 'var(--color-pure-white)',
+          borderBottom: '1px solid var(--color-stone-border)',
+          padding: '18px 24px',
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '16px',
         }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <div style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '9px',
-                background: 'rgba(255, 255, 255, 0.08)',
-                border: '1px solid rgba(228, 223, 210, 0.2)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}>
-                <PenTool size={18} strokeWidth={1.5} color={TOKENS.paper} />
-              </div>
-              <div>
-                <h2 style={{
-                  margin: 0,
-                  fontFamily: "'Fraunces', Georgia, serif",
-                  color: TOKENS.paper,
-                  fontSize: '20px',
-                  fontWeight: 600,
-                  letterSpacing: '-0.02em',
-                  lineHeight: 1.2
-                }}>
-                  Configure Signing Process
-                </h2>
-                <p style={{
-                  margin: '3px 0 0 0',
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  color: TOKENS.slateLight,
-                  fontSize: '11px',
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase'
-                }}>
-                  {documentTitle}
-                </p>
-              </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            {/* Icon badge */}
+            <div style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '9px',
+              background: 'rgba(45,143,212,0.1)',
+              border: '1px solid rgba(45,143,212,0.2)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}>
+              <PenTool size={16} color="var(--color-cyan-signal)" strokeWidth={1.8} />
             </div>
-            <button
-              onClick={onClose}
-              style={{
-                background: 'rgba(255, 255, 255, 0.06)',
-                border: '1px solid rgba(228, 223, 210, 0.15)',
-                borderRadius: '8px',
-                color: TOKENS.slateLight,
-                cursor: 'pointer',
-                padding: '6px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'all 0.15s ease'
-              }}
-              title="Close modal"
-            >
-              <X size={16} strokeWidth={1.6} />
-            </button>
+
+            <div>
+              <h2 style={{
+                margin: 0,
+                fontSize: '15px',
+                fontWeight: 600,
+                color: 'var(--color-ink-black)',
+                fontFamily: 'var(--font-inter)',
+                letterSpacing: '-0.01em',
+                lineHeight: 1.3,
+              }}>
+                Configure Signing Process
+              </h2>
+              <p style={{
+                margin: '3px 0 0',
+                fontSize: '12px',
+                color: 'var(--color-warm-gray)',
+                fontFamily: 'var(--font-inter)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                maxWidth: '380px',
+              }}>
+                {documentTitle}
+              </p>
+            </div>
           </div>
+
+          <button
+            onClick={onClose}
+            className="sig-cancel-btn"
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              border: '1px solid var(--color-stone-border)',
+              background: 'transparent',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: 'var(--color-warm-gray)',
+              transition: 'background 0.12s ease',
+              flexShrink: 0,
+            }}
+            title="Close"
+          >
+            <X size={15} strokeWidth={1.8} />
+          </button>
         </div>
 
-        {/* Dynamic Detected Roles Banner */}
+        {/* ── Detected Roles Banner ── */}
         <div style={{
-          background: TOKENS.goldTint,
-          borderBottom: `1px solid ${TOKENS.line}`,
-          padding: '14px 28px',
-          flexShrink: 0
+          background: 'var(--color-pure-white)',
+          borderBottom: '1px solid var(--color-stone-border)',
+          padding: '14px 24px',
+          flexShrink: 0,
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
-            <Sparkles size={13} strokeWidth={1.6} color={TOKENS.gold} />
-            <span style={{
-              fontFamily: "'IBM Plex Mono', monospace",
-              fontSize: '11px',
-              fontWeight: 600,
-              color: TOKENS.gold,
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em'
-            }}>
-              DETECTED AGREEMENT ROLES ({detectedRoles.length > 0 ? detectedRoles.length : 'STANDARD'})
-            </span>
-          </div>
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-            {(detectedRoles.length > 0 ? detectedRoles : ['Owner', 'Tenant', 'Manager', 'Lawyer', 'Witness']).map((role) => (
-              <button
-                key={role}
-                type="button"
-                className="lexdraft-role-pill"
-                onClick={() => addSignerWithRole(role)}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: '9999px',
-                  border: `1px solid rgba(166, 128, 61, 0.4)`,
-                  background: TOKENS.card,
-                  color: TOKENS.ink,
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  fontFamily: "'Inter', sans-serif",
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  transition: 'all 0.15s ease'
-                }}
-                title={`Add ${role} signer to process`}
-              >
-                <Plus size={11} strokeWidth={2} color={TOKENS.gold} />
-                <span>{role}</span>
-              </button>
-            ))}
-          </div>
-          <p style={{
-            margin: '8px 0 0',
-            fontFamily: "'Inter', sans-serif",
-            fontSize: '11px',
-            color: TOKENS.slate,
-            lineHeight: 1.4
+          <div style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap',
           }}>
+            {/* Left: label + chips */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Sparkles size={13} color="var(--color-cyan-signal)" strokeWidth={1.8} />
+                <span style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: 'var(--color-ink-black)',
+                  textTransform: 'uppercase' as const,
+                  letterSpacing: '0.06em',
+                  fontFamily: 'var(--font-geist-mono)',
+                }}>
+                  DETECTED AGREEMENT ROLES
+                  <span style={{
+                    marginLeft: '6px',
+                    fontSize: '10px',
+                    fontWeight: 600,
+                    background: 'var(--color-sky-wash)',
+                    color: 'var(--color-cyan-signal)',
+                    padding: '1px 6px',
+                    borderRadius: '9999px',
+                    border: '1px solid rgba(45,143,212,0.2)',
+                  }}>
+                    {detectedRoles.length > 0 ? detectedRoles.length : 'STANDARD'}
+                  </span>
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                {displayedRoles.map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    className="sig-detected-chip"
+                    onClick={() => addSignerWithRole(role)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '4px 10px',
+                      borderRadius: '9999px',
+                      border: '1px solid var(--color-stone-border)',
+                      background: 'var(--color-stone-canvas)',
+                      color: 'var(--color-ink-black)',
+                      fontSize: '12px',
+                      fontWeight: 500,
+                      fontFamily: 'var(--font-inter)',
+                      cursor: 'pointer',
+                      transition: 'all 0.12s ease',
+                    }}
+                    title={`Add ${role} signer`}
+                  >
+                    <Plus size={11} strokeWidth={2.5} />
+                    {role}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Sequential signing note */}
+          <p style={{
+            margin: '10px 0 0',
+            fontSize: '12px',
+            color: 'var(--color-warm-gray)',
+            fontFamily: 'var(--font-inter)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '5px',
+            lineHeight: 1.4,
+          }}>
+            <ChevronRight size={12} color="var(--color-cyan-signal)" strokeWidth={2.5} style={{ flexShrink: 0 }} />
             Signers are executed sequentially (1 → 2 → 3). The next signer is notified only after the previous one signs.
           </p>
         </div>
 
-        {/* Signers list */}
+        {/* ── Signers List ── */}
         <div style={{
-          overflowY: 'auto',
-          padding: '24px 28px',
           flex: 1,
-          background: TOKENS.paper
+          overflowY: 'auto',
+          padding: '20px 24px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
         }}>
           {isLoadingDoc ? (
-            <div style={{ padding: '48px', color: TOKENS.slate, textAlign: 'center' }}>
-              <Loader2 size={24} strokeWidth={1.5} className="animate-spin inline-block mb-2" color={TOKENS.gold} />
-              <p style={{ margin: 0, fontFamily: "'Inter', sans-serif", fontSize: '13px', color: TOKENS.slate }}>
-                Analyzing document structure and signature blocks...
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '48px 24px',
+              gap: '12px',
+            }}>
+              <Loader2 size={24} color="var(--color-cyan-signal)" strokeWidth={1.8} className="animate-spin" />
+              <p style={{
+                margin: 0,
+                fontSize: '13px',
+                color: 'var(--color-warm-gray)',
+                fontFamily: 'var(--font-inter)',
+              }}>
+                Analyzing document structure and signature blocks…
               </p>
             </div>
           ) : (
             signers.map((signer, index) => (
-              <div
+              <SignerCard
                 key={index}
-                style={{
-                  border: `1px solid ${TOKENS.line}`,
-                  borderRadius: '14px',
-                  padding: '24px 26px',
-                  marginBottom: '20px',
-                  background: TOKENS.card,
-                  boxShadow: '0 2px 8px rgba(20, 33, 61, 0.03)',
-                  position: 'relative'
-                }}
-              >
-                {/* Header Row */}
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '18px',
-                  paddingBottom: '12px',
-                  borderBottom: `1px solid ${TOKENS.paperDim}`
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{
-                      background: TOKENS.ink,
-                      color: TOKENS.paper,
-                      fontSize: '11px',
-                      fontFamily: "'IBM Plex Mono', monospace",
-                      fontWeight: 600,
-                      padding: '3px 8px',
-                      borderRadius: '6px',
-                      letterSpacing: '0.04em'
-                    }}>
-                      STAGE {index + 1}
-                    </div>
-                    <h3 style={{
-                      margin: 0,
-                      fontFamily: "'Fraunces', Georgia, serif",
-                      fontSize: '16px',
-                      fontWeight: 600,
-                      color: TOKENS.ink
-                    }}>
-                      Signer {index + 1}
-                    </h3>
-                  </div>
-
-                  {signers.length > 1 && (
-                    <button
-                      onClick={() => removeSigner(index)}
-                      style={{
-                        background: TOKENS.sealTint,
-                        border: `1px solid rgba(139, 30, 63, 0.18)`,
-                        borderRadius: '8px',
-                        color: TOKENS.seal,
-                        cursor: 'pointer',
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        fontFamily: "'Inter', sans-serif",
-                        padding: '4px 9px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        transition: 'all 0.15s ease'
-                      }}
-                      title="Remove this signer"
-                    >
-                      <Trash2 size={12} strokeWidth={1.5} />
-                      <span>Remove</span>
-                    </button>
-                  )}
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                  {/* Signer Type Segmented Control */}
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <label style={labelStyle}>
-                      SIGNER TYPE
-                    </label>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px' }}>
-                      {[
-                        { type: 'EXTERNAL' as SignerType, label: 'External Party', sub: 'Owner / Manager / Witness', icon: Globe },
-                        { type: 'EXISTING_CLIENT' as SignerType, label: 'Client', sub: 'Linked Client Party', icon: UserCheck },
-                        { type: 'INTERNAL_USER' as SignerType, label: 'Internal User', sub: 'Lawyer / Partner', icon: UserIcon }
-                      ].map((item) => {
-                        const isSelected = signer.signerType === item.type;
-                        const IconComponent = item.icon;
-                        return (
-                          <button
-                            key={item.type}
-                            type="button"
-                            onClick={() => handleTypeChange(index, item.type)}
-                            style={{
-                              padding: '8px 12px',
-                              borderRadius: '9px',
-                              border: isSelected ? `1px solid ${TOKENS.ink}` : `1px solid ${TOKENS.line}`,
-                              background: isSelected ? TOKENS.ink : TOKENS.card,
-                              color: isSelected ? TOKENS.paper : TOKENS.slate,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              textAlign: 'left',
-                              transition: 'all 0.15s ease',
-                              boxShadow: isSelected ? '0 2px 6px rgba(20, 33, 61, 0.12)' : 'none'
-                            }}
-                          >
-                            <IconComponent
-                              size={15}
-                              strokeWidth={1.5}
-                              color={isSelected ? TOKENS.gold : TOKENS.slateLight}
-                            />
-                            <div>
-                              <div style={{
-                                fontFamily: "'Inter', sans-serif",
-                                fontSize: '12px',
-                                fontWeight: isSelected ? 600 : 500,
-                                color: isSelected ? TOKENS.paper : TOKENS.ink
-                              }}>
-                                {item.label}
-                              </div>
-                              <div style={{
-                                fontSize: '10px',
-                                color: isSelected ? 'rgba(247, 245, 239, 0.7)' : TOKENS.slateLight
-                              }}>
-                                {item.sub}
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* If Internal User: user picker */}
-                  {signer.signerType === 'INTERNAL_USER' && (
-                    <div style={{ gridColumn: '1 / -1' }}>
-                      <label style={labelStyle}>
-                        SELECT ORGANIZATION USER *
-                      </label>
-                      <select
-                        className="lexdraft-config-input"
-                        value={signer.userId || ''}
-                        onChange={(e) => handleUserSelect(index, e.target.value)}
-                        style={inputStyle}
-                      >
-                        <option value="">— Select a lawyer/user —</option>
-                        {users.map((u) => (
-                          <option key={u.id} value={u.id}>{u.name} ({u.title || u.role}) — {u.email}</option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {/* Name */}
-                  <div>
-                    <label style={labelStyle}>FULL NAME *</label>
-                    <input
-                      className="lexdraft-config-input"
-                      type="text"
-                      value={signer.signerName}
-                      onChange={(e) => updateSigner(index, { signerName: e.target.value })}
-                      placeholder="e.g. Ramesh Gowda"
-                      style={inputStyle}
-                      readOnly={signer.signerType === 'INTERNAL_USER' && !!signer.userId}
-                    />
-                  </div>
-
-                  {/* Email */}
-                  <div>
-                    <label style={labelStyle}>SIGNER EMAIL *</label>
-                    <input
-                      className="lexdraft-config-input"
-                      type="email"
-                      value={signer.signerEmail}
-                      onChange={(e) => updateSigner(index, { signerEmail: e.target.value })}
-                      placeholder="e.g. ramesh@gmail.com"
-                      style={inputStyle}
-                      readOnly={signer.signerType === 'INTERNAL_USER' && !!signer.userId}
-                    />
-                  </div>
-
-                  {/* Role / Capacity Chip Row */}
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <label style={labelStyle}>ROLE / CAPACITY IN AGREEMENT *</label>
-                    
-                    <div style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '10px',
-                      marginBottom: '10px',
-                      background: TOKENS.paper,
-                      border: `1px solid ${TOKENS.line}`,
-                      borderRadius: '10px',
-                      padding: '12px 14px'
-                    }}>
-                      {ROLE_GROUPS.map((group) => (
-                        <div key={group.group}>
-                          <div style={{
-                            fontFamily: "'IBM Plex Mono', monospace",
-                            fontSize: '9px',
-                            fontWeight: 600,
-                            color: TOKENS.slateLight,
-                            letterSpacing: '0.06em',
-                            marginBottom: '5px'
-                          }}>
-                            {group.group}
-                          </div>
-                          <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
-                            {group.roles.map((r) => {
-                              const isSelected = signer.signerRole === r;
-                              return (
-                                <button
-                                  key={r}
-                                  type="button"
-                                  onClick={() => updateSigner(index, { signerRole: r })}
-                                  style={{
-                                    padding: '4px 9px',
-                                    borderRadius: '6px',
-                                    border: isSelected ? `1px solid ${TOKENS.ink}` : `1px solid ${TOKENS.line}`,
-                                    background: isSelected ? TOKENS.ink : TOKENS.card,
-                                    color: isSelected ? TOKENS.paper : TOKENS.slate,
-                                    fontSize: '11px',
-                                    fontWeight: isSelected ? 600 : 400,
-                                    fontFamily: "'Inter', sans-serif",
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease'
-                                  }}
-                                >
-                                  {r}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <input
-                      className="lexdraft-config-input"
-                      type="text"
-                      value={signer.signerRole}
-                      onChange={(e) => updateSigner(index, { signerRole: e.target.value })}
-                      placeholder="Or specify custom role (e.g. Authorized Signatory, Property Trustee...)"
-                      style={{ ...inputStyle, fontSize: '13px' }}
-                    />
-                  </div>
-                </div>
-              </div>
+                index={index}
+                signer={signer}
+                users={users}
+                signerCount={signers.length}
+                onRemove={() => removeSigner(index)}
+                onTypeChange={(type) => handleTypeChange(index, type)}
+                onUserSelect={(userId) => handleUserSelect(index, userId)}
+                onUpdate={(updates) => updateSigner(index, updates)}
+              />
             ))
           )}
 
-          {/* Add Signer Button */}
+          {/* Add Another Signer */}
           {!isLoadingDoc && (
             <button
               type="button"
-              className="lexdraft-btn-hover"
+              className="sig-add-btn"
               onClick={() => addSignerWithRole('Witness')}
               style={{
                 width: '100%',
-                padding: '14px',
-                border: `1.5px dashed ${TOKENS.line}`,
-                borderRadius: '12px',
-                background: TOKENS.card,
-                color: TOKENS.ink,
-                fontWeight: 600,
-                fontFamily: "'Inter', sans-serif",
+                padding: '12px',
+                border: '1.5px dashed var(--color-stone-muted)',
+                borderRadius: '10px',
+                background: 'transparent',
+                color: 'var(--color-warm-gray)',
+                fontWeight: 500,
+                fontFamily: 'var(--font-inter)',
                 fontSize: '13px',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease',
-                marginBottom: '8px'
+                gap: '7px',
+                transition: 'all 0.12s ease',
               }}
             >
-              <Plus size={15} color={TOKENS.gold} strokeWidth={2} />
-              <span>Add Another Signer</span>
+              <Plus size={14} color="var(--color-cyan-signal)" strokeWidth={2.5} />
+              Add Another Signer
             </button>
           )}
         </div>
 
-        {/* Footer */}
+        {/* ── Footer ── */}
         <div style={{
-          padding: '16px 28px',
-          borderTop: `1px solid ${TOKENS.line}`,
+          padding: '14px 24px',
+          borderTop: '1px solid var(--color-stone-border)',
+          background: 'var(--color-pure-white)',
           display: 'flex',
-          justifyContent: 'flex-end',
           alignItems: 'center',
-          gap: '12px',
-          background: TOKENS.card,
-          flexShrink: 0
+          justifyContent: 'flex-end',
+          gap: '10px',
+          flexShrink: 0,
         }}>
           <button
             onClick={onClose}
             disabled={isSubmitting}
-            className="lexdraft-btn-hover"
-            style={{
-              padding: '10px 18px',
-              borderRadius: '9px',
-              border: `1px solid ${TOKENS.line}`,
-              background: TOKENS.card,
-              color: TOKENS.ink,
-              cursor: 'pointer',
-              fontSize: '13px',
-              fontWeight: 500,
-              fontFamily: "'Inter', sans-serif",
-              transition: 'all 0.15s ease'
-            }}
+            className="btn-ghost sig-cancel-btn"
+            style={{ fontSize: '13px', padding: '8px 16px' }}
           >
             Cancel
           </button>
+
           <button
             onClick={handleSubmit}
             disabled={isSubmitting || isLoadingDoc}
+            className="btn-filled"
             style={{
-              padding: '10px 22px',
-              borderRadius: '9px',
-              border: 'none',
-              background: isSubmitting || isLoadingDoc ? TOKENS.slateLight : TOKENS.ink,
-              color: TOKENS.paper,
-              cursor: isSubmitting || isLoadingDoc ? 'not-allowed' : 'pointer',
               fontSize: '13px',
-              fontWeight: 600,
-              fontFamily: "'Inter', sans-serif",
+              padding: '8px 20px',
               display: 'flex',
               alignItems: 'center',
               gap: '7px',
-              boxShadow: '0 2px 8px rgba(20, 33, 61, 0.18)',
-              transition: 'all 0.15s ease'
+              opacity: isSubmitting || isLoadingDoc ? 0.55 : 1,
+              cursor: isSubmitting || isLoadingDoc ? 'not-allowed' : 'pointer',
             }}
           >
             {isSubmitting ? (
               <>
-                <Loader2 size={15} className="animate-spin" />
-                <span>Starting Process...</span>
+                <Loader2 size={14} className="animate-spin" strokeWidth={2} />
+                Starting…
               </>
             ) : (
               <>
-                <Check size={16} strokeWidth={2} color={TOKENS.paper} />
-                <span>Start Signing Process</span>
+                <Check size={14} strokeWidth={2.5} />
+                Start Signing Process
               </>
             )}
           </button>
@@ -826,26 +670,304 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
   );
 };
 
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: '11px',
-  fontFamily: "'IBM Plex Mono', monospace",
-  fontWeight: 600,
-  color: TOKENS.slate,
-  marginBottom: '6px',
-  textTransform: 'uppercase',
-  letterSpacing: '0.06em'
-};
+// ─── Signer Card sub-component ────────────────────────────────────────────────
 
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 14px',
-  borderRadius: '10px',
-  border: `1px solid ${TOKENS.line}`,
-  fontSize: '13px',
-  color: TOKENS.ink,
-  background: TOKENS.card,
-  boxSizing: 'border-box',
-  fontFamily: "'Inter', sans-serif",
-  transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
-};
+interface SignerCardProps {
+  index: number;
+  signer: CreateSignerInput;
+  users: User[];
+  signerCount: number;
+  onRemove: () => void;
+  onTypeChange: (type: SignerType) => void;
+  onUserSelect: (userId: string) => void;
+  onUpdate: (updates: Partial<CreateSignerInput>) => void;
+}
+
+const SIGNER_TYPE_OPTIONS: { type: SignerType; label: string; sub: string; icon: React.FC<{ size: number; strokeWidth: number; color: string }> }[] = [
+  { type: 'EXTERNAL',        label: 'External Party',  sub: 'Owner / Manager / Witness', icon: Globe },
+  { type: 'EXISTING_CLIENT', label: 'Client',          sub: 'Linked Client Party',       icon: UserCheck },
+  { type: 'INTERNAL_USER',   label: 'Internal User',   sub: 'Lawyer / Partner',          icon: UserIcon },
+];
+
+const SignerCard: React.FC<SignerCardProps> = ({
+  index,
+  signer,
+  users,
+  signerCount,
+  onRemove,
+  onTypeChange,
+  onUserSelect,
+  onUpdate,
+}) => (
+  <div style={{
+    background: 'var(--color-pure-white)',
+    border: '1px solid var(--color-stone-border)',
+    borderRadius: '12px',
+    boxShadow: '0 1px 4px rgba(12,10,9,0.04)',
+  }}>
+    {/* Card header */}
+    <div style={{
+      padding: '14px 18px',
+      borderBottom: '1px solid var(--color-stone-border)',
+      borderRadius: '12px 12px 0 0',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      background: 'var(--color-stone-canvas)',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        {/* Stage badge */}
+        <span style={{
+          fontSize: '10px',
+          fontWeight: 700,
+          fontFamily: 'var(--font-geist-mono)',
+          color: 'var(--color-pure-white)',
+          background: 'var(--color-ink-black)',
+          padding: '2px 8px',
+          borderRadius: '9999px',
+          letterSpacing: '0.06em',
+          textTransform: 'uppercase' as const,
+        }}>
+          STAGE {index + 1}
+        </span>
+        <h3 style={{
+          margin: 0,
+          fontSize: '14px',
+          fontWeight: 600,
+          color: 'var(--color-ink-black)',
+          fontFamily: 'var(--font-inter)',
+          letterSpacing: '-0.01em',
+        }}>
+          Signer {index + 1}
+        </h3>
+        {signer.signerRole && (
+          <span style={{
+            fontSize: '11px',
+            color: 'var(--color-warm-gray)',
+            fontFamily: 'var(--font-inter)',
+          }}>
+            · {signer.signerRole}
+          </span>
+        )}
+      </div>
+
+      {signerCount > 1 && (
+        <button
+          onClick={onRemove}
+          className="sig-remove-btn"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '4px 10px',
+            borderRadius: '6px',
+            border: '1px solid #fca5a5',
+            background: '#fee2e2',
+            color: '#dc2626',
+            fontSize: '12px',
+            fontWeight: 500,
+            fontFamily: 'var(--font-inter)',
+            cursor: 'pointer',
+            transition: 'all 0.12s ease',
+          }}
+          title="Remove signer"
+        >
+          <Trash2 size={12} strokeWidth={2} />
+          Remove
+        </button>
+      )}
+    </div>
+
+    {/* Card body */}
+    <div style={{ padding: '18px 18px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+      {/* Signer Type segmented control */}
+      <div>
+        <label style={css.label}>SIGNER TYPE</label>
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          gap: '8px',
+        }}>
+          {SIGNER_TYPE_OPTIONS.map(({ type, label, sub, icon: IconComponent }) => {
+            const isSelected = signer.signerType === type;
+            return (
+              <button
+                key={type}
+                type="button"
+                className="sig-type-btn"
+                onClick={() => onTypeChange(type)}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  border: isSelected
+                    ? '1.5px solid var(--color-cyan-signal)'
+                    : '1px solid var(--color-stone-border)',
+                  background: isSelected
+                    ? 'rgba(45,143,212,0.06)'
+                    : 'var(--color-pure-white)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  textAlign: 'left' as const,
+                  transition: 'all 0.12s ease',
+                  boxShadow: isSelected ? '0 0 0 3px rgba(45,143,212,0.1)' : 'none',
+                }}
+              >
+                <IconComponent
+                  size={15}
+                  strokeWidth={1.8}
+                  color={isSelected ? 'var(--color-cyan-signal)' : 'var(--color-ash-gray)'}
+                />
+                <div>
+                  <div style={{
+                    fontSize: '12.5px',
+                    fontWeight: isSelected ? 600 : 500,
+                    color: isSelected ? 'var(--color-cyan-signal)' : 'var(--color-ink-black)',
+                    fontFamily: 'var(--font-inter)',
+                    lineHeight: 1.3,
+                  }}>
+                    {label}
+                  </div>
+                  <div style={{
+                    fontSize: '10.5px',
+                    color: 'var(--color-warm-gray)',
+                    fontFamily: 'var(--font-inter)',
+                    marginTop: '1px',
+                  }}>
+                    {sub}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Internal User Picker */}
+      {signer.signerType === 'INTERNAL_USER' && (
+        <div>
+          <label style={css.label}>Select Organisation User *</label>
+          <select
+            className="sig-input"
+            value={signer.userId || ''}
+            onChange={(e) => onUserSelect(e.target.value)}
+            style={{ ...css.input, cursor: 'pointer' }}
+          >
+            <option value="">— Select a lawyer / user —</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name} ({u.title || u.role}) — {u.email}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {/* Name + Email row */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+        <div>
+          <label style={css.label}>Full Name *</label>
+          <input
+            className="sig-input"
+            type="text"
+            value={signer.signerName}
+            onChange={(e) => onUpdate({ signerName: e.target.value })}
+            placeholder="e.g. Ramesh Gowda"
+            style={css.input}
+            readOnly={signer.signerType === 'INTERNAL_USER' && !!signer.userId}
+          />
+        </div>
+        <div>
+          <label style={css.label}>Email Address *</label>
+          <input
+            className="sig-input"
+            type="email"
+            value={signer.signerEmail}
+            onChange={(e) => onUpdate({ signerEmail: e.target.value })}
+            placeholder="e.g. ramesh@gmail.com"
+            style={css.input}
+            readOnly={signer.signerType === 'INTERNAL_USER' && !!signer.userId}
+          />
+        </div>
+      </div>
+
+      {/* Role / Capacity */}
+      <div>
+        <label style={css.label}>ROLE / CAPACITY IN AGREEMENT *</label>
+
+        {/* Role groups */}
+        <div style={{
+          padding: '12px 14px',
+          background: 'var(--color-stone-canvas)',
+          border: '1px solid var(--color-stone-border)',
+          borderRadius: '8px',
+          marginBottom: '8px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}>
+          {ROLE_GROUPS.map((group) => (
+            <div key={group.group}>
+              <p style={{
+                margin: '0 0 6px',
+                fontSize: '10px',
+                fontWeight: 700,
+                color: 'var(--color-ash-gray)',
+                textTransform: 'uppercase' as const,
+                letterSpacing: '0.07em',
+                fontFamily: 'var(--font-geist-mono)',
+              }}>
+                {group.group}
+              </p>
+              <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                {group.roles.map((r) => {
+                  const isSelected = signer.signerRole === r;
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      className="sig-role-chip"
+                      onClick={() => onUpdate({ signerRole: r })}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: '9999px',
+                        border: isSelected
+                          ? '1.5px solid var(--color-cyan-signal)'
+                          : '1px solid var(--color-stone-border)',
+                        background: isSelected
+                          ? 'rgba(45,143,212,0.08)'
+                          : 'var(--color-pure-white)',
+                        color: isSelected
+                          ? 'var(--color-cyan-signal)'
+                          : 'var(--color-ink-black)',
+                        fontSize: '12px',
+                        fontWeight: isSelected ? 600 : 400,
+                        fontFamily: 'var(--font-inter)',
+                        cursor: 'pointer',
+                        transition: 'all 0.12s ease',
+                      }}
+                    >
+                      {r}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Custom role input */}
+        <input
+          className="sig-input"
+          type="text"
+          value={signer.signerRole}
+          onChange={(e) => onUpdate({ signerRole: e.target.value })}
+          placeholder="Or type a custom role (e.g. Authorized Signatory, Property Trustee…)"
+          style={css.input}
+        />
+      </div>
+    </div>
+  </div>
+);

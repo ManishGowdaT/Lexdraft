@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Check, Copy, AlertTriangle, Sparkles, Scale } from 'lucide-react';
+import { X, Check, Copy, AlertTriangle, Sparkles, Scale, ArrowRight } from 'lucide-react';
 import type { RewriteResult, RewriteAction, LegalBasisItem } from '../../services/ai';
 
 const ACTION_LABELS: Record<RewriteAction, string> = {
@@ -64,104 +64,359 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(12, 10, 9, 0.55)',
+        backdropFilter: 'blur(6px)',
+        zIndex: 9999,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '16px',
+      }}
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150"
+        style={{
+          width: '100%',
+          maxWidth: '860px',
+          maxHeight: '92vh',
+          background: 'var(--color-stone-canvas)',
+          borderRadius: '14px',
+          border: '1px solid var(--color-stone-border)',
+          boxShadow: '0 20px 60px rgba(12,10,9,0.18), 0 4px 16px rgba(12,10,9,0.08)',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          animation: 'modalFadeIn 0.18s cubic-bezier(0.16,1,0.3,1)',
+        }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* LexDraft Native Modal Header (Clean Slate / Ink-Black styling, NO Purple Gradient!) */}
-        <div className="p-4 sm:p-5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-blue-900/10 text-blue-900 dark:text-blue-400 rounded-xl border border-blue-800/20">
-              <Sparkles className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+        <style>{`
+          @keyframes modalFadeIn {
+            from { opacity: 0; transform: translateY(10px) scale(0.98); }
+            to   { opacity: 1; transform: translateY(0)   scale(1); }
+          }
+        `}</style>
+
+        {/* ── Header ── */}
+        <div style={{
+          background: 'var(--color-pure-white)',
+          borderBottom: '1px solid var(--color-stone-border)',
+          padding: '18px 24px',
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '16px',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            {/* Icon badge */}
+            <div style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '9px',
+              background: 'rgba(45,143,212,0.1)',
+              border: '1px solid rgba(45,143,212,0.2)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}>
+              <Sparkles size={16} color="var(--color-cyan-signal)" strokeWidth={1.8} />
             </div>
+
             <div>
-              <h2 className="text-base font-bold serif-heading text-slate-900 dark:text-slate-100">
+              <h2 style={{
+                margin: 0,
+                fontSize: '15px',
+                fontWeight: 600,
+                color: 'var(--color-ink-black)',
+                fontFamily: 'var(--font-inter)',
+                letterSpacing: '-0.01em',
+                lineHeight: 1.3,
+              }}>
                 AI Rewrite Preview
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {ACTION_LABELS[result.action] || 'Rewrite Legally'} · <span className="font-semibold text-slate-700 dark:text-slate-300">IN Indian Legal Drafting</span> · {result.providerLabel}
+              <p style={{
+                margin: '2px 0 0',
+                fontSize: '12px',
+                color: 'var(--color-warm-gray)',
+                fontFamily: 'var(--font-inter)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}>
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  background: 'var(--color-paper-mist)',
+                  border: '1px solid var(--color-stone-border)',
+                  borderRadius: '9999px',
+                  padding: '2px 8px',
+                  fontSize: '11px',
+                  fontWeight: 500,
+                  color: 'var(--color-ink-black)',
+                }}>
+                  {ACTION_LABELS[result.action] || 'Rewrite Legally'}
+                </span>
+                <span style={{ color: 'var(--color-stone-muted)' }}>·</span>
+                <span>IN Indian Legal Drafting</span>
+                <span style={{ color: 'var(--color-stone-muted)' }}>·</span>
+                <span style={{ color: 'var(--color-cyan-signal)', fontWeight: 500 }}>{result.providerLabel}</span>
               </p>
             </div>
           </div>
 
           <button
             onClick={onCancel}
-            className="p-1.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              border: '1px solid var(--color-stone-border)',
+              background: 'transparent',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: 'var(--color-warm-gray)',
+              transition: 'background 0.12s ease, color 0.12s ease',
+              flexShrink: 0,
+            }}
+            title="Close"
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLButtonElement).style.background = 'var(--color-paper-mist)';
+              (e.currentTarget as HTMLButtonElement).style.color = 'var(--color-ink-black)';
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLButtonElement).style.background = 'transparent';
+              (e.currentTarget as HTMLButtonElement).style.color = 'var(--color-warm-gray)';
+            }}
           >
-            <X className="w-5 h-5" />
+            <X size={15} strokeWidth={1.8} />
           </button>
         </div>
 
-        {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-          {/* Statutory Cautions & Legal Warnings Alert Box */}
+        {/* ── Body ── */}
+        <div style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: '20px 24px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+        }}>
+
+          {/* Statutory Cautions */}
           {warningsToDisplay.length > 0 && (
-            <div className="p-3.5 bg-amber-500/10 dark:bg-amber-950/30 border border-amber-500/20 rounded-2xl space-y-1">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                <span>Statutory Cautions & Legal Warnings</span>
+            <div style={{
+              padding: '12px 16px',
+              background: '#fffbeb',
+              border: '1px solid #fde68a',
+              borderRadius: '10px',
+              display: 'flex',
+              gap: '12px',
+              alignItems: 'flex-start',
+            }}>
+              <AlertTriangle size={15} color="#b45309" strokeWidth={2} style={{ flexShrink: 0, marginTop: '1px' }} />
+              <div>
+                <p style={{
+                  margin: '0 0 6px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  color: '#b45309',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  fontFamily: 'var(--font-geist-mono)',
+                }}>
+                  Statutory Cautions &amp; Legal Warnings
+                </p>
+                <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  {warningsToDisplay.map((warning, idx) => (
+                    <li key={idx} style={{
+                      fontSize: '13px',
+                      color: '#92400e',
+                      lineHeight: 1.55,
+                      display: 'flex',
+                      gap: '6px',
+                    }}>
+                      <span style={{ color: '#b45309', flexShrink: 0 }}>•</span>
+                      {warning}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <ul className="space-y-0.5">
-                {warningsToDisplay.map((warning, idx) => (
-                  <li key={idx} className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed font-medium">
-                    • {warning}
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
 
-          {/* Original Text vs Suggested Text Side-by-Side Comparison */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {/* Original Text */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Original Text
+          {/* Side-by-Side Diff Panel */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '12px', alignItems: 'stretch' }}>
+            {/* Original */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  color: 'var(--color-warm-gray)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  fontFamily: 'var(--font-geist-mono)',
+                }}>
+                  Original
                 </span>
-                <span className="text-[10px] font-mono text-slate-400">{result.originalText.length} chars</span>
+                <span style={{
+                  fontSize: '11px',
+                  fontFamily: 'var(--font-geist-mono)',
+                  color: 'var(--color-ash-gray)',
+                }}>
+                  {result.originalText.length} chars
+                </span>
               </div>
-              <div className="p-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-mono min-h-[120px] max-h-[180px] overflow-y-auto">
+              <div style={{
+                flex: 1,
+                padding: '14px 16px',
+                background: 'var(--color-pure-white)',
+                border: '1px solid var(--color-stone-border)',
+                borderRadius: '10px',
+                fontSize: '13px',
+                color: 'var(--color-warm-gray)',
+                lineHeight: 1.65,
+                fontFamily: "'Times New Roman', Times, serif",
+                minHeight: '140px',
+                maxHeight: '220px',
+                overflowY: 'auto',
+              }}>
                 {result.originalText}
               </div>
             </div>
 
-            {/* Suggested Text (Indian Legal Drafting) */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <Check className="w-3.5 h-3.5" /> Suggested Text (Indian Legal Drafting)
+            {/* Arrow divider */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingTop: '28px',
+              color: 'var(--color-cyan-signal)',
+            }}>
+              <ArrowRight size={18} strokeWidth={2} />
+            </div>
+
+            {/* Suggested */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  color: '#15803d',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  fontFamily: 'var(--font-geist-mono)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                }}>
+                  <Check size={12} strokeWidth={2.5} />
+                  Suggested Text
                 </span>
-                <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+                <span style={{
+                  fontSize: '11px',
+                  fontFamily: 'var(--font-geist-mono)',
+                  color: '#15803d',
+                  fontWeight: 600,
+                }}>
                   {result.rewrittenText.length} chars
                 </span>
               </div>
-              <div className="p-3.5 bg-emerald-500/5 dark:bg-emerald-950/20 border border-emerald-500/30 rounded-2xl text-xs text-slate-900 dark:text-slate-100 leading-relaxed font-mono min-h-[120px] max-h-[180px] overflow-y-auto shadow-xs">
+              <div style={{
+                flex: 1,
+                padding: '14px 16px',
+                background: '#f0fdf4',
+                border: '1.5px solid #bbf7d0',
+                borderRadius: '10px',
+                fontSize: '13px',
+                color: '#14532d',
+                lineHeight: 1.65,
+                fontFamily: "'Times New Roman', Times, serif",
+                minHeight: '140px',
+                maxHeight: '220px',
+                overflowY: 'auto',
+              }}>
                 {result.rewrittenText}
               </div>
             </div>
           </div>
 
-          {/* APPLICABLE INDIAN STATUTORY BASIS SECTION */}
-          <div className="p-3.5 bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              <Scale className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <span>Applicable Indian Statutory Basis</span>
+          {/* Applicable Indian Statutory Basis */}
+          <div style={{
+            background: 'var(--color-pure-white)',
+            border: '1px solid var(--color-stone-border)',
+            borderRadius: '10px',
+            overflow: 'hidden',
+          }}>
+            <div style={{
+              padding: '12px 16px',
+              borderBottom: '1px solid var(--color-stone-border)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}>
+              <Scale size={14} color="var(--color-cyan-signal)" strokeWidth={1.8} />
+              <span style={{
+                fontSize: '11px',
+                fontWeight: 700,
+                color: 'var(--color-ink-black)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                fontFamily: 'var(--font-geist-mono)',
+              }}>
+                Applicable Indian Statutory Basis
+              </span>
             </div>
-
-            <div className="space-y-2">
-              {legalBasisToDisplay.map((item, idx) => (
-                <div key={idx} className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{item.source}</span>
-                    <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
+            <div style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {legalBasisToDisplay.map((item: LegalBasisItem, idx: number) => (
+                <div key={idx} style={{
+                  padding: '12px 14px',
+                  background: 'var(--color-stone-canvas)',
+                  border: '1px solid var(--color-stone-border)',
+                  borderRadius: '8px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      color: 'var(--color-ink-black)',
+                      fontFamily: 'var(--font-inter)',
+                    }}>
+                      {item.source}
+                    </span>
+                    <span style={{
+                      fontSize: '11px',
+                      fontFamily: 'var(--font-geist-mono)',
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      background: 'rgba(45,143,212,0.08)',
+                      border: '1px solid rgba(45,143,212,0.2)',
+                      borderRadius: '9999px',
+                      color: 'var(--color-cyan-signal)',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}>
                       {item.reference}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p style={{
+                    margin: 0,
+                    fontSize: '12.5px',
+                    color: 'var(--color-warm-gray)',
+                    lineHeight: 1.6,
+                    fontFamily: 'var(--font-inter)',
+                  }}>
                     {item.relevance}
                   </p>
                 </div>
@@ -169,54 +424,102 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
             </div>
           </div>
 
-          {/* DRAFTING RATIONALE SECTION */}
+          {/* Drafting Rationale */}
           {result.rationale && (
-            <div className="p-3.5 bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div style={{
+              padding: '14px 16px',
+              background: 'var(--color-pure-white)',
+              border: '1px solid var(--color-stone-border)',
+              borderRadius: '10px',
+            }}>
+              <p style={{
+                margin: '0 0 6px',
+                fontSize: '11px',
+                fontWeight: 700,
+                color: 'var(--color-warm-gray)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                fontFamily: 'var(--font-geist-mono)',
+              }}>
                 Drafting Rationale
-              </span>
-              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              </p>
+              <p style={{
+                margin: 0,
+                fontSize: '13px',
+                color: 'var(--color-ink-black)',
+                lineHeight: 1.6,
+                fontFamily: 'var(--font-inter)',
+              }}>
                 {result.rationale}
               </p>
             </div>
           )}
 
-          {/* Legal Disclaimer Line */}
-          <p className="text-[10px] text-slate-400 dark:text-slate-500 italic text-center leading-relaxed">
+          {/* Legal Disclaimer */}
+          <p style={{
+            margin: 0,
+            fontSize: '11px',
+            color: 'var(--color-ash-gray)',
+            fontStyle: 'italic',
+            textAlign: 'center',
+            lineHeight: 1.5,
+            fontFamily: 'var(--font-inter)',
+          }}>
             AI-generated suggestions are assistive only and should be reviewed by a qualified legal professional before use in binding agreements.
           </p>
         </div>
 
-        {/* Modal Footer Actions */}
-        <div className="p-4 sm:p-5 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center space-x-2">
+        {/* ── Footer ── */}
+        <div style={{
+          padding: '14px 24px',
+          borderTop: '1px solid var(--color-stone-border)',
+          background: 'var(--color-pure-white)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          flexShrink: 0,
+          flexWrap: 'wrap',
+        }}>
+          {/* Left actions */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
               onClick={handleCopy}
-              className="px-3.5 py-1.5 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-full text-xs font-medium hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="btn-ghost"
+              style={{ fontSize: '13px', padding: '7px 14px', gap: '6px', display: 'flex', alignItems: 'center' }}
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
+              {copied
+                ? <Check size={14} color="#15803d" strokeWidth={2.5} />
+                : <Copy size={14} strokeWidth={1.8} />
+              }
+              <span>{copied ? 'Copied!' : 'Copy'}</span>
             </button>
+
             <button
               onClick={onCancel}
-              className="px-4 py-1.5 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-full text-xs font-medium hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="btn-ghost"
+              style={{ fontSize: '13px', padding: '7px 14px' }}
             >
               Cancel
             </button>
           </div>
 
-          <div className="flex items-center space-x-2">
+          {/* Right actions */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
               onClick={onInsertBelow}
-              className="px-4 py-1.5 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 rounded-full text-xs font-medium hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="btn-ghost"
+              style={{ fontSize: '13px', padding: '7px 14px' }}
             >
               Insert Below
             </button>
+
             <button
               onClick={onReplace}
-              className="btn-filled px-5 py-1.5 text-xs rounded-full shadow-xs flex items-center space-x-1.5 cursor-pointer font-semibold"
+              className="btn-filled"
+              style={{ fontSize: '13px', padding: '7px 18px', gap: '6px', display: 'flex', alignItems: 'center' }}
             >
-              <Check className="w-3.5 h-3.5" />
+              <Check size={14} strokeWidth={2.5} />
               <span>Replace Selection</span>
             </button>
           </div>
