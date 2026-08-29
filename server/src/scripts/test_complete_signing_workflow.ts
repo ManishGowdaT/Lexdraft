@@ -261,7 +261,7 @@ async function runCompleteWorkflowIntegrationTest() {
           { signerName: 'Duplicate Signer', signerEmail: 'dup@example.com', signerRole: 'Witness', signerType: 'EXTERNAL', signingOrder: 1 }
         ]
       });
-    } catch (e) {
+    } catch {
       duplicateThrown = true;
     }
     assert(duplicateThrown, 'Step 21: Creating new signing request on completed/sealed document is blocked', `Blocked correctly: ${duplicateThrown}`);

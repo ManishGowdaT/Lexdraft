@@ -32,7 +32,7 @@ export const submitSignatureSchema = z.object({
       let buffer: Buffer;
       try {
         buffer = Buffer.from(base64Content, 'base64');
-      } catch (_) {
+      } catch {
         return false;
       }
 
@@ -61,7 +61,7 @@ export const submitSignatureSchema = z.object({
         if (/<svg|<html|<script|<xml/i.test(decoded)) {
           return false;
         }
-      } catch (_) {
+      } catch {
         // Safe to ignore string conversion failures (e.g. invalid utf8 in binary)
       }
     }

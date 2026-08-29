@@ -24,7 +24,6 @@ async function testPhase0() {
 
   let successModel = '';
   let lastResponse = null;
-  let lastStatus = 0;
 
   for (const model of candidateModels) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
@@ -40,7 +39,6 @@ async function testPhase0() {
         body: JSON.stringify(body),
       });
 
-      lastStatus = res.status;
       lastResponse = await res.json();
 
       console.log(`Trying model: ${model} ... Status: ${res.status}`);

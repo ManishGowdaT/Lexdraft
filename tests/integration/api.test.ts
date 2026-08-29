@@ -23,7 +23,7 @@ describe('api.ts Integration Tests', () => {
         ok: true,
         headers: { get: () => 'application/json' },
         json: () => Promise.resolve(mockResponseData)
-      } as Response);
+      } as unknown as Response);
     });
 
     const res = await api.request('/fast');

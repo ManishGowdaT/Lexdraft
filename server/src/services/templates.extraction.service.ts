@@ -200,7 +200,7 @@ async function callGenericCompletion(prompt: string): Promise<ExtractedTemplateR
   try {
     const cleaned = raw.replace(/```json/g, '').replace(/```/g, '').trim();
     return JSON.parse(cleaned) as ExtractedTemplateResponse;
-  } catch (err) {
+  } catch {
     console.error('Failed to parse AI template extraction JSON:', raw);
     throw new Error('AI returned an invalid JSON schema format for the extracted template.');
   }

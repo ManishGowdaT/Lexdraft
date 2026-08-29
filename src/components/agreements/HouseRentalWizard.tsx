@@ -10,8 +10,7 @@ import {
   CheckCircle2,
   Home,
   Plus,
-  X,
-  AlertCircle
+  X
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -19,7 +18,6 @@ import {
   WizardQuestion,
   WizardGroup,
   DEFAULT_HOUSE_WIZARD_STATE,
-  HouseTabId,
   UtilityResponsibility,
   YesNo,
   YesNoDns
@@ -34,12 +32,8 @@ import { validateTabFields } from '../../utils/wizardValidation';
 import { CreateClientModal } from '../common/CreateClientModal';
 import { NumericInput } from '../common/NumericInput';
 import {
-  compileHouseAgreement,
   compileHouseAgreementWithCustomVariables,
-  wizardStateToVariables,
-  insertClause,
-  formatAsNumberedClause,
-  renumberClauses
+  wizardStateToVariables
 } from '../../utils/HouseAgreementCompiler';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -164,7 +158,7 @@ const RepeaterField: React.FC<{
   addLabel: string;
   placeholder: string;
   onChange: (vals: string[]) => void;
-}> = ({ values, label, addLabel, placeholder, onChange }) => (
+}> = ({ values, label: _label, addLabel, placeholder, onChange }) => (
   <div className="space-y-2">
     {values.map((val, i) => (
       <div key={i} className="flex gap-2">
@@ -566,7 +560,6 @@ export const HouseRentalWizard: React.FC = () => {
   // Client / matter selection for vault submission
   const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || '');
   const [selectedMatterId, setSelectedMatterId] = useState('');
-  const [showSubmitModal, setShowSubmitModal] = useState(false);
 
   const hasInitializedRef = useRef<string | null>(null);
 
@@ -804,11 +797,10 @@ export const HouseRentalWizard: React.FC = () => {
         setActiveTab('document_editor');
         showToast(submit ? 'Agreement saved and submitted for Partner review!' : 'Agreement saved to Document Vault!', 'success');
       }
-    } catch (err) {
+    } catch (_err) {
       showToast('Failed to save agreement. Please try again.', 'error');
     } finally {
       setIsSubmitting(false);
-      setShowSubmitModal(false);
     }
   };
 
