@@ -131,7 +131,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
             <div key={group.label}>
               {/* Group label */}
               <p
-                className="px-4 mb-1 text-[10.5px] font-semibold uppercase tracking-[0.09em]"
+                className="px-4 mb-1 text-xs font-semibold uppercase tracking-[0.08em]"
                 style={{ color: muted }}
               >
                 {group.label}
@@ -156,7 +156,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
                       <span className="flex-1 leading-none">{item.label}</span>
                       {item.badge !== undefined && item.badge > 0 && (
                         <span
-                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full leading-none shrink-0"
+                          className="text-xs font-semibold px-2 py-0.5 rounded-full leading-none shrink-0"
                           style={{
                             backgroundColor: isActive ? '#2d8fd4' : (isDark ? '#3d3631' : '#f0efee'),
                             color: isActive ? '#ffffff' : muted,
@@ -181,11 +181,11 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
           className="rounded-lg px-3 py-2.5 flex items-center justify-between"
           style={{ backgroundColor: cardBg, border: `1px solid ${border}` }}
         >
-          <span className="text-[12px]" style={{ color: warm }}>
+          <span className="text-sm font-medium" style={{ color: warm }}>
             {isBoss ? 'Senior Partner' : 'Associate Lawyer'}
           </span>
           <span
-            className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+            className="text-xs font-semibold px-2 py-0.5 rounded-full"
             style={{
               backgroundColor: isBoss ? '#dbeafe' : '#e0f2fe',
               color: '#2d8fd4',

@@ -351,7 +351,7 @@ export const TemplateStudio: React.FC = () => {
         }`}>
           <button
             onClick={() => setActiveSubTab('library')}
-            className={`px-4 py-1.5 rounded-full text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+            className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
               activeSubTab === 'library'
                 ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
                 : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -365,7 +365,7 @@ export const TemplateStudio: React.FC = () => {
             <>
               <button
                 onClick={() => setActiveSubTab('pending_approvals')}
-                className={`px-4 py-1.5 rounded-full text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+                className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
                   activeSubTab === 'pending_approvals'
                     ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
                     : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -382,7 +382,7 @@ export const TemplateStudio: React.FC = () => {
 
               <button
                 onClick={() => setActiveSubTab('ai_extract')}
-                className={`px-4 py-1.5 rounded-full text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+                className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
                   activeSubTab === 'ai_extract'
                     ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
                     : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -395,7 +395,7 @@ export const TemplateStudio: React.FC = () => {
           ) : (
             <button
               onClick={() => setActiveSubTab('my_requests')}
-              className={`px-4 py-1.5 rounded-full text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+              className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
                 activeSubTab === 'my_requests'
                   ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
                   : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -531,7 +531,7 @@ export const TemplateStudio: React.FC = () => {
                             setTargetTemplateForCustomization(tpl);
                             setShowCustomizationModal(true);
                           }}
-                          className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-semibold rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer shadow-xs"
+                          className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer shadow-xs"
                         >
                           Customize
                         </button>
@@ -539,7 +539,7 @@ export const TemplateStudio: React.FC = () => {
 
                       <button
                         onClick={() => handleDraftFromTemplate(tpl)}
-                        className="px-4 py-1.5 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-[11px] font-medium transition-transform active:scale-95 flex items-center space-x-1 cursor-pointer shadow-sm"
+                        className="px-4 py-1.5 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-xs font-semibold transition-transform active:scale-95 flex items-center space-x-1 cursor-pointer shadow-sm"
                       >
                         <span>Draft</span>
                         <ArrowRight className="w-3 h-3" />

@@ -83,7 +83,7 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
             <span className="font-semibold text-sm tracking-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
               LexDraft
             </span>
-            <p className="text-[11px] leading-none mt-0.5" style={{ color: 'var(--color-warm-gray)' }}>{organization.name}</p>
+            <p className="text-xs leading-none mt-0.5" style={{ color: 'var(--color-warm-gray)' }}>{organization.name}</p>
           </div>
         </div>
       </div>
@@ -92,14 +92,14 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
       <div className="flex-1 max-w-xs mx-6 hidden md:block">
         <button
           onClick={() => setIsCommandPaletteOpen(true)}
-          className="w-full h-8 border border-[var(--color-stone-border)] rounded-full px-3.5 flex items-center justify-between text-xs transition-colors hover:bg-[var(--color-paper-mist)] bg-[var(--bg-header)] text-[var(--color-ash-gray)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-cyan-signal)] focus-visible:outline-offset-2"
+          className="w-full h-8 border border-[var(--color-stone-border)] rounded-full px-3.5 flex items-center justify-between text-sm transition-colors hover:bg-[var(--color-paper-mist)] bg-[var(--bg-header)] text-[var(--color-ash-gray)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-cyan-signal)] focus-visible:outline-offset-2"
         >
           <div className="flex items-center gap-2">
-            <Search className="w-3 h-3" />
+            <Search className="w-3.5 h-3.5" />
             <span>Search documents, templates…</span>
           </div>
-          <div className="flex items-center gap-0.5 border border-[var(--color-stone-border)] rounded px-1.5 py-0.5 text-[10px] font-mono">
-            <Command className="w-2.5 h-2.5" />
+          <div className="flex items-center gap-0.5 border border-[var(--color-stone-border)] rounded px-1.5 py-0.5 text-xs font-mono">
+            <Command className="w-3 h-3" />
             <span>K</span>
           </div>
         </button>
@@ -118,13 +118,13 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
               setSwitchPassword('');
               setSwitchError(null);
             }}
-            className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 transition-all ${
+            className={`px-3.5 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all ${
               currentUser.role === 'boss'
                 ? 'bg-[var(--color-ink-black)] text-[var(--color-pure-white)]'
                 : 'text-[var(--color-warm-gray)] hover:text-[var(--color-ink-black)] cursor-pointer'
             }`}
           >
-            <ShieldCheck className="w-3 h-3" />
+            <ShieldCheck className="w-3.5 h-3.5" />
             <span>Partner</span>
           </button>
           <button
@@ -136,13 +136,13 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
               setSwitchPassword('');
               setSwitchError(null);
             }}
-            className={`px-3 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 transition-all ${
+            className={`px-3.5 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all ${
               currentUser.role === 'employee'
                 ? 'bg-[var(--color-ink-black)] text-[var(--color-pure-white)]'
                 : 'text-[var(--color-warm-gray)] hover:text-[var(--color-ink-black)] cursor-pointer'
             }`}
           >
-            <Briefcase className="w-3 h-3" />
+            <Briefcase className="w-3.5 h-3.5" />
             <span>Lawyer</span>
           </button>
         </div>
@@ -163,9 +163,9 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
             aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
             className="w-8 h-8 rounded-md border border-[var(--color-stone-border)] flex items-center justify-center relative transition-colors hover:bg-[var(--color-paper-mist)] text-[var(--color-warm-gray)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-cyan-signal)] focus-visible:outline-offset-2 cursor-pointer"
           >
-            <Bell className="w-3.5 h-3.5" />
+            <Bell className="w-4 h-4" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full font-bold text-[8px] flex items-center justify-center ring-2 ring-white dark:ring-[#27241d]" style={{ backgroundColor: 'var(--color-cyan-signal)', color: '#fff' }}>
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full font-bold text-[10px] flex items-center justify-center ring-2 ring-white dark:ring-[#27241d]" style={{ backgroundColor: 'var(--color-cyan-signal)', color: '#fff' }}>
                 {unreadCount}
               </span>
             )}
@@ -237,6 +237,7 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
           <button
             onClick={() => setShowUserDropdown(!showUserDropdown)}
             className="flex items-center space-x-2 p-1 rounded-full transition-colors hover:bg-[var(--color-paper-mist)]"
+            aria-label="User Account Menu"
           >
             <img
               src={currentUser.avatar}
@@ -244,12 +245,12 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
               className="w-7 h-7 rounded-full border border-[var(--color-ash)] object-cover"
             />
             <div className="text-left hidden sm:block">
-              <p className="text-[11px] font-semibold leading-none">{currentUser.name}</p>
-              <p className="text-[8px] text-[var(--color-fog)] font-bold uppercase tracking-wider mt-0.5">
+              <p className="text-xs font-semibold leading-none">{currentUser.name}</p>
+              <p className="text-[10px] text-[var(--color-fog)] font-bold uppercase tracking-wider mt-0.5">
                 {currentUser.role === 'boss' ? 'Partner' : 'Lawyer'}
               </p>
             </div>
-            <ChevronDown className="w-3 h-3 text-[var(--color-fog)]" />
+            <ChevronDown className="w-3.5 h-3.5 text-[var(--color-fog)]" />
           </button>
 
           {/* User Switcher Dropdown */}
@@ -298,7 +299,7 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
               <div className="p-2 bg-[var(--color-paper-mist)]">
                 <button
                   onClick={logout}
-                  className="w-full p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg text-xs font-semibold flex items-center justify-center space-x-2 transition-colors"
+                  className="w-full p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg text-sm font-semibold flex items-center justify-center space-x-2 transition-colors"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Sign Out to Landing Page</span>

@@ -126,7 +126,7 @@ export const SignatureCanvas: React.FC<SignatureCanvasProps> = ({
         />
       </div>
       <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: '12px', color: '#94a3b8' }}>
+        <span style={{ fontSize: '13px', color: '#94a3b8' }}>
           {isEmpty ? 'Draw your signature above' : '✓ Signature drawn'}
         </span>
         <button
@@ -137,7 +137,7 @@ export const SignatureCanvas: React.FC<SignatureCanvasProps> = ({
             border: '1px solid #e2e8f0',
             borderRadius: '6px',
             padding: '4px 10px',
-            fontSize: '12px',
+            fontSize: '13px',
             color: '#64748b',
             cursor: 'pointer'
           }}

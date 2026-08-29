@@ -145,13 +145,13 @@ export const SettingsView: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E7ED] dark:border-slate-800 pb-5">
         <div className="space-y-1">
           <div className="flex items-center space-x-2">
-            <span className="text-[10px] uppercase tracking-widest text-slate-455 font-bold">Admin Portal</span>
-            <span className="text-[10px] text-slate-350 dark:text-slate-550">• Firm Scope Controls</span>
+            <span className="text-xs uppercase tracking-widest text-slate-455 font-bold">Admin Portal</span>
+            <span className="text-xs text-slate-350 dark:text-slate-550">• Firm Scope Controls</span>
           </div>
           <h1 className="text-4xl serif-display font-light italic text-ink-black dark:text-paper-white mt-1">
             Settings, <span className="font-normal font-sohne not-italic text-slate-400">Firm Profile & Team Invite</span>
           </h1>
-          <p className="text-xs text-slate-450 dark:text-slate-500 font-light max-w-xl">
+          <p className="text-sm text-slate-450 dark:text-slate-500 font-light max-w-xl">
             Manage law firm organization profile parameters, subscription settings, and lawyer account invites.
           </p>
         </div>
@@ -246,7 +246,7 @@ export const SettingsView: React.FC = () => {
               
               {/* Active Workspace Members */}
               <div className="space-y-3">
-                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Firm Members ({users.length})</h4>
+                <h4 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Active Firm Members ({users.length})</h4>
                 <div className="grid grid-cols-1 gap-2">
                   {users.map((member) => (
                     <div
@@ -256,22 +256,22 @@ export const SettingsView: React.FC = () => {
                       <div className="flex items-center space-x-3">
                         <img src={member.avatar || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=200'} className="w-8 h-8 rounded-full object-cover" alt="" />
                         <div>
-                          <div className="text-xs font-semibold text-ink-black dark:text-white flex items-center gap-1.5">
+                          <div className="text-sm font-semibold text-ink-black dark:text-white flex items-center gap-1.5">
                             {member.name}
                             {member.id === users[0]?.id && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold uppercase">Owner</span>
+                              <span className="text-xs px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold uppercase">Owner</span>
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-400 font-light font-mono">{member.email}</div>
+                          <div className="text-xs text-slate-400 font-light font-mono">{member.email}</div>
                         </div>
                       </div>
                       <div className="text-right">
-                        <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                        <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold uppercase ${
                           member.role === 'boss' ? 'bg-[#F3D6C4] text-sienna-brown' : 'bg-[#EEF4FA] text-[#6F8FB8]'
                         }`}>
                           {member.role === 'boss' ? 'Partner' : 'Lawyer'}
                         </span>
-                        <div className="text-[10px] text-slate-405 mt-0.5">{member.title || 'Legal Professional'}</div>
+                        <div className="text-xs text-slate-405 mt-0.5">{member.title || 'Legal Professional'}</div>
                       </div>
                     </div>
                   ))}
@@ -281,14 +281,14 @@ export const SettingsView: React.FC = () => {
               {/* Pending Workspace Invitations */}
               <div className="space-y-3 pt-2">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Pending Invitations ({invitations.filter(i => !i.acceptedAt && !i.revokedAt && new Date(i.expiresAt) > new Date()).length})</h4>
+                  <h4 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Pending Invitations ({invitations.filter(i => !i.acceptedAt && !i.revokedAt && new Date(i.expiresAt) > new Date()).length})</h4>
                   <button
                     type="button"
                     onClick={fetchInvitations}
                     disabled={loadingInvites}
-                    className="text-[10px] text-slate-450 hover:text-ink-black dark:hover:text-white flex items-center space-x-1 cursor-pointer disabled:opacity-50"
+                    className="text-xs text-slate-450 hover:text-ink-black dark:hover:text-white flex items-center space-x-1 cursor-pointer disabled:opacity-50"
                   >
-                    <RefreshCw className={`w-3 h-3 ${loadingInvites ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingInvites ? 'animate-spin' : ''}`} />
                     <span>Refresh</span>
                   </button>
                 </div>
@@ -305,16 +305,16 @@ export const SettingsView: React.FC = () => {
                         className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-xs"
                       >
                         <div className="space-y-1">
-                          <div className="text-xs font-semibold text-ink-black dark:text-white">{invite.name}</div>
-                          <div className="text-[10px] text-slate-400 font-light font-mono">{invite.email}</div>
-                          <div className="flex items-center space-x-1.5 text-[9px] text-slate-450 pt-0.5">
-                            <Clock className="w-3 h-3" />
+                          <div className="text-sm font-semibold text-ink-black dark:text-white">{invite.name}</div>
+                          <div className="text-xs text-slate-400 font-light font-mono">{invite.email}</div>
+                          <div className="flex items-center space-x-1.5 text-xs text-slate-450 pt-0.5">
+                            <Clock className="w-3.5 h-3.5" />
                             <span>Expires {new Date(invite.expiresAt).toLocaleDateString()} {new Date(invite.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                           </div>
                         </div>
                         <div className="flex items-center space-x-3">
                           <div className="text-right">
-                            <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                            <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold uppercase ${
                               invite.role === 'BOSS' ? 'bg-[#F3D6C4] text-sienna-brown' : 'bg-[#EEF4FA] text-[#6F8FB8]'
                             }`}>
                               {invite.role === 'BOSS' ? 'Partner' : 'Lawyer'}

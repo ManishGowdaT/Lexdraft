@@ -94,13 +94,13 @@ export const EmployeeDashboard: React.FC = () => {
       {/* Page header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--color-stone-border)] pb-5">
         <div className="space-y-1">
-          <p className="text-[11px] uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>
+          <p className="text-xs uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>
             {isBoss ? 'Partner Workbench' : 'Lawyer Workbench'}
           </p>
           <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
             {currentUser.name}
           </h1>
-          <p className="text-sm" style={{ color: 'var(--color-warm-gray)' }}>
+          <p className="text-[15px]" style={{ color: 'var(--color-warm-gray)' }}>
             {isBoss ? (
               <><span className="font-medium" style={{ color: 'var(--color-ink-black)' }}>{myTasks.length} active cases</span> firm-wide under oversight.</>
             ) : (
@@ -163,7 +163,7 @@ export const EmployeeDashboard: React.FC = () => {
               }}
             >
               <div className="flex items-center justify-between mb-2.5">
-                <span className="text-xs font-medium" style={{ color: 'var(--color-warm-gray)' }}>{kpi.label}</span>
+                <span className="text-sm font-medium" style={{ color: 'var(--color-warm-gray)' }}>{kpi.label}</span>
                 <Icon className="w-3.5 h-3.5 shrink-0" style={{ color: isActive ? 'var(--color-cyan-signal)' : 'var(--color-ash-gray)' }} />
               </div>
               <p className="text-2xl font-bold leading-none" style={{ color: 'var(--color-ink-black)' }}>{kpi.val}</p>
@@ -179,19 +179,19 @@ export const EmployeeDashboard: React.FC = () => {
         <div className="floating-artifact space-y-6">
           <div className="flex items-end justify-between">
             <div>
-              <h2 className="text-lg serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
+              <h2 className="text-xl serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
                 <Briefcase className="w-4 h-4 text-slate-400" />
                 <span>
                   {isBoss ? `Firm-wide Assigned Cases (${myTasks.length})` : `Assigned Cases & Instructions (${myTasks.length})`}
                 </span>
               </h2>
-              <p className="text-[11px] text-slate-400 mt-1 font-light">
+              <p className="text-xs text-slate-400 mt-1 font-light">
                 {isBoss ? 'Active case files allocated to legal associates' : 'Agreements assigned to you for drafting by Rajesh Varma'}
               </p>
             </div>
             <button
               onClick={() => setActiveTab('workflow')}
-              className="text-[11px] text-slate-500 hover:text-ink-black dark:hover:text-white font-medium"
+              className="text-xs text-slate-500 hover:text-ink-black dark:hover:text-white font-medium"
             >
               Kanban
             </button>
@@ -206,11 +206,11 @@ export const EmployeeDashboard: React.FC = () => {
               myTasks.map((t) => (
                 <div key={t.id} className="p-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-mist-gray/30 dark:bg-slate-900/30 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-ink-black dark:text-paper-white">{t.title}</span>
+                    <span className="text-sm font-semibold text-ink-black dark:text-paper-white">{t.title}</span>
                     {getUrgencyBadge(t.priority)}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-450 dark:text-slate-400">
+                  <div className="grid grid-cols-2 gap-2 text-xs text-slate-450 dark:text-slate-400">
                     <div>Client: <strong className="font-medium text-slate-600 dark:text-slate-300">{clients.find(c => c.id === t.clientId)?.name || 'Unknown'}</strong></div>
                     <div>Target Due Date: <span className="font-mono">{formatDate(t.dueDate)}</span></div>
                     {isBoss && (
@@ -257,7 +257,7 @@ export const EmployeeDashboard: React.FC = () => {
         <div className="floating-artifact space-y-6">
           <div className="flex items-end justify-between">
             <div>
-              <h2 className="text-lg serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
+              <h2 className="text-xl serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
                 <FileText className="w-4 h-4 text-slate-400" />
                 <span>
                   {activeKpi === 'draft' && `Active Draft Documents (${myDraftDocs.length})`}
@@ -265,7 +265,7 @@ export const EmployeeDashboard: React.FC = () => {
                   {activeKpi === 'approved' && `Approved & Sealed Documents (${myApprovedDocs.length})`}
                 </span>
               </h2>
-              <p className="text-[11px] text-slate-400 mt-1 font-light">
+              <p className="text-xs text-slate-400 mt-1 font-light">
                 {activeKpi === 'draft' && 'Drafts saved in your workspace awaiting review submission'}
                 {activeKpi === 'under_review' && 'Agreements awaiting feedback or partner signature'}
                 {activeKpi === 'approved' && 'Final approved documents ready for client delivery'}
@@ -273,7 +273,7 @@ export const EmployeeDashboard: React.FC = () => {
             </div>
             <button
               onClick={() => setActiveTab('documents')}
-              className="text-[11px] text-slate-500 hover:text-ink-black dark:hover:text-white font-medium"
+              className="text-xs text-slate-500 hover:text-ink-black dark:hover:text-white font-medium"
             >
               Open Vault
             </button>
@@ -291,7 +291,7 @@ export const EmployeeDashboard: React.FC = () => {
                 {activeKpi === 'draft' && (
                   <button
                     onClick={() => setActiveTab('document_generator')}
-                    className="mt-3 btn-filled text-[11px]"
+                    className="mt-3 btn-filled text-xs"
                   >
                     Generate Document
                   </button>
@@ -301,8 +301,8 @@ export const EmployeeDashboard: React.FC = () => {
               displayedDocs.map((doc) => (
                 <div key={doc.id} className="p-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-mist-gray/30 dark:bg-slate-900/30 flex items-center justify-between gap-4">
                   <div className="space-y-1">
-                    <p className="text-xs font-semibold text-ink-black dark:text-paper-white">{doc.title}</p>
-                    <p className="text-[10px] text-slate-450 dark:text-slate-500">
+                    <p className="text-sm font-semibold text-ink-black dark:text-paper-white">{doc.title}</p>
+                    <p className="text-xs text-slate-450 dark:text-slate-500">
                       Version: <span className="font-medium text-slate-600 dark:text-slate-300">v{doc.currentVersion}</span> • Client: {clients.find(c => c.id === doc.clientId)?.name || 'Unknown'}
                       {isBoss && ` • Author: ${doc.authorName}`}
                     </p>
@@ -314,7 +314,7 @@ export const EmployeeDashboard: React.FC = () => {
                         setSelectedDocumentId(doc.id);
                         setActiveTab('documents');
                       }}
-                      className="px-3 py-1.5 border border-slate-200 dark:border-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-[10px] font-semibold rounded-full"
+                      className="px-3 py-1.5 border border-slate-200 dark:border-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold rounded-full"
                     >
                       Open
                     </button>

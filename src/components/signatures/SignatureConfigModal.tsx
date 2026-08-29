@@ -142,7 +142,7 @@ function buildSignerForRole(
 const css = {
   label: {
     display: 'block',
-    fontSize: '11px',
+    fontSize: '12.5px',
     fontWeight: 600,
     fontFamily: 'var(--font-geist-mono)',
     color: 'var(--color-warm-gray)',
@@ -154,7 +154,7 @@ const css = {
     width: '100%',
     boxSizing: 'border-box' as const,
     padding: '9px 12px',
-    fontSize: '13.5px',
+    fontSize: '14.5px',
     fontFamily: 'var(--font-inter)',
     color: 'var(--color-ink-black)',
     background: 'var(--color-pure-white)',
@@ -407,7 +407,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
             <div>
               <h2 style={{
                 margin: 0,
-                fontSize: '15px',
+                fontSize: '16.5px',
                 fontWeight: 600,
                 color: 'var(--color-ink-black)',
                 fontFamily: 'var(--font-inter)',
@@ -418,7 +418,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
               </h2>
               <p style={{
                 margin: '3px 0 0',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 color: 'var(--color-warm-gray)',
                 fontFamily: 'var(--font-inter)',
                 overflow: 'hidden',
@@ -473,7 +473,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Sparkles size={13} color="var(--color-cyan-signal)" strokeWidth={1.8} />
                 <span style={{
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   color: 'var(--color-ink-black)',
                   textTransform: 'uppercase' as const,
@@ -483,11 +483,11 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
                   DETECTED AGREEMENT ROLES
                   <span style={{
                     marginLeft: '6px',
-                    fontSize: '10px',
+                    fontSize: '11px',
                     fontWeight: 600,
                     background: 'var(--color-sky-wash)',
                     color: 'var(--color-cyan-signal)',
-                    padding: '1px 6px',
+                    padding: '1.5px 7px',
                     borderRadius: '9999px',
                     border: '1px solid rgba(45,143,212,0.2)',
                   }}>
@@ -512,7 +512,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
                       border: '1px solid var(--color-stone-border)',
                       background: 'var(--color-stone-canvas)',
                       color: 'var(--color-ink-black)',
-                      fontSize: '12px',
+                      fontSize: '13px',
                       fontWeight: 500,
                       fontFamily: 'var(--font-inter)',
                       cursor: 'pointer',
@@ -531,7 +531,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
           {/* Sequential signing note */}
           <p style={{
             margin: '10px 0 0',
-            fontSize: '12px',
+            fontSize: '13px',
             color: 'var(--color-warm-gray)',
             fontFamily: 'var(--font-inter)',
             display: 'flex',
@@ -633,7 +633,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
             onClick={onClose}
             disabled={isSubmitting}
             className="btn-ghost sig-cancel-btn"
-            style={{ fontSize: '13px', padding: '8px 16px' }}
+            style={{ fontSize: '14.5px', padding: '8px 16px' }}
           >
             Cancel
           </button>
@@ -643,7 +643,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
             disabled={isSubmitting || isLoadingDoc}
             className="btn-filled"
             style={{
-              fontSize: '13px',
+              fontSize: '14.5px',
               padding: '8px 20px',
               display: 'flex',
               alignItems: 'center',
@@ -718,12 +718,12 @@ const SignerCard: React.FC<SignerCardProps> = ({
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         {/* Stage badge */}
         <span style={{
-          fontSize: '10px',
+          fontSize: '11px',
           fontWeight: 700,
           fontFamily: 'var(--font-geist-mono)',
           color: 'var(--color-pure-white)',
           background: 'var(--color-ink-black)',
-          padding: '2px 8px',
+          padding: '2.5px 9px',
           borderRadius: '9999px',
           letterSpacing: '0.06em',
           textTransform: 'uppercase' as const,
@@ -732,7 +732,7 @@ const SignerCard: React.FC<SignerCardProps> = ({
         </span>
         <h3 style={{
           margin: 0,
-          fontSize: '14px',
+          fontSize: '15px',
           fontWeight: 600,
           color: 'var(--color-ink-black)',
           fontFamily: 'var(--font-inter)',
@@ -742,7 +742,7 @@ const SignerCard: React.FC<SignerCardProps> = ({
         </h3>
         {signer.signerRole && (
           <span style={{
-            fontSize: '11px',
+            fontSize: '12.5px',
             color: 'var(--color-warm-gray)',
             fontFamily: 'var(--font-inter)',
           }}>
@@ -912,7 +912,7 @@ const SignerCard: React.FC<SignerCardProps> = ({
             <div key={group.group}>
               <p style={{
                 margin: '0 0 6px',
-                fontSize: '10px',
+                fontSize: '11px',
                 fontWeight: 700,
                 color: 'var(--color-ash-gray)',
                 textTransform: 'uppercase' as const,
@@ -942,7 +942,7 @@ const SignerCard: React.FC<SignerCardProps> = ({
                         color: isSelected
                           ? 'var(--color-cyan-signal)'
                           : 'var(--color-ink-black)',
-                        fontSize: '12px',
+                        fontSize: '13px',
                         fontWeight: isSelected ? 600 : 400,
                         fontFamily: 'var(--font-inter)',
                         cursor: 'pointer',

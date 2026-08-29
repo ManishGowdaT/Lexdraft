@@ -8,7 +8,7 @@ import { UserRole } from '../../types';
    Global styles injected once — matching the user's landing page specification
    ───────────────────────────────────────────────────────────────────────────── */
 const GLOBAL_CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
   :root {
     --paper: #f7f6f2;
@@ -852,7 +852,7 @@ export const LandingPage: React.FC = () => {
 
               <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: 'var(--muted)', marginBottom: '8px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  <label style={{ display: 'block', fontSize: '11px', fontFamily: "var(--mono)", color: 'var(--muted)', marginBottom: '8px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
                     Workspace Role
                   </label>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -875,12 +875,12 @@ export const LandingPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label htmlFor="auth-email" style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Firm Email</label>
+                  <label htmlFor="auth-email" style={{ display: 'block', fontSize: '11px', fontFamily: "var(--mono)", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Firm Email</label>
                   <input id="auth-email" type="email" required autoComplete="email" value={emailInput} onChange={e => setEmailInput(e.target.value)} className="ld-input" placeholder="name@firm.com" />
                 </div>
 
                 <div>
-                  <label htmlFor="auth-password" style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Password</label>
+                  <label htmlFor="auth-password" style={{ display: 'block', fontSize: '11px', fontFamily: "var(--mono)", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Password</label>
                   <input id="auth-password" type="password" required autoComplete="current-password" value={passwordInput} onChange={e => setPasswordInput(e.target.value)} className="ld-input" placeholder="••••••••" />
                 </div>
 
@@ -924,7 +924,7 @@ export const LandingPage: React.FC = () => {
               </p>
               <form onSubmit={handleForgotPasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div>
-                  <label htmlFor="forgot-email" style={{ display: 'block', fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Firm Email</label>
+                  <label htmlFor="forgot-email" style={{ display: 'block', fontSize: '11px', fontFamily: "var(--mono)", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Firm Email</label>
                   <input id="forgot-email" type="email" required placeholder="name@firm.com" autoComplete="email" value={forgotPasswordEmail} onChange={e => setForgotPasswordEmail(e.target.value)} className="ld-input" />
                 </div>
                 <button type="submit" disabled={forgotPasswordLoading} className="button button-primary" style={{ justifyContent: 'center', borderRadius: '6px', opacity: forgotPasswordLoading ? 0.6 : 1, width: '100%' }}>
@@ -959,10 +959,10 @@ export const LandingPage: React.FC = () => {
               {/* Panel header */}
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '28px 32px 20px', borderBottom: `1px dashed var(--rule)` }}>
                 <div>
-                  <p style={{ fontSize: '10px', fontFamily: "'IBM Plex Mono',monospace", letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 10px 0' }}>
+                  <p style={{ fontSize: '10px', fontFamily: "var(--mono)", letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 10px 0' }}>
                     02 · Enter Workspace
                   </p>
-                  <h2 id="ws-overlay-heading" style={{ fontFamily: "'Fraunces',serif", fontWeight: 600, fontSize: 'clamp(28px,3vw,38px)', lineHeight: 1.08, letterSpacing: '-0.033em', color: 'var(--ink)', margin: '0 0 8px 0' }}>
+                  <h2 id="ws-overlay-heading" style={{ fontFamily: "var(--sans)", fontWeight: 600, fontSize: 'clamp(28px,3vw,38px)', lineHeight: 1.08, letterSpacing: '-0.033em', color: 'var(--ink)', margin: '0 0 8px 0' }}>
                     Choose your role.
                   </h2>
                   <p style={{ fontSize: '15px', color: 'var(--muted)', fontFamily: "'Inter',sans-serif", margin: 0, lineHeight: 1.5 }}>
@@ -982,6 +982,7 @@ export const LandingPage: React.FC = () => {
                 {/* Partner */}
                 <div
                   role="button" tabIndex={0}
+                  className="role-card partner"
                   onClick={() => { closeWorkspaceOverlay(); setTimeout(() => openAuthModal('boss'), 20); }}
                   onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWorkspaceOverlay(); setTimeout(() => openAuthModal('boss'), 20); } }}
                   onMouseEnter={() => setOverlayHoveredRow('boss')}
@@ -990,7 +991,7 @@ export const LandingPage: React.FC = () => {
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '24px 32px', backgroundColor: overlayHoveredRow === 'boss' ? 'var(--paper-deep)' : 'transparent', borderBottom: `1px dashed var(--rule)`, cursor: 'pointer', transition: 'background-color 0.12s ease', outline: 'none' }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontSize: '10px', fontFamily: "'IBM Plex Mono',monospace", letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 6px 0' }}>Partner Workspace</p>
+                    <p style={{ fontSize: '10px', fontFamily: "var(--mono)", letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 6px 0' }}>Partner Workspace</p>
                     <p style={{ fontSize: '15px', lineHeight: 1.5, color: 'var(--muted)', margin: 0, fontFamily: "'Inter',sans-serif" }}>Oversee templates, approvals, firm operations, analytics, and team workflows.</p>
                   </div>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontFamily: "'Inter',sans-serif", fontWeight: 500, color: 'var(--ink)', padding: '7px 14px', borderRadius: '9999px', border: `1px solid var(--rule)`, transition: 'all 0.12s ease', whiteSpace: 'nowrap', flexShrink: 0 }}>
@@ -1001,6 +1002,7 @@ export const LandingPage: React.FC = () => {
                 {/* Lawyer */}
                 <div
                   role="button" tabIndex={0}
+                  className="role-card lawyer"
                   onClick={() => { closeWorkspaceOverlay(); setTimeout(() => openAuthModal('employee'), 20); }}
                   onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWorkspaceOverlay(); setTimeout(() => openAuthModal('employee'), 20); } }}
                   onMouseEnter={() => setOverlayHoveredRow('employee')}
@@ -1009,7 +1011,7 @@ export const LandingPage: React.FC = () => {
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '24px 32px', backgroundColor: overlayHoveredRow === 'employee' ? 'var(--paper-deep)' : 'transparent', cursor: 'pointer', transition: 'background-color 0.12s ease', outline: 'none' }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontSize: '10px', fontFamily: "'IBM Plex Mono',monospace", letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 6px 0' }}>Lawyer Workspace</p>
+                    <p style={{ fontSize: '10px', fontFamily: "var(--mono)", letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 6px 0' }}>Lawyer Workspace</p>
                     <p style={{ fontSize: '15px', lineHeight: 1.5, color: 'var(--muted)', margin: 0, fontFamily: "'Inter',sans-serif" }}>Manage assigned matters, draft documents, and submit work for review.</p>
                   </div>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontFamily: "'Inter',sans-serif", fontWeight: 500, color: 'var(--ink)', padding: '7px 14px', borderRadius: '9999px', border: `1px solid var(--rule)`, transition: 'all 0.12s ease', whiteSpace: 'nowrap', flexShrink: 0 }}>
@@ -1020,7 +1022,7 @@ export const LandingPage: React.FC = () => {
 
               {/* Trust note */}
               <div style={{ padding: '16px 32px', borderTop: `1px dashed var(--rule)` }}>
-                <p style={{ fontSize: '11px', fontFamily: "'IBM Plex Mono',monospace", color: 'var(--muted)', letterSpacing: '0.05em', margin: 0 }}>
+                <p style={{ fontSize: '11px', fontFamily: "var(--mono)", color: 'var(--muted)', letterSpacing: '0.05em', margin: 0 }}>
                   Role-based access · Version history · Controlled workflows
                 </p>
               </div>

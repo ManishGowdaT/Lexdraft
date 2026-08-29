@@ -260,7 +260,7 @@ export const DocumentGenerator: React.FC = () => {
         }`}>
           <button
             onClick={() => setStep(1)}
-            className={`px-3 py-1.5 rounded-full text-[10px] font-semibold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
               step === 1 ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm' : 'text-slate-400'
             }`}
           >
@@ -268,7 +268,7 @@ export const DocumentGenerator: React.FC = () => {
           </button>
           <button
             onClick={() => setStep(2)}
-            className={`px-3 py-1.5 rounded-full text-[10px] font-semibold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
               step === 2 ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm' : 'text-slate-400'
             }`}
           >
@@ -276,7 +276,7 @@ export const DocumentGenerator: React.FC = () => {
           </button>
           <button
             onClick={() => setStep(3)}
-            className={`px-3 py-1.5 rounded-full text-[10px] font-semibold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
               step === 3 ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm' : 'text-slate-400'
             }`}
           >

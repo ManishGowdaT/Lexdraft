@@ -110,7 +110,7 @@ export const DocumentsList: React.FC = () => {
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
-                className={`text-xs tracking-wider transition-colors cursor-pointer font-sohne uppercase ${
+                className={`text-sm tracking-wider transition-colors cursor-pointer font-sohne uppercase ${
                   statusFilter === st
                     ? 'text-ink-black dark:text-white font-semibold underline underline-offset-4'
                     : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
@@ -130,7 +130,7 @@ export const DocumentsList: React.FC = () => {
               setSelectedClientId(e.target.value);
               setSelectedMatterId('All');
             }}
-            className="input-composer text-xs py-1 px-3"
+            className="input-composer text-sm py-1.5 px-3"
           >
             <option value="All">All Clients</option>
             {clients.map(c => (
@@ -142,7 +142,7 @@ export const DocumentsList: React.FC = () => {
           <select
             value={selectedMatterId}
             onChange={(e) => setSelectedMatterId(e.target.value)}
-            className="input-composer text-xs py-1 px-3"
+            className="input-composer text-sm py-1.5 px-3"
           >
             <option value="All">All Matters</option>
             {matters.filter(m => selectedClientId === 'All' || m.clientId === selectedClientId).map(m => (
@@ -158,7 +158,7 @@ export const DocumentsList: React.FC = () => {
             placeholder="Search documents..."
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
-            className="w-full input-composer text-xs pl-9 pr-3 py-2.5"
+            className="w-full input-composer text-sm pl-9 pr-3 py-2"
           />
         </div>
       </div>
@@ -169,7 +169,7 @@ export const DocumentsList: React.FC = () => {
           <div className="p-12 text-center text-sm" style={{ color: 'var(--color-ash-gray)' }}>No documents found matching your filters.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-left text-sm border-collapse">
           <thead
               className="text-xs font-semibold border-b uppercase tracking-wider"
               style={{ backgroundColor: 'var(--color-paper-mist)', color: 'var(--color-warm-gray)', borderColor: 'var(--color-stone-border)' }}
@@ -190,29 +190,29 @@ export const DocumentsList: React.FC = () => {
                     <td className="p-4 pl-6">
                       <div className="space-y-0.5">
                         <p 
-                          className={`font-semibold text-xs cursor-pointer ${
+                          className={`font-semibold text-sm cursor-pointer ${
                             isDark ? 'text-slate-200 hover:text-white' : 'text-ink-black hover:text-slate-700'
                           }`} 
                           onClick={() => setSelectedDocumentId(doc.id)}
                         >
                           {doc.title}
                         </p>
-                        <p className="text-[10px] text-slate-400 font-light">
+                        <p className="text-xs text-slate-400 font-light">
                           Client: <span className="text-slate-500 font-normal">{clients.find(c => c.id === doc.clientId)?.name || 'Unknown'}</span>
                         </p>
                       </div>
                     </td>
-                    <td className="p-4 text-slate-400">{doc.category}</td>
-                    <td className="p-4 font-mono font-medium text-slate-550">v{doc.currentVersion}</td>
-                    <td className="p-4 text-slate-500 font-medium">{doc.authorName}</td>
+                    <td className="p-4 text-sm text-slate-400">{doc.category}</td>
+                    <td className="p-4 font-mono font-medium text-sm text-slate-550">v{doc.currentVersion}</td>
+                    <td className="p-4 text-sm text-slate-500 font-medium">{doc.authorName}</td>
                     <td className="p-4">{getStatusBadge(doc.status)}</td>
-                    <td className="p-4 text-slate-400 font-mono text-[10px]">
+                    <td className="p-4 text-slate-400 font-mono text-xs">
                       {new Date(doc.updatedAt).toLocaleDateString()}
                     </td>
                     <td className="p-4 pr-6 text-right space-x-2">
                       <button
                         onClick={() => setSelectedDocumentId(doc.id)}
-                        className="px-3 py-1 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-[10px] font-semibold transition-transform active:scale-95 inline-flex items-center space-x-1 cursor-pointer"
+                        className="px-3.5 py-1 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-xs font-semibold transition-transform active:scale-95 inline-flex items-center space-x-1 cursor-pointer"
                       >
                         <Edit3 className="w-3 h-3" />
                         <span>Edit</span>
@@ -221,7 +221,7 @@ export const DocumentsList: React.FC = () => {
                       {doc.status === 'approved' && currentUser.role === 'boss' && (
                         <button
                           onClick={() => renewDocument(doc.id)}
-                          className="px-3 py-1 bg-blush-peach text-sienna-brown dark:bg-sienna-brown dark:text-blush-peach border border-sienna-brown/10 rounded-full text-[10px] font-semibold transition-transform active:scale-95 inline-flex items-center space-x-1 cursor-pointer"
+                          className="px-3.5 py-1 bg-blush-peach text-sienna-brown dark:bg-sienna-brown dark:text-blush-peach border border-sienna-brown/10 rounded-full text-xs font-semibold transition-transform active:scale-95 inline-flex items-center space-x-1 cursor-pointer"
                           title="Renew Document"
                         >
                           <RefreshCw className="w-3 h-3" />

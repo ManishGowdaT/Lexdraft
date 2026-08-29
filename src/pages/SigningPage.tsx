@@ -224,14 +224,14 @@ const SigningPage: React.FC = () => {
               ✍️
             </div>
             <div>
-              <div style={{ fontSize: '12px', color: '#a3a3a3', letterSpacing: '0.5px' }}>SIGNATURE REQUEST</div>
-              <div style={{ fontSize: '18px', fontWeight: 700 }}>LexDraft Legal Workflow</div>
+              <div style={{ fontSize: '13px', color: '#a3a3a3', letterSpacing: '0.5px' }}>SIGNATURE REQUEST</div>
+              <div style={{ fontSize: '20px', fontWeight: 700 }}>LexDraft Legal Workflow</div>
             </div>
           </div>
 
           <div style={{ borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: '16px' }}>
-            <div style={{ fontSize: '12px', color: '#a3a3a3', marginBottom: '4px' }}>Dear {info.signerName},</div>
-            <div style={{ fontSize: '14px', color: '#f5f5f5', lineHeight: 1.5 }}>
+            <div style={{ fontSize: '13.5px', color: '#a3a3a3', marginBottom: '4px' }}>Dear {info.signerName},</div>
+            <div style={{ fontSize: '15.5px', color: '#f5f5f5', lineHeight: 1.5 }}>
               You are requested to digitally sign <strong style={{ color: '#ffffff' }}>"{info.documentTitle}"</strong>{' '}
               (v{info.documentVersionNumber}) in your capacity as <strong style={{ color: '#ffffff' }}>{info.signerRole}</strong>.
               You are signer <strong style={{ color: '#ffffff' }}>{info.currentOrder}</strong> of <strong style={{ color: '#ffffff' }}>{info.totalSigners}</strong>.
@@ -243,7 +243,7 @@ const SigningPage: React.FC = () => {
             padding: '10px 14px',
             background: '#ffedd5', /* Soft Tangerine */
             borderRadius: '8px',
-            fontSize: '12px',
+            fontSize: '13.5px',
             color: '#ea580c' /* Tangerine text */
           }}>
             ⏰ This link expires on <strong>{expiryDate}</strong>. Do not share this link.
@@ -258,7 +258,7 @@ const SigningPage: React.FC = () => {
           padding: '16px 20px',
           marginBottom: '20px'
         }}>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: '#737373', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' }}>
+          <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#737373', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' }}>
             Signing Order
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -277,12 +277,12 @@ const SigningPage: React.FC = () => {
                   borderColor: isCurrent ? '#2563eb' : isSigned ? '#16a34a' : '#e5e5e5' /* Electric Blue, Vivid Green, Ash borders */
                 }}>
                   <div style={{
-                    width: '20px',
-                    height: '20px',
+                    width: '22px',
+                    height: '22px',
                     borderRadius: '50%',
                     background: isSigned ? '#16a34a' : isCurrent ? '#2563eb' : '#d4d4d4', /* Vivid Green, Electric Blue, Smoke borders */
                     color: isSigned || isCurrent ? '#fff' : '#737373',
-                    fontSize: '10px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     display: 'flex',
                     alignItems: 'center',
@@ -291,17 +291,17 @@ const SigningPage: React.FC = () => {
                   }}>
                     {isSigned ? '✓' : i + 1}
                   </div>
-                  <span style={{ fontSize: '13px', color: '#171717', fontWeight: isCurrent ? 600 : 400 }}>
+                  <span style={{ fontSize: '14.5px', color: '#171717', fontWeight: isCurrent ? 600 : 400 }}>
                     {s.signerName}
                   </span>
-                  <span style={{ fontSize: '11px', color: '#737373' }}>— {s.signerRole}</span>
+                  <span style={{ fontSize: '13px', color: '#737373' }}>— {s.signerRole}</span>
                   {isCurrent && (
-                    <span style={{ marginLeft: 'auto', fontSize: '11px', fontWeight: 700, color: '#2563eb' }}>
+                    <span style={{ marginLeft: 'auto', fontSize: '12.5px', fontWeight: 700, color: '#2563eb' }}>
                       ← You
                     </span>
                   )}
                   {isSigned && (
-                    <span style={{ marginLeft: 'auto', fontSize: '11px', fontWeight: 600, color: '#16a34a' }}>
+                    <span style={{ marginLeft: 'auto', fontSize: '12.5px', fontWeight: 600, color: '#16a34a' }}>
                       ✓ Signed
                     </span>
                   )}

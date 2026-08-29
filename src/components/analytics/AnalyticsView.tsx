@@ -34,17 +34,17 @@ export const AnalyticsView: React.FC = () => {
             key={idx} 
             className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E7ED] dark:border-slate-850 shadow-[0_4px_20px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_30px_rgba(15,23,42,0.09)] transition-all duration-200"
           >
-            <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400 mb-3">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
               {kpi.label}
             </div>
             <p className="text-2.5xl font-bold text-ink-black dark:text-white leading-none">{kpi.val}</p>
             {kpi.trend ? (
-              <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center space-x-1 mt-2">
-                <TrendingUp className="w-3 h-3" />
+              <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center space-x-1 mt-2">
+                <TrendingUp className="w-3.5 h-3.5" />
                 <span>{kpi.desc}</span>
               </p>
             ) : (
-              <p className="text-[10px] text-slate-400 dark:text-slate-505 mt-2 font-light">{kpi.desc}</p>
+              <p className="text-xs text-slate-400 dark:text-slate-505 mt-2 font-light">{kpi.desc}</p>
             )}
           </div>
         ))}
@@ -54,7 +54,7 @@ export const AnalyticsView: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Top Templates floating-artifact */}
         <div className="floating-artifact space-y-6">
-          <h3 className="text-lg serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
+          <h3 className="text-xl serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
             <Award className="w-4 h-4 text-slate-450" />
             <span>Top Performing Legal Templates</span>
           </h3>
@@ -62,7 +62,7 @@ export const AnalyticsView: React.FC = () => {
           <div className="space-y-4">
             {templates.map((tpl) => (
               <div key={tpl.id} className="space-y-2">
-                <div className="flex justify-between items-center text-xs">
+                <div className="flex justify-between items-center text-sm">
                   <span className="font-semibold text-slate-700 dark:text-slate-300">{tpl.name}</span>
                   <span className="font-mono text-slate-400 font-medium">{tpl.usageCount} uses</span>
                 </div>
@@ -80,7 +80,7 @@ export const AnalyticsView: React.FC = () => {
 
         {/* Lawyer Performance floating-artifact */}
         <div className="floating-artifact space-y-6">
-          <h3 className="text-lg serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
+          <h3 className="text-xl serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
             <Zap className="w-4 h-4 text-slate-450" />
             <span>Associate Lawyer Output & Speed</span>
           </h3>
@@ -92,17 +92,17 @@ export const AnalyticsView: React.FC = () => {
                   <div className="flex items-center space-x-3">
                     <img src={lawyer.avatar} alt={lawyer.name} className="w-8 h-8 rounded-full object-cover" />
                     <div>
-                      <p className="font-semibold text-ink-black dark:text-paper-white">{lawyer.name}</p>
-                      <p className="text-[10px] text-slate-400 font-light">{lawyer.title}</p>
+                      <p className="font-semibold text-sm text-ink-black dark:text-paper-white">{lawyer.name}</p>
+                      <p className="text-xs text-slate-400 font-light">{lawyer.title}</p>
                     </div>
                   </div>
 
-                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-medium uppercase tracking-wider">
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-semibold uppercase tracking-wider">
                     High Efficiency
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-450 dark:text-slate-400 font-light">
+                <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-450 dark:text-slate-400 font-light">
                   <div>Drafts Completed: <strong className="font-medium text-slate-700 dark:text-slate-200">14</strong></div>
                   <div>Avg Turnaround: <strong className="font-mono text-sienna-brown dark:text-blush-peach">3.8 mins</strong></div>
                 </div>

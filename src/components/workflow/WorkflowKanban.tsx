@@ -256,8 +256,8 @@ export const WorkflowKanban: React.FC = () => {
             >
               {/* Column Title */}
               <div className="flex items-center justify-between px-1 pb-2" style={{ borderBottom: '1px solid var(--color-stone-border)' }}>
-                <span className="text-xs font-semibold capitalize" style={{ color: 'var(--color-ink-black)' }}>{col.label}</span>
-                <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full leading-none" style={{ backgroundColor: 'var(--color-pure-white)', color: 'var(--color-warm-gray)', border: '1px solid var(--color-stone-border)' }}>
+                <span className="text-sm font-semibold capitalize" style={{ color: 'var(--color-ink-black)' }}>{col.label}</span>
+                <span className="px-2 py-0.5 text-xs font-semibold rounded-full leading-none" style={{ backgroundColor: 'var(--color-pure-white)', color: 'var(--color-warm-gray)', border: '1px solid var(--color-stone-border)' }}>
                   {columnTasks.length}
                 </span>
               </div>
@@ -280,7 +280,7 @@ export const WorkflowKanban: React.FC = () => {
                     >
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-semibold uppercase tracking-wide"
+                          <span className="text-xs font-semibold uppercase tracking-wide"
                             style={{
                               color: t.priority === 'urgent' ? '#b91c1c'
                                 : t.priority === 'high' ? '#c2410c'
@@ -291,29 +291,29 @@ export const WorkflowKanban: React.FC = () => {
                           </span>
                           {t.documentId && <span title="Locked to Document"><Lock className="w-3 h-3" style={{ color: 'var(--color-ash-gray)' }} /></span>}
                         </div>
-                        <h4 className="text-xs font-semibold leading-snug" style={{ color: 'var(--color-ink-black)' }}>
+                        <h4 className="text-sm font-semibold leading-snug" style={{ color: 'var(--color-ink-black)' }}>
                           {t.title}
                         </h4>
                       </div>
 
-                      <div className="space-y-1.5 text-[10px] text-slate-450 dark:text-slate-500 font-light leading-normal">
+                      <div className="space-y-1.5 text-xs text-slate-450 dark:text-slate-500 font-light leading-normal">
                         <div className="flex items-center space-x-1.5">
-                          <Briefcase className="w-3 h-3 text-slate-400" />
+                          <Briefcase className="w-3.5 h-3.5 text-slate-400" />
                           <span>Client: <span className="font-normal text-slate-700 dark:text-slate-300">{client?.name || 'Unknown'}</span></span>
                         </div>
                         <div className="flex items-center space-x-1.5">
-                          <User className="w-3 h-3 text-slate-400" />
+                          <User className="w-3.5 h-3.5 text-slate-400" />
                           <span>Lawyer: <span className="font-normal text-slate-700 dark:text-slate-300">{t.assigneeName}</span></span>
                         </div>
                         <div className="flex items-center space-x-1.5">
-                          <Calendar className="w-3 h-3 text-slate-400" />
+                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
                           <span className="font-mono">Due: {formatDate(t.dueDate)}</span>
                         </div>
                       </div>
 
                       {/* Notes snippet */}
                       {t.notes && (
-                        <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-normal border-t border-slate-100 dark:border-slate-800 pt-2 font-light line-clamp-2">
+                        <p className="text-xs text-slate-400 dark:text-slate-500 leading-normal border-t border-slate-100 dark:border-slate-800 pt-2 font-light line-clamp-2">
                           {t.notes}
                         </p>
                       )}
@@ -622,11 +622,11 @@ export const WorkflowKanban: React.FC = () => {
 
               {!showNewClientForm && (
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Select Matter</label>
+                  <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Select Matter</label>
                   <select
                     value={matterId}
                     onChange={(e) => setMatterId(e.target.value)}
-                    className="w-full input-composer text-xs py-2"
+                    className="w-full input-composer text-sm py-2"
                   >
                     <option value="">-- Choose Matter --</option>
                     {matters.filter(m => m.clientId === clientId && m.status === 'active').map(m => (
@@ -638,11 +638,11 @@ export const WorkflowKanban: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Associate Lawyer</label>
+                  <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Associate Lawyer</label>
                   <select
                     value={assigneeId}
                     onChange={(e) => setAssigneeId(e.target.value)}
-                    className="w-full input-composer text-xs py-2"
+                    className="w-full input-composer text-sm py-2"
                   >
                     {users.filter(u => u.role === 'employee').map(u => (
                       <option key={u.id} value={u.id}>{u.name} ({u.title})</option>
@@ -651,11 +651,11 @@ export const WorkflowKanban: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Priority</label>
+                  <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Priority</label>
                   <select
                     value={priority}
                     onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                    className="w-full input-composer text-xs py-2 capitalize"
+                    className="w-full input-composer text-sm py-2 capitalize"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -666,22 +666,22 @@ export const WorkflowKanban: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Target Due Date</label>
+                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Target Due Date</label>
                 <input
                   type="date"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full input-composer text-xs py-2"
+                  className="w-full input-composer text-sm py-2"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Additional Notes</label>
+                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Additional Notes</label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Enter notes/requirements..."
-                  className="w-full input-composer text-xs h-16 resize-none"
+                  className="w-full input-composer text-sm h-16 resize-none"
                 />
               </div>
             </div>
@@ -689,13 +689,13 @@ export const WorkflowKanban: React.FC = () => {
             <div className="flex items-center justify-between gap-3 pt-2">
               <button
                 onClick={() => setShowAssignModal(false)}
-                className="btn-ghost text-xs rounded-full flex-1 cursor-pointer"
+                className="btn-ghost text-sm rounded-full flex-1 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCreateTask}
-                className="btn-filled text-xs rounded-full flex-1 cursor-pointer"
+                className="btn-filled text-sm rounded-full flex-1 cursor-pointer"
               >
                 Assign Task
               </button>
@@ -713,7 +713,7 @@ export const WorkflowKanban: React.FC = () => {
                 <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
                   Signature Tracker
                 </h3>
-                <p className="text-[10px] text-slate-400 font-medium">
+                <p className="text-xs text-slate-400 font-medium">
                   {(() => {
                     const docForModal = documents.find(d => d.id === statusModalRequest.documentId);
                     return docForModal ? docForModal.title : 'Document signing status';

@@ -11,8 +11,8 @@ if (!fs.existsSync(SHOTS_DIR)) fs.mkdirSync(SHOTS_DIR, { recursive: true });
 
 const BASE = 'http://localhost:5173';
 const API  = 'http://localhost:5000';
-const PARTNER = { email: 'partner@lexdraft.com', password: 'password123', role: 'boss' };
-const LAWYER  = { email: 'lawyer@lexdraft.com',  password: 'password123', role: 'employee' };
+const PARTNER = { email: 'partner@apexlegal.in', password: 'password123', role: 'boss' };
+const LAWYER  = { email: 'lawyer@apexlegal.in',  password: 'password123', role: 'employee' };
 
 const R = { baseline:{}, landing:{}, partnerLogin:{}, pages:{}, controls:{}, formValidation:{}, lawyerRole:{}, consoleErrors:[], confirmedBugs:[], verified:[], blocked:[] };
 let idx = 0;
@@ -50,6 +50,25 @@ function listenConsole(page, ctx) {
 async function login(page, creds, label) {
   await page.goto(BASE, { waitUntil:'domcontentloaded', timeout:20000 });
   await page.waitForTimeout(2000); // let silent refresh settle
+
+  // If already logged in, perform logout first
+  const sidebarVisible = await page.locator('button.sidebar-nav-item').first().isVisible().catch(()=>false);
+  if (sidebarVisible) {
+    const freshHeaderBtns = await page.locator('header button').all().catch(()=>[]);
+    for (const btn of freshHeaderBtns) {
+      const ariaLabel = await btn.getAttribute('aria-label').catch(()=>'');
+      const text = await btn.innerText().catch(()=>'');
+      if (/user|account|profile|avatar|logout|sign.?out/i.test(ariaLabel) || /log.?out|sign.?out/i.test(text) || /Rajesh|Lawyer|Partner/i.test(text)) {
+        await btn.click({force:true}); await page.waitForTimeout(600);
+        const logoutBtn = page.locator('button,a').filter({hasText:/log.?out|sign.?out/i}).first();
+        if (await logoutBtn.isVisible().catch(()=>false)) {
+          await logoutBtn.click({force:true});
+          await page.waitForTimeout(1500);
+        }
+        break;
+      }
+    }
+  }
 
   // Click Enter Workspace via JS (bypasses overlay/z-index issues)
   await page.evaluate(() => {
@@ -310,6 +329,10 @@ async function run() {
   // Notification bell — look for header area buttons with bell-related aria-labels
   const headerBtns = await page.locator('header button').all().catch(()=>[]);
   console.log(`  Header buttons count: ${headerBtns.length}`);
+  for (let i = 0; i < headerBtns.length; i++) {
+    const html = await headerBtns[i].evaluate(el => el.outerHTML).catch(()=>'');
+    console.log(`    [HEADER BTN #${i}]: ${html}`);
+  }
   let bellFound = false;
   for (const btn of headerBtns) {
     const label = await btn.getAttribute('aria-label').catch(()=>'');
@@ -350,10 +373,11 @@ async function run() {
 
   // Logout — check header for user avatar/menu
   let logoutFound = false;
-  for (const btn of headerBtns) {
+  const freshHeaderBtns = await page.locator('header button').all().catch(()=>[]);
+  for (const btn of freshHeaderBtns) {
     const label = await btn.getAttribute('aria-label').catch(()=>'');
     const text  = await btn.innerText().catch(()=>'');
-    if (/user|account|profile|avatar|logout|sign.?out/i.test(label) || /log.?out|sign.?out/i.test(text)) {
+    if (/user|account|profile|avatar|logout|sign.?out/i.test(label) || /log.?out|sign.?out/i.test(text) || /Rajesh/i.test(text)) {
       await btn.click({force:true}); await page.waitForTimeout(500);
       await shot(page,'user_menu');
       const logoutBtn = page.locator('button,a').filter({hasText:/log.?out|sign.?out/i}).first();
@@ -401,10 +425,18 @@ async function run() {
     } else blk('controls','modal_open','Action button clicked but no modal appeared');
   } else blk('controls','modal_open','No action button on Document Generator');
 
-  // ── Phase 5 — Form validation ─────────────────────────────────────────────
   console.log('\nPHASE 5 — Form validation');
+  await ctx.clearCookies();
+  await page.goto(BASE);
+  await page.evaluate(async () => {
+    await fetch('http://localhost:5000/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await ctx.clearCookies();
   await page.goto(BASE, { waitUntil:'domcontentloaded', timeout:20000 });
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(1000);
+
   await page.evaluate(() => {
     Array.from(document.querySelectorAll('a,button')).find(e=>/enter workspace/i.test(e.textContent))?.click();
   });
@@ -447,6 +479,14 @@ async function run() {
 
   // ── Phase 6 — Lawyer role ─────────────────────────────────────────────────
   console.log('\nPHASE 6 — Lawyer role');
+  await ctx.clearCookies();
+  await page.goto(BASE);
+  await page.evaluate(async () => {
+    await fetch('http://localhost:5000/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await ctx.clearCookies();
   await page.goto(BASE, { waitUntil:'domcontentloaded', timeout:20000 });
   await page.waitForTimeout(1500);
   try {

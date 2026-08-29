@@ -76,7 +76,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
         background: cfg.bg,
         border: `1px solid ${cfg.border}`,
         color: cfg.color,
-        fontSize: '11px',
+        fontSize: '12.5px',
         fontWeight: 600,
         whiteSpace: 'nowrap'
       }}>
@@ -97,11 +97,11 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '16px' }}>{cfg.icon}</span>
-          <span style={{ fontSize: '14px', fontWeight: 700, color: cfg.color }}>{cfg.label}</span>
+          <span style={{ fontSize: '17px' }}>{cfg.icon}</span>
+          <span style={{ fontSize: '15px', fontWeight: 700, color: cfg.color }}>{cfg.label}</span>
         </div>
         <span style={{
-          fontSize: '12px',
+          fontSize: '13px',
           color: '#64748b',
           background: 'rgba(255,255,255,0.7)',
           padding: '2px 8px',
@@ -149,12 +149,12 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
             >
               {/* Order number */}
               <div style={{
-                width: '22px',
-                height: '22px',
+                width: '24px',
+                height: '24px',
                 borderRadius: '50%',
                 background: signer.status === 'SIGNED' ? '#22c55e' : signer.status === 'ACTIVE' ? '#3b82f6' : '#e2e8f0',
                 color: ['SIGNED', 'ACTIVE'].includes(signer.status) ? '#fff' : '#94a3b8',
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 700,
                 display: 'flex',
                 alignItems: 'center',
@@ -166,7 +166,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
 
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{
-                  fontSize: '13px',
+                  fontSize: '14.5px',
                   fontWeight: 600,
                   color: '#1e293b',
                   whiteSpace: 'nowrap',
@@ -183,11 +183,11 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
                       onChange={(e) => setEditEmailVal(e.target.value)}
                       disabled={isUpdating}
                       style={{
-                        fontSize: '11px',
-                        padding: '2px 6px',
+                        fontSize: '13px',
+                        padding: '3px 8px',
                         border: '1px solid #cbd5e1',
                         borderRadius: '4px',
-                        width: '180px',
+                        width: '190px',
                         outline: 'none'
                       }}
                     />
@@ -195,7 +195,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
                       disabled={isUpdating}
                       onClick={() => handleSave(signer.id)}
                       style={{
-                        fontSize: '10px',
+                        fontSize: '12px',
                         fontWeight: 600,
                         color: '#22c55e',
                         border: 'none',
@@ -209,7 +209,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
                       disabled={isUpdating}
                       onClick={() => setEditingSignerId(null)}
                       style={{
-                        fontSize: '10px',
+                        fontSize: '12px',
                         fontWeight: 600,
                         color: '#ef4444',
                         border: 'none',
@@ -220,13 +220,13 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
                       Cancel
                     </button>
                     {errorMsg && (
-                      <div style={{ fontSize: '10px', color: '#ef4444', width: '100%', marginTop: '2px' }}>
+                      <div style={{ fontSize: '12px', color: '#ef4444', width: '100%', marginTop: '2px' }}>
                         {errorMsg}
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div style={{ fontSize: '11px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ fontSize: '12.5px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span>{signer.signerRole} · {signer.signerEmail}</span>
                     {signatureRequest.status !== 'COMPLETED' && signer.status !== 'SIGNED' && (
                       <button
@@ -236,7 +236,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
                           setErrorMsg('');
                         }}
                         style={{
-                          fontSize: '10px',
+                          fontSize: '11.5px',
                           color: '#3b82f6',
                           background: 'none',
                           border: 'none',
@@ -253,7 +253,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
               </div>
 
               <span style={{
-                fontSize: '11px',
+                fontSize: '12.5px',
                 fontWeight: 600,
                 color: sc.color,
                 flexShrink: 0
@@ -262,7 +262,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
               </span>
 
               {signer.signedAt && (
-                <span style={{ fontSize: '10px', color: '#94a3b8', flexShrink: 0 }}>
+                <span style={{ fontSize: '11.5px', color: '#94a3b8', flexShrink: 0 }}>
                   {new Date(signer.signedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' })}
                 </span>
               )}
@@ -278,7 +278,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
           background: '#f0fdf4',
           border: '1px solid #bbf7d0',
           borderRadius: '8px',
-          fontSize: '12px',
+          fontSize: '13.5px',
           color: '#166534',
           fontWeight: 500
         }}>
@@ -293,7 +293,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
           background: '#fef2f2',
           border: '1px solid #fecaca',
           borderRadius: '8px',
-          fontSize: '12px',
+          fontSize: '13.5px',
           color: '#991b1b'
         }}>
           ⚠️ A signer declined. Please review and start a new signing process if needed.

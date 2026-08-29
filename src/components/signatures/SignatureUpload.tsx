@@ -71,10 +71,10 @@ export const SignatureUpload: React.FC<SignatureUploadProps> = ({ onSignatureCha
           }}
         >
           <div style={{ fontSize: '28px', marginBottom: '8px' }}>📁</div>
-          <p style={{ margin: '0 0 4px 0', fontSize: '14px', fontWeight: 600, color: '#1e293b' }}>
+          <p style={{ margin: '0 0 4px 0', fontSize: '15px', fontWeight: 600, color: '#1e293b' }}>
             Click or drag to upload your signature
           </p>
-          <p style={{ margin: 0, fontSize: '12px', color: '#94a3b8' }}>PNG, JPG, or SVG · Max 2 MB</p>
+          <p style={{ margin: 0, fontSize: '13px', color: '#94a3b8' }}>PNG, JPG, or SVG · Max 2 MB</p>
         </div>
       ) : (
         <div style={{ border: '2px solid #e2e8f0', borderRadius: '8px', padding: '12px', background: '#fff' }}>
@@ -93,11 +93,11 @@ export const SignatureUpload: React.FC<SignatureUploadProps> = ({ onSignatureCha
         onChange={handleInput}
       />
       {error && (
-        <p style={{ margin: '6px 0 0 0', fontSize: '12px', color: '#dc2626' }}>{error}</p>
+        <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: '#dc2626' }}>{error}</p>
       )}
       {preview && (
         <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: '12px', color: '#22c55e' }}>✓ Signature uploaded</span>
+          <span style={{ fontSize: '13px', color: '#22c55e' }}>✓ Signature uploaded</span>
           <button
             type="button"
             onClick={clear}
@@ -106,7 +106,7 @@ export const SignatureUpload: React.FC<SignatureUploadProps> = ({ onSignatureCha
               border: '1px solid #e2e8f0',
               borderRadius: '6px',
               padding: '4px 10px',
-              fontSize: '12px',
+              fontSize: '13px',
               color: '#64748b',
               cursor: 'pointer'
             }}

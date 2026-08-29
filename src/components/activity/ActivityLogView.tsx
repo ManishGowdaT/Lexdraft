@@ -69,17 +69,17 @@ export const ActivityLogView: React.FC = () => {
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-sm font-semibold" style={{ color: 'var(--color-ink-black)' }}>{log.userName}</span>
-                    <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full uppercase tracking-wide" style={{ backgroundColor: 'var(--color-paper-mist)', color: 'var(--color-warm-gray)', border: '1px solid var(--color-stone-border)' }}>
+                    <span className="px-2 py-0.5 text-xs font-semibold rounded-full uppercase tracking-wide" style={{ backgroundColor: 'var(--color-paper-mist)', color: 'var(--color-warm-gray)', border: '1px solid var(--color-stone-border)' }}>
                       {log.userRole}
                     </span>
                     <span style={{ color: 'var(--color-stone-muted)' }}>·</span>
-                    <span className="text-xs font-semibold" style={{ color: 'var(--color-cyan-signal)' }}>{log.action}</span>
+                    <span className="text-sm font-semibold" style={{ color: 'var(--color-cyan-signal)' }}>{log.action}</span>
                   </div>
-                  <p className="text-sm font-medium" style={{ color: 'var(--color-ink-black)' }}>{log.entityName}</p>
-                  <p className="text-xs leading-relaxed" style={{ color: 'var(--color-warm-gray)' }}>{log.details}</p>
+                  <p className="text-[15px] font-medium" style={{ color: 'var(--color-ink-black)' }}>{log.entityName}</p>
+                  <p className="text-sm leading-relaxed" style={{ color: 'var(--color-warm-gray)' }}>{log.details}</p>
                 </div>
 
-                <span className="text-[10px] font-mono text-slate-400 shrink-0 font-light pt-0.5">
+                <span className="text-xs font-mono text-slate-400 shrink-0 font-light pt-0.5">
                   {new Date(log.timestamp).toLocaleString()}
                 </span>
               </div>
@@ -94,18 +94,18 @@ export const ActivityLogView: React.FC = () => {
               onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
               disabled={activePage === 1}
               aria-label="Previous page"
-              className="px-3.5 py-1.5 btn-action-outlined text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[var(--color-pure-white)] dark:disabled:hover:bg-transparent flex items-center gap-1"
+              className="px-3.5 py-1.5 btn-action-outlined text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[var(--color-pure-white)] dark:disabled:hover:bg-transparent flex items-center gap-1"
             >
               ← Previous
             </button>
-            <span className="text-[var(--color-steel)] font-medium">
+            <span className="text-[var(--color-steel)] font-medium text-sm">
               Page {activePage} of {totalPages}
             </span>
             <button
               onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
               disabled={activePage === totalPages}
               aria-label="Next page"
-              className="px-3.5 py-1.5 btn-action-outlined text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[var(--color-pure-white)] dark:disabled:hover:bg-transparent flex items-center gap-1"
+              className="px-3.5 py-1.5 btn-action-outlined text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[var(--color-pure-white)] dark:disabled:hover:bg-transparent flex items-center gap-1"
             >
               Next →
             </button>

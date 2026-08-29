@@ -130,7 +130,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
             <div>
               <h2 style={{
                 margin: 0,
-                fontSize: '15px',
+                fontSize: '16.5px',
                 fontWeight: 600,
                 color: 'var(--color-ink-black)',
                 fontFamily: 'var(--font-inter)',
@@ -141,7 +141,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
               </h2>
               <p style={{
                 margin: '2px 0 0',
-                fontSize: '12px',
+                fontSize: '13.5px',
                 color: 'var(--color-warm-gray)',
                 fontFamily: 'var(--font-inter)',
                 display: 'flex',
@@ -155,8 +155,8 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
                   background: 'var(--color-paper-mist)',
                   border: '1px solid var(--color-stone-border)',
                   borderRadius: '9999px',
-                  padding: '2px 8px',
-                  fontSize: '11px',
+                  padding: '2.5px 9px',
+                  fontSize: '12px',
                   fontWeight: 500,
                   color: 'var(--color-ink-black)',
                 }}>
@@ -225,7 +225,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
               <div>
                 <p style={{
                   margin: '0 0 6px',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   color: '#b45309',
                   textTransform: 'uppercase',
@@ -237,7 +237,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
                 <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   {warningsToDisplay.map((warning, idx) => (
                     <li key={idx} style={{
-                      fontSize: '13px',
+                      fontSize: '14px',
                       color: '#92400e',
                       lineHeight: 1.55,
                       display: 'flex',
@@ -258,7 +258,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   color: 'var(--color-warm-gray)',
                   textTransform: 'uppercase',
@@ -268,7 +268,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
                   Original
                 </span>
                 <span style={{
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontFamily: 'var(--font-geist-mono)',
                   color: 'var(--color-ash-gray)',
                 }}>
@@ -281,7 +281,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
                 background: 'var(--color-pure-white)',
                 border: '1px solid var(--color-stone-border)',
                 borderRadius: '10px',
-                fontSize: '13px',
+                fontSize: '14.5px',
                 color: 'var(--color-warm-gray)',
                 lineHeight: 1.65,
                 fontFamily: "'Times New Roman', Times, serif",
@@ -308,7 +308,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   color: '#15803d',
                   textTransform: 'uppercase',
@@ -486,7 +486,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
             <button
               onClick={handleCopy}
               className="btn-ghost"
-              style={{ fontSize: '13px', padding: '7px 14px', gap: '6px', display: 'flex', alignItems: 'center' }}
+              style={{ fontSize: '14px', padding: '7.5px 15px', gap: '6px', display: 'flex', alignItems: 'center' }}
             >
               {copied
                 ? <Check size={14} color="#15803d" strokeWidth={2.5} />
@@ -498,7 +498,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
             <button
               onClick={onCancel}
               className="btn-ghost"
-              style={{ fontSize: '13px', padding: '7px 14px' }}
+              style={{ fontSize: '14px', padding: '7.5px 15px' }}
             >
               Cancel
             </button>
@@ -509,7 +509,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
             <button
               onClick={onInsertBelow}
               className="btn-ghost"
-              style={{ fontSize: '13px', padding: '7px 14px' }}
+              style={{ fontSize: '14px', padding: '7.5px 15px' }}
             >
               Insert Below
             </button>
@@ -517,7 +517,7 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
             <button
               onClick={onReplace}
               className="btn-filled"
-              style={{ fontSize: '13px', padding: '7px 18px', gap: '6px', display: 'flex', alignItems: 'center' }}
+              style={{ fontSize: '14px', padding: '7.5px 19px', gap: '6px', display: 'flex', alignItems: 'center' }}
             >
               <Check size={14} strokeWidth={2.5} />
               <span>Replace Selection</span>
