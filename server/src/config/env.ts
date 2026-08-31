@@ -23,6 +23,11 @@ const envSchema = z.object({
   S3_ENDPOINT: z.string().optional(),
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
+  // Translation: kept optional so dev builds work without credentials.
+  // When absent, the NoOpTranslationProvider is used (returns source text unchanged).
+  GOOGLE_TRANSLATION_API_KEY: z.string().optional(),
+  MYMEMORY_API_KEY: z.string().optional(),
+  ALLOW_NOOP_TRANSLATION: z.string().optional(),
 });
 
 const parseEnv = () => {
@@ -36,3 +41,4 @@ const parseEnv = () => {
 };
 
 export const env = parseEnv();
+// Trigger reload comment to pick up newly added MyMemory key in .env

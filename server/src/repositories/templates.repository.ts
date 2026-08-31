@@ -1,6 +1,7 @@
 import { LegalTemplate, TemplateVariable, CustomizationRequest } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { CreateTemplateInput, UpdateTemplateInput, TemplateVariableInput } from '../schemas/templates.schemas';
+import { getSectionId } from '../../../shared/localization/sections';
 
 function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -38,6 +39,41 @@ export function insertClause(
   }
 
   if (strategy === 'SECTION_ANCHOR') {
+    const sectionId = getSectionId(target);
+    const isLegacyTemplate = !contentTemplate.includes('data-section=');
+    if (sectionId && !isLegacyTemplate) {
+      // Priority 1: Match by data-section attribute
+      const dataSectionRegex = new RegExp(`<(p|h[1-6])\\b[^>]*data-section="${escapeRegExp(sectionId)}"[^>]*>[\\s\\S]*?<\\/\\1>`, 'i');
+      const dataMatch = contentTemplate.match(dataSectionRegex);
+      if (dataMatch && dataMatch.index !== undefined) {
+        const headingTag = dataMatch[0];
+        const headingTagType = dataMatch[1].toLowerCase();
+        const headingIndex = dataMatch.index;
+
+        const searchStartIndex = headingIndex + headingTag.length;
+        const restContent = contentTemplate.substring(searchStartIndex);
+        
+        let nextHeadingRegex;
+        if (headingTagType.startsWith('h')) {
+          nextHeadingRegex = new RegExp(`<h${headingTagType[1]}\\b[^>]*>`, 'i');
+        } else {
+          nextHeadingRegex = new RegExp(`<p class="section-heading"[^>]*>`, 'i');
+        }
+        
+        const nextMatch = restContent.match(nextHeadingRegex);
+        if (!nextMatch || nextMatch.index === undefined) {
+          throw new Error(`Boundary error: Next heading not found after section "${target}".`);
+        }
+
+        const nextHeadingPos = searchStartIndex + nextMatch.index;
+        return contentTemplate.substring(0, nextHeadingPos) + '\n' + clause + '\n' + contentTemplate.substring(nextHeadingPos);
+      } else {
+        // Safe fail: if a stable ID exists but is not found in the HTML, throw immediately (never fallback to fuzzy match)
+        throw new Error(`Required section "${sectionId}" not found in template.`);
+      }
+    }
+
+    // Priority 2: Fall back to legacy text matching only when no stable ID exists
     const escapedTarget = escapeRegExp(target);
     
     // 1. Try standard h1-h6 tags first (non-crossing regex)

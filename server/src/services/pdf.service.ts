@@ -4,9 +4,10 @@ import chromium from '@sparticuz/chromium';
 /**
  * Wraps raw document body content in the exact HTML/CSS template compiler used by the frontend.
  */
-export function wrapDocument(body: string): string {
+export function wrapDocument(body: string, language?: string): string {
+  const isKn = language === 'kn';
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${isKn ? 'kn' : 'en'}">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -314,15 +315,12 @@ ${body}
 </html>`;
 }
 
-/**
- * Returns either raw wrapper HTML or the full document.
- */
-export function compileHtml(content: string): string {
+export function compileHtml(content: string, language?: string): string {
   const trimmed = content.trim();
   if (trimmed.startsWith('<!DOCTYPE html>') || trimmed.startsWith('<html')) {
     return trimmed;
   }
-  return wrapDocument(content);
+  return wrapDocument(content, language);
 }
 
 async function getExecutablePath(): Promise<string | undefined> {
@@ -351,7 +349,7 @@ async function getExecutablePath(): Promise<string | undefined> {
  * Compiles document content to PDF using headless Chrome/Chromium printing.
  * Uses @sparticuz/chromium on Render Linux and auto-discovers local Chrome/Edge on Windows dev.
  */
-export async function generatePdfFromHtml(htmlContent: string): Promise<Buffer> {
+export async function generatePdfFromHtml(htmlContent: string, language?: string): Promise<Buffer> {
   const execPath = await getExecutablePath();
   const browser = await puppeteerCore.launch({
     args: process.platform === 'win32'
@@ -367,8 +365,52 @@ export async function generatePdfFromHtml(htmlContent: string): Promise<Buffer> 
     await page.setViewport({ width: 816, height: 1056 });
 
     // Set A4 HTML content
-    const compiledHtml = compileHtml(htmlContent);
-    await page.setContent(compiledHtml, { waitUntil: 'load' });
+    const compiledHtml = compileHtml(htmlContent, language);
+    let finalHtml = compiledHtml;
+    const docLang = language || (htmlContent.includes('lang="kn"') || htmlContent.includes('lang=\'kn\'') ? 'kn' : 'en');
+    if (docLang === 'kn') {
+      const path = require('path');
+      const fs = require('fs');
+      let regularFontPath = path.resolve(__dirname, '../../assets/fonts/NotoSansKannada-Regular.ttf');
+      let boldFontPath = path.resolve(__dirname, '../../assets/fonts/NotoSansKannada-Bold.ttf');
+      if (!fs.existsSync(regularFontPath)) {
+        regularFontPath = path.resolve(__dirname, '../../../assets/fonts/NotoSansKannada-Regular.ttf');
+        boldFontPath = path.resolve(__dirname, '../../../assets/fonts/NotoSansKannada-Bold.ttf');
+      }
+      if (!fs.existsSync(regularFontPath)) {
+        regularFontPath = path.resolve(process.cwd(), 'assets/fonts/NotoSansKannada-Regular.ttf');
+        boldFontPath = path.resolve(process.cwd(), 'assets/fonts/NotoSansKannada-Bold.ttf');
+      }
+      const regularFontUrl = `file:///${regularFontPath.replace(/\\/g, '/')}`;
+      const boldFontUrl = `file:///${boldFontPath.replace(/\\/g, '/')}`;
+
+      const fontStyles = `
+<style>
+@font-face {
+  font-family: 'Noto Sans Kannada';
+  src: url('${regularFontUrl}') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Noto Sans Kannada';
+  src: url('${boldFontUrl}') format('truetype');
+  font-weight: bold;
+  font-style: normal;
+}
+html, body, .page, p, span, div, h1, h2, h3, h4, h5, h6, table, tr, td, th {
+  font-family: 'Noto Sans Kannada', sans-serif !important;
+}
+</style>
+`;
+      if (finalHtml.includes('</head>')) {
+        finalHtml = finalHtml.replace('</head>', `${fontStyles}\n</head>`);
+      } else {
+        finalHtml = fontStyles + finalHtml;
+      }
+    }
+
+    await page.setContent(finalHtml, { waitUntil: 'load' });
 
     // Export to A4 PDF matching browser print settings
     const pdfBuffer = await page.pdf({

@@ -10,9 +10,12 @@ import {
 import { TaskPriority } from '../../types';
 import { compileHouseAgreement, insertClause, formatAsNumberedClause, renumberClauses } from '../../utils/HouseAgreementCompiler';
 import { DEFAULT_HOUSE_WIZARD_STATE } from '../../types/houseWizardTypes';
+import { DocumentLanguage } from '../../../shared/localization/types';
+import { TEMPLATE_VERSION_TRANSLATIONS } from '../../../shared/localization/templates';
 import { sanitizeHtml } from '../../utils/sanitize';
 import { CreateClientModal } from '../common/CreateClientModal';
 import { NumericInput } from '../common/NumericInput';
+import { useTranslatedDocumentValues } from '../../hooks/useTranslatedDocumentValues';
 
 export const DocumentGenerator: React.FC = () => {
   const {
@@ -35,12 +38,35 @@ export const DocumentGenerator: React.FC = () => {
   const [step, setStep] = useState<1 | 2 | 3>(selectedTemplateId ? 2 : 1);
   const [activeTemplateId, setActiveTemplateId] = useState<string>(selectedTemplateId || (templates[0]?.id || ''));
   const [selectedVersion, setSelectedVersion] = useState<string>('latest');
+  const [language, setLanguage] = useState<DocumentLanguage>(DocumentLanguage.EN);
   const [clientId, setClientId] = useState<string>('');
   const [matterId, setMatterId] = useState<string>('');
   const [priority, setPriority] = useState<TaskPriority>('high');
   const [dueDate, setDueDate] = useState<string>(new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
   const [formValues, setFormValues] = useState<Record<string, any>>({});
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+
+  const selectedTemplate = templates.find(t => t.id === activeTemplateId) || templates[0];
+
+  // ── Translation pipeline (for tpl_house_rental) ──────────────────────────
+  // Input fields always remain in English; translated values used in compilation only.
+  const isHouseRentalTemplate = activeTemplateId === 'tpl_house_rental';
+  const {
+    translatedValues: docGenTranslatedValues,
+    translationStatus: docGenTranslationStatus,
+    isBlockingGeneration: docGenIsBlocking,
+    statusMessage: docGenTranslationMessage,
+    retranslate: docGenRetranslate,
+    snapshot: docGenSnapshot,
+  } = useTranslatedDocumentValues({
+    templateId: 'tpl_house_rental',
+    templateVersion: selectedVersion === 'latest'
+      ? (selectedTemplate?.version ?? 'latest')
+      : selectedVersion,
+    language,
+    fieldValues: formValues,
+    enabled: isHouseRentalTemplate,
+  });
 
   useEffect(() => {
     if (selectedTaskId) {
@@ -60,8 +86,6 @@ export const DocumentGenerator: React.FC = () => {
     }
   }, [selectedTaskId, tasks, clients, matters]);
 
-  const selectedTemplate = templates.find(t => t.id === activeTemplateId) || templates[0];
-
   const variablesToRender = useMemo(() => {
     if (!selectedTemplate) return [];
     if (selectedVersion === 'latest') {
@@ -73,10 +97,22 @@ export const DocumentGenerator: React.FC = () => {
 
   const contentTemplateToRender = useMemo(() => {
     if (!selectedTemplate) return '';
-    if (selectedVersion === 'latest') return selectedTemplate.contentTemplate;
-    const snap = selectedTemplate.versionHistory?.find(v => v.version === selectedVersion);
-    return snap?.versionText || selectedTemplate.contentTemplate;
-  }, [selectedTemplate, selectedVersion]);
+    let baseTemplate = selectedTemplate.contentTemplate;
+    if (selectedVersion !== 'latest') {
+      const snap = selectedTemplate.versionHistory?.find(v => v.version === selectedVersion);
+      baseTemplate = snap?.versionText || selectedTemplate.contentTemplate;
+    }
+
+    const dbVersion = selectedVersion === 'latest' ? selectedTemplate.version : selectedVersion;
+    const templateTranslations = TEMPLATE_VERSION_TRANSLATIONS[selectedTemplate.id];
+    if (templateTranslations) {
+      const versionTranslations = templateTranslations[dbVersion];
+      if (versionTranslations && versionTranslations[language]) {
+        return versionTranslations[language].contentTemplate;
+      }
+    }
+    return baseTemplate;
+  }, [selectedTemplate, selectedVersion, language]);
 
   // Reset version selection when template selection changes
   useEffect(() => {
@@ -171,6 +207,16 @@ export const DocumentGenerator: React.FC = () => {
       showToast('Please select a client and matter.', 'warning');
       return;
     }
+    // GENERATION SAFETY (Requirement #5): block if translation is pending or failed.
+    if (isHouseRentalTemplate && docGenIsBlocking) {
+      if (docGenTranslationStatus === 'loading') {
+        showToast('Please wait — field values are still being translated.', 'warning');
+      } else {
+        showToast('Translation failed. Please retry before generating the document.', 'error');
+      }
+      return;
+    }
+
     const finalValues = { ...formValues };
     if (selectedTemplate.id === 'tpl_house_rental' && !finalValues.__content__) {
       const state = { ...DEFAULT_HOUSE_WIZARD_STATE };
@@ -190,7 +236,8 @@ export const DocumentGenerator: React.FC = () => {
       if (finalValues.Security_Deposit || finalValues.securityDeposit || finalValues.securityDepositAmount) {
         state.securityDepositAmount = Number(finalValues.Security_Deposit || finalValues.securityDeposit || finalValues.securityDepositAmount) || 270000;
       }
-      let html = compileHouseAgreement(state);
+      // Pass translated values so the final document contains Kannada (or other language) text.
+      let html = compileHouseAgreement(state, language, undefined, docGenTranslatedValues);
 
       // Process custom variable clause insertions
       const STANDARD_KEYS = new Set([
@@ -228,7 +275,9 @@ export const DocumentGenerator: React.FC = () => {
       priority,
       dueDate,
       selectedTaskId || undefined,
-      selectedVersion
+      selectedVersion,
+      language,
+      docGenSnapshot
     );
     if (doc) {
       setSelectedDocumentId(doc.id);
@@ -374,6 +423,18 @@ export const DocumentGenerator: React.FC = () => {
                       {selectedTemplate.versionHistory?.filter(h => h.version !== selectedTemplate.version).map(h => (
                         <option key={h.version} value={h.version}>v{h.version}</option>
                       ))}
+                    </select>
+                  </div>
+                  <span className="text-slate-300 dark:text-slate-700 text-[10px]">•</span>
+                  <div className="flex items-center space-x-1.5">
+                    <span className="text-[10px] text-slate-400 font-medium">Language:</span>
+                    <select
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value as DocumentLanguage)}
+                      className="bg-mist-gray dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[10px] font-bold rounded-lg px-2 py-0.5 focus:outline-none cursor-pointer text-slate-700 dark:text-slate-300"
+                    >
+                      <option value="en">English</option>
+                      <option value="kn">ಕನ್ನಡ (Kannada)</option>
                     </select>
                   </div>
                 </div>
@@ -575,7 +636,9 @@ export const DocumentGenerator: React.FC = () => {
               </button>
               <button
                 onClick={handleGenerate}
-                className="btn-filled text-[11px] rounded-full flex items-center space-x-1.5 cursor-pointer"
+                disabled={docGenIsBlocking}
+                title={docGenIsBlocking ? docGenTranslationMessage : undefined}
+                className="btn-filled text-[11px] rounded-full flex items-center space-x-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>Generate Draft</span>

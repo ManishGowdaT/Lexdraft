@@ -3,6 +3,8 @@ import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
 import { getExpiryStatus } from '../utils/expiry';
 import { sanitizeHtml } from '../utils/sanitize';
+import { DocumentLanguage } from '../../../shared/localization/types';
+import { TEMPLATE_VERSION_TRANSLATIONS } from '../../../shared/localization/templates';
 import {
   findAllDocuments,
   findDocumentById,
@@ -22,6 +24,8 @@ import {
 } from '../schemas/documents.schemas';
 
 import { insertClause, formatAsNumberedClause, renumberClauses } from '../repositories/templates.repository';
+import { filterTranslatableFields } from '../../../shared/localization/fieldMetadata';
+import { hashRawValues } from './translation/translation.service';
 
 // ─── Document Service ─────────────────────────────────────────────────────────
 
@@ -91,9 +95,35 @@ export const generateDocument = async (
     throw new AppError('Cannot generate documents from an inactive template.', 422);
   }
 
+  // 1.1. Translation snapshot integrity verification
+  if (data.language && data.language !== DocumentLanguage.EN) {
+    if (!data.translationSnapshot) {
+      throw new AppError('Validation error: Translation snapshot is required for non-English documents.', 400);
+    }
+    const snap = data.translationSnapshot;
+    if (snap.language !== data.language) {
+      throw new AppError('Validation error: Language in translation snapshot does not match request.', 400);
+    }
+    if (snap.templateId !== data.templateId) {
+      throw new AppError('Validation error: Template ID in translation snapshot does not match request.', 400);
+    }
+    const requestVersion = data.templateVersion && data.templateVersion !== 'latest' ? data.templateVersion : template.version;
+    if (snap.templateVersion !== requestVersion) {
+      throw new AppError('Validation error: Template version in translation snapshot does not match request.', 400);
+    }
+    const translatableFields = filterTranslatableFields(data.templateId, data.variables);
+    const expectedHash = hashRawValues(translatableFields);
+    if (snap.rawValuesHash !== expectedHash) {
+      throw new AppError('Validation error: Translation snapshot integrity check failed. Raw field values have changed since translation was last performed.', 400);
+    }
+  }
+
   // 1.2. Load specific template version and variablesSnapshot if requested
   let contentTemplate = template.contentTemplate;
   let variables = template.variables;
+  const langKey = data.language || DocumentLanguage.EN;
+  const dbVersion = data.templateVersion && data.templateVersion !== 'latest' ? data.templateVersion : template.version;
+
   if (data.templateVersion && data.templateVersion !== 'latest') {
     const historicalVersion = await prisma.templateVersion.findFirst({
       where: { templateId: template.id, version: data.templateVersion }
@@ -101,6 +131,14 @@ export const generateDocument = async (
     if (historicalVersion) {
       contentTemplate = historicalVersion.versionText;
       variables = (historicalVersion.variablesSnapshot as any[]) || [];
+    }
+  }
+
+  const templateTranslations = TEMPLATE_VERSION_TRANSLATIONS[template.id];
+  if (templateTranslations) {
+    const versionTranslations = templateTranslations[dbVersion];
+    if (versionTranslations && versionTranslations[langKey]) {
+      contentTemplate = versionTranslations[langKey].contentTemplate;
     }
   }
 
@@ -174,7 +212,19 @@ export const generateDocument = async (
       const startDate = resolvedVariables.leaseStartDate || resolvedVariables.Lease_Start_Date || new Date().toISOString().split('T')[0];
       const city = resolvedVariables.Jurisdiction_City || resolvedVariables.jurisdictionCity || 'Bengaluru';
 
-      const baseWizardHtml = `<h1>RESIDENTIAL & COMMERCIAL LEASE AGREEMENT</h1>
+      const baseWizardHtml = langKey === DocumentLanguage.KN
+        ? `<h1>ವಸತಿ ಮತ್ತು ವಾಣಿಜ್ಯ ಗುತ್ತಿಗೆ ಒಪ್ಪಂದ</h1>
+<p>ಈ ಗುತ್ತಿಗೆ ಒಪ್ಪಂದವನ್ನು <strong>${startDate}</strong> ರಂದು <strong>${city}</strong> ನಲ್ಲಿ ಇವರ ನಡುವೆ ಬರೆಯಲಾಗಿದೆ:</p>
+<p><strong>ಲೈಸರ್ (ಮಾಲೀಕರು):</strong> <strong>${landlord}</strong> ಮೊದಲ ಭಾಗದವರಾಗಿ;</p>
+<p>ಮತ್ತು</p>
+<p><strong>ಲೈಸಿ (ಬಾಡಿಗೆದಾರರು):</strong> <strong>${tenant}</strong> ಎರಡನೇ ಭಾಗದವರಾಗಿ.</p>
+<h2>1. ಗುತ್ತಿಗೆಗೆ ನೀಡಿದ ಆವರಣ</h2>
+<p>ಲೈಸರ್ <strong>${address}</strong> ನಲ್ಲಿರುವ ಆವರಣವನ್ನು ಗುತ್ತಿಗೆ ನೀಡಲು ಒಪ್ಪುತ್ತಾರೆ.</p>
+<h2>2. ಅವಧಿ ಮತ್ತು ಬಾಡಿಗೆ</h2>
+<p>ಮಾಸಿಕ ಬಾಡಿಗೆ <strong>₹${rent}</strong> ಮತ್ತು ಬಡ್ಡಿರಹಿತ ಮರುಪಾವತಿಸಬಹುದಾದ ಭದ್ರತಾ ಠೇವಣಿ <strong>₹${deposit}</strong>.</p>
+<h2>3. ನ್ಯಾಯವ್ಯಾಪ್ತಿ</h2>
+<p>ಈ ಒಪ್ಪಂದವು ಭಾರತದ ಕಾನೂನುಗಳ ಅನ್ವಯ ನಿರ್ವಹಿಸಲ್ಪಡುತ್ತದೆ ಮತ್ತು <strong>${city}</strong> ನ ನ್ಯಾಯಾಲಯಗಳು ಮಾತ್ರ ನ್ಯಾಯವ್ಯಾಪ್ತಿಯನ್ನು ಹೊಂದಿರುತ್ತವೆ.</p>`
+        : `<h1>RESIDENTIAL & COMMERCIAL LEASE AGREEMENT</h1>
 <p>This Lease Agreement is made and executed on <strong>${startDate}</strong> at <strong>${city}</strong> by and between:</p>
 <p><strong>LESSOR (LANDLORD):</strong> <strong>${landlord}</strong> of the FIRST PART;</p>
 <p>AND</p>
@@ -256,7 +306,8 @@ export const generateDocument = async (
     content: sanitizeHtml(compiledHtml),
     variables: data.variables,
     taskId: data.taskId,
-    organizationId
+    organizationId,
+    language: langKey
   });
 };
 

@@ -24,6 +24,11 @@ import { HouseWizardState } from '../types/houseWizardTypes';
 import { INDIAN_STATES } from '../config/agreements/houseRentalConfig';
 import { KARNATAKA_STAMP_PAPER_DATA_URI } from '../assets/karnatakaStampPaper';
 import { TemplateVariable } from '../types';
+import { DocumentLanguage } from '../../shared/localization/types';
+import { getHouseRentalStrings } from '../../shared/localization/houseRental';
+import { isFieldTranslatable } from '../../shared/localization/fieldMetadata';
+import { getSectionId } from '../../shared/localization/sections';
+
 
 // ─── Utility helpers ──────────────────────────────────────────────────────────
 
@@ -118,10 +123,36 @@ function continuation(text: string): string {
 
 // ─── Main compiler function ───────────────────────────────────────────────────
 
-export function compileHouseAgreement(state: HouseWizardState): string {
+export function compileHouseAgreement(
+  state: HouseWizardState,
+  language: DocumentLanguage = DocumentLanguage.EN,
+  templateVersion?: string,
+  translatedValues?: Record<string, string>
+): string {
   // ── Setup
+  const t  = getHouseRentalStrings(language, templateVersion);
   const n  = makeCounter(); // clause numbers
   const html: string[] = [];
+
+  /**
+   * Safe translated-value resolver.
+   * Returns the pre-translated value when:
+   *   1. translatedValues map is provided and contains the key.
+   *   2. The field is registered as translatable in fieldMetadata.
+   * Otherwise returns rawValue unchanged.
+   * NEVER calls any external service — the compiler remains pure/synchronous.
+   */
+  const TEMPLATE_ID = 'tpl_house_rental';
+  const tval = (fieldKey: string, rawValue: string): string => {
+    if (
+      translatedValues &&
+      translatedValues[fieldKey] &&
+      isFieldTranslatable(TEMPLATE_ID, fieldKey)
+    ) {
+      return translatedValues[fieldKey];
+    }
+    return rawValue;
+  };
 
   const landlords   = state.landlords.filter(x => x.trim());
   const tenants     = state.tenants.filter(x => x.trim());
@@ -150,8 +181,8 @@ export function compileHouseAgreement(state: HouseWizardState): string {
           height="321"
         />
         <div class="stamp-paper-caption">
-          <span class="stamp-badge">KARNATAKA NON-JUDICIAL STAMP PAPER &bull; FIRST PAGE EXECUTION SPACE</span>
-          <span class="stamp-note">Visual placeholder for physical stamp duty execution under the Karnataka Stamp Act, 1957. Content naturally flows below.</span>
+          <span class="stamp-badge">${t.stampBadge}</span>
+          <span class="stamp-note">${t.stampNote}</span>
         </div>
       </div>
     </div>`);
@@ -160,108 +191,109 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   // ══════════════════════════════════════════════════════════════════════════
   // ── TITLE
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(`<p class="doc-title">RESIDENTIAL RENTAL AGREEMENT</p>`);
+  html.push(`<p class="doc-title">${t.docTitle}</p>`);
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── PREAMBLE
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(`<p class="preamble-this"><strong>THIS LEASE</strong>&ensp;(the &ldquo;Lease&rdquo;) dated this ${sigDate}</p>`);
+  html.push(`<p class="preamble-this"><strong>${t.preambleThis}</strong>&ensp;${t.preambleDesc} ${sigDate}</p>`);
 
-  html.push(`<p class="preamble-between"><strong>BETWEEN:</strong></p>`);
+  html.push(`<p class="preamble-between"><strong>${t.preambleBetween}</strong></p>`);
   html.push(`<p class="party-name">${v('landlords', landlordStr)}</p>`);
-  html.push(`<p class="party-role">(the &ldquo;Landlord&rdquo;)</p>`);
-  html.push(`<p class="party-sep">&#8212; AND &#8212;</p>`);
+  html.push(`<p class="party-role">${t.partyLandlordRole}</p>`);
+  html.push(`<p class="party-sep">${t.partyAnd}</p>`);
   html.push(`<p class="party-name">${v('tenants', tenantStr)}</p>`);
-  html.push(`<p class="party-role">(the &ldquo;Tenant&rdquo;)</p>`);
-  html.push(`<p class="party-role">(individually the &ldquo;Party&rdquo; and collectively the &ldquo;Parties&rdquo;)</p>`);
+  html.push(`<p class="party-role">${t.partyTenantRole}</p>`);
+  html.push(`<p class="party-role">${t.partyCollective}</p>`);
 
-  html.push(`<p class="consideration"><strong>IN CONSIDERATION OF</strong>&ensp;the Landlord leasing certain premises to the Tenant and other valuable consideration, the receipt and sufficiency of which consideration is hereby acknowledged, the Parties agree as follows:</p>`);
+  html.push(`<p class="consideration"><strong>${t.consideration}</strong></p>`);
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── LEASED PROPERTY
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Leased Property'));
+  html.push(heading(t.headingLeasedProperty, 'leased-property'));
 
   // Clause 1 — Property description (always present)
   html.push(clause(n(),
-    `The Landlord agrees to rent to the Tenant the house, municipally described as ${v('propertyAddress', `<strong>${safe(state.propertyAddress)}</strong>`)} (the &ldquo;Property&rdquo;), for use as residential premises only.`
+    `${t.clausePropertyDescription.replace('{address}', v('propertyAddress', `<strong>${tval('propertyAddress', safe(state.propertyAddress))}</strong>` ))}`
   ));
 
   if (state.propertyPhoto === 'yes') {
     html.push(clause(n(),
-      `Photographs of the Property are attached to this Lease as Schedule A and form part of this Lease.`
+      `${t.clausePropertyPhoto}`
     ));
   }
 
   if (state.furtherDescribe === 'yes' && state.describeProperty.trim()) {
     html.push(clause(n(),
-      `The Property is further described as follows: ${v('describeProperty', `<strong>${state.describeProperty.trim()}</strong>`)}.`
+      `The Property is further described as follows: ${v('describeProperty', `<strong>${tval('describeProperty', state.describeProperty.trim())}</strong>`)}.`
     ));
   }
 
   // Clause 2 — Occupants (conditional)
   if (state.otherOccupants === 'yes' && state.otherOccupantsList.trim()) {
     html.push(clause(n(),
-      `Subject to the provisions of this Lease, the following persons in addition to the Tenant will live in the Property: ${v('otherOccupantsList', `<strong>${safe(state.otherOccupantsList)}</strong>`)}. No other persons will live in the Property without the prior written permission of the Landlord.`
+      `${t.clauseOtherOccupants.replace('{list}', v('otherOccupantsList', `<strong>${tval('otherOccupantsList', safe(state.otherOccupantsList))}</strong>`))}`
     ));
   } else {
     html.push(clause(n(),
-      v('otherOccupants', `Subject to the provisions of this Lease, apart from the Tenant, no other persons will live in the Property without the prior written permission of the Landlord.`)
+      v('otherOccupants', t.clauseNoOtherOccupants)
     ));
   }
 
   // Clause 3 — FIXED STATUTORY: Guests (no user input — always present)
   html.push(clause(n(),
-    `No guests of the Tenants may occupy the Property for longer than one week without the prior written permission of the Landlord.`
+    `${t.clauseGuests}`
   ));
 
   // Clause 4 — Pets (conditional on user selection)
   if (state.pets === 'yes') {
     html.push(clause(n(),
-      v('pets', `Pets and animals are permitted to be kept in or about the Property with the Landlord&apos;s prior written permission. The Tenant shall be responsible for any damage caused by such pets.`)
+      v('pets', t.clausePetsAllowed)
     ));
   } else if (state.pets === 'withconsent') {
     html.push(clause(n(),
-      v('pets', `No pets or animals are allowed to be kept in or about the Property without the prior written permission of the Landlord. Upon 30 days&apos; notice, the Landlord may revoke any permission previously given pursuant to this clause.`)
+      v('pets', t.clausePetsWithConsent)
     ));
   } else {
     // pets === 'no'
     html.push(clause(n(),
-      v('pets', `No pets or animals of any kind are allowed to be kept in or about the Property. Any violation of this provision shall constitute grounds for termination of this Lease by the Landlord.`)
+      v('pets', t.clausePetsNone)
     ));
   }
 
   // Clause 5 — Smoking (conditional)
   if (state.smoking === 'yes') {
     html.push(clause(n(),
-      v('smoking', `Smoking is permitted within the Property. The Tenant shall ensure that smoking does not cause damage to the Property or create a nuisance for neighbouring residents.`)
+      v('smoking', t.clauseSmokingAllowed)
     ));
   } else {
     html.push(clause(n(),
-      v('smoking', `The Tenant and members of Tenant&apos;s household will not smoke anywhere in the Property nor permit any guests or visitors to smoke in the Property.`)
+      v('smoking', t.clauseSmokingNone)
     ));
   }
 
   // Clause 6 — Furnishings (conditional — omitted when unfurnished)
   if (state.furnished !== 'unfurnished') {
     const level = state.furnished === 'fully' ? 'fully furnished' : 'semi-furnished';
-    const list  = (state.showFurnishedList === 'yes' && state.furnishedList.trim())
+    const rawList  = (state.showFurnishedList === 'yes' && state.furnishedList.trim())
       ? state.furnishedList.trim()
       : '(as agreed between the Parties prior to possession)';
+    const displayList = tval('furnishedList', rawList);
     html.push(clause(n(),
-      `${v('furnished', `The Property is let on a ${level} basis. The Landlord agrees to supply and the Tenant agrees to use and maintain in reasonable condition, normal wear and tear excepted, the following furnishings:`)} ${v('furnishedList', `<strong>${list}</strong>`)}.`
+      `${v('furnished', t.clauseFurnished.replace('{level}', level).replace('{list}', ''))} ${v('furnishedList', `<strong>${displayList}</strong>`)}.`
     ));
   }
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── TERM
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Term'));
+  html.push(heading(t.headingTerm, 'term'));
 
   // Clause 7 — Lease dates (conditional: fixed or periodic)
   if (state.leaseTermType === 'fixedTerm') {
     html.push(clause(n(),
-      `The term of the Lease commences at 12:00 noon on ${v('leaseStartDate', `<strong>${fmtDateShort(state.leaseStartDate)}</strong>`)} and ends at 12:00 noon on ${v('fixedEndDateEnd', `<strong>${fmtDateShort(state.fixedEndDateEnd)}</strong>`)}.`
+      `${t.clauseLeaseFixed.replace('{startDate}', v('leaseStartDate', `<strong>${fmtDateShort(state.leaseStartDate)}</strong>`)).replace('{endDate}', v('fixedEndDateEnd', `<strong>${fmtDateShort(state.fixedEndDateEnd)}</strong>`))}`
     ));
   } else {
     const renewLabels: Record<string, string> = {
@@ -272,40 +304,40 @@ export function compileHouseAgreement(state: HouseWizardState): string {
       ? safe(state.renewalTermOther)
       : (renewLabels[state.renewalTermType] || '___________');
     html.push(clause(n(),
-      `The Lease commences at 12:00 noon on ${v('leaseStartDate', `<strong>${fmtDateShort(state.leaseStartDate)}</strong>`)} and shall continue on a periodic tenancy, renewing automatically every ${v('renewalTermOther', `<strong>${renewLabel}</strong>`)}, until terminated by either Party in accordance with the terms of this Lease.`
+      `${t.clauseLeasePeriodic.replace('{startDate}', v('leaseStartDate', `<strong>${fmtDateShort(state.leaseStartDate)}</strong>`)).replace('{renewLabel}', v('renewalTermOther', `<strong>${renewLabel}</strong>`))}`
     ));
   }
 
   // Clause 8 — FIXED STATUTORY: Breach/termination right (always present per PDF)
   html.push(clause(n(),
-    `Upon any notice required under the Act, or no notice where there is no Act or the Act does not specify, the Landlord may terminate this tenancy where the Tenant has breached any provision of this rental, including the failure to pay the Rent for at least one month.`
+    `${t.clauseBreach}`
   ));
 
   // Clause — Termination notice (only if user selected 'yes')
   if (state.terminationNotice === 'yes') {
     html.push(clause(n(),
-      `Either Party wishing to terminate this Lease shall give the other Party written notice of not less than ${v('terminationNotice', `<strong>${state.noticeNumber} ${state.noticePeriodUnit}</strong>`)} prior to the intended date of termination. Such notice shall be given at the addresses specified for notice in this Lease.`
+      `${t.clauseTerminationNotice.replace('{noticeNum}', v('terminationNotice', `<strong>${state.noticeNumber}</strong>`)).replace('{noticeUnit}', `<strong>${state.noticePeriodUnit}</strong>`)}`
     ));
   }
 
   // Clause — Entry notice (only if user selected 'yes')
   if (state.noticeToEnter === 'yes') {
     html.push(clause(n(),
-      `The Landlord shall provide the Tenant with at least ${v('noticeToEnter', `<strong>${state.terminationNoticeTime} ${state.terminationNoticeTimeUnit}</strong>`)} written notice prior to entering the Property for the purpose of conducting inspections, repairs, or any other lawful reason, except in the case of a genuine emergency.`
+      `${t.clauseEntryNotice.replace('{time}', v('noticeToEnter', `<strong>${state.terminationNoticeTime}</strong>`)).replace('{timeUnit}', `<strong>${state.terminationNoticeTimeUnit}</strong>`)}`
     ));
   }
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── RENT
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Rent'));
+  html.push(heading(t.headingRent, 'rent'));
 
   const periodWord = state.rentPaymentPeriod === 'weekly' ? 'week'
     : state.rentPaymentPeriod === 'daily' ? 'day' : 'month';
 
   // Clause 9 — Rent amount (always present)
   html.push(clause(n(),
-    `Subject to the provisions of this Lease, the rent for the Property is ${v('rent', `<strong>${fmtINR(state.rent)}</strong>`)} per ${v('rentPaymentPeriod', periodWord)} (the &ldquo;Rent&rdquo;).`
+    `${t.clauseRentAmount.replace('{amount}', v('rent', `<strong>${fmtINR(state.rent)}</strong>`)).replace('{period}', v('rentPaymentPeriod', periodWord))}`
   ));
 
   // Clause 10 — Rent payment details (always present)
@@ -323,13 +355,13 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   const methodStr = methods.length ? ` by ${v('rentPaidByOtherDescription', `<strong>${methods.join(', ')}</strong>`)}` : '';
 
   html.push(clause(n(),
-    `The Tenant will pay the Rent on or before the ${v('rentPayDay', `<strong>${payDayOrdinal(state.rentPayDay)}</strong>`)} of each and every ${v('rentPaymentPeriod', periodWord)} of the term of this Lease${methodStr} to the Landlord at ${v('rentAddress', `<strong>${payAddress}</strong>`)}.`
+    `${t.clauseRentPayment.replace('{day}', v('rentPayDay', `<strong>${payDayOrdinal(state.rentPayDay)}</strong>`)).replace('{period}', v('rentPaymentPeriod', periodWord)).replace('{methods}', methodStr).replace('{address}', v('rentAddress', `<strong>${payAddress}</strong>`))}`
   ));
 
   // Clause — Bank transfer details (only if bank transfer selected)
   if (state.rentPaidByBank && (state.bankAccountName.trim() || state.bankAccountNumber.trim())) {
     html.push(clause(n(),
-      `For the purpose of bank transfer payments, the Landlord&apos;s bank account details are as follows: Account Name: ${v('bankAccountName', `<strong>${safe(state.bankAccountName)}</strong>`)}; Account Number: ${v('bankAccountNumber', `<strong>${safe(state.bankAccountNumber)}</strong>`)}.`
+      `${t.clauseBankDetails.replace('{accountName}', v('bankAccountName', `<strong>${safe(state.bankAccountName)}</strong>`)).replace('{accountNumber}', v('bankAccountNumber', `<strong>${safe(state.bankAccountNumber)}</strong>`))}`
     ));
   }
 
@@ -337,39 +369,39 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   // ── RENTAL DEPOSIT (conditional — only if securityDeposit === 'yes')
   // ══════════════════════════════════════════════════════════════════════════
   if (state.securityDeposit === 'yes') {
-    html.push(heading('Rental Deposit'));
+    html.push(heading(t.headingRentalDeposit, 'rental-deposit'));
 
     // Clause 11 — Deposit amount
     html.push(clause(n(),
-      `On execution of this Lease, the Tenant will pay the Landlord a security deposit of ${v('securityDepositAmount', `<strong>${fmtINR(state.securityDepositAmount)}</strong>`)} (the &ldquo;Security Deposit&rdquo;).`
+      `${t.clauseDepositAmount.replace('{amount}', v('securityDepositAmount', `<strong>${fmtINR(state.securityDepositAmount)}</strong>`))}`
     ));
 
     // Clause 12 — Return of deposit (FIXED STATUTORY: references the Act)
     html.push(clause(n(),
-      `The Landlord will return the Security Deposit at the end of this tenancy, less such deductions as provided in this Lease but no deduction will be made for damage due to reasonable wear and tear nor for any deduction prohibited by the applicable legislation of <strong>${stateName}</strong> (the &ldquo;Act&rdquo;).`
+      `${t.clauseDepositReturn.replace('{stateName}', `<strong>${stateName}</strong>`)}`
     ));
 
     // Clause 13 — Deductions list (FIXED STATUTORY: subclauses a–j)
     {
       const dl = makeLetterCounter();
       html.push(clause(n(),
-        `During the term of this Lease or after its termination, the Landlord may charge the Tenant or make deductions from the Security Deposit for any or all of the following:`
+        `${t.clauseDepositDeductions}`
       ));
-      html.push(sub(dl(), `repair of walls due to plugs, large nails or any unreasonable number of holes in the walls including the repainting of such damaged walls;`));
-      html.push(sub(dl(), `repainting required to repair the results of any other improper use or excessive damage by the Tenant;`));
-      html.push(sub(dl(), `unplugging toilets, sinks and drains;`));
-      html.push(sub(dl(), `replacing damaged or missing doors, windows, screens, mirrors or light fixtures;`));
-      html.push(sub(dl(), `repairing cuts, burns, or water damage to linoleum, rugs, and other areas;`));
-      html.push(sub(dl(), `any other repairs or cleaning due to any damage beyond normal wear and tear caused or permitted by the Tenant or by any person for whom the Tenant is responsible;`));
-      html.push(sub(dl(), `the cost of extermination where the Tenant or the Tenant&apos;s guests have brought or allowed insects into the Property or building;`));
-      html.push(sub(dl(), `repairs and replacement required where windows are left open which directly or indirectly causes rain or water damage to floors, walls, structure, or plumbing;`));
-      html.push(sub(dl(), `replacement of locks or lost keys for the Property and any administrative fees associated with the replacement as a result of the Tenant&apos;s misplacement of the keys; and`));
-      html.push(sub(dl(), `any other purpose allowed under this Lease or the Act.`));
+      html.push(sub(dl(), `${t.subDepositA}`));
+      html.push(sub(dl(), `${t.subDepositB}`));
+      html.push(sub(dl(), `${t.subDepositC}`));
+      html.push(sub(dl(), `${t.subDepositD}`));
+      html.push(sub(dl(), `${t.subDepositE}`));
+      html.push(sub(dl(), `${t.subDepositF}`));
+      html.push(sub(dl(), `${t.subDepositG}`));
+      html.push(sub(dl(), `${t.subDepositH}`));
+      html.push(sub(dl(), `${t.subDepositI}`));
+      html.push(sub(dl(), `${t.subDepositJ}`));
     }
 
     // Clause 14 — FIXED STATUTORY: Cannot use deposit as rent
     html.push(clause(n(),
-      `The Tenant may not use the Security Deposit as payment for the Rent.`
+      `${t.clauseDepositNoRent}`
     ));
 
     // Clause 15 — Deposit return deadline
@@ -380,154 +412,154 @@ export function compileHouseAgreement(state: HouseWizardState): string {
       ? state.tenantNoticeAddress.trim()
       : safe(state.propertyAddress, 'the Property address');
     html.push(clause(n(),
-      `Within the lesser of ${v('specifySecurityDepositDeadline', `<strong>${deadline}</strong>`)} and any time period required by the Act and after the termination of this tenancy, the Landlord will deliver or mail the Security Deposit less any proper deductions or with further demand for payment to: ${returnAddr}, or at such other place as the Tenant may advise.`
+      `${t.clauseDepositDeadline.replace('{deadline}', v('specifySecurityDepositDeadline', `<strong>${deadline}</strong>`))}`
     ));
   }
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── QUIET ENJOYMENT (FIXED STATUTORY — always present)
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Quiet Enjoyment'));
+  html.push(heading(t.headingQuietEnjoyment, 'quiet-enjoyment'));
 
   html.push(clause(n(),
-    `The Landlord covenants that on paying the Rent and performing the covenants contained in this Lease, the Tenant will peacefully and quietly have, hold, and enjoy the Property for the agreed term.`
+    `${t.clauseQuietEnjoyment}`
   ));
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── LANDLORD IMPROVEMENTS (conditional)
   // ══════════════════════════════════════════════════════════════════════════
   if (state.landlordImprovements === 'yes' && state.listLandlordImprovements.trim()) {
-    html.push(heading('Landlord Improvements'));
+    html.push(heading(t.headingLandlordImprovements, 'landlord-improvements'));
     html.push(clause(n(),
-      `The Landlord will make the following improvements to the Property prior to or during the term of this Lease: ${v('listLandlordImprovements', `<strong>${state.listLandlordImprovements.trim()}</strong>`)}.`
+      `${t.clauseLandlordImprovements.replace('{list}', v('listLandlordImprovements', `<strong>${tval('listLandlordImprovements', state.listLandlordImprovements.trim())}</strong>`))}`
     ));
   }
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── TENANT IMPROVEMENTS (FIXED STATUTORY — always present; subclauses a–f)
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Tenant Improvements'));
+  html.push(heading(t.headingTenantImprovements, 'tenant-improvements'));
   {
     const tl = makeLetterCounter();
     html.push(clause(n(),
-      `The Tenant will obtain written permission from the Landlord before doing any of the following:`
+      `${t.clauseTenantImprovements}`
     ));
-    html.push(sub(tl(), `applying adhesive materials, or inserting nails or hooks in walls or ceilings other than two small picture hooks per wall;`));
-    html.push(sub(tl(), `painting, wallpapering, redecorating or in any way significantly altering the appearance of the Property;`));
-    html.push(sub(tl(), `removing or adding walls, or performing any structural alterations;`));
-    html.push(sub(tl(), `changing the amount of heat or power normally used on the Property as well as installing additional electrical wiring or heating units;`));
-    html.push(sub(tl(), `placing or exposing or allowing to be placed or exposed anywhere inside or outside the Property any placard, notice or sign for advertising or any other purpose; or`));
-    html.push(sub(tl(), `affixing to or erecting upon or near the Property any radio or TV antenna or tower.`));
+    html.push(sub(tl(), `${t.subTenantImproveA}`));
+    html.push(sub(tl(), `${t.subTenantImproveB}`));
+    html.push(sub(tl(), `${t.subTenantImproveC}`));
+    html.push(sub(tl(), `${t.subTenantImproveD}`));
+    html.push(sub(tl(), `${t.subTenantImproveE}`));
+    html.push(sub(tl(), `${t.subTenantImproveF}`));
   }
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── ATTORNEY FEES (FIXED STATUTORY — always present)
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Attorney Fees'));
+  html.push(heading(t.headingAttorneyFees, 'attorney-fees'));
 
   html.push(clause(n(),
-    `In the event that any action is filed in relation to this Lease, the unsuccessful Party in the action will pay to the successful Party, in addition to all the sums that either Party may be called on to pay, a reasonable sum for the successful Party&apos;s attorney fees.`
+    `${t.clauseAttorneyFees}`
   ));
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── GOVERNING LAW (conditional — uses user-selected state)
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Governing Law'));
+  html.push(heading(t.headingGoverningLaw, 'governing-law'));
 
   html.push(clause(n(),
-    `This Lease will be construed in accordance with, and exclusively governed by, the laws of ${v('governingLaw', `<strong>${stateName}</strong>`)}. Any disputes arising out of or in relation to this Lease shall be subject to the exclusive jurisdiction of the courts at <strong>${courtCity}</strong>.`
+    `${t.clauseGoverningLaw.replace('{stateName}', v('governingLaw', `<strong>${stateName}</strong>`)).replace('{courtCity}', `<strong>${courtCity}</strong>`)}`
   ));
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── SEVERABILITY (FIXED STATUTORY — always present)
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Severability'));
+  html.push(heading(t.headingSeverability, 'severability'));
 
   html.push(clause(n(),
-    `If there is a conflict between any provision of this Lease and the Act, the Act will prevail and such provisions of the Lease will be amended or deleted as necessary in order to comply with the Act. Further, any provisions that are required by the Act are incorporated into this Lease.`
+    `${t.clauseSeverabilityAct}`
   ));
 
   html.push(clause(n(),
-    `The invalidity or unenforceability of any provisions of this Lease will not affect the validity or enforceability of any other provision of this Lease. Such other provisions remain in full force and effect.`
+    `${t.clauseSeverabilityInvalid}`
   ));
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── AMENDMENT OF LEASE (FIXED STATUTORY — always present)
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Amendment of Lease'));
+  html.push(heading(t.headingAmendmentOfLease, 'amendment-of-lease'));
 
   html.push(clause(n(),
-    `This Lease may only be amended or modified by a written document executed by the Parties.`
+    `${t.clauseAmendment}`
   ));
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── ASSIGNMENT AND SUBLETTING (conditional on user selection)
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Assignment and Subletting'));
+  html.push(heading(t.headingAssignmentAndSubletting, 'assignment-and-subletting'));
 
   if (state.subletting === 'yes') {
     html.push(clause(n(),
-      v('subletting', `The Tenant may, with the prior, express, and written consent of the Landlord, assign this Lease, or sublet or grant any concession or licence to use the Property or any part of the Property. A consent by the Landlord to one assignment, subletting, concession, or licence will not be deemed to be a consent to any subsequent assignment, subletting, concession, or licence.`)
+      v('subletting', t.clauseSublettingYes)
     ));
   } else {
     html.push(clause(n(),
-      v('subletting', `Without the prior, express, and written consent of the Landlord, the Tenant will not assign this Lease, or sublet or grant any concession or licence to use the Property or any part of the Property. A consent by the Landlord to one assignment, subletting, concession, or licence will not be deemed to be a consent to any subsequent assignment, subletting, concession, or licence. Any assignment, subletting, concession, or licence without the prior written consent of the Landlord, or an assignment or subletting by operation of law, will be void and will, at the Landlord&apos;s option, terminate this Lease.`)
+      v('subletting', t.clauseSublettingNo)
     ));
   }
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── MAINTENANCE (FIXED STATUTORY — always present)
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Maintenance'));
+  html.push(heading(t.headingMaintenance, 'maintenance'));
 
   html.push(clause(n(),
-    `The Tenant will, at its sole expense, keep and maintain the Property and appurtenances in good and sanitary condition and repair during the term of this Lease and any renewal of this Lease.`
+    `${t.clauseMaintenanceTenant}`
   ));
 
   html.push(clause(n(),
-    `Major maintenance and repair of the Property not due to the Tenant&apos;s misuse, waste, or neglect or that of the Tenant&apos;s employee, family, agent, or visitor, will be the responsibility of the Landlord or the Landlord&apos;s assigns.`
+    `${t.clauseMaintenanceLandlord}`
   ));
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── CARE AND USE OF PROPERTY (FIXED STATUTORY — always present)
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Care and Use of Property'));
+  html.push(heading(t.headingCareAndUse, 'care-and-use'));
 
   html.push(clause(n(),
-    `The Tenant will promptly notify the Landlord of any damage, or of any situation that may significantly interfere with the normal use of the Property or to any furnishings supplied by the Landlord.`
+    `${t.clauseCareNotify}`
   ));
 
   html.push(clause(n(),
-    `The Tenant will not engage in any illegal trade or activity on or about the Property.`
+    `${t.clauseCareIllegal}`
   ));
 
   // FIXED STATUTORY: Health/safety compliance
   html.push(clause(n(),
-    `The Parties will comply with standards of health, sanitation, fire, housing and safety as required by law.`
+    `${t.clauseCareHealth}`
   ));
 
   // FIXED STATUTORY: Absence arrangement
   html.push(clause(n(),
-    `If the Tenant is absent from the Property and the Property is unoccupied for a period of 4 consecutive days or longer, the Tenant will arrange for regular inspection by a competent person. The Landlord will be notified in advance as to the name, address and phone number of the person doing the inspections.`
+    `${t.clauseCareAbsence}`
   ));
 
   // FIXED STATUTORY: Surrender in good condition
   html.push(clause(n(),
-    `At the expiration of the term of this Lease, the Tenant will quit and surrender the Property in as good a state and condition as they were at the commencement of this Lease, reasonable use and wear and tear excepted.`
+    `${t.clauseCareSurrender}`
   ));
 
   // FIXED STATUTORY: Lock replacement charges
   html.push(clause(n(),
-    `During the term of this Lease or after its termination, the Landlord may charge the Tenant for replacement of locks and/or lost keys to the Property, and any administrative fees associated with the replacement as a result of the Tenant&apos;s misplacement of the keys.`
+    `${t.clauseCareLocks}`
   ));
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── RULES AND REGULATIONS (FIXED STATUTORY — always present)
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Rules and Regulations'));
+  html.push(heading(t.headingRulesAndRegulations, 'rules-and-regulations'));
 
   html.push(clause(n(),
-    `The Tenant will obey all rules and regulations of the Landlord regarding the Property.`
+    `${t.clauseRulesAndRegs}`
   ));
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -535,27 +567,27 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   // ══════════════════════════════════════════════════════════════════════════
   const utilEntries: { label: string; who: string; field: string }[] = [];
   const addUtil = (label: string, val: string, field: string) => {
-    if (val !== 'dns') utilEntries.push({ label, who: val === 'landlord' ? 'Landlord' : 'Tenant', field });
+    if (val !== 'dns') utilEntries.push({ label, who: val === 'landlord' ? t.utilLandlord : t.utilTenant, field });
   };
-  addUtil('Electricity', state.utilElectricity, 'utilElectricity');
-  addUtil('Water',       state.utilWater,       'utilWater');
-  addUtil('Sanitation',  state.utilSanitation,  'utilSanitation');
-  addUtil('Drainage',    state.utilDrainage,    'utilDrainage');
-  addUtil('Air Conditioning', state.utilAC,      'utilAC');
-  addUtil('Property Tax', state.utilPropertyTax, 'utilPropertyTax');
-  addUtil('Storage',     state.utilStorage,     'utilStorage');
+  addUtil(t.utilElectricity, state.utilElectricity, 'utilElectricity');
+  addUtil(t.utilWater,       state.utilWater,       'utilWater');
+  addUtil(t.utilSanitation,  state.utilSanitation,  'utilSanitation');
+  addUtil(t.utilDrainage,    state.utilDrainage,    'utilDrainage');
+  addUtil(t.utilAC, state.utilAC,      'utilAC');
+  addUtil(t.utilPropertyTax, state.utilPropertyTax, 'utilPropertyTax');
+  addUtil(t.utilStorage,     state.utilStorage,     'utilStorage');
   if (state.utilOther !== 'dns' && state.listUtilOther.trim()) {
-    addUtil(state.listUtilOther.trim(), state.utilOther, 'utilOther');
+    addUtil(tval('listUtilOther', state.listUtilOther.trim()), state.utilOther, 'utilOther');
   }
 
   if (utilEntries.length > 0) {
-    html.push(heading('Additional Charges'));
+    html.push(heading(t.headingAdditionalCharges, 'additional-charges'));
     const ul = makeLetterCounter();
     html.push(clause(n(),
-      `In addition to the Rent, the following charges and utilities shall be the responsibility of the Party specified herein:`
+      `${t.clauseAdditionalCharges}`
     ));
     utilEntries.forEach(u => {
-      html.push(sub(ul(), `${v(u.field, `<strong>${u.label}</strong>: to be paid by the <strong>${u.who}</strong>.`)}`));
+      html.push(sub(ul(), `${v(u.field, `<strong>${u.label}</strong>: ${t.utilPaidBy} <strong>${u.who}</strong>.`)}`));
     });
   }
 
@@ -563,9 +595,10 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   // ── PROPERTY MANAGER (conditional)
   // ══════════════════════════════════════════════════════════════════════════
   if (state.propertyManager === 'yes' && state.propertyManagerName.trim()) {
-    html.push(heading('Property Manager'));
+    html.push(heading(t.headingPropertyManager, 'property-manager'));
+    const managerDisplayName = state.propertyManagerName.trim();
     html.push(clause(n(),
-      `${v('propertyManagerName', `<strong>${state.propertyManagerName.trim()}</strong>`)} is hereby appointed as Property Manager and is authorised to act as the agent of the Landlord for the purposes of managing the Property and liaising with the Tenant on behalf of the Landlord during the term of this Lease.`
+      `${t.clausePropertyManager.replace('{managerName}', v('propertyManagerName', `<strong>${managerDisplayName}</strong>`))}`
     ));
   }
 
@@ -573,12 +606,12 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   // ── INSPECTION REPORT (conditional)
   // ══════════════════════════════════════════════════════════════════════════
   if (state.inspectionReport === 'yes') {
-    html.push(heading('Inspection Report'));
+    html.push(heading(t.headingInspectionReport, 'inspection-report'));
     const basisText = state.securityDeposit === 'yes'
-      ? 'serve as the basis for any deductions from the Security Deposit at termination.'
-      : 'serve as the basis for determining the condition of the Property at termination.';
+      ? t.clauseInspectionBasisDeposit
+      : t.clauseInspectionBasisCondition;
     html.push(clause(n(),
-      v('inspectionReport', `An inspection report recording the condition of the Property and its furnishings shall be completed and signed by both Parties at the commencement of the tenancy and again at the end of the tenancy. The inspection report shall form part of this Lease and shall ${basisText}`)
+      v('inspectionReport', t.clauseInspectionReport.replace('{basisText}', basisText))
     ));
   }
 
@@ -586,66 +619,68 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   // ── GUARANTOR (conditional)
   // ══════════════════════════════════════════════════════════════════════════
   if (state.guarantorRequired === 'yes' && state.guarantorName.trim()) {
-    html.push(heading('Guarantor'));
+    html.push(heading(t.headingGuarantor, 'guarantor'));
     const gAddr = state.guarantorAddress.trim()
-      ? `, of ${v('guarantorAddress', `<strong>${state.guarantorAddress.trim()}</strong>`)},`
+      ? `, of ${v('guarantorAddress', `<strong>${tval('guarantorAddress', state.guarantorAddress.trim())}</strong>`)},`
       : '';
     html.push(clause(n(),
-      `${v('guarantorName', `<strong>${state.guarantorName.trim()}</strong>`)}${gAddr} (the &ldquo;Guarantor&rdquo;) hereby unconditionally and irrevocably guarantees to the Landlord the due and punctual performance by the Tenant of all the obligations, covenants and conditions contained in this Lease, including without limitation the payment of all amounts payable hereunder. The Guarantor shall be jointly and severally liable with the Tenant for any breach of this Lease. This guarantee shall remain in force for the duration of this Lease and any renewals thereof.`
+      `${t.clauseGuarantor.replace('{name}', v('guarantorName', `<strong>${state.guarantorName.trim()}</strong>`)).replace('{address}', gAddr)}`
     ));
   }
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── ADDRESS FOR NOTICE
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('Address for Notice'));
+  html.push(heading(t.headingAddressForNotice, 'address-for-notice'));
 
   // Tenant notice address
   {
     const tl = makeLetterCounter();
     const postTermAddr = (state.tenantAddressNotices === 'yes' && state.tenantNoticeAddress.trim())
-      ? state.tenantNoticeAddress.trim()
+      ? tval('tenantNoticeAddress', state.tenantNoticeAddress.trim())
       : '___________';
     html.push(clause(n(),
-      `For any matter relating to this tenancy, the Tenant may be contacted at the Property or through the phone number below. After this tenancy has been terminated, the contact information of the Tenant is:`
+      `${t.clauseNoticesTenant}`
     ));
-    html.push(sub(tl(), `Name: ${v('tenants', `<strong>${tenantStr}</strong>`)}.`));
+    html.push(sub(tl(), `${t.subNoticeName} ${v('tenants', `<strong>${tenantStr}</strong>`)}.`));
     if (state.tenantPhone.trim()) {
-      html.push(sub(tl(), `Phone: ${v('tenantPhone', `<strong>${state.tenantPhone.trim()}</strong>`)}.`));
+      html.push(sub(tl(), `${t.subNoticePhone} ${v('tenantPhone', `<strong>${state.tenantPhone.trim()}</strong>`)}.`));
     }
     if (state.tenantEmail.trim()) {
-      html.push(sub(tl(), `Email: ${v('tenantEmail', `<strong>${state.tenantEmail.trim()}</strong>`)}.`));
+      html.push(sub(tl(), `${t.subNoticeEmail} ${v('tenantEmail', `<strong>${state.tenantEmail.trim()}</strong>`)}.`));
     }
-    html.push(sub(tl(), `Post termination notice address: ${v('tenantNoticeAddress', `<strong>${postTermAddr}</strong>`)}.`));
+    html.push(sub(tl(), `${t.subNoticePostTermAddr} ${v('tenantNoticeAddress', `<strong>${postTermAddr}</strong>`)}.`));
   }
 
   // Landlord notice address
   {
     const ll = makeLetterCounter();
-    const lAddr = state.landlordNoticeAddress.trim()
-      || state.landlordAddress.trim()
-      || '___________';
+    const lAddr = tval('landlordNoticeAddress',
+      state.landlordNoticeAddress.trim()
+        || tval('landlordAddress', state.landlordAddress.trim())
+        || '___________'
+    );
     html.push(clause(n(),
-      `For any matter relating to this tenancy, whether during or after this tenancy has been terminated, the Landlord&apos;s address for notice is:`
+      `${t.clauseNoticesLandlord}`
     ));
-    html.push(sub(ll(), `Name: ${v('landlords', `<strong>${landlordStr}</strong>`)}.`));
-    html.push(sub(ll(), `Address: ${v('landlordNoticeAddress', `<strong>${lAddr}</strong>`)}.`));
+    html.push(sub(ll(), `${t.subNoticeName} ${v('landlords', `<strong>${landlordStr}</strong>`)}.`));
+    html.push(sub(ll(), `${t.subNoticeAddress} ${v('landlordNoticeAddress', `<strong>${lAddr}</strong>`)}.`));
     if (state.landlordPhone.trim()) {
-      html.push(sub(ll(), `Phone: ${v('landlordPhone', `<strong>${state.landlordPhone.trim()}</strong>`)}.`));
+      html.push(sub(ll(), `${t.subNoticePhone} ${v('landlordPhone', `<strong>${state.landlordPhone.trim()}</strong>`)}.`));
     }
     if (state.landlordEmail.trim()) {
-      html.push(sub(ll(), `Email: ${v('landlordEmail', `<strong>${state.landlordEmail.trim()}</strong>`)}.`));
+      html.push(sub(ll(), `${t.subNoticeEmail} ${v('landlordEmail', `<strong>${state.landlordEmail.trim()}</strong>`)}.`));
     }
   }
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── GENERAL PROVISIONS (FIXED STATUTORY — all from PDF, clauses 36–47)
   // ══════════════════════════════════════════════════════════════════════════
-  html.push(heading('General Provisions'));
+  html.push(heading(t.headingGeneralProvisions, 'general-provisions'));
 
   // 36 — Indian rupee
   html.push(clause(n(),
-    `All monetary amounts stated or referred to in this Lease are based in the Indian rupee.`
+    `${t.clauseGeneralCurrency}`
   ));
 
   // 37 — Waiver
@@ -700,7 +735,7 @@ export function compileHouseAgreement(state: HouseWizardState): string {
 
   // 47 — Time is of essence
   html.push(clause(n(),
-    `Time is of the essence in this Lease.`
+    `${t.clauseGeneralTime}`
   ));
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -711,9 +746,11 @@ export function compileHouseAgreement(state: HouseWizardState): string {
     : [];
 
   if (customClauses.length > 0) {
-    html.push(heading('Additional Provisions'));
-    customClauses.forEach(c => {
-      html.push(clause(n(), c.trim()));
+    html.push(heading('Additional Provisions', 'additional-provisions'));
+    customClauses.forEach((c, i) => {
+      // Use indexed key e.g. additionalClausesList__0 for translation lookup.
+      const displayText = tval(`additionalClausesList__${i}`, c.trim());
+      html.push(clause(n(), displayText));
     });
   }
 
@@ -723,17 +760,17 @@ export function compileHouseAgreement(state: HouseWizardState): string {
   const cityStr = state.signingCity.trim() ? ` at ${v('signingCity', `<strong>${state.signingCity.trim()}</strong>`)}` : '';
   html.push(`
 <div class="execution">
-  <p class="exec-heading"><strong>IN WITNESS WHEREOF</strong>&ensp;${tenantStr} and ${landlordStr} have duly affixed their signatures on this ${sigDate}${cityStr}.</p>
+  <p class="exec-heading"><strong>${t.execHeading}</strong></p>
   <div class="sig-row">
     <div class="sig-col">
       <div class="sig-line"></div>
       <p class="sig-name">${landlordStr}</p>
-      <p class="sig-role">Landlord</p>
+      <p class="sig-role">${t.execLandlordLabel}</p>
     </div>
     <div class="sig-col">
       <div class="sig-line"></div>
       <p class="sig-name">${tenantStr}</p>
-      <p class="sig-role">Tenant</p>
+      <p class="sig-role">${t.execTenantLabel}</p>
     </div>
   </div>
   ${state.guarantorRequired === 'yes' && state.guarantorName.trim() ? `
@@ -741,13 +778,13 @@ export function compileHouseAgreement(state: HouseWizardState): string {
     <div class="sig-col">
       <div class="sig-line"></div>
       <p class="sig-name">${state.guarantorName.trim()}</p>
-      <p class="sig-role">Guarantor</p>
+      <p class="sig-role">${t.roleGuarantor}</p>
     </div>
     <div class="sig-col"></div>
   </div>` : ''}
 </div>`);
 
-  return wrapDocument(html.join('\n'));
+  return wrapDocument(html.join('\n'), language);
 }
 
 // ─── Document wrapper ─────────────────────────────────────────────────────────
@@ -758,9 +795,9 @@ export function compileHouseAgreement(state: HouseWizardState): string {
 //   Spacing: 1.5 line-height
 //   Headings: 14pt Bold Underline; Title: 18pt Bold Centered
 
-export function wrapDocument(body: string): string {
+export function wrapDocument(body: string, language: DocumentLanguage = DocumentLanguage.EN): string {
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${language}">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -1307,6 +1344,41 @@ export function insertClause(
   }
 
   if (strategy === 'SECTION_ANCHOR') {
+    const sectionId = getSectionId(target);
+    const isLegacyTemplate = !contentTemplate.includes('data-section=');
+    if (sectionId && !isLegacyTemplate) {
+      // Priority 1: Match by data-section attribute
+      const dataSectionRegex = new RegExp(`<(p|h[1-6])\\b[^>]*data-section="${escapeRegExp(sectionId)}"[^>]*>[\\s\\S]*?<\\/\\1>`, 'i');
+      const dataMatch = contentTemplate.match(dataSectionRegex);
+      if (dataMatch && dataMatch.index !== undefined) {
+        const headingTag = dataMatch[0];
+        const headingTagType = dataMatch[1].toLowerCase();
+        const headingIndex = dataMatch.index;
+
+        const searchStartIndex = headingIndex + headingTag.length;
+        const restContent = contentTemplate.substring(searchStartIndex);
+        
+        let nextHeadingRegex;
+        if (headingTagType.startsWith('h')) {
+          nextHeadingRegex = new RegExp(`<h${headingTagType[1]}\\b[^>]*>`, 'i');
+        } else {
+          nextHeadingRegex = new RegExp(`<p class="section-heading"[^>]*>`, 'i');
+        }
+        
+        const nextMatch = restContent.match(nextHeadingRegex);
+        if (!nextMatch || nextMatch.index === undefined) {
+          throw new Error(`Boundary error: Next heading not found after section "${target}".`);
+        }
+
+        const nextHeadingPos = searchStartIndex + nextMatch.index;
+        return contentTemplate.substring(0, nextHeadingPos) + '\n' + clause + '\n' + contentTemplate.substring(nextHeadingPos);
+      } else {
+        // Safe fail: if a stable ID exists but is not found in the HTML, throw immediately (never fallback to fuzzy match)
+        throw new Error(`Required section "${sectionId}" not found in template.`);
+      }
+    }
+
+    // Priority 2: Fall back to legacy text matching only when no stable ID exists
     const escapedTarget = escapeRegExp(target);
     // Wizard headings are paragraphs with class "section-heading"
     const openHeadingRegex = new RegExp(`<p class="section-heading"[^>]*>(?:(?!<p class="section-heading")[\\s\\S])*?${escapedTarget}(?:(?!<\\/p>)[\\s\\S])*?<\\/p>`, 'i');
@@ -1416,9 +1488,12 @@ export function renumberClauses(html: string): string {
 /** Compiles the rental agreement template and processes dynamic insertions for custom variables. */
 export function compileHouseAgreementWithCustomVariables(
   state: HouseWizardState,
-  customVariables: TemplateVariable[]
+  customVariables: TemplateVariable[],
+  language: DocumentLanguage = DocumentLanguage.EN,
+  templateVersion?: string,
+  translatedValues?: Record<string, string>
 ): string {
-  let html = compileHouseAgreement(state);
+  let html = compileHouseAgreement(state, language, templateVersion, translatedValues);
 
   // Process clause insertions for custom variables of the selected version
   try {
@@ -1426,9 +1501,11 @@ export function compileHouseAgreementWithCustomVariables(
       if (v.clause && v.insertionStrategy) {
         // Resolve custom variable inside its clause template
         const userVal = (state as any)[v.key] ?? v.defaultValue ?? '';
+        // Apply translation if available for this custom variable key
+        const displayVal = (translatedValues && translatedValues[v.key]) ? translatedValues[v.key] : userVal;
         
         // Wrap in draft-var span for scrolling & highlighting in preview!
-        const wrappedVal = `<span class="draft-var" data-field="${v.key}"><strong>${userVal || `[${v.label}]`}</strong></span>`;
+        const wrappedVal = `<span class="draft-var" data-field="${v.key}"><strong>${displayVal || `[${v.label}]`}</strong></span>`;
         
         const resolvedClause = v.clause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
         const formattedClause = formatAsNumberedClause(resolvedClause);

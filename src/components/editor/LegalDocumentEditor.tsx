@@ -47,6 +47,7 @@ import { RewritePreviewModal } from './RewritePreviewModal';
 import { InsertClauseModal } from './InsertClauseModal';
 import { compileHouseAgreement, wrapDocument } from '../../utils/HouseAgreementCompiler';
 import { DEFAULT_HOUSE_WIZARD_STATE } from '../../types/houseWizardTypes';
+import { DocumentLanguage } from '../../../shared/localization/types';
 import { aiService, DocumentReviewResult, AIFinding, FindingCategory, FindingLocation, RewriteAction, RewriteResult } from '../../services/ai';
 import { getAccessToken } from '../../services/api';
 import { sanitizeHtml } from '../../utils/sanitize';
@@ -97,7 +98,7 @@ export const LegalDocumentEditor: React.FC = () => {
   const template = templates.find(t => t.id === doc?.templateId);
   const isStale = template ? doc?.templateVersionAtGeneration !== template.version : false;
 
-  const resolveDocContent = useCallback((rawContent?: string, variables?: Record<string, any>) => {
+  const resolveDocContent = useCallback((rawContent?: string, variables?: Record<string, any>, language?: DocumentLanguage) => {
     if (!rawContent) return '';
     const trimmed = rawContent.trim();
     if (trimmed === '{{__content__}}' || trimmed === '{{ __content__ }}' || trimmed === '' || trimmed.startsWith('<!-- WIZARD_GENERATED')) {
@@ -117,12 +118,12 @@ export const LegalDocumentEditor: React.FC = () => {
       if (variables?.Security_Deposit || variables?.securityDeposit || variables?.securityDepositAmount) {
         state.securityDepositAmount = Number(variables.Security_Deposit || variables.securityDeposit || variables.securityDepositAmount) || 270000;
       }
-      return extractEditableHtml(compileHouseAgreement(state));
+      return extractEditableHtml(compileHouseAgreement(state, language));
     }
     return extractEditableHtml(rawContent);
   }, []);
 
-  const [contentHtml, setContentHtml] = useState<string>(() => resolveDocContent(doc?.content, doc?.variables));
+  const [contentHtml, setContentHtml] = useState<string>(() => resolveDocContent(doc?.content, doc?.variables, doc?.language as DocumentLanguage));
   const [showVersionModal, setShowVersionModal] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showAIDrawer, setShowAIDrawer] = useState(false);

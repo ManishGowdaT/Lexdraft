@@ -202,7 +202,7 @@ export const getDocumentPdf = async (
     }
 
     // 3. Generate PDF buffer using Puppeteer shared service
-    const pdfBuffer = await generatePdfFromHtml(htmlContent);
+    const pdfBuffer = await generatePdfFromHtml(htmlContent, doc.language);
 
     // 4. Return as A4 PDF attachment download
     const cleanTitle = doc.title.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -430,7 +430,7 @@ export const getDocumentSealedPdf = async (
 
       // Render to PDF via Puppeteer and cache to disk for this server session
       try {
-        const pdfBuffer = await generatePdfFromHtml(htmlContent);
+        const pdfBuffer = await generatePdfFromHtml(htmlContent, fullDoc.language);
         const exportsDir = path.join(__dirname, '..', '..', 'exports');
         if (!fs.existsSync(exportsDir)) {
           fs.mkdirSync(exportsDir, { recursive: true });

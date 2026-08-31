@@ -200,6 +200,7 @@ export interface GenerateDocumentTxData {
   variables: Record<string, string>;
   taskId?: string;
   organizationId: string;
+  language?: string;
 }
 
 /**
@@ -223,7 +224,8 @@ export const generateDocumentTx = async (data: GenerateDocumentTxData) => {
         content: data.content,
         variables: data.variables,
         currentVersion: 1,
-        organizationId: data.organizationId
+        organizationId: data.organizationId,
+        language: data.language
       }
     });
 

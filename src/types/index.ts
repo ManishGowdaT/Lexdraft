@@ -1,3 +1,5 @@
+import { DocumentLanguage } from '../../shared/localization/types';
+
 export type UserRole = 'boss' | 'employee'; // boss = Partner, employee = Lawyer
 
 export type DocumentStatus = 'draft' | 'under_review' | 'approved' | 'rejected';
@@ -140,6 +142,7 @@ export interface LegalDocument {
   dueDate: string;
   content: string;
   variables: Record<string, string>;
+  language?: DocumentLanguage;
   currentVersion: number;
   versions: DocumentVersion[];
   comments: InlineComment[];

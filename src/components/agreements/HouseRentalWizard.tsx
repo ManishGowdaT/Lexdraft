@@ -22,6 +22,7 @@ import {
   YesNo,
   YesNoDns
 } from '../../types/houseWizardTypes';
+import { DocumentLanguage } from '../../../shared/localization/types';
 import {
   HOUSE_WIZARD_TABS,
   INDIAN_STATES,
@@ -35,6 +36,9 @@ import {
   compileHouseAgreementWithCustomVariables,
   wizardStateToVariables
 } from '../../utils/HouseAgreementCompiler';
+import {
+  useTranslatedDocumentValues,
+} from '../../hooks/useTranslatedDocumentValues';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -479,8 +483,30 @@ export const HouseRentalWizard: React.FC = () => {
   const selectedTemplate = templates.find(t => t.id === 'tpl_house_rental') || templates.find(t => t.id === 'tpl_rental') || templates[0];
 
   const [selectedVersion, setSelectedVersion] = useState<string>('latest');
+  const [language, setLanguage] = useState<DocumentLanguage>(DocumentLanguage.EN);
 
   const [state, setState] = useState<HouseWizardState>(DEFAULT_HOUSE_WIZARD_STATE);
+
+  // ── Translation pipeline ──────────────────────────────────────────────────
+  // Fetches translated values for non-English languages.
+  // Input fields remain in English; translated values are used in document compilation only.
+  const {
+    translatedValues,
+    translationStatus,
+    isBlockingGeneration,
+    statusMessage: translationStatusMessage,
+    retranslate,
+    snapshot,
+  } = useTranslatedDocumentValues({
+    templateId: 'tpl_house_rental',
+    templateVersion: selectedVersion === 'latest'
+      ? (selectedTemplate?.version ?? 'latest')
+      : selectedVersion,
+    language,
+    fieldValues: state as unknown as Record<string, string | number | boolean | undefined | null>,
+    enabled: true,
+  });
+
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [currentTabIndex, setCurrentTabIndex] = useState(0);
@@ -633,8 +659,14 @@ export const HouseRentalWizard: React.FC = () => {
 
   // Live preview — recompiles on every state change and updates custom variables
   const compiledHtml = useMemo(() => {
-    return compileHouseAgreementWithCustomVariables(state, customVariables);
-  }, [state, customVariables]);
+    return compileHouseAgreementWithCustomVariables(
+      state,
+      customVariables,
+      language,
+      selectedVersion === 'latest' ? undefined : selectedVersion,
+      translatedValues
+    );
+  }, [state, customVariables, language, selectedVersion, translatedValues]);
 
   const updateState = useCallback((updates: Partial<HouseWizardState>) => {
     setState(prev => ({ ...prev, ...updates }));
@@ -773,6 +805,16 @@ export const HouseRentalWizard: React.FC = () => {
       return;
     }
 
+    // GENERATION SAFETY (Requirement #5): block if translation is pending or failed.
+    if (isBlockingGeneration) {
+      if (translationStatus === 'loading') {
+        showToast('Please wait — document field values are still being translated.', 'warning');
+      } else {
+        showToast('Translation failed. Please retry translation before generating the document.', 'error');
+      }
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const variables = wizardStateToVariables(state);
@@ -789,7 +831,9 @@ export const HouseRentalWizard: React.FC = () => {
         activeTask?.priority || 'high',
         activeTask?.dueDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         selectedTaskId || undefined,
-        selectedVersion
+        selectedVersion,
+        language,
+        snapshot
       );
       if (doc) {
         setSelectedDocumentId(doc.id);
@@ -838,6 +882,18 @@ export const HouseRentalWizard: React.FC = () => {
                     {versionsList.filter(h => h.version !== selectedTemplate.version).map(h => (
                       <option key={h.version} value={h.version}>v{h.version}</option>
                     ))}
+                  </select>
+                </div>
+                <span className="text-slate-650 text-xs">•</span>
+                <div className="flex items-center space-x-1.5 ml-1">
+                  <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Language:</span>
+                  <select
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value as DocumentLanguage)}
+                    className="bg-slate-800 border border-slate-700 text-[10px] font-bold rounded-lg px-2 py-0.5 focus:outline-none cursor-pointer text-slate-200"
+                  >
+                    <option value="en">English</option>
+                    <option value="kn">ಕನ್ನಡ (Kannada)</option>
                   </select>
                 </div>
               </>
@@ -1023,6 +1079,33 @@ export const HouseRentalWizard: React.FC = () => {
 
 
 
+                {/* Translation status indicator (non-English only) */}
+                {language !== 'en' && (
+                  <div className={`mb-4 p-3 rounded-lg text-xs flex items-center gap-2 ${
+                    translationStatus === 'ready'   ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' :
+                    translationStatus === 'failed'  ? 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300' :
+                    translationStatus === 'loading' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' :
+                    'bg-slate-50 dark:bg-slate-800 text-slate-500'
+                  }`}>
+                    <span className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                      translationStatus === 'ready'   ? 'bg-emerald-500' :
+                      translationStatus === 'failed'  ? 'bg-red-500' :
+                      translationStatus === 'loading' ? 'bg-blue-400 animate-pulse' :
+                      'bg-slate-400'
+                    }`} />
+                    <span className="flex-1">{translationStatusMessage}</span>
+                    {translationStatus === 'failed' && (
+                      <button
+                        type="button"
+                        onClick={retranslate}
+                        className="ml-auto text-xs font-semibold underline underline-offset-2 cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex gap-3 mt-4">
                   <button
                     onClick={() => handleSaveToVault(false)}
@@ -1034,7 +1117,8 @@ export const HouseRentalWizard: React.FC = () => {
                   </button>
                   <button
                     onClick={() => handleSaveToVault(true)}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isBlockingGeneration}
+                    title={isBlockingGeneration ? translationStatusMessage : undefined}
                     className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-all disabled:opacity-60 shadow-lg shadow-blue-500/20"
                   >
                     <Send size={14} />
@@ -1082,6 +1166,22 @@ export const HouseRentalWizard: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Live Agreement Preview</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 font-medium">Auto-scroll Sync</span>
+                {/* Translation status pill in preview header */}
+                {language !== 'en' && translationStatus === 'loading' && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-900/50 text-blue-300 font-medium animate-pulse">
+                    Translating…
+                  </span>
+                )}
+                {language !== 'en' && translationStatus === 'ready' && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-900/40 text-emerald-400 font-medium">
+                    ✓ Translated
+                  </span>
+                )}
+                {language !== 'en' && translationStatus === 'failed' && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-900/40 text-red-400 font-medium">
+                    ⚠ Translation error
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-1.5">
                 <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />

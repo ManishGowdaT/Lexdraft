@@ -295,6 +295,7 @@ model LegalDocument {
   priority                    TaskPriority              @default(medium)
   dueDate                     DateTime
   content                     String
+  language                    String                    @default("en") // ISO 639-1 code e.g. "en", "kn"
   variables                   Json                      // Record<string, string>
   currentVersion              Int                       @default(1)
   versions                    DocumentVersion[]

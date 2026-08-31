@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DocumentLanguage } from '../../../shared/localization/types';
 
 export const generateDocumentSchema = z.object({
   templateId: z
@@ -31,7 +32,18 @@ export const generateDocumentSchema = z.object({
     .refine((val) => typeof val === 'object' && val !== null, {
       message: 'Variables must be a key-value object.'
     }),
-  templateVersion: z.string().optional()
+  templateVersion: z.string().optional(),
+  language: z.nativeEnum(DocumentLanguage).optional(),
+  translationSnapshot: z.object({
+    snapshotId: z.string(),
+    language: z.nativeEnum(DocumentLanguage),
+    templateId: z.string(),
+    templateVersion: z.string(),
+    rawValuesHash: z.string(),
+    provider: z.string(),
+    timestamp: z.string(),
+    status: z.enum(['complete', 'partial', 'failed'])
+  }).optional()
 });
 
 export type GenerateDocumentInput = z.infer<typeof generateDocumentSchema>;

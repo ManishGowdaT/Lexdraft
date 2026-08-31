@@ -6,6 +6,11 @@ import { approveRequest, submitCustomizationRequest } from '../services/template
 import { generateDocument } from '../services/documents.service';
 import { insertClause } from '../repositories/templates.repository';
 import { UserRole } from '@prisma/client';
+import { getFieldPolicy, filterTranslatableFields } from '../../../shared/localization/fieldMetadata';
+import { TranslationService, hashRawValues } from '../services/translation/translation.service';
+import { NoOpTranslationProvider } from '../services/translation/google.provider';
+import { DocumentLanguage } from '../../../shared/localization/types';
+import { env } from '../config/env';
 
 let passed = 0;
 let failed = 0;
@@ -36,7 +41,7 @@ async function runAllTests() {
   const partner = await prisma.user.findFirst({ where: { role: UserRole.BOSS } });
   const lawyer = await prisma.user.findFirst({ where: { role: UserRole.EMPLOYEE } });
   const client = await prisma.client.findFirst();
-  const matter = await prisma.matter.findFirst();
+  const matter = client ? await prisma.matter.findFirst({ where: { clientId: client.id } }) : null;
 
   if (!partner || !lawyer || !client || !matter) {
     console.error('❌ Database must be seeded first.');
@@ -171,6 +176,68 @@ async function runAllTests() {
   await test('END_OF_DOCUMENT: appends clause at end', async () => {
     const result = insertClause(STATIC_CONTENT, '<p>Footer.</p>', 'END_OF_DOCUMENT');
     assert(result.trimEnd().endsWith('<p>Footer.</p>'), 'Clause not appended at end');
+  });
+
+  await test('SECTION_ANCHOR: matches by data-section attribute regardless of text language', async () => {
+    const htmlWithDataSection = `
+      <p class="section-heading" data-section="term">ಅವಧಿ</p>
+      <div>Term clause.</div>
+      <p class="section-heading" data-section="rent">ಬಾಡಿಗೆ</p>
+      <div>Rent clause.</div>
+    `;
+    const result = insertClause(htmlWithDataSection, '<p>Custom Term Clause</p>', 'SECTION_ANCHOR', '2. TERM AND RENT');
+    assert(result.includes('<p>Custom Term Clause</p>'), 'Clause not inserted');
+    assert(
+      result.indexOf('<p>Custom Term Clause</p>') < result.indexOf('data-section="rent"'),
+      'Clause was not inserted before Rent section'
+    );
+  });
+
+  await test('SECTION_ANCHOR: throws safe error and reports ID when required section is missing', async () => {
+    const htmlWithDataSection = `
+      <p class="section-heading" data-section="rent">ಬಾಡಿಗೆ</p>
+      <div>Rent clause.</div>
+    `;
+    try {
+      insertClause(htmlWithDataSection, '<p>Custom Term Clause</p>', 'SECTION_ANCHOR', '2. TERM AND RENT');
+      throw new Error('Expected error was not thrown');
+    } catch (e: any) {
+      assert(e.message.includes('Required section "term" not found'), `Unexpected error: ${e.message}`);
+    }
+  });
+
+  await test('SECTION_ANCHOR: falls back to legacy text matching when no stable ID exists', async () => {
+    const legacyHtml = `
+      <p class="section-heading">Custom Section Alpha</p>
+      <div>Alpha content.</div>
+      <p class="section-heading">Custom Section Beta</p>
+      <div>Beta content.</div>
+    `;
+    const result = insertClause(legacyHtml, '<p>Inserted</p>', 'SECTION_ANCHOR', 'Custom Section Alpha');
+    assert(result.includes('<p>Inserted</p>'), 'Clause not inserted');
+    assert(
+      result.indexOf('<p>Inserted</p>') < result.indexOf('Custom Section Beta'),
+      'Clause not inserted before next heading'
+    );
+  });
+
+  await test('TranslationService: throws 503 when translating to non-English using NoOp provider', async () => {
+    const oldVal = env.ALLOW_NOOP_TRANSLATION;
+    (env as any).ALLOW_NOOP_TRANSLATION = 'false';
+    const service = new TranslationService(new NoOpTranslationProvider());
+    try {
+      await service.translateFields({
+        templateId: 'tpl_house_rental',
+        templateVersion: '1.2',
+        language: DocumentLanguage.KN,
+        fields: { propertyAddress: '123 Test St' }
+      });
+      throw new Error('Expected 503 error was not thrown');
+    } catch (e: any) {
+      assert(e.status === 503 || e.message.includes('API key is not configured'), `Unexpected error: ${e.message}`);
+    } finally {
+      (env as any).ALLOW_NOOP_TRANSLATION = oldVal;
+    }
   });
 
   // ═══════════════════════════════════════════════════════════════════
@@ -501,6 +568,155 @@ async function runAllTests() {
     assert(lockinVar!.clause === '<p>Minimum lock-in of <strong>{{Lockin_Period}}</strong> months.</p>', 'Clause field not persisted');
     assert(lockinVar!.insertionStrategy === 'SECTION_ANCHOR', 'insertionStrategy not persisted');
     assert(lockinVar!.insertionTarget === '2. TERM AND RENT', 'insertionTarget not persisted');
+  });
+
+  // ═══════════════════════════════════════════════════════════════════
+  console.log('\n▶ Section 7: Kannada Translation Pipeline & Snapshot Integrity Tests');
+  // ═══════════════════════════════════════════════════════════════════
+
+  await test('fieldMetadata: policy returns correct rule and fails closed', async () => {
+    assert(getFieldPolicy('tpl_house_rental', 'propertyAddress') === 'translate', 'propertyAddress must be translate');
+    assert(getFieldPolicy('tpl_house_rental', 'landlords') === 'preserve', 'landlords must be preserve');
+    assert(getFieldPolicy('tpl_house_rental', 'unknownField') === 'preserve', 'unknown field must fail closed to preserve');
+  });
+
+  await test('TranslationService: translates translatable fields and builds snapshot', async () => {
+    process.env.ALLOW_NOOP_TRANSLATION = 'true';
+    const service = new TranslationService(new NoOpTranslationProvider());
+    const res = await service.translateFields({
+      templateId: 'tpl_house_rental',
+      templateVersion: '1.0',
+      language: DocumentLanguage.KN,
+      fields: {
+        propertyAddress: '123 Main St, Bangalore',
+        landlordAddress: '456 Landlord Rd, Bangalore',
+        landlords: 'Adv. Suresh' // registered as 'preserve', should be omitted
+      }
+    });
+
+    delete process.env.ALLOW_NOOP_TRANSLATION;
+
+    assert(res.translations.propertyAddress === '123 Main St, Bangalore', 'Should be equal via NoOp provider');
+    assert(res.translations.landlords === undefined, 'landlords must be filtered out as preserve');
+    assert(res.snapshot.language === DocumentLanguage.KN, 'Snapshot language should be KN');
+    assert(res.snapshot.status === 'failed', 'Snapshot status should be failed when using NoOp provider');
+  });
+
+  await test('generateDocument: blocks generation on non-English with missing snapshot', async () => {
+    let errorStatus = 0;
+    try {
+      await generateDocument({
+        templateId: template.id,
+        clientId: client.id,
+        matterId: matter.id,
+        priority: 'medium',
+        language: DocumentLanguage.KN,
+        variables: {
+          Property_Address: '789 Elm Street',
+          Monthly_Rent: '25000'
+        }
+      }, lawyer.id, UserRole.EMPLOYEE, lawyer.organizationId);
+    } catch (e: any) {
+      errorStatus = e.statusCode || 400;
+    }
+    assert(errorStatus === 400, `Expected 400 status on missing snapshot, got ${errorStatus}`);
+  });
+
+  await test('generateDocument: blocks generation on non-English with invalid snapshot details', async () => {
+    let errorStatus = 0;
+    try {
+      await generateDocument({
+        templateId: template.id,
+        clientId: client.id,
+        matterId: matter.id,
+        priority: 'medium',
+        language: DocumentLanguage.KN,
+        variables: {
+          Property_Address: '789 Elm Street',
+          Monthly_Rent: '25000'
+        },
+        translationSnapshot: {
+          snapshotId: 'test-uuid',
+          language: DocumentLanguage.EN, // mismatch
+          templateId: template.id,
+          templateVersion: '1.0',
+          rawValuesHash: 'invalid-hash',
+          provider: 'noop',
+          timestamp: new Date().toISOString(),
+          status: 'complete'
+        }
+      }, lawyer.id, UserRole.EMPLOYEE, lawyer.organizationId);
+    } catch (e: any) {
+      errorStatus = e.statusCode || 400;
+    }
+    assert(errorStatus === 400, `Expected 400 status on language mismatch snapshot, got ${errorStatus}`);
+  });
+
+  await test('generateDocument: blocks generation on non-English with raw values hash mismatch', async () => {
+    let errorStatus = 0;
+    try {
+      await generateDocument({
+        templateId: template.id,
+        clientId: client.id,
+        matterId: matter.id,
+        priority: 'medium',
+        language: DocumentLanguage.KN,
+        variables: {
+          Property_Address: '789 Elm Street', // changed from translated state
+          Monthly_Rent: '25000'
+        },
+        translationSnapshot: {
+          snapshotId: 'test-uuid',
+          language: DocumentLanguage.KN,
+          templateId: template.id,
+          templateVersion: '1.0',
+          rawValuesHash: 'different-hash-because-input-changed',
+          provider: 'noop',
+          timestamp: new Date().toISOString(),
+          status: 'complete'
+        }
+      }, lawyer.id, UserRole.EMPLOYEE, lawyer.organizationId);
+    } catch (e: any) {
+      errorStatus = e.statusCode || 400;
+    }
+    assert(errorStatus === 400, `Expected 400 status on hash mismatch, got ${errorStatus}`);
+  });
+
+  await test('generateDocument: succeeds when translation snapshot matches raw values and metadata', async () => {
+    const dbTemplate = await prisma.legalTemplate.findUnique({ where: { id: template.id } });
+    const currentVersion = dbTemplate ? dbTemplate.version : '1.0';
+
+    const snap = {
+      snapshotId: 'test-uuid',
+      language: DocumentLanguage.KN,
+      templateId: template.id,
+      templateVersion: currentVersion,
+      rawValuesHash: hashRawValues(
+        filterTranslatableFields(template.id, {
+          Property_Address: '789 Elm Street',
+          Monthly_Rent: '25000'
+        })
+      ),
+      provider: 'noop',
+      timestamp: new Date().toISOString(),
+      status: 'complete' as const
+    };
+
+    const doc = await generateDocument({
+      templateId: template.id,
+      clientId: client.id,
+      matterId: matter.id,
+      priority: 'medium',
+      language: DocumentLanguage.KN,
+      variables: {
+        Property_Address: '789 Elm Street',
+        Monthly_Rent: '25000'
+      },
+      translationSnapshot: snap
+    }, lawyer.id, UserRole.EMPLOYEE, lawyer.organizationId);
+
+    assert(doc !== null, 'Should have generated the document successfully');
+    assert(doc.language === DocumentLanguage.KN, 'Document language should be KN');
   });
 
   // ─── Cleanup ──────────────────────────────────────────────────────
