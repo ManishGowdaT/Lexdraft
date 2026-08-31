@@ -340,8 +340,13 @@ export const deleteDocumentController = async (
  *   - Requires valid JWT via authenticate middleware (401 if missing/invalid).
  *   - Enforces organizationId tenant boundary (404 if document not in requester's org).
  *   - EMPLOYEE can only download documents they authored (403 otherwise).
- *   - Validates file exists on disk before streaming (404 if missing).
  *   - Path traversal sanitization on stored filename.
+ *
+ * Resilience:
+ *   - If the cached PDF file is missing from disk (e.g. after a server restart on
+ *     Render's ephemeral filesystem), it regenerates the PDF on-the-fly from the
+ *     stored document content + completed signature data, re-caches it to disk,
+ *     then streams it — so "View Document" always works across server restarts.
  */
 export const getDocumentSealedPdf = async (
   req: Request,
@@ -385,9 +390,57 @@ export const getDocumentSealedPdf = async (
     }
     const pdfPath = path.join(__dirname, '..', '..', 'exports', filename);
 
-    // 6. Verify file exists on disk (handles approval-only path where no PDF was generated)
+    // 6. If the file is missing from disk (e.g. after a server restart on ephemeral
+    //    filesystems like Render.com), regenerate it on-the-fly from the stored
+    //    document content and any completed signature data, then cache it back to disk.
     if (!fs.existsSync(pdfPath)) {
-      throw new AppError('Sealed PDF file not found on server.', 404);
+      console.warn(`[download-sealed] PDF not on disk for doc ${id} — regenerating from DB content.`);
+
+      // Fetch full content + completed signature data
+      const fullDoc = await prisma.legalDocument.findFirst({
+        where: { id, organizationId },
+        include: {
+          versions: { orderBy: { versionNumber: 'desc' }, take: 1, select: { content: true } }
+        }
+      });
+
+      if (!fullDoc) {
+        throw new AppError('Document not found.', 404);
+      }
+
+      let htmlContent = fullDoc.versions[0]?.content ?? (fullDoc as any).content;
+
+      // Inject signature block if this document was e-signed
+      const sigReq = await prisma.signatureRequest.findFirst({
+        where: { documentId: id, status: 'COMPLETED' },
+        include: { signers: { orderBy: { signingOrder: 'asc' } } }
+      });
+      if (sigReq) {
+        htmlContent = injectSignaturesIntoHtml(
+          htmlContent,
+          sigReq.signers.map((s) => ({
+            signerName: s.signerName,
+            signerRole: s.signerRole,
+            signatureData: s.signatureData,
+            signedAt: s.signedAt,
+            signingOrder: s.signingOrder
+          }))
+        );
+      }
+
+      // Render to PDF via Puppeteer and cache to disk for this server session
+      try {
+        const pdfBuffer = await generatePdfFromHtml(htmlContent);
+        const exportsDir = path.join(__dirname, '..', '..', 'exports');
+        if (!fs.existsSync(exportsDir)) {
+          fs.mkdirSync(exportsDir, { recursive: true });
+        }
+        fs.writeFileSync(pdfPath, pdfBuffer);
+        console.info(`[download-sealed] Regenerated and cached PDF for doc ${id} (${pdfBuffer.length} bytes).`);
+      } catch (genErr) {
+        console.error(`[download-sealed] Failed to regenerate PDF for doc ${id}:`, genErr);
+        throw new AppError('Failed to regenerate sealed PDF. Please try again.', 500);
+      }
     }
 
     // 7. Stream with secure, non-caching headers
