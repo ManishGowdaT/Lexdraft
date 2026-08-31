@@ -7,6 +7,7 @@ export type AIProviderStatus = 'GEMINI_OK' | 'GEMINI_QUOTA_EXHAUSTED' | 'GEMINI_
 export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
 export type FindingCategory =
+
   | 'MISSING_CLAUSE'
   | 'HIGH_RISK'
   | 'COMPLIANCE'
