@@ -855,28 +855,28 @@ export const HouseRentalWizard: React.FC = () => {
     <div className={`h-full max-h-full flex flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
 
       {/* ── Top Navigation Header ── */}
-      <div className="bg-slate-900 text-white shadow-lg flex-shrink-0">
+      <div className="bg-[#F7F5F2] dark:bg-slate-950 text-slate-900 dark:text-slate-100 border-b border-[#e5e5e5] dark:border-slate-800 shrink-0 shadow-xs">
         {/* Title bar */}
-        <div className="px-6 py-3 flex items-center justify-between border-b border-slate-700">
+        <div className="px-6 py-3 flex items-center justify-between border-b border-[#e5e5e5] dark:border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 text-blue-400">
+            <div className="flex items-center gap-2 text-[#2563eb] dark:text-blue-400">
               <Home size={16} />
-              <span className="text-xs font-bold uppercase tracking-widest text-blue-300">House</span>
+              <span className="text-xs font-semibold uppercase tracking-widest text-[#2563eb] dark:text-blue-400">House</span>
             </div>
-            <span className="text-slate-500 text-xs">|</span>
-            <span className="text-sm font-semibold text-slate-200">Residential Rental Agreement</span>
+            <span className="text-[#e5e5e5] dark:text-slate-700 text-xs">|</span>
+            <span className="text-sm font-semibold text-[#171717] dark:text-slate-100">Residential Rental Agreement</span>
             {selectedTemplate && (
               <>
-                <span className="text-slate-650 text-xs">•</span>
+                <span className="text-[#e5e5e5] dark:text-slate-700 text-xs">•</span>
                 <div className="flex items-center space-x-1.5 ml-1">
-                  <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Version:</span>
+                  <span className="text-[11px] text-[#737373] dark:text-slate-400 font-medium uppercase tracking-wider">Version:</span>
                   <select
                     value={selectedVersion}
                     onChange={(e) => {
                       setSelectedVersion(e.target.value);
                       initializedCustomKeysRef.current = new Set();
                     }}
-                    className="bg-slate-800 border border-slate-700 text-[10px] font-bold rounded-lg px-2 py-0.5 focus:outline-none cursor-pointer text-slate-200"
+                    className="bg-white dark:bg-slate-900 border border-[#e5e5e5] dark:border-slate-800 text-[11px] font-medium rounded-lg px-2.5 py-1 focus:outline-none cursor-pointer text-[#171717] dark:text-slate-200 shadow-2xs"
                   >
                     <option value="latest">v{selectedTemplate.version} (Latest)</option>
                     {versionsList.filter(h => h.version !== selectedTemplate.version).map(h => (
@@ -884,13 +884,13 @@ export const HouseRentalWizard: React.FC = () => {
                     ))}
                   </select>
                 </div>
-                <span className="text-slate-650 text-xs">•</span>
+                <span className="text-[#e5e5e5] dark:text-slate-700 text-xs">•</span>
                 <div className="flex items-center space-x-1.5 ml-1">
-                  <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Language:</span>
+                  <span className="text-[11px] text-[#737373] dark:text-slate-400 font-medium uppercase tracking-wider">Language:</span>
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value as DocumentLanguage)}
-                    className="bg-slate-800 border border-slate-700 text-[10px] font-bold rounded-lg px-2 py-0.5 focus:outline-none cursor-pointer text-slate-200"
+                    className="bg-white dark:bg-slate-900 border border-[#e5e5e5] dark:border-slate-800 text-[11px] font-medium rounded-lg px-2.5 py-1 focus:outline-none cursor-pointer text-[#171717] dark:text-slate-200 shadow-2xs"
                   >
                     <option value="en">English</option>
                     <option value="kn">ಕನ್ನಡ (Kannada)</option>
@@ -902,13 +902,17 @@ export const HouseRentalWizard: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowPreview(!showPreview)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${showPreview ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors shadow-2xs ${
+                showPreview
+                  ? 'bg-[#2563eb] hover:bg-blue-700 text-white'
+                  : 'bg-white dark:bg-slate-800 text-[#404040] dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 border border-[#e5e5e5] dark:border-slate-700'
+              }`}
             >
               <Eye size={13} /> {showPreview ? 'Hide' : 'Show'} Preview
             </button>
             <button
               onClick={() => setActiveTab('document_generator')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600 text-xs font-medium transition-all"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-[#e5e5e5] dark:border-slate-700 text-[#404040] dark:text-slate-300 text-xs font-medium transition-colors shadow-2xs"
             >
               <X size={13} /> Exit Wizard
             </button>
@@ -926,13 +930,13 @@ export const HouseRentalWizard: React.FC = () => {
                 onClick={() => setCurrentTabIndex(i)}
                 className={`flex items-center gap-1.5 px-5 py-3 text-sm font-semibold border-b-2 whitespace-nowrap transition-all ${
                   isCurrent
-                    ? 'border-blue-400 text-blue-300'
+                    ? 'border-[#2563eb] text-[#2563eb] dark:border-blue-400 dark:text-blue-400 bg-white/80 dark:bg-blue-950/20'
                     : isDone
-                    ? 'border-transparent text-green-400 hover:text-green-300'
-                    : 'border-transparent text-slate-500 hover:text-slate-300'
+                    ? 'border-transparent text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300'
+                    : 'border-transparent text-[#737373] dark:text-slate-400 hover:text-[#171717] dark:hover:text-slate-200'
                 }`}
               >
-                {isDone && <CheckCircle2 size={14} className="text-green-400" />}
+                {isDone && <CheckCircle2 size={14} className="text-emerald-500 dark:text-emerald-400" />}
                 {tab.label}
               </button>
             );
@@ -940,9 +944,9 @@ export const HouseRentalWizard: React.FC = () => {
         </div>
 
         {/* Progress Bar */}
-        <div className="h-1 bg-slate-700">
+        <div className="h-1 bg-[#f5f5f5] dark:bg-slate-900">
           <div
-            className="h-full bg-gradient-to-r from-blue-500 to-blue-400 transition-all duration-500 ease-out"
+            className="h-full bg-[#2563eb] dark:bg-blue-500 transition-all duration-300 ease-out"
             style={{ width: `${progress}%` }}
           />
         </div>
