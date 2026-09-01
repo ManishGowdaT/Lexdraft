@@ -757,7 +757,7 @@ export const HouseRentalWizard: React.FC = () => {
         target = { targetText: customVar.insertionTarget || undefined };
       }
     }
-    if (target || customVariables.some((v: any) => v.key === fieldKey)) {
+    if (fieldKey || target) {
       previewIframeRef.current.contentWindow.postMessage({
         type: 'lexdraft-scroll-to',
         targetId: target?.targetId,
@@ -1194,6 +1194,11 @@ export const HouseRentalWizard: React.FC = () => {
                 srcDoc={compiledHtml}
                 title="Live Agreement Preview"
                 className="w-full h-full border-0 bg-transparent"
+                onLoad={() => {
+                  if (lastFocusedFieldRef.current) {
+                    scrollToFieldInPreview(lastFocusedFieldRef.current, false, false);
+                  }
+                }}
                 style={{
                   display: 'block',
                   border: 'none',

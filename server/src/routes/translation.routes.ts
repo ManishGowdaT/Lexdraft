@@ -26,6 +26,7 @@ import {
   GoogleCloudTranslationProvider,
   NoOpTranslationProvider,
   MyMemoryTranslationProvider,
+  GeminiTranslationProvider,
 } from '../services/translation/google.provider';
 import { env } from '../config/env';
 
@@ -46,17 +47,21 @@ const translationRateLimiter = rateLimit({
 
 const provider = env.GOOGLE_TRANSLATION_API_KEY
   ? new GoogleCloudTranslationProvider(env.GOOGLE_TRANSLATION_API_KEY)
+  : env.GEMINI_TRANSLATION_API_KEY
+  ? new GeminiTranslationProvider(env.GEMINI_TRANSLATION_API_KEY)
   : env.MYMEMORY_API_KEY
   ? new MyMemoryTranslationProvider(env.MYMEMORY_API_KEY)
   : new NoOpTranslationProvider();
 
-if (!env.GOOGLE_TRANSLATION_API_KEY && !env.MYMEMORY_API_KEY) {
+if (!env.GOOGLE_TRANSLATION_API_KEY && !env.GEMINI_TRANSLATION_API_KEY && !env.MYMEMORY_API_KEY) {
   console.warn(
-    '[Translation] Translation API credentials are not set. ' +
+    '[Translation] No translation API credentials set. ' +
     'Using NoOpTranslationProvider — translations will return source text unchanged. ' +
-    'Set GOOGLE_TRANSLATION_API_KEY or MYMEMORY_API_KEY in server/.env to enable real translation.'
+    'Set GOOGLE_TRANSLATION_API_KEY, GEMINI_TRANSLATION_API_KEY, or MYMEMORY_API_KEY in server/.env.'
   );
-} else if (env.MYMEMORY_API_KEY && !env.GOOGLE_TRANSLATION_API_KEY) {
+} else if (env.GEMINI_TRANSLATION_API_KEY && !env.GOOGLE_TRANSLATION_API_KEY) {
+  console.info('[Translation] Active Translation Provider: Gemini Text Translation API');
+} else if (env.MYMEMORY_API_KEY && !env.GOOGLE_TRANSLATION_API_KEY && !env.GEMINI_TRANSLATION_API_KEY) {
   console.info('[Translation] Active Translation Provider: MyMemory Translation API');
 }
 

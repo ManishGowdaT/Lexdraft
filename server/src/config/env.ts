@@ -26,6 +26,7 @@ const envSchema = z.object({
   // Translation: kept optional so dev builds work without credentials.
   // When absent, the NoOpTranslationProvider is used (returns source text unchanged).
   GOOGLE_TRANSLATION_API_KEY: z.string().optional(),
+  GEMINI_TRANSLATION_API_KEY: z.string().optional(),
   MYMEMORY_API_KEY: z.string().optional(),
   ALLOW_NOOP_TRANSLATION: z.string().optional(),
 });
@@ -41,4 +42,4 @@ const parseEnv = () => {
 };
 
 export const env = parseEnv();
-// Trigger reload comment to pick up newly added MyMemory key in .env
+// Reload: GeminiTranslationProvider wired — 2026-09-01

@@ -169,9 +169,21 @@ export function useTranslatedDocumentValues({
         return;
       }
 
-      setTranslatedValues(data.data.translations);
-      setSnapshot(data.data.snapshot);
-      setTranslationStatus('ready');
+      const snap = data.data.snapshot;
+      setSnapshot(snap);
+
+      if (snap.status === 'complete') {
+        // Provider returned actual translations — use them.
+        setTranslatedValues(data.data.translations);
+        setTranslationStatus('ready');
+      } else {
+        // Provider failed (e.g. HTTP 404 on deprecated model, API error).
+        // The server fell back to raw English values in the translations map —
+        // do NOT propagate those as "translated" values.
+        // Keep translatedValues empty so tval() returns raw English honestly.
+        setTranslatedValues({});
+        setTranslationStatus('failed');
+      }
     } catch (err) {
       clearTimeout(timeoutId);
 

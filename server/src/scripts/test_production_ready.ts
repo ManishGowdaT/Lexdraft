@@ -8,7 +8,8 @@ import { insertClause } from '../repositories/templates.repository';
 import { UserRole } from '@prisma/client';
 import { getFieldPolicy, filterTranslatableFields } from '../../../shared/localization/fieldMetadata';
 import { TranslationService, hashRawValues } from '../services/translation/translation.service';
-import { NoOpTranslationProvider } from '../services/translation/google.provider';
+import { NoOpTranslationProvider, GEMINI_TRANSLATE_MODEL } from '../services/translation/google.provider';
+import { TranslationProvider, TranslationResult } from '../services/translation/translation.provider';
 import { DocumentLanguage } from '../../../shared/localization/types';
 import { env } from '../config/env';
 
@@ -717,6 +718,62 @@ async function runAllTests() {
 
     assert(doc !== null, 'Should have generated the document successfully');
     assert(doc.language === DocumentLanguage.KN, 'Document language should be KN');
+  });
+
+  // ─── Section 8: GeminiTranslationProvider Correctness Tests ─────
+  console.log('\n▶ Section 8: GeminiTranslationProvider Model & Error-Handling Tests');
+
+  await test('GeminiTranslationProvider: uses gemini-3.5-flash-lite as primary (not deprecated gemini-2.0-flash)', async () => {
+    // gemini-3.5-flash-lite: confirmed available with free-tier quota not exhausted.
+    // gemini-3.6-flash is the fallback (20 req/day free-tier limit too restrictive for live translation).
+    assert(
+      GEMINI_TRANSLATE_MODEL === 'gemini-3.5-flash-lite',
+      `Expected GEMINI_TRANSLATE_MODEL to be 'gemini-3.5-flash-lite', got '${GEMINI_TRANSLATE_MODEL}'`
+    );
+  });
+
+  await test('TranslationService: provider failure → snapshot.status is failed, NOT complete', async () => {
+    // A provider that always throws simulates a network/API error (e.g. 404 deprecated model).
+    class AlwaysFailProvider implements TranslationProvider {
+      readonly providerId = 'always-fail';
+      async translateText(_text: string): Promise<string> { throw new Error('Simulated provider failure'); }
+      async translateBatch(_texts: string[], _lang: string): Promise<TranslationResult> {
+        throw new Error('Simulated provider failure');
+      }
+    }
+    const service = new TranslationService(new AlwaysFailProvider());
+    const res = await service.translateFields({
+      templateId: 'tpl_house_rental',
+      templateVersion: '1.0',
+      language: DocumentLanguage.KN,
+      fields: { propertyAddress: 'Bengaluru Nagasandra post' }
+    });
+    // Snapshot must be failed — NOT complete.
+    assert(res.snapshot.status === 'failed', `Expected snapshot.status='failed', got '${res.snapshot.status}'`);
+    // Raw English fallback is present in translations (server-side preservation).
+    assert(
+      res.translations.propertyAddress === 'Bengaluru Nagasandra post',
+      'Expected raw English fallback in translations on provider failure'
+    );
+  });
+
+  await test('TranslationService: provider failure — raw English fallback is NOT flagged as Translated', async () => {
+    // Simulates the frontend check: snapshot.status !== complete → must NOT be shown as Translated.
+    class AlwaysFailProvider implements TranslationProvider {
+      readonly providerId = 'always-fail-2';
+      async translateText(_text: string): Promise<string> { throw new Error('fail'); }
+      async translateBatch(_t: string[], _l: string): Promise<TranslationResult> { throw new Error('fail'); }
+    }
+    const service = new TranslationService(new AlwaysFailProvider());
+    const res = await service.translateFields({
+      templateId: 'tpl_house_rental',
+      templateVersion: '1.0',
+      language: DocumentLanguage.KN,
+      fields: { propertyAddress: 'Bengaluru Nagasandra post', landlordAddress: '456 Landlord Road' }
+    });
+    // Frontend logic: only treat as Translated when snapshot.status === complete.
+    const isTreatedAsTranslated = res.snapshot.status === 'complete';
+    assert(!isTreatedAsTranslated, 'Provider failure must NOT be reported as Translated to the frontend');
   });
 
   // ─── Cleanup ──────────────────────────────────────────────────────

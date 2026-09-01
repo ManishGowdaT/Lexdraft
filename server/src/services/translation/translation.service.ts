@@ -191,10 +191,14 @@ export class TranslationService {
           translations[key] = translatableFields[key];
         }
         status = 'failed';
-        // Log metadata only — no error.message that might contain translated text.
+        // err.message contains the HTTP status + response body from the provider
+        // (e.g. "[GeminiTranslation] HTTP 400: ..."). This is diagnostic API metadata,
+        // NOT translated user text — safe to log.
+        const reason = err instanceof Error ? err.message : String(err);
         console.error(
           `[TranslationService] Provider error — language=${language}` +
-          ` fieldCount=${uncachedKeys.length} provider=${this.provider.providerId}`
+          ` fieldCount=${uncachedKeys.length} provider=${this.provider.providerId}` +
+          ` reason=${reason}`
         );
       }
     }

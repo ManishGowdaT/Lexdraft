@@ -242,3 +242,174 @@ export class MyMemoryTranslationProvider implements TranslationProvider {
   }
 }
 
+// ─── Gemini Translation Provider ─────────────────────────────────────────────
+// Uses the Gemini text-generation API (NOT the live audio API) to translate
+// legal field text values from English to the target language (e.g. Kannada).
+// Batches multiple fields in one prompt to minimise round-trips.
+
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+// gemini-3.5-flash-lite: confirmed available with this API key (free tier quota not exhausted).
+// gemini-3.6-flash only allows 20 req/day on free tier — too restrictive for live translation.
+export const GEMINI_TRANSLATE_MODEL = 'gemini-3.5-flash-lite';
+// Fallback model tried if primary returns 429 (rate-limited / quota exhausted).
+const GEMINI_FALLBACK_MODEL = 'gemini-3.6-flash';
+// Server-side abort timeout — shorter than the frontend's 15 s to ensure
+// the Gemini call is cancelled before the client gives up waiting.
+const GEMINI_TIMEOUT_MS = 12_000;
+
+const LANG_NAMES: Record<string, string> = {
+  kn: 'Kannada',
+  hi: 'Hindi',
+  ta: 'Tamil',
+  te: 'Telugu',
+  ml: 'Malayalam',
+  mr: 'Marathi',
+};
+
+export class GeminiTranslationProvider implements TranslationProvider {
+  readonly providerId = 'gemini-translation';
+  private readonly apiKey: string;
+  private readonly primaryModel: string;
+
+  constructor(apiKey: string, model = GEMINI_TRANSLATE_MODEL) {
+    if (!apiKey) {
+      throw new Error('[GeminiTranslationProvider] API key is not configured.');
+    }
+    this.apiKey        = apiKey;
+    this.primaryModel  = model;
+  }
+
+  async translateText(
+    text: string,
+    targetLang: string,
+    sourceLang = 'en'
+  ): Promise<string> {
+    const result = await this.translateBatch([text], targetLang, sourceLang);
+    return result.translatedTexts[0] ?? text;
+  }
+
+  /**
+   * Calls the Gemini generateContent REST endpoint for the given model.
+   * Returns the raw response text (a bare JSON array when responseSchema is enforced).
+   * Throws with .httpStatus set on the error for 4xx/5xx responses.
+   */
+  private async callGeminiModel(model: string, prompt: string): Promise<string> {
+    const endpoint = `${GEMINI_API_BASE}/${model}:generateContent?key=${this.apiKey}`;
+
+    const controller = new AbortController();
+    const timeoutId  = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+
+    let response: Response;
+    try {
+      response = await fetch(endpoint, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature:      0.1,
+            maxOutputTokens:  2048,
+            // Force the model to always emit a bare JSON array of strings,
+            // eliminating the intermittent parse failure seen when Gemini
+            // returns a JSON object instead of an array.
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type:  'ARRAY',
+              items: { type: 'STRING' },
+            },
+          },
+        }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      const err  = new Error(`[GeminiTranslation] HTTP ${response.status}: ${body.slice(0, 300)}`);
+      (err as any).httpStatus = response.status;
+      throw err;
+    }
+
+    const data = (await response.json()) as {
+      candidates?: Array<{ content: { parts: Array<{ text: string }> } }>;
+      error?: { message: string };
+    };
+
+    if (data.error) {
+      throw new Error(`[GeminiTranslation] API error: ${data.error.message}`);
+    }
+
+    return data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  }
+
+  async translateBatch(
+    texts: string[],
+    targetLang: string,
+    _sourceLang = 'en'
+  ): Promise<TranslationResult> {
+    if (texts.length === 0) {
+      return { translatedTexts: [], providerId: this.providerId, timestamp: new Date().toISOString() };
+    }
+
+    const targetLangName = LANG_NAMES[targetLang] ?? targetLang;
+    const prompt =
+      `You are a professional legal-document translator.\n` +
+      `Translate each of the following ${texts.length} English string(s) to ${targetLangName}.\n` +
+      `Return a JSON array of ${texts.length} translated string(s) in the same order.\n\n` +
+      `Input:\n${JSON.stringify(texts)}\n\nOutput:`;
+
+    // ── Model cascade: primary → fallback on 429 (quota / rate-limit). ───────
+    let raw: string;
+    try {
+      raw = await this.callGeminiModel(this.primaryModel, prompt);
+    } catch (primaryErr: any) {
+      if (primaryErr?.httpStatus === 429 && GEMINI_FALLBACK_MODEL !== this.primaryModel) {
+        console.warn(
+          `[GeminiTranslation] Primary model ${this.primaryModel} rate-limited (429). ` +
+          `Retrying with fallback model ${GEMINI_FALLBACK_MODEL}.`
+        );
+        raw = await this.callGeminiModel(GEMINI_FALLBACK_MODEL, prompt);
+      } else {
+        throw primaryErr;
+      }
+    }
+
+    // ── Parse response as JSON array. ─────────────────────────────────────────
+    // Primary path (schema-enforced): raw is a bare JSON array.
+    // Safety net: regex-extract if model wraps with surrounding text.
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      const m = raw.match(/\[[\s\S]*\]/);
+      if (!m) {
+        throw new Error(
+          `[GeminiTranslation] Response is not a JSON array. Raw (120 chars): ${raw.slice(0, 120)}`
+        );
+      }
+      parsed = JSON.parse(m[0]);
+    }
+
+    if (!Array.isArray(parsed)) {
+      throw new Error(
+        `[GeminiTranslation] Expected array, got ${typeof parsed}. Raw: ${raw.slice(0, 120)}`
+      );
+    }
+
+    if (parsed.length !== texts.length) {
+      throw new Error(
+        `[GeminiTranslation] Array length mismatch: expected ${texts.length}, ` +
+        `got ${parsed.length}`
+      );
+    }
+
+    return {
+      translatedTexts: parsed as string[],
+      providerId: this.providerId,
+      timestamp:  new Date().toISOString(),
+    };
+  }
+}
+
