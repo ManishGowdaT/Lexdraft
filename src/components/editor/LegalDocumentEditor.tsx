@@ -48,6 +48,7 @@ import { InsertClauseModal } from './InsertClauseModal';
 import { compileHouseAgreement, wrapDocument } from '../../utils/HouseAgreementCompiler';
 import { DEFAULT_HOUSE_WIZARD_STATE } from '../../types/houseWizardTypes';
 import { DocumentLanguage } from '../../../shared/localization/types';
+import { dataRepository } from '../../services/dataRepository';
 import { aiService, DocumentReviewResult, AIFinding, FindingCategory, FindingLocation, RewriteAction, RewriteResult } from '../../services/ai';
 import { getAccessToken } from '../../services/api';
 import { sanitizeHtml } from '../../utils/sanitize';
@@ -90,13 +91,33 @@ export const LegalDocumentEditor: React.FC = () => {
     showToast
   } = useApp();
 
+  const isBoss = currentUser?.role === 'boss';
   const [isSendingClient, setIsSendingClient] = useState(false);
+  const [isEditingUnderReview, setIsEditingUnderReview] = useState(false);
+  const [isResubmitting, setIsResubmitting] = useState(false);
+  const [sigReq, setSigReq] = useState<any>(null);
+
   const doc = documents.find(d => d.id === selectedDocumentId) || documents[0];
   const linkedTask = tasks.find(t => t.documentId === doc?.id);
   const isDelivered = linkedTask ? linkedTask.status === 'completed' : false;
   const isApproved = doc?.status === 'approved';
+  const isLockedForReview = doc?.status === 'under_review' && !isBoss && !isEditingUnderReview;
+  const isReadOnly = isApproved || isLockedForReview;
   const template = templates.find(t => t.id === doc?.templateId);
   const isStale = template ? doc?.templateVersionAtGeneration !== template.version : false;
+
+  useEffect(() => {
+    setIsEditingUnderReview(false);
+    if (doc?.id) {
+      dataRepository.getSignatureRequestForDocument(doc.id).then(setSigReq).catch(() => setSigReq(null));
+    } else {
+      setSigReq(null);
+    }
+  }, [selectedDocumentId, doc?.id]);
+
+  const isClientApproved = linkedTask?.latestClientApproval?.status === 'ACCEPTED';
+  const isSignatureDone = sigReq?.status === 'COMPLETED' || linkedTask?.status === 'approved' || linkedTask?.status === 'completed';
+  const canPartnerSignOff = sigReq ? sigReq.status === 'COMPLETED' : (linkedTask ? (isClientApproved || isSignatureDone) : true);
 
   const resolveDocContent = useCallback((rawContent?: string, variables?: Record<string, any>, language?: DocumentLanguage) => {
     if (!rawContent) return '';
@@ -1044,8 +1065,6 @@ export const LegalDocumentEditor: React.FC = () => {
     return <div className="p-12 text-center text-slate-500 font-light">No document selected.</div>;
   }
 
-  const isBoss = currentUser.role === 'boss';
-
   const textColors = [
     { label: 'Black', value: '#000000', color: '#000000' },
     { label: 'Navy', value: '#1e3a8a', color: '#1e3a8a' },
@@ -1079,15 +1098,23 @@ export const LegalDocumentEditor: React.FC = () => {
           <div>
             <div className="flex items-center space-x-2 flex-wrap gap-y-1">
               <h1 className="text-xs font-bold text-ink-black dark:text-white leading-none">{doc.title}</h1>
-              <span className="px-1.5 py-0.5 text-[9px] font-mono bg-mist-gray dark:bg-slate-800 text-slate-500 rounded">
-                v{doc.currentVersion}
-              </span>
-              <span className="px-2 py-0.5 text-[9px] font-bold rounded-full uppercase tracking-wider bg-blush-peach text-sienna-brown dark:bg-sienna-brown dark:text-blush-peach">
-                {doc.status.replace('_', ' ')}
-              </span>
+              {doc.status === 'under_review' && doc.currentVersion > 1 ? (
+                <span className="px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-800 rounded-full">
+                  Updated {doc.currentVersion - 1}
+                </span>
+              ) : (
+                <>
+                  <span className="px-1.5 py-0.5 text-[9px] font-mono bg-mist-gray dark:bg-slate-800 text-slate-500 rounded">
+                    v{doc.currentVersion}
+                  </span>
+                  <span className="px-2 py-0.5 text-[9px] font-bold rounded-full uppercase tracking-wider bg-blush-peach text-sienna-brown dark:bg-sienna-brown dark:text-blush-peach">
+                    {doc.status ? doc.status.replace('_', ' ') : 'draft'}
+                  </span>
+                </>
+              )}
             </div>
             <p className="text-[10px] text-slate-400 mt-1 font-light">
-              Client: <span className="font-normal text-slate-600 dark:text-slate-300">{clients.find(c => c.id === doc.clientId)?.name || 'Unknown'}</span> • Associate: {doc.authorName} • {stats.words} words
+              Client: <span className="font-normal text-slate-600 dark:text-slate-300">{clients.find(c => c.id === doc.clientId)?.name || 'Unknown'}</span> • Associate: {doc.authorName || 'Associate'} • {stats.words} words
             </p>
           </div>
         </div>
@@ -1099,7 +1126,7 @@ export const LegalDocumentEditor: React.FC = () => {
             title="View revision versions and compare diffs"
           >
             <History className="w-3.5 h-3.5 text-slate-400" />
-            <span>Versions ({doc.versions.length})</span>
+            <span>Versions ({doc.versions ? doc.versions.length : 0})</span>
           </button>
 
           <button
@@ -1121,7 +1148,7 @@ export const LegalDocumentEditor: React.FC = () => {
             title="View & add clause comments"
           >
             <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
-            <span>Comments ({doc.comments.filter(c => !c.resolved).length})</span>
+            <span>Comments ({doc.comments ? doc.comments.filter(c => !c.resolved).length : 0})</span>
           </button>
 
           <button
@@ -1132,7 +1159,7 @@ export const LegalDocumentEditor: React.FC = () => {
             <Printer className="w-4 h-4" />
           </button>
 
-          {!isApproved && (
+          {!isApproved && !isLockedForReview && (
             <button
               onClick={() => setShowSaveModal(true)}
               className="btn-filled py-1.5 px-4 rounded-full text-[11px] flex items-center space-x-1.5 cursor-pointer shadow-xs"
@@ -1176,13 +1203,50 @@ export const LegalDocumentEditor: React.FC = () => {
               </div>
             )
           ) : !isBoss ? (
-            <button
-              onClick={() => submitDocumentForReview(doc.id)}
-              className="btn-filled py-1.5 px-4 rounded-full text-[11px] flex items-center space-x-1.5 cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Submit Review</span>
-            </button>
+            doc.status === 'under_review' ? (
+              !isEditingUnderReview ? (
+                <button
+                  onClick={() => {
+                    setIsEditingUnderReview(true);
+                    showToast(`Edit mode enabled. Changes made will prepare updated version (v${doc.currentVersion + 1}) for resubmission.`, 'info');
+                  }}
+                  className="btn-filled py-1.5 px-4 rounded-full text-[11px] flex items-center space-x-1.5 cursor-pointer bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Continue Editing / Edit & Resubmit</span>
+                </button>
+              ) : (
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={async () => {
+                      setIsResubmitting(true);
+                      try {
+                        await handleConfirmSave();
+                        await submitDocumentForReview(doc.id);
+                        setIsEditingUnderReview(false);
+                      } catch (err: any) {
+                        showToast(err.message || 'Resubmission failed.', 'error');
+                      } finally {
+                        setIsResubmitting(false);
+                      }
+                    }}
+                    disabled={isResubmitting}
+                    className="btn-filled py-1.5 px-4 rounded-full text-[11px] flex items-center space-x-1.5 cursor-pointer bg-purple-600 hover:bg-purple-700 text-white shadow-xs disabled:opacity-50"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{isResubmitting ? 'Resubmitting...' : `Resubmit for Review (v${doc.currentVersion + 1})`}</span>
+                  </button>
+                </div>
+              )
+            ) : (
+              <button
+                onClick={() => submitDocumentForReview(doc.id)}
+                className="btn-filled py-1.5 px-4 rounded-full text-[11px] flex items-center space-x-1.5 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{doc.currentVersion > 1 ? 'Resubmit for Review' : 'Submit Review'}</span>
+              </button>
+            )
           ) : (
             <>
               {/* Send to Client for Review button */}
@@ -1208,13 +1272,13 @@ export const LegalDocumentEditor: React.FC = () => {
                 </button>
               )}
 
-              {doc.status === 'under_review' && (
+              {doc.status === 'under_review' && canPartnerSignOff && (
                 <button
                   onClick={() => setShowReviewModal(true)}
-                  className="btn-filled py-1.5 px-4 rounded-full text-[11px] flex items-center space-x-1.5 cursor-pointer bg-sienna-brown text-blush-peach dark:bg-blush-peach dark:text-sienna-brown border-0 hover:opacity-95"
+                  className="btn-filled py-1.5 px-4 rounded-full text-[11px] flex items-center space-x-1.5 cursor-pointer bg-sienna-brown text-blush-peach dark:bg-blush-peach dark:text-sienna-brown border-0 hover:opacity-95 shadow-xs"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Sign-off Action</span>
+                  <span>{doc.currentVersion > 1 ? `Sign-off Action (Updated ${doc.currentVersion - 1})` : 'Sign-off Action'}</span>
                 </button>
               )}
             </>
@@ -1222,8 +1286,30 @@ export const LegalDocumentEditor: React.FC = () => {
         </div>
       </div>
 
+      {/* Informational Banners for Edit Mode & Partner Resubmission Alert */}
+      {isEditingUnderReview && !isBoss && (
+        <div className="px-6 py-2 bg-blue-50 dark:bg-blue-950/60 border-b border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 text-xs flex items-center justify-between no-print">
+          <div className="flex items-center space-x-2">
+            <Edit3 className="w-4 h-4 text-blue-600 shrink-0" />
+            <span>
+              <strong>Edit & Resubmit Mode Active:</strong> You are preparing <strong>Updated {doc.currentVersion}</strong>. Save your changes and click <strong>Resubmit for Review</strong> to dispatch the new draft to the Partner. The previous review version remains preserved in Version History.
+            </span>
+          </div>
+          <button
+            onClick={() => setIsEditingUnderReview(false)}
+            className="text-blue-700 dark:text-blue-300 hover:underline text-[11px] font-semibold cursor-pointer shrink-0 ml-4"
+          >
+            Cancel Editing
+          </button>
+        </div>
+      )}
+
+
+
       {/* Microsoft Word-Style Comprehensive Formatting Ribbon */}
       <div className={`border-b px-6 py-1.5 flex items-center space-x-1 z-10 shrink-0 text-xs overflow-x-auto no-print ${
+        isReadOnly ? 'opacity-50 pointer-events-none' : ''
+      } ${
         isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'
       }`}>
         {/* Undo / Redo */}
@@ -1442,14 +1528,7 @@ export const LegalDocumentEditor: React.FC = () => {
         </div>
       </div>
 
-      {isStale && (
-        <div className={`px-6 py-2 border-b flex items-center space-x-2 text-xs font-semibold ${
-          isDark ? 'bg-amber-500/10 border-amber-500/20 text-amber-200' : 'bg-amber-50 border-amber-200 text-amber-900'
-        }`}>
-          <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
-          <span>Notice: This document template version is stale. The master template has been updated.</span>
-        </div>
-      )}
+
 
       {/* Main Document Canvas + Side Drawers */}
       <div className="flex-1 flex overflow-hidden relative">
@@ -1464,7 +1543,7 @@ export const LegalDocumentEditor: React.FC = () => {
           >
             {/* ── Module E: Floating AI Rewrite Toolbar ───────────────────────────── */}
             <FloatingAiToolbar
-              visible={floatingToolbarVisible || isRewriteLoading}
+              visible={(floatingToolbarVisible || isRewriteLoading) && !isReadOnly}
               selectedText={floatingSelectedText}
               selectionRect={floatingSelectionRect}
               editorContainer={canvasRef.current}
@@ -1533,14 +1612,14 @@ export const LegalDocumentEditor: React.FC = () => {
               >
                 <div
                   ref={editorRef}
-                  contentEditable={!isApproved}
+                  contentEditable={!isReadOnly}
                   suppressContentEditableWarning
                   onMouseUp={handleSelection}
                   onKeyUp={handleSelection}
                   onInput={() => handleEditorInput(true)}
                   className="legal-document-paper focus:outline-none focus:ring-2 focus:ring-blue-400/30 transition-shadow"
                   style={{
-                    cursor: isApproved ? 'default' : 'text',
+                    cursor: isReadOnly ? 'default' : 'text',
                     width: '820px',
                     minHeight: '1056px',
                     margin: '0 auto',

@@ -232,9 +232,11 @@ export const BossDashboard: React.FC = () => {
               </div>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {pendingReviews.map((doc) => {
+                {pendingReviews.map(doc => {
                   const template = templates.find(t => t.id === doc.templateId);
                   const isStale = template ? doc.templateVersionAtGeneration !== template.version : false;
+                  const isResubmitted = doc.currentVersion > 1;
+
                   return (
                     <div
                       key={doc.id}
@@ -243,12 +245,13 @@ export const BossDashboard: React.FC = () => {
                       <div className="space-y-1">
                         <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                           <span className="text-sm font-semibold text-ink-black dark:text-paper-white">{doc.title}</span>
-                          <span className="px-2 py-0.5 text-xs font-medium bg-mist-gray dark:bg-slate-800 text-slate-500 rounded-full capitalize">
-                            {doc.priority}
-                          </span>
-                          {isStale && (
-                            <span className="px-2 py-0.5 text-xs bg-blush-peach dark:bg-sienna-brown text-sienna-brown dark:text-blush-peach rounded-full">
-                              Outdated Version
+                          {isResubmitted ? (
+                            <span className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-800 rounded-full">
+                              Updated {doc.currentVersion - 1}
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 text-xs font-medium bg-mist-gray dark:bg-slate-800 text-slate-500 rounded-full capitalize">
+                              {doc.priority}
                             </span>
                           )}
                         </div>
@@ -264,7 +267,7 @@ export const BossDashboard: React.FC = () => {
                         }}
                         className="px-4 py-2 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-xs font-medium transition-transform active:scale-95 shrink-0 flex items-center space-x-1"
                       >
-                        <span>Review</span>
+                        <span>{isResubmitted ? 'Review Updated Version' : 'Review'}</span>
                         <ArrowUpRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
