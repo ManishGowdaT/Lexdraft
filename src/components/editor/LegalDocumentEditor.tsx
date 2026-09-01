@@ -1136,7 +1136,7 @@ export const LegalDocumentEditor: React.FC = () => {
             <button
               onClick={() => setShowSaveModal(true)}
               className="btn-filled py-1.5 px-4 rounded-full text-[11px] flex items-center space-x-1.5 cursor-pointer shadow-xs"
-              title="Save Version Snapshot (Ctrl+S)"
+              title="Save Draft (Ctrl+S)"
             >
               <Save className="w-3.5 h-3.5" />
               <span>Save Draft</span>
@@ -2043,19 +2043,19 @@ export const LegalDocumentEditor: React.FC = () => {
         )}
       </div>
 
-      {/* Save Draft Version Modal */}
+      {/* Save Draft Modal */}
       {showSaveModal && (
         <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-6 space-y-5 animate-page-fade">
             <div className="flex items-center space-x-2 border-b border-slate-100 dark:border-slate-800 pb-3">
               <Save className="w-4 h-4 text-slate-400" />
               <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
-                Save Version Snapshot
+                Save Draft
               </h3>
             </div>
 
             <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Version Commit Description</label>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Draft Change Description</label>
               <textarea
                 rows={3}
                 value={changeNoteInput}
@@ -2076,7 +2076,7 @@ export const LegalDocumentEditor: React.FC = () => {
                 onClick={handleConfirmSave}
                 className="btn-filled text-xs rounded-full flex-1 cursor-pointer"
               >
-                Save Snapshot
+                Save Draft
               </button>
             </div>
           </div>

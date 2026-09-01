@@ -408,9 +408,8 @@ export function compileHouseAgreement(
     const deadline = (state.specifyDepositDeadline === 'yes' && state.specifySecurityDepositDeadline.trim())
       ? state.specifySecurityDepositDeadline.trim()
       : '30 Days';
-    const returnAddr = (state.tenantAddressNotices === 'yes' && state.tenantNoticeAddress.trim())
-      ? state.tenantNoticeAddress.trim()
-      : safe(state.propertyAddress, 'the Property address');
+    const returnAddr = (state.tenantCurrentAddress || state.tenantNoticeAddress || state.tenantAddress || '').trim()
+      || safe(state.propertyAddress, 'the Property address');
     html.push(clause(n(),
       `${t.clauseDepositDeadline.replace('{deadline}', v('specifySecurityDepositDeadline', `<strong>${deadline}</strong>`))}`
     ));
@@ -636,8 +635,9 @@ export function compileHouseAgreement(
   // Tenant notice address
   {
     const tl = makeLetterCounter();
-    const postTermAddr = (state.tenantAddressNotices === 'yes' && state.tenantNoticeAddress.trim())
-      ? tval('tenantNoticeAddress', state.tenantNoticeAddress.trim())
+    const rawTenantAddr = (state.tenantCurrentAddress || state.tenantNoticeAddress || state.tenantAddress || '').trim();
+    const postTermAddr = rawTenantAddr
+      ? tval('tenantCurrentAddress', tval('tenantNoticeAddress', rawTenantAddr))
       : '___________';
     html.push(clause(n(),
       `${t.clauseNoticesTenant}`
@@ -649,7 +649,7 @@ export function compileHouseAgreement(
     if (state.tenantEmail.trim()) {
       html.push(sub(tl(), `${t.subNoticeEmail} ${v('tenantEmail', `<strong>${state.tenantEmail.trim()}</strong>`)}.`));
     }
-    html.push(sub(tl(), `${t.subNoticePostTermAddr} ${v('tenantNoticeAddress', `<strong>${postTermAddr}</strong>`)}.`));
+    html.push(sub(tl(), `${t.subNoticePostTermAddr} ${v('tenantCurrentAddress', v('tenantNoticeAddress', `<strong>${postTermAddr}</strong>`))}.`));
   }
 
   // Landlord notice address

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
-import { Scale, Lock, ArrowRight, X } from 'lucide-react';
+import { Scale, Lock, ArrowRight, X, Eye, EyeOff } from 'lucide-react';
 import { UserRole } from '../../types';
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -359,6 +359,8 @@ export const LandingPage: React.FC = () => {
   const [selectedRole, setSelectedRole]                       = useState<UserRole>('boss');
   const [emailInput, setEmailInput]                           = useState('');
   const [passwordInput, setPasswordInput]                     = useState('');
+  const [showPassword, setShowPassword]                       = useState(false);
+  const [rememberMe, setRememberMe]                           = useState(true);
   const [showForgotPasswordModal, setShowForgotPasswordModal] = useState(false);
   const [forgotPasswordEmail, setForgotPasswordEmail]         = useState('');
   const [forgotPasswordLoading, setForgotPasswordLoading]     = useState(false);
@@ -369,9 +371,31 @@ export const LandingPage: React.FC = () => {
   const enterWorkspaceBtnRef  = useRef<HTMLAnchorElement>(null);
   const overlayPanelRef       = useRef<HTMLDivElement>(null);
 
+  /* Load saved credentials on initial mount */
+  useEffect(() => {
+    const saved = localStorage.getItem('lexdraft_remembered_credentials');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed.email) setEmailInput(parsed.email);
+        if (parsed.password) setPasswordInput(parsed.password);
+        if (parsed.role) setSelectedRole(parsed.role);
+      } catch (e) {}
+    }
+  }, []);
+
   /* ── Handlers ── */
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (rememberMe) {
+      localStorage.setItem('lexdraft_remembered_credentials', JSON.stringify({
+        email: emailInput,
+        password: passwordInput,
+        role: selectedRole
+      }));
+    } else {
+      localStorage.removeItem('lexdraft_remembered_credentials');
+    }
     login(emailInput, passwordInput);
   };
 
@@ -392,8 +416,18 @@ export const LandingPage: React.FC = () => {
 
   const openAuthModal = (role: UserRole) => {
     setSelectedRole(role);
-    setEmailInput('');
-    setPasswordInput('');
+    setShowPassword(false);
+    const saved = localStorage.getItem('lexdraft_remembered_credentials');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed.email) setEmailInput(parsed.email);
+        if (parsed.password) setPasswordInput(parsed.password);
+      } catch (e) {}
+    } else {
+      setEmailInput(role === 'boss' ? 'partner@apexlegal.in' : 'lawyer@apexlegal.in');
+      setPasswordInput('');
+    }
     setShowAuthModal(true);
   };
 
@@ -881,10 +915,53 @@ export const LandingPage: React.FC = () => {
 
                 <div>
                   <label htmlFor="auth-password" style={{ display: 'block', fontSize: '11px', fontFamily: "var(--mono)", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Password</label>
-                  <input id="auth-password" type="password" required autoComplete="current-password" value={passwordInput} onChange={e => setPasswordInput(e.target.value)} className="ld-input" placeholder="••••••••" />
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <input
+                      id="auth-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={passwordInput}
+                      onChange={e => setPasswordInput(e.target.value)}
+                      className="ld-input"
+                      placeholder="••••••••"
+                      style={{ paddingRight: '40px', marginTop: 0 }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      title={showPassword ? "Hide password" : "Show password"}
+                      style={{
+                        position: 'absolute',
+                        right: '8px',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: 'var(--muted)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justify: 'center',
+                        padding: '4px',
+                        borderRadius: '4px'
+                      }}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '2px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--muted)', cursor: 'pointer', userSelect: 'none', fontFamily: "'Inter',sans-serif" }}>
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={e => setRememberMe(e.target.checked)}
+                      style={{ accentColor: 'var(--blue)', cursor: 'pointer', width: '14px', height: '14px' }}
+                    />
+                    <span>Save password & credentials</span>
+                  </label>
+
                   <button type="button" onClick={() => { setShowAuthModal(false); setShowForgotPasswordModal(true); }}
                     style={{ fontSize: '12px', color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'Inter',sans-serif", outline: 'none', padding: '2px 0' }}>
                     Forgot password?
