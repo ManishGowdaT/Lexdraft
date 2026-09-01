@@ -91,7 +91,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 w-[240px] bg-white dark:bg-slate-950 border-r border-[#e5e5e5] dark:border-slate-800 px-3 py-4 flex flex-col shrink-0 select-none transition-transform duration-200 ease-in-out md:relative md:z-auto ${
+      className={`fixed inset-y-0 left-0 z-40 w-[256px] bg-white dark:bg-slate-950 border-r border-[#e5e5e5] dark:border-slate-800 px-3.5 py-4 flex flex-col shrink-0 select-none transition-transform duration-200 ease-in-out md:relative md:z-auto ${
         isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
       }`}
     >
@@ -145,7 +145,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
                             : 'text-[#737373] dark:text-slate-400 group-hover:text-[#404040] dark:group-hover:text-slate-200'
                         }`}
                       />
-                      <span className="flex-1 truncate leading-none">{item.label}</span>
+                      <span className="flex-1 leading-tight">{item.label}</span>
                       {item.badge !== undefined && item.badge > 0 && (
                         <span
                           className={`text-[11px] font-medium px-2 py-0.5 rounded-full leading-none shrink-0 ml-auto ${
@@ -177,7 +177,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
               {isBoss ? 'Senior Partner' : 'Associate Lawyer'}
             </span>
           </div>
-          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#dbeaff] text-[#1e40af] dark:bg-blue-950 dark:text-blue-300 shrink-0">
+          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#f5f5f5] text-[#404040] dark:bg-slate-800 dark:text-slate-200 border border-[#e5e5e5] dark:border-slate-700 shrink-0">
             {isBoss ? 'Partner' : 'Lawyer'}
           </span>
         </div>

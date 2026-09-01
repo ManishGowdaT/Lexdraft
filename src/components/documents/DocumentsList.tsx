@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { DocumentStatus } from '../../types';
 import { LegalDocumentEditor } from '../editor/LegalDocumentEditor';
+import { PageHeader } from '../common/PageHeader';
 
 export const DocumentsList: React.FC = () => {
   const {
@@ -87,19 +88,11 @@ export const DocumentsList: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
-      {/* Page header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5" style={{ borderColor: 'var(--color-stone-border)' }}>
-        <div className="space-y-1">
-          <p className="text-[11px] uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>Firm Archives · Secure Vault</p>
-          <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
-            Document Vault
-          </h1>
-          <p className="text-sm" style={{ color: 'var(--color-warm-gray)' }}>
-            Version history, line diff comparisons, and partner approval sign-off.
-          </p>
-        </div>
-
-      </div>
+      <PageHeader
+        eyebrow="FIRM ARCHIVES · SECURE VAULT"
+        title="Document Vault"
+        subtitle="Version history, line diff comparisons, and partner approval sign-off."
+      />
 
       {/* Filters Toolbar */}
       <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
@@ -158,7 +151,7 @@ export const DocumentsList: React.FC = () => {
             placeholder="Search documents..."
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
-            className="w-full input-composer text-sm pl-9 pr-3 py-2"
+            className="w-full input-composer text-sm pl-10 pr-3 py-2"
           />
         </div>
       </div>

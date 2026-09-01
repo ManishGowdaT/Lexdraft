@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PageHeader } from '../common/PageHeader';
 import { useApp } from '../../context/AppContext';
 import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/validation';
 import { SignatureConfigModal } from '../signatures/SignatureConfigModal';
@@ -211,35 +212,31 @@ export const WorkflowKanban: React.FC = () => {
     setNotes('');
   };
 
+
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       {/* Page header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5" style={{ borderColor: 'var(--color-stone-border)' }}>
-        <div className="space-y-1">
-          <p className="text-[11px] uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>Firm Workflow · Status Columns</p>
-          <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
-            Workflow Kanban
-          </h1>
-          <p className="text-sm" style={{ color: 'var(--color-warm-gray)' }}>
-            Track document status transitions from assignment, drafting, to partner review and client delivery.
-          </p>
-        </div>
-
-        {isBoss ? (
-          <button
-            onClick={() => setShowAssignModal(true)}
-            className="btn-filled text-sm cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Assign New Task</span>
-          </button>
-        ) : (
-          <div className="px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2" style={{ backgroundColor: 'var(--color-paper-mist)', color: 'var(--color-warm-gray)', border: '1px solid var(--color-stone-border)' }}>
-            <Lock className="w-3.5 h-3.5" />
-            <span>Task creation restricted to Partners</span>
-          </div>
-        )}
-      </div>
+      <PageHeader
+        eyebrow="FIRM WORKFLOW · STATUS COLUMNS"
+        title="Workflow Kanban"
+        subtitle="Track document status transitions from assignment, drafting, to partner review and client delivery."
+        actions={
+          isBoss ? (
+            <button
+              onClick={() => setShowAssignModal(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Assign New Task</span>
+            </button>
+          ) : (
+            <div className="px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 bg-[#f5f5f5] text-[#525252] dark:bg-slate-800 dark:text-slate-300 border border-[#e5e5e5] dark:border-slate-700">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Task creation restricted to Partners</span>
+            </div>
+          )
+        }
+      />
 
       {/* Kanban Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5 items-start">
@@ -264,7 +261,13 @@ export const WorkflowKanban: React.FC = () => {
 
               {/* Tasks List */}
               <div className="space-y-3 flex-1 overflow-y-auto max-h-[70vh] pr-1">
-                {columnTasks.map((t) => {
+                {columnTasks.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center px-2 space-y-1.5 text-[#a3a3a3] dark:text-slate-500">
+                    <Clock className="w-5 h-5 stroke-[1.5] opacity-40" />
+                    <span className="text-xs font-medium">No tasks in stage</span>
+                  </div>
+                ) : (
+                  columnTasks.map((t) => {
                   const client = clients.find(c => c.id === t.clientId);
                   const isAssignedToMe = t.assigneeId === currentUser.id;
                   const canAdvance = isBoss || (isAssignedToMe && t.status !== 'under_review' && t.status !== 'approved' && t.status !== 'completed');
@@ -443,7 +446,7 @@ export const WorkflowKanban: React.FC = () => {
                       )}
                     </div>
                   );
-                })}
+                }))}
               </div>
             </div>
           );

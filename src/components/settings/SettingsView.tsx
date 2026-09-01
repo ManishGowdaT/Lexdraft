@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
-import { Settings, Shield, Users, Building, Plus, Briefcase, Mail, Phone, CheckCircle2, UserX, Clock, Check, RefreshCw } from 'lucide-react';
+import { Settings, Shield, Users, Building, Plus, Briefcase, Mail, Phone, CheckCircle2, UserX, Clock, Check, RefreshCw, UserPlus } from 'lucide-react';
 import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/validation';
+import { PageHeader } from '../common/PageHeader';
 
 export const SettingsView: React.FC = () => {
   const { organization, showToast, theme, clients, matters, createClient, createMatter, users } = useApp();
@@ -141,21 +142,11 @@ export const SettingsView: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
-      {/* Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E7ED] dark:border-slate-800 pb-5">
-        <div className="space-y-1">
-          <div className="flex items-center space-x-2">
-            <span className="text-xs uppercase tracking-widest text-slate-455 font-bold">Admin Portal</span>
-            <span className="text-xs text-slate-350 dark:text-slate-550">• Firm Scope Controls</span>
-          </div>
-          <h1 className="text-4xl serif-display font-light italic text-ink-black dark:text-paper-white mt-1">
-            Settings, <span className="font-normal font-sohne not-italic text-slate-400">Firm Profile & Team Invite</span>
-          </h1>
-          <p className="text-sm text-slate-450 dark:text-slate-500 font-light max-w-xl">
-            Manage law firm organization profile parameters, subscription settings, and lawyer account invites.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="ADMIN PORTAL · FIRM SCOPE CONTROLS"
+        title="Settings & Firm Profile"
+        subtitle="Manage law firm organization profile parameters, subscription settings, and lawyer account invites."
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Main section */}
@@ -195,49 +186,49 @@ export const SettingsView: React.FC = () => {
             </h3>
 
             <form onSubmit={handleInvite} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Lawyer Name</label>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Full Name</label>
                   <input
                     type="text"
                     required
                     value={inviteName}
                     onChange={(e) => setInviteName(e.target.value)}
-                    placeholder="e.g. Vikramaditya Seth"
-                    className="w-full input-composer text-xs"
+                    placeholder="Adv. Priya Sharma"
+                    className="w-full input-composer text-sm py-2 px-3"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Email Address</label>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Email Address</label>
                   <input
                     type="email"
                     required
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
-                    placeholder="vikram@apexlegal.in"
-                    className="w-full input-composer text-xs"
+                    placeholder="priya@apexlegal.in"
+                    className="w-full input-composer text-sm py-2 px-3"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Assigned Role</label>
-                <select
-                  value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value as any)}
-                  className="w-full input-composer text-xs py-2"
-                >
-                  <option value="employee">Associate Lawyer (Draft & Edit Access)</option>
-                  <option value="boss">Boss / Senior Partner (Full Command Review Access)</option>
-                </select>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Role</label>
+                  <select
+                    value={inviteRole}
+                    onChange={(e) => setInviteRole(e.target.value as any)}
+                    className="w-full input-composer text-sm py-2 px-3 cursor-pointer"
+                  >
+                    <option value="EMPLOYEE">Associate Lawyer</option>
+                    <option value="BOSS">Senior Partner</option>
+                  </select>
+                </div>
               </div>
 
               <button
                 type="submit"
                 disabled={isInviting}
-                className="w-full py-3 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black font-semibold text-xs rounded-full shadow-sm cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition-all disabled:opacity-60 cursor-pointer shadow-xs"
               >
-                {isInviting ? 'Sending Invitation...' : 'Send Invitation'}
+                <UserPlus className="w-4 h-4" />
+                <span>{isInviting ? 'Sending Invitation...' : 'Send Invitation'}</span>
               </button>
             </form>
 
@@ -259,7 +250,7 @@ export const SettingsView: React.FC = () => {
                           <div className="text-sm font-semibold text-ink-black dark:text-white flex items-center gap-1.5">
                             {member.name}
                             {member.id === users[0]?.id && (
-                              <span className="text-xs px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold uppercase">Owner</span>
+                              <span className="text-[10px] px-2 py-0.5 rounded-md bg-[#f5f5f5] text-[#404040] dark:bg-slate-800 dark:text-slate-200 border border-[#e5e5e5] dark:border-slate-700 font-medium uppercase">Owner</span>
                             )}
                           </div>
                           <div className="text-xs text-slate-400 font-light font-mono">{member.email}</div>

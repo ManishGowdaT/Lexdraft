@@ -16,6 +16,7 @@ import { sanitizeHtml } from '../../utils/sanitize';
 import { CreateClientModal } from '../common/CreateClientModal';
 import { NumericInput } from '../common/NumericInput';
 import { useTranslatedDocumentValues } from '../../hooks/useTranslatedDocumentValues';
+import { PageHeader } from '../common/PageHeader';
 
 export const DocumentGenerator: React.FC = () => {
   const {
@@ -289,76 +290,46 @@ export const DocumentGenerator: React.FC = () => {
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E7ED] dark:border-slate-800 pb-5">
-        <div className="space-y-1">
-          <div className="flex items-center space-x-2">
-            <span className="text-[10px] uppercase tracking-widest text-slate-450 font-bold">Document Creator</span>
-            <span className="text-[10px] text-slate-350 dark:text-slate-550">• AI Compilation Engine</span>
-          </div>
-          <h1 className="text-4xl serif-display font-light italic text-ink-black dark:text-paper-white mt-1">
-            Generator, <span className="font-normal font-sohne not-italic text-slate-400">Step-by-Step Draft Setup</span>
-          </h1>
-          <p className="text-xs text-slate-450 dark:text-slate-500 font-light max-w-xl">
-            Select a template, populate client variables, and let LexDraft compile a customized draft agreement.
-          </p>
-        </div>
-
-        {/* Wizard Progress - Capsule Pill Style */}
-        <div className={`flex items-center p-0.5 rounded-full border shrink-0 ${
-          isDark ? 'bg-slate-900 border-slate-800' : 'bg-mist-gray/60 border-slate-200/60'
-        }`}>
-          <button
-            onClick={() => setStep(1)}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-              step === 1 ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm' : 'text-slate-400'
-            }`}
-          >
-            1. Template
-          </button>
-          <button
-            onClick={() => setStep(2)}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-              step === 2 ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm' : 'text-slate-400'
-            }`}
-          >
-            2. Fields
-          </button>
-          <button
-            onClick={() => setStep(3)}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-              step === 3 ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm' : 'text-slate-400'
-            }`}
-          >
-            3. Preview
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="DOCUMENT CREATOR · AI COMPILATION ENGINE"
+        title="Document Generator"
+        subtitle="Select a template, populate client variables, and let LexDraft compile a customized draft agreement."
+      />
 
       {step === 1 && (
         <div className="space-y-6">
-          <h2 className="text-base font-semibold text-ink-black dark:text-white">Choose Reusable Legal Template</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Select Legal Template
+            </h2>
+            <span className="text-xs text-slate-400 font-normal">
+              {templates.filter(t => t.status === 'active').length + 1} templates available
+            </span>
+          </div>
 
-          {/* ── House Rental Agreement Wizard Card (Featured) ── */}
+          {/* ── House Rental Agreement Wizard Card (Featured Guided Wizard) ── */}
           <div
             onClick={() => setActiveTab('house_rental_wizard')}
-            className={`flex items-center gap-6 p-6 rounded-2xl border-2 border-blue-500/30 cursor-pointer transition-all hover:border-blue-500 hover:shadow-lg hover:shadow-blue-500/10 ${
-              isDark ? 'bg-blue-500/5' : 'bg-gradient-to-r from-blue-50 to-indigo-50'
+            className={`flex items-center gap-6 p-6 rounded-2xl border-2 border-blue-500/40 cursor-pointer transition-all hover:border-blue-500 hover:shadow-lg hover:shadow-blue-500/10 ${
+              isDark ? 'bg-blue-500/10' : 'bg-gradient-to-r from-blue-50 via-indigo-50/50 to-blue-50/30'
             }`}
           >
             <div className="text-4xl flex-shrink-0">🏠</div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[9px] tracking-wider text-blue-600 uppercase font-bold">Real Estate · Guided Wizard</span>
-                <span className="px-2 py-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-full">NEW</span>
+                <span className="text-[10px] tracking-wider text-blue-700 dark:text-blue-400 uppercase font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80">
+                  Guided Wizard · Interactive
+                </span>
+                <span className="px-2 py-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-full">RECOMMENDED</span>
               </div>
-              <h3 className="text-sm font-bold text-ink-black dark:text-paper-white">Residential House Rental Agreement</h3>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                LawDepot-style step-by-step wizard for House Rental Agreements in India. Fully guided — covers term, rent, deposit, utilities, use of property, termination, and governing law with live preview.
+              <h3 className="text-base font-bold text-[#171717] dark:text-paper-white">Residential House Rental Agreement (Guided Wizard)</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                Step-by-step interactive wizard for House Rental Agreements in India with live side-by-side preview and auto-scroll alignment.
               </p>
             </div>
             <div className="flex-shrink-0">
-              <div className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition-all shadow-md shadow-blue-500/30">
-                <Wand2 size={13} /> Start Wizard
+              <div className="flex items-center gap-1.5 px-4 py-2.5 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition-all shadow-md">
+                <Wand2 size={13} /> Start Guided Wizard
               </div>
             </div>
           </div>
@@ -372,26 +343,34 @@ export const DocumentGenerator: React.FC = () => {
                   setSelectedTemplateId(tpl.id);
                   setStep(2);
                 }}
-                className={`p-6 rounded-2xl border transition-all cursor-pointer space-y-4 hover:border-slate-350 dark:hover:border-slate-700 shadow-sm ${
+                className={`p-6 rounded-2xl border transition-all cursor-pointer space-y-4 hover:border-slate-350 dark:hover:border-slate-700 shadow-xs ${
                   activeTemplateId === tpl.id
                     ? 'bg-mist-gray border-slate-300 dark:bg-slate-900 dark:border-slate-800'
-                    : isDark ? 'bg-slate-900/40 border-slate-900' : 'bg-white border-slate-100'
+                    : isDark ? 'bg-slate-900/40 border-slate-900' : 'bg-white border-slate-200'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] tracking-wider text-slate-400 uppercase font-semibold">
-                    {tpl.category}
+                  <span className="text-[10px] tracking-wider text-slate-500 dark:text-slate-400 uppercase font-semibold">
+                    {tpl.id === 'tpl_house_rental' ? 'Quick Single-Page Form' : tpl.category}
                   </span>
                   <span className="text-[10px] text-slate-400 font-mono">v{tpl.version}</span>
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-semibold text-ink-black dark:text-paper-white">{tpl.name}</h3>
-                  <p className="text-xs text-slate-450 dark:text-slate-500 mt-1 line-clamp-2 leading-relaxed font-light">{tpl.description}</p>
+                  <h3 className="text-sm font-semibold text-ink-black dark:text-paper-white flex items-center gap-2">
+                    {tpl.name}
+                    {tpl.id === 'tpl_house_rental' && (
+                      <span className="text-[9px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">Advanced Setup</span>
+                    )}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed font-light">{tpl.description}</p>
                 </div>
 
-                <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-400">
+                <div className="flex justify-between items-center pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-400">
                   <span className="font-semibold">{tpl.extractedVariables.length} variable fields</span>
+                  <span className="text-blue-600 dark:text-blue-400 font-medium flex items-center gap-1">
+                    Quick Form <ArrowRight size={10} />
+                  </span>
                 </div>
               </div>
             ))}

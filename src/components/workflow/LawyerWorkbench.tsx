@@ -13,6 +13,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { TaskPriority } from '../../types';
+import { PageHeader } from '../common/PageHeader';
 
 export const LawyerWorkbench: React.FC = () => {
   const {
@@ -95,29 +96,20 @@ export const LawyerWorkbench: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E7ED] dark:border-slate-800 pb-5">
-        <div className="space-y-1">
-          <div className="flex items-center space-x-2">
-            <span className="text-[10px] uppercase tracking-widest text-slate-450 font-bold">Partner Control</span>
-            <span className="text-[10px] text-slate-350 dark:text-slate-550">• Lawyer Assignment Dashboard</span>
-          </div>
-          <h1 className="text-4xl serif-display font-light italic text-ink-black dark:text-paper-white mt-1">
-            Lawyer <span className="font-normal font-sohne not-italic text-slate-400">Workbench</span>
-          </h1>
-          <p className="text-xs text-slate-400 dark:text-slate-500 font-light max-w-xl">
-            Overview of all <span className="font-medium text-ink-black dark:text-white">{totalActive} active tasks</span> assigned across {lawyers.length} associate lawyers. Partners can delete tasks from here.
-          </p>
-        </div>
-
-        <button
-          onClick={() => setActiveTab('workflow')}
-          className="btn-filled rounded-full text-xs flex items-center space-x-1.5 cursor-pointer shrink-0"
-        >
-          <Briefcase className="w-3.5 h-3.5" />
-          <span>View Kanban</span>
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="PARTNER CONTROL · LAWYER ASSIGNMENT"
+        title="Lawyer Workbench"
+        subtitle={`Overview of all ${totalActive} active tasks assigned across ${lawyers.length} associate lawyers.`}
+        actions={
+          <button
+            onClick={() => setActiveTab('workflow')}
+            className="btn-filled rounded-full text-xs flex items-center space-x-1.5 cursor-pointer shrink-0"
+          >
+            <Briefcase className="w-3.5 h-3.5" />
+            <span>View Kanban</span>
+          </button>
+        }
+      />
 
       {/* All Tasks Summary */}
       {tasks.length === 0 ? (

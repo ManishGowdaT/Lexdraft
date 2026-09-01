@@ -199,10 +199,10 @@ export function compileHouseAgreement(
   html.push(`<p class="preamble-this"><strong>${t.preambleThis}</strong>&ensp;${t.preambleDesc} ${sigDate}</p>`);
 
   html.push(`<p class="preamble-between"><strong>${t.preambleBetween}</strong></p>`);
-  html.push(`<p class="party-name">${v('landlords', landlordStr)}</p>`);
+  html.push(`<p class="party-name">${v('landlords', tval('landlords', tval('landlordName', landlordStr)))}</p>`);
   html.push(`<p class="party-role">${t.partyLandlordRole}</p>`);
   html.push(`<p class="party-sep">${t.partyAnd}</p>`);
-  html.push(`<p class="party-name">${v('tenants', tenantStr)}</p>`);
+  html.push(`<p class="party-name">${v('tenants', tval('tenants', tval('tenantName', tenantStr)))}</p>`);
   html.push(`<p class="party-role">${t.partyTenantRole}</p>`);
   html.push(`<p class="party-role">${t.partyCollective}</p>`);
 
@@ -642,7 +642,7 @@ export function compileHouseAgreement(
     html.push(clause(n(),
       `${t.clauseNoticesTenant}`
     ));
-    html.push(sub(tl(), `${t.subNoticeName} ${v('tenants', `<strong>${tenantStr}</strong>`)}.`));
+    html.push(sub(tl(), `${t.subNoticeName} ${v('tenants', `<strong>${tval('tenants', tval('tenantName', tenantStr))}</strong>`)}.`));
     if (state.tenantPhone.trim()) {
       html.push(sub(tl(), `${t.subNoticePhone} ${v('tenantPhone', `<strong>${state.tenantPhone.trim()}</strong>`)}.`));
     }
@@ -663,7 +663,7 @@ export function compileHouseAgreement(
     html.push(clause(n(),
       `${t.clauseNoticesLandlord}`
     ));
-    html.push(sub(ll(), `${t.subNoticeName} ${v('landlords', `<strong>${landlordStr}</strong>`)}.`));
+    html.push(sub(ll(), `${t.subNoticeName} ${v('landlords', `<strong>${tval('landlords', tval('landlordName', landlordStr))}</strong>`)}.`));
     html.push(sub(ll(), `${t.subNoticeAddress} ${v('landlordNoticeAddress', `<strong>${lAddr}</strong>`)}.`));
     if (state.landlordPhone.trim()) {
       html.push(sub(ll(), `${t.subNoticePhone} ${v('landlordPhone', `<strong>${state.landlordPhone.trim()}</strong>`)}.`));
@@ -685,52 +685,52 @@ export function compileHouseAgreement(
 
   // 37 — Waiver
   html.push(clause(n(),
-    `Any waiver by the Landlord of any failure by the Tenant to perform or observe the provisions of this Lease will not operate as a waiver of the Landlord&apos;s rights under this Lease in respect of any subsequent defaults, breaches or non-performance and will not defeat or affect in any way the Landlord&apos;s rights in respect of any subsequent default or breach.`
+    `${t.clauseGeneralWaiver || t.clauseGeneralBothParties}`
   ));
 
   // 38 — Heirs and assigns
   html.push(clause(n(),
-    `This Lease will extend to and be binding upon and inure to the benefit of the respective heirs, executors, administrators, successors and assigns, as the case may be, of each Party. All covenants are to be construed as conditions of this Lease.`
+    `${t.clauseGeneralHeirs}`
   ));
 
   // 39 — Additional rent
   html.push(clause(n(),
-    `All sums payable by the Tenant to the Landlord pursuant to any provision of this Lease will be deemed to be additional rent and will be recovered by the Landlord as rental arrears.`
+    `${t.clauseGeneralAdditionalRent}`
   ));
 
   // 40 — Locks
   html.push(clause(n(),
-      `Locks may not be added or changed without the prior written agreement of both Parties.`
+    `${t.clauseGeneralLocks}`
   ));
 
   // 41 — Interpretation / headings
   html.push(clause(n(),
-    `Headings are inserted for the convenience of the Parties only and are not to be considered when interpreting this Lease. Words in the singular mean and include the plural and vice versa. Words in the masculine mean and include the feminine and vice versa.`
+    `${t.clauseGeneralInterpretation || t.clauseGeneralHeadings}`
   ));
 
   // 42 — Counterparts
   html.push(clause(n(),
-    `This Lease may be executed in counterparts. Facsimile signatures are binding and are considered to be original signatures.`
+    `${t.clauseGeneralCounterparts}`
   ));
 
   // 43 — Entire agreement
   html.push(clause(n(),
-    `This Lease constitutes the entire agreement between the Parties. Any prior understanding or representation of any kind preceding the date of this Lease will not be binding on either Party except to the extent incorporated in this Lease.`
+    `${t.clauseGeneralEntireAgreement}`
   ));
 
   // 44 — Indemnification
   html.push(clause(n(),
-    `The Tenant will indemnify and save the Landlord, and the owner of the Property where different from the Landlord, harmless from all liabilities, fines, suits, claims, demands and actions of any kind or nature for which the Landlord will or may become liable or suffer by reason of any breach, violation or non-performance by the Tenant or by any person for whom the Tenant is responsible, of any covenant, term, or provisions hereof or by reason of any act, neglect or default on the part of the Tenant or other person for whom the Tenant is responsible. Such indemnification in respect of any such breach, violation or non-performance, damage to property, injury or death occurring during the term of the Lease will survive the termination of the Lease, notwithstanding anything in this Lease to the contrary.`
+    `${t.clauseGeneralIndemnification}`
   ));
 
   // 45 — Landlord liability exclusion
   html.push(clause(n(),
-    `The Tenant agrees that the Landlord will not be liable or responsible in any way for any personal injury or death that may be suffered or sustained by the Tenant or by any person for whom the Tenant is responsible who may be on the Property of the Landlord or for any loss of or damage or injury to any property, including cars and contents thereof belonging to the Tenant or to any other person for whom the Tenant is responsible.`
+    `${t.clauseGeneralLandlordLiability}`
   ));
 
   // 46 — Guest responsibility
   html.push(clause(n(),
-    `The Tenant is responsible for any person or persons who are upon or occupying the Property or any other part of the Landlord&apos;s premises at the request of the Tenant, either express or implied, whether for the purposes of visiting, making deliveries, repairs or attending upon the Property for any other reason. Without limiting the generality of the foregoing, the Tenant is responsible for all members of the Tenant&apos;s family, guests, servants, tradesmen, repairmen, employees, agents, invitees or other similar persons.`
+    `${t.clauseGeneralGuestResponsibility}`
   ));
 
   // 47 — Time is of essence
@@ -746,7 +746,7 @@ export function compileHouseAgreement(
     : [];
 
   if (customClauses.length > 0) {
-    html.push(heading('Additional Provisions', 'additional-provisions'));
+    html.push(heading(t.headingAdditionalProvisions || 'Additional Provisions', 'additional-provisions'));
     customClauses.forEach((c, i) => {
       // Use indexed key e.g. additionalClausesList__0 for translation lookup.
       const displayText = tval(`additionalClausesList__${i}`, c.trim());
@@ -764,12 +764,12 @@ export function compileHouseAgreement(
   <div class="sig-row">
     <div class="sig-col">
       <div class="sig-line"></div>
-      <p class="sig-name">${landlordStr}</p>
+      <p class="sig-name">${v('landlords', tval('landlords', tval('landlordName', landlordStr)))}</p>
       <p class="sig-role">${t.execLandlordLabel}</p>
     </div>
     <div class="sig-col">
       <div class="sig-line"></div>
-      <p class="sig-name">${tenantStr}</p>
+      <p class="sig-name">${v('tenants', tval('tenants', tval('tenantName', tenantStr)))}</p>
       <p class="sig-role">${t.execTenantLabel}</p>
     </div>
   </div>
@@ -777,7 +777,7 @@ export function compileHouseAgreement(
   <div class="sig-row" style="margin-top:40pt;">
     <div class="sig-col">
       <div class="sig-line"></div>
-      <p class="sig-name">${state.guarantorName.trim()}</p>
+      <p class="sig-name">${v('guarantorName', tval('guarantorName', state.guarantorName.trim()))}</p>
       <p class="sig-role">${t.roleGuarantor}</p>
     </div>
     <div class="sig-col"></div>

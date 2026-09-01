@@ -167,6 +167,15 @@ export interface HouseRentalStrings {
   clauseGeneralNotices: string;
   clauseGeneralCounterparts: string;
   clauseGeneralEntireAgreement: string;
+  clauseGeneralWaiver?: string;
+  clauseGeneralHeirs?: string;
+  clauseGeneralAdditionalRent?: string;
+  clauseGeneralLocks?: string;
+  clauseGeneralInterpretation?: string;
+  clauseGeneralIndemnification?: string;
+  clauseGeneralLandlordLiability?: string;
+  clauseGeneralGuestResponsibility?: string;
+  headingAdditionalProvisions?: string;
   subDepositA: string;
   subDepositB: string;
   subDepositC: string;

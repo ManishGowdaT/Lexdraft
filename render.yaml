@@ -1,55 +1,54 @@
 services:
-  # 1. Express Backend Web Service
+  # ── 1. Backend Express API Web Service ──
   - type: web
     name: lexdraft-backend
-    runtime: node
+    env: node
     rootDir: server
-    buildCommand: npm install && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && npm start
+    buildCommand: npm install && npx prisma generate && npx prisma migrate deploy && npm run build
+    startCommand: npm run start
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
-        value: 5000
-      - key: TRUST_PROXY
-        value: "true"
+        value: 10000
       - key: DATABASE_URL
-        sync: false # Provide your live PostgreSQL database connection URL
+        fromDatabase:
+          name: lexdraft-db
+          property: connectionString
       - key: JWT_ACCESS_SECRET
-        generateValue: true # Generates a secure random 256-bit secret automatically
+        generateValue: true
       - key: JWT_REFRESH_SECRET
-        generateValue: true # Generates a secure random 256-bit secret automatically
+        generateValue: true
       - key: ALLOWED_ORIGIN
-        sync: false # Update to match your static site URL (e.g., https://lexdraft.onrender.com)
-      - key: RESEND_API_KEY
-        sync: false # Your Resend API Key
-      - key: RESEND_FROM_EMAIL
-        sync: false # e.g. notifications@yourdomain.com
-      - key: RESEND_FROM_NAME
-        value: "LexDraft Legal Workflow"
+        value: https://lexdraft-frontend.onrender.com
       - key: APP_BASE_URL
-        sync: false # Point to this backend web service URL (e.g., https://lexdraft-backend.onrender.com)
-      - key: CLIENT_APPROVAL_TOKEN_EXPIRY_DAYS
-        value: "7"
-      - key: STORAGE_DRIVER
-        value: "persistent_disk"
-      - key: STORAGE_PATH
-        value: "/var/data/exports"
-    disk:
-      name: lexdraft-exports
-      mountPath: /var/data/exports
-      sizeGB: 10
+        value: https://lexdraft-backend.onrender.com
+      - key: RESEND_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_TRANSLATION_API_KEY
+        sync: false
 
-  # 2. React + Vite Frontend Static Site
+  # ── 2. Frontend React SPA Static Site ──
   - type: web
     name: lexdraft-frontend
-    runtime: static
+    env: static
+    rootDir: .
     buildCommand: npm install && npm run build
     staticPublishPath: ./dist
     envVars:
       - key: VITE_API_URL
-        sync: false # Point to your backend API URL (e.g., https://lexdraft-backend.onrender.com/api)
+        value: https://lexdraft-backend.onrender.com/api
     routes:
       - type: rewrite
         source: /*
         destination: /index.html
+
+# ── 3. PostgreSQL Database ──
+databases:
+  - name: lexdraft-db
+    databaseName: lex_draft
+    user: lexdraft_user

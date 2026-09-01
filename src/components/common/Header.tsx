@@ -62,7 +62,7 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
   const isDark = theme === 'dark';
 
   return (
-    <header className="h-12 border-b border-[var(--color-stone-border)] px-5 flex items-center justify-between sticky top-0 z-30 bg-[var(--bg-header)] text-[var(--color-ink-black)]">
+    <header className="h-12 border-b border-[#e5e5e5] dark:border-slate-800 px-5 flex items-center justify-between sticky top-0 z-30 bg-[#F7F5F2] dark:bg-slate-950 text-[#171717] dark:text-slate-100 shadow-2xs">
       {/* Left: Hamburger (mobile) + Brand */}
       <div className="flex items-center gap-2">
         <button

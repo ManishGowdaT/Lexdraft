@@ -98,14 +98,17 @@ const HOUSE_RENTAL_FIELD_METADATA: FieldTranslationMetadata[] = [
     reason: 'Rent payment address (if different from landlord address).',
   },
 
-  // ── PRESERVE: names, numbers, dates, identifiers, credentials ────────────
-  { key: 'landlords',            policy: 'preserve', reason: 'Proper names — never translate.' },
-  { key: 'tenants',              policy: 'preserve', reason: 'Proper names — never translate.' },
-  { key: 'landlordName',         policy: 'preserve', reason: 'Proper name.' },
-  { key: 'tenantName',           policy: 'preserve', reason: 'Proper name.' },
-  { key: 'guarantorName',        policy: 'preserve', reason: 'Proper name.' },
-  { key: 'propertyManagerName',  policy: 'preserve', reason: 'Proper name.' },
-  { key: 'bankAccountName',      policy: 'preserve', reason: 'Bank account holder name.' },
+  // ── TRANSLATE / TRANSLITERATE: Party names & locations ──────────────────────
+  { key: 'landlords',            policy: 'translate', reason: 'Landlord names transliterated into target script.' },
+  { key: 'tenants',              policy: 'translate', reason: 'Tenant names transliterated into target script.' },
+  { key: 'landlordName',         policy: 'translate', reason: 'Landlord name transliterated into target script.' },
+  { key: 'tenantName',           policy: 'translate', reason: 'Tenant name transliterated into target script.' },
+  { key: 'guarantorName',        policy: 'translate', reason: 'Guarantor name transliterated into target script.' },
+  { key: 'propertyManagerName',  policy: 'translate', reason: 'Property manager name transliterated into target script.' },
+  { key: 'bankAccountName',      policy: 'translate', reason: 'Bank account name transliterated into target script.' },
+  { key: 'signingCity',          policy: 'translate', reason: 'City name transliterated into target script.' },
+
+  // ── PRESERVE: numbers, dates, identifiers, credentials ────────────
   { key: 'bankAccountNumber',    policy: 'preserve', reason: 'Bank account number — identifier.' },
   { key: 'rent',                 policy: 'preserve', reason: 'Currency amount.' },
   { key: 'securityDepositAmount',policy: 'preserve', reason: 'Currency amount.' },
@@ -117,7 +120,6 @@ const HOUSE_RENTAL_FIELD_METADATA: FieldTranslationMetadata[] = [
   { key: 'landlordPhone',        policy: 'preserve', reason: 'Phone number.' },
   { key: 'tenantEmail',          policy: 'preserve', reason: 'Email address.' },
   { key: 'landlordEmail',        policy: 'preserve', reason: 'Email address.' },
-  { key: 'signingCity',          policy: 'preserve', reason: 'City name used in legal attestation.' },
   { key: 'rentPayDay',           policy: 'preserve', reason: 'Numeric day of month.' },
   { key: 'noticeNumber',         policy: 'preserve', reason: 'Numeric notice period.' },
   { key: 'terminationNoticeTime',policy: 'preserve', reason: 'Numeric time value.' },
@@ -166,24 +168,89 @@ export function getFieldPolicy(
  * 'transliterate') for the given template.
  */
 export function isFieldTranslatable(templateId: string, fieldKey: string): boolean {
+  if (fieldKey.startsWith('additionalClausesList')) return true;
   const policy = getFieldPolicy(templateId, fieldKey);
   return policy === 'translate' || policy === 'transliterate';
 }
 
 /**
- * From a flat key→value map, returns only the entries that are translatable
- * for the given template and have non-empty string values.
+ * Normalizes field values (handles strings, JSON array strings like '["Name"]', and JS arrays)
+ * so that rawValuesHash calculation is 100% deterministic between translation request and document generation.
+ */
+export function normalizeFieldValue(value: unknown): string {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((x) => typeof x === 'string' && x.trim()).join(', ');
+        }
+      } catch {
+        // Fall through
+      }
+    }
+    return trimmed;
+  }
+  if (Array.isArray(value)) {
+    return value.filter((x) => typeof x === 'string' && x.trim()).join(', ');
+  }
+  return String(value ?? '').trim();
+}
+
+/**
+ * From a key→value map, returns only the entries that are translatable
+ * for the given template and have non-empty normalized string values.
  */
 export function filterTranslatableFields(
   templateId: string,
-  values: Record<string, string>
+  values: Record<string, unknown>
 ): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const [key, value] of Object.entries(values)) {
-    if (typeof value === 'string' && value.trim() !== '' && isFieldTranslatable(templateId, key)) {
-      result[key] = value;
+  for (const [key, rawVal] of Object.entries(values)) {
+    if (isFieldTranslatable(templateId, key)) {
+      const normalized = normalizeFieldValue(rawVal);
+      if (normalized !== '') {
+        result[key] = normalized;
+      }
     }
   }
+
+  // Ensure derived name fields exist if landlords/tenants arrays exist
+  if (!result.landlordName && result.landlords) {
+    result.landlordName = result.landlords;
+  } else if (!result.landlordName && values.landlords) {
+    const norm = normalizeFieldValue(values.landlords);
+    if (norm) result.landlordName = norm;
+  }
+
+  if (!result.tenantName && result.tenants) {
+    result.tenantName = result.tenants;
+  } else if (!result.tenantName && values.tenants) {
+    const norm = normalizeFieldValue(values.tenants);
+    if (norm) result.tenantName = norm;
+  }
+
+  // Handle additionalClausesList items as additionalClausesList__0, additionalClausesList__1, etc.
+  let clauses: string[] = [];
+  if (Array.isArray(values.additionalClausesList)) {
+    clauses = (values.additionalClausesList as string[]).filter(x => typeof x === 'string' && x.trim());
+  } else if (typeof values.additionalClausesList === 'string' && (values.additionalClausesList as string).trim()) {
+    try {
+      const parsed = JSON.parse((values.additionalClausesList as string).trim());
+      if (Array.isArray(parsed)) {
+        clauses = parsed.filter(x => typeof x === 'string' && x.trim());
+      }
+    } catch {
+      // ignore
+    }
+  }
+  clauses.forEach((c, idx) => {
+    if (c.trim()) {
+      result[`additionalClausesList__${idx}`] = c.trim();
+    }
+  });
+
   return result;
 }
 

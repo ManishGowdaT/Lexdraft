@@ -74,16 +74,9 @@ const API_TIMEOUT_MS = 15_000; // 15 second timeout for the fetch call
 /** Extract all fields that the translation service needs, from any values map. */
 function extractTranslatableFields(
   templateId: string,
-  values: Record<string, string | number | boolean | undefined | null>
+  values: Record<string, unknown>
 ): Record<string, string> {
-  // Convert all values to strings first, then filter
-  const stringified: Record<string, string> = {};
-  for (const [key, val] of Object.entries(values)) {
-    if (typeof val === 'string' && val.trim()) {
-      stringified[key] = val;
-    }
-  }
-  return filterTranslatableFields(templateId, stringified);
+  return filterTranslatableFields(templateId, values);
 }
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────

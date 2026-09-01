@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
+import { PageHeader } from '../common/PageHeader';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
 import {
@@ -328,85 +329,76 @@ export const TemplateStudio: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
-      {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E7ED] dark:border-slate-800 pb-5">
-        <div className="space-y-1">
-          <div className="flex items-center space-x-2">
-            <span className="text-[10px] uppercase tracking-widest text-slate-450 font-bold">Resource Library</span>
-            <span className="text-[10px] text-slate-350 dark:text-slate-550">• Master Legal Blueprints</span>
-          </div>
-          <h1 className="text-4xl serif-display font-light italic text-ink-black dark:text-paper-white mt-1">
-            Studio, <span className="font-normal font-sohne not-italic text-slate-400">Master Legal Templates</span>
-          </h1>
-          <p className="text-xs text-slate-400 dark:text-slate-505 font-light max-w-xl">
-            {isBoss
-              ? 'Review custom variable additions requested by associates, approve updates, and maintain template versions.'
-              : 'Browse reusable agreements or request custom clause variables awaiting Senior Partner approval.'}
-          </p>
-        </div>
-
-        {/* Subtabs Switcher - Capsule Pill Style */}
-        <div className={`flex items-center p-0.5 rounded-full border shrink-0 ${
-          isDark ? 'bg-slate-900 border-slate-800' : 'bg-mist-gray/60 border-slate-200/60'
-        }`}>
-          <button
-            onClick={() => setActiveSubTab('library')}
-            className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
-              activeSubTab === 'library'
-                ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
-                : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Templates Library ({templates.length})</span>
-          </button>
-
-          {isBoss ? (
-            <>
-              <button
-                onClick={() => setActiveSubTab('pending_approvals')}
-                className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
-                  activeSubTab === 'pending_approvals'
-                    ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
-                    : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Approvals</span>
-                {pendingApprovalsList.length > 0 && (
-                  <span className="px-1.5 py-0.2 bg-rose-500 text-white text-[9px] font-bold rounded-full animate-pulse">
-                    {pendingApprovalsList.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                onClick={() => setActiveSubTab('ai_extract')}
-                className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
-                  activeSubTab === 'ai_extract'
-                    ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
-                    : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Upload & Extract</span>
-              </button>
-            </>
-          ) : (
+      <PageHeader
+        eyebrow="LEGAL TEMPLATES · MASTER COMPILER"
+        title="Template Studio"
+        subtitle={isBoss
+          ? 'Review custom variable additions requested by associates, approve updates, and maintain template versions.'
+          : 'Browse reusable agreements or request custom clause variables awaiting Senior Partner approval.'
+        }
+        actions={
+          <div className={`flex items-center p-0.5 rounded-full border shrink-0 ${
+            isDark ? 'bg-slate-900 border-slate-800' : 'bg-mist-gray/60 border-slate-200/60'
+          }`}>
             <button
-              onClick={() => setActiveSubTab('my_requests')}
+              onClick={() => setActiveSubTab('library')}
               className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
-                activeSubTab === 'my_requests'
+                activeSubTab === 'library'
                   ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
                   : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              <Sliders className="w-3.5 h-3.5" />
-              <span>My Requests ({myRequestsList.length})</span>
+              <Layers className="w-3.5 h-3.5" />
+              <span>Templates Library ({templates.length})</span>
             </button>
-          )}
-        </div>
-      </div>
+
+            {isBoss ? (
+              <>
+                <button
+                  onClick={() => setActiveSubTab('pending_approvals')}
+                  className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+                    activeSubTab === 'pending_approvals'
+                      ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
+                      : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Approvals</span>
+                  {pendingApprovalsList.length > 0 && (
+                    <span className="px-1.5 py-0.2 bg-rose-500 text-white text-[9px] font-bold rounded-full animate-pulse">
+                      {pendingApprovalsList.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  onClick={() => setActiveSubTab('ai_extract')}
+                  className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+                    activeSubTab === 'ai_extract'
+                      ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
+                      : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Upload &amp; Extract</span>
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => setActiveSubTab('my_requests')}
+                className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+                  activeSubTab === 'my_requests'
+                    ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
+                    : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span>My Requests ({myRequestsList.length})</span>
+              </button>
+            )}
+          </div>
+        }
+      />
 
       {/* ── SUBTAB 1: TEMPLATES LIBRARY ── */}
       {activeSubTab === 'library' && (

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { History, Search } from 'lucide-react';
+import { PageHeader } from '../common/PageHeader';
 
 export const ActivityLogView: React.FC = () => {
   const { activityLogs, theme, currentUser } = useApp();
@@ -29,32 +30,26 @@ export const ActivityLogView: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
-      {/* Page header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5" style={{ borderColor: 'var(--color-stone-border)' }}>
-        <div className="space-y-1">
-          <p className="text-[11px] uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>Audit History · Workspace Logs</p>
-          <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
-            Activity Logs
-          </h1>
-          <p className="text-sm" style={{ color: 'var(--color-warm-gray)' }}>
-            Granular event logs recording document creation, reviews, modifications, and version updates.
-          </p>
-        </div>
-
-        <div className="relative w-full sm:w-64 shrink-0">
-          <Search className="w-3.5 h-3.5 absolute left-3.5 top-2.5" style={{ color: 'var(--color-ash-gray)' }} />
-          <input
-            type="text"
-            placeholder="Filter logs…"
-            value={filterQuery}
-            onChange={(e) => {
-              setFilterQuery(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="input-composer pl-9 pr-3 py-2"
-          />
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="SYSTEM AUDIT · FIRM LOGS"
+        title="Activity Logs"
+        subtitle="Immutable audit trail of agreement creation, edits, approvals, and vault operations."
+        actions={
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 absolute left-3.5 top-2.5" style={{ color: 'var(--color-ash-gray)' }} />
+            <input
+              type="text"
+              placeholder="Filter logs…"
+              value={filterQuery}
+              onChange={(e) => {
+                setFilterQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="input-composer pl-9 pr-3 py-2"
+            />
+          </div>
+        }
+      />
 
       {/* Logs Catalog */}
       <div className="floating-artifact p-6 space-y-4">

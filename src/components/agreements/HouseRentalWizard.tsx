@@ -855,20 +855,20 @@ export const HouseRentalWizard: React.FC = () => {
     <div className={`h-full max-h-full flex flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
 
       {/* ── Top Navigation Header ── */}
-      <div className="bg-[#F7F5F2] dark:bg-slate-950 text-slate-900 dark:text-slate-100 border-b border-[#e5e5e5] dark:border-slate-800 shrink-0 shadow-xs">
-        {/* Title bar */}
+      <div className="bg-[#F7F5F2] dark:bg-slate-950 text-slate-900 dark:text-slate-100 border-b border-[#e5e5e5] dark:border-slate-800 shrink-0 shadow-2xs">
+        {/* Title bar / Utility Bar */}
         <div className="px-6 py-3 flex items-center justify-between border-b border-[#e5e5e5] dark:border-slate-800">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <div className="flex items-center gap-2 text-[#2563eb] dark:text-blue-400">
               <Home size={16} />
               <span className="text-xs font-semibold uppercase tracking-widest text-[#2563eb] dark:text-blue-400">House</span>
             </div>
-            <span className="text-[#e5e5e5] dark:text-slate-700 text-xs">|</span>
+            <ChevronRight size={14} className="text-[#a3a3a3] dark:text-slate-600 shrink-0" />
             <span className="text-sm font-semibold text-[#171717] dark:text-slate-100">Residential Rental Agreement</span>
             {selectedTemplate && (
               <>
-                <span className="text-[#e5e5e5] dark:text-slate-700 text-xs">•</span>
-                <div className="flex items-center space-x-1.5 ml-1">
+                <span className="text-[#a3a3a3] dark:text-slate-700 text-xs mx-1">•</span>
+                <div className="flex items-center space-x-1.5">
                   <span className="text-[11px] text-[#737373] dark:text-slate-400 font-medium uppercase tracking-wider">Version:</span>
                   <select
                     value={selectedVersion}
@@ -876,7 +876,7 @@ export const HouseRentalWizard: React.FC = () => {
                       setSelectedVersion(e.target.value);
                       initializedCustomKeysRef.current = new Set();
                     }}
-                    className="bg-white dark:bg-slate-900 border border-[#e5e5e5] dark:border-slate-800 text-[11px] font-medium rounded-lg px-2.5 py-1 focus:outline-none cursor-pointer text-[#171717] dark:text-slate-200 shadow-2xs"
+                    className="bg-white dark:bg-slate-900 border border-[#e5e5e5] dark:border-slate-800 text-[11px] font-medium rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#2563eb] cursor-pointer text-[#171717] dark:text-slate-200 shadow-2xs"
                   >
                     <option value="latest">v{selectedTemplate.version} (Latest)</option>
                     {versionsList.filter(h => h.version !== selectedTemplate.version).map(h => (
@@ -884,13 +884,13 @@ export const HouseRentalWizard: React.FC = () => {
                     ))}
                   </select>
                 </div>
-                <span className="text-[#e5e5e5] dark:text-slate-700 text-xs">•</span>
-                <div className="flex items-center space-x-1.5 ml-1">
+                <span className="text-[#a3a3a3] dark:text-slate-700 text-xs mx-1">•</span>
+                <div className="flex items-center space-x-1.5">
                   <span className="text-[11px] text-[#737373] dark:text-slate-400 font-medium uppercase tracking-wider">Language:</span>
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value as DocumentLanguage)}
-                    className="bg-white dark:bg-slate-900 border border-[#e5e5e5] dark:border-slate-800 text-[11px] font-medium rounded-lg px-2.5 py-1 focus:outline-none cursor-pointer text-[#171717] dark:text-slate-200 shadow-2xs"
+                    className="bg-white dark:bg-slate-900 border border-[#e5e5e5] dark:border-slate-800 text-[11px] font-medium rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#2563eb] cursor-pointer text-[#171717] dark:text-slate-200 shadow-2xs"
                   >
                     <option value="en">English</option>
                     <option value="kn">ಕನ್ನಡ (Kannada)</option>
@@ -902,17 +902,13 @@ export const HouseRentalWizard: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowPreview(!showPreview)}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors shadow-2xs ${
-                showPreview
-                  ? 'bg-[#2563eb] hover:bg-blue-700 text-white'
-                  : 'bg-white dark:bg-slate-800 text-[#404040] dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 border border-[#e5e5e5] dark:border-slate-700'
-              }`}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-white dark:bg-slate-900 text-[#404040] dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border border-[#e5e5e5] dark:border-slate-800 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
             >
               <Eye size={13} /> {showPreview ? 'Hide' : 'Show'} Preview
             </button>
             <button
               onClick={() => setActiveTab('document_generator')}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-[#e5e5e5] dark:border-slate-700 text-[#404040] dark:text-slate-300 text-xs font-medium transition-colors shadow-2xs"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-white dark:bg-slate-900 text-[#404040] dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border border-[#e5e5e5] dark:border-slate-800 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
             >
               <X size={13} /> Exit Wizard
             </button>
@@ -928,7 +924,7 @@ export const HouseRentalWizard: React.FC = () => {
               <button
                 key={tab.id}
                 onClick={() => setCurrentTabIndex(i)}
-                className={`flex items-center gap-1.5 px-5 py-3 text-sm font-semibold border-b-2 whitespace-nowrap transition-all ${
+                className={`flex items-center gap-1.5 px-5 py-3 text-sm font-semibold border-b-2 whitespace-nowrap transition-all cursor-pointer ${
                   isCurrent
                     ? 'border-[#2563eb] text-[#2563eb] dark:border-blue-400 dark:text-blue-400 bg-white/80 dark:bg-blue-950/20'
                     : isDone
@@ -943,8 +939,8 @@ export const HouseRentalWizard: React.FC = () => {
           })}
         </div>
 
-        {/* Progress Bar */}
-        <div className="h-1 bg-[#f5f5f5] dark:bg-slate-900">
+        {/* Top Slim Progress Indicator */}
+        <div className="h-1 bg-[#e5e5e5] dark:bg-slate-900">
           <div
             className="h-full bg-[#2563eb] dark:bg-blue-500 transition-all duration-300 ease-out"
             style={{ width: `${progress}%` }}
@@ -959,14 +955,39 @@ export const HouseRentalWizard: React.FC = () => {
         <div className={`overflow-y-auto ${showPreview ? 'w-[480px] lg:w-[540px] xl:w-[580px] flex-shrink-0' : 'max-w-3xl mx-auto w-full'}`}>
           <div className="px-8 py-8">
 
-            {/* Tab heading */}
+            {/* Step Progress Indicator Header */}
             <div className="mb-6">
-              <h2 className="text-xl font-bold text-slate-800 dark:text-white">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#2563eb] dark:text-blue-400">
+                  Step {currentTabIndex + 1} of {tabs.length}
+                </span>
+                <span className="text-xs font-medium text-[#737373] dark:text-slate-400">
+                  {Math.round(((currentTabIndex + 1) / tabs.length) * 100)}% Complete
+                </span>
+              </div>
+              {/* Segmented Step Progress Dots */}
+              <div className="grid grid-cols-6 gap-1.5 mb-3">
+                {tabs.map((tab, idx) => {
+                  const isCompleted = idx < currentTabIndex;
+                  const isCurrent = idx === currentTabIndex;
+                  return (
+                    <div
+                      key={tab.id}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        isCompleted
+                          ? 'bg-emerald-500 dark:bg-emerald-400'
+                          : isCurrent
+                          ? 'bg-[#2563eb] dark:bg-blue-400 shadow-2xs'
+                          : 'bg-[#e5e5e5] dark:bg-slate-800'
+                      }`}
+                      title={`${idx + 1}. ${tab.label}`}
+                    />
+                  );
+                })}
+              </div>
+              <h2 className="text-xl font-bold text-[#171717] dark:text-white">
                 {currentTab.label}
               </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                Step {currentTabIndex + 1} of {tabs.length}
-              </p>
             </div>
 
             {/* Groups */}
@@ -1008,26 +1029,29 @@ export const HouseRentalWizard: React.FC = () => {
                   {!hasUtilityGrid && group.questions.map(question => {
                     // Evaluate visibility
                     if (question.showIf && !question.showIf(state)) return null;
-                    const isInline = question.type === 'checkbox';
+
+                    const err = errors[question.id];
 
                     return (
-                      <div key={question.id} id={`q-container-${question.id}`} className="mb-5">
-                        {!isInline && (
-                          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                            {question.label}
-                            {question.required && <span className="text-rose-500 ml-1">*</span>}
-                          </label>
+                      <div key={question.id} className="mb-5">
+                        <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          {question.label}
+                          {question.required && <span className="text-rose-500 ml-1">*</span>}
+                        </label>
+
+                        {question.helpText && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mb-2 leading-relaxed">
+                            {question.helpText}
+                          </p>
                         )}
+
                         <QuestionRenderer
                           question={question}
                           state={state}
                           onUpdate={updateState}
                           onFocusField={scrollToFieldInPreview}
-                          error={errors[question.id]}
+                          error={err}
                         />
-                        {question.helpText && (
-                          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{question.helpText}</p>
-                        )}
                       </div>
                     );
                   })}
@@ -1081,8 +1105,6 @@ export const HouseRentalWizard: React.FC = () => {
                   </select>
                 </div>
 
-
-
                 {/* Translation status indicator (non-English only) */}
                 {language !== 'en' && (
                   <div className={`mb-4 p-3 rounded-lg text-xs flex items-center gap-2 ${
@@ -1123,7 +1145,7 @@ export const HouseRentalWizard: React.FC = () => {
                     onClick={() => handleSaveToVault(true)}
                     disabled={isSubmitting || isBlockingGeneration}
                     title={isBlockingGeneration ? translationStatusMessage : undefined}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-all disabled:opacity-60 shadow-lg shadow-blue-500/20"
+                    className="flex items-center gap-2 px-5 py-2.5 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-xl text-sm font-semibold transition-all disabled:opacity-60 shadow-sm cursor-pointer"
                   >
                     <Send size={14} />
                     {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}
@@ -1133,11 +1155,11 @@ export const HouseRentalWizard: React.FC = () => {
             )}
 
             {/* ── Navigation Controls ── */}
-            <div className="flex items-center justify-between mt-8 pt-6 border-t border-slate-200">
+            <div className="flex items-center justify-between mt-8 pt-6 border-t border-[#e5e5e5] dark:border-slate-800">
               <button
                 onClick={goBack}
                 disabled={currentTabIndex === 0}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:border-slate-300 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[#e5e5e5] dark:border-slate-800 text-[#404040] dark:text-slate-300 text-sm font-semibold hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
               >
                 <ChevronLeft size={16} /> Back
               </button>
@@ -1146,7 +1168,7 @@ export const HouseRentalWizard: React.FC = () => {
                 type="button"
                 onClick={goNext}
                 disabled={currentTabIndex === 0}
-                className="text-xs text-slate-400 hover:text-slate-600 underline-offset-2 hover:underline transition-all"
+                className="text-xs text-slate-400 hover:text-slate-600 underline-offset-2 hover:underline transition-all cursor-pointer"
               >
                 {!isLastTab ? 'Skip this step for now' : ''}
               </button>
@@ -1154,7 +1176,7 @@ export const HouseRentalWizard: React.FC = () => {
               {!isLastTab && (
                 <button
                   onClick={goNext}
-                  className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/20"
+                  className="flex items-center gap-2 px-6 py-2.5 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition-all shadow-sm cursor-pointer"
                 >
                   Save and Continue <ChevronRight size={16} />
                 </button>
@@ -1165,49 +1187,52 @@ export const HouseRentalWizard: React.FC = () => {
 
         {/* Live Preview Panel — Expands cleanly to fill remaining screen width */}
         {showPreview && (
-          <div className={`flex-1 min-w-[500px] border-l ${isDark ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-100'} flex flex-col overflow-hidden`}>
-            <div className={`px-4 py-3 border-b ${isDark ? 'border-slate-700 bg-slate-800' : 'border-slate-200 bg-white'} flex items-center justify-between flex-shrink-0`}>
+          <div className={`flex-1 min-w-[500px] border-l ${isDark ? 'border-slate-800 bg-slate-950' : 'border-[#e5e5e5] bg-[#e8e6e3]'} flex flex-col overflow-hidden`}>
+            <div className={`px-4 py-3 border-b ${isDark ? 'border-slate-800 bg-slate-900' : 'border-[#e5e5e5] bg-[#F7F5F2]'} flex items-center justify-between flex-shrink-0`}>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Live Agreement Preview</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 font-medium">Auto-scroll Sync</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Live Agreement Preview</span>
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#dbeaff] text-[#1e40af] dark:bg-blue-950 dark:text-blue-300 font-medium">Auto-scroll Sync</span>
                 {/* Translation status pill in preview header */}
                 {language !== 'en' && translationStatus === 'loading' && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-900/50 text-blue-300 font-medium animate-pulse">
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#dbeaff] text-[#1e40af] dark:bg-blue-950 dark:text-blue-300 font-medium animate-pulse">
                     Translating…
                   </span>
                 )}
                 {language !== 'en' && translationStatus === 'ready' && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-900/40 text-emerald-400 font-medium">
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#dcfce7] text-[#16a34a] dark:bg-emerald-950/60 dark:text-emerald-300 font-medium">
                     ✓ Translated
                   </span>
                 )}
                 {language !== 'en' && translationStatus === 'failed' && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-900/40 text-red-400 font-medium">
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#fee2e2] text-[#dc2626] dark:bg-rose-950/60 dark:text-rose-300 font-medium">
                     ⚠ Translation error
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-1.5">
-                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">Real-time</span>
+              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#dcfce7] dark:bg-emerald-950/60 text-[#16a34a] dark:text-emerald-300 text-xs font-medium">
+                <div className="w-2 h-2 rounded-full bg-[#16a34a] dark:bg-emerald-400 animate-pulse" />
+                <span>Real-time</span>
               </div>
             </div>
-            <div className="flex-1 overflow-hidden bg-[#c8c8c8] dark:bg-[#121316] p-0 flex justify-center">
-              <iframe
-                ref={previewIframeRef}
-                srcDoc={compiledHtml}
-                title="Live Agreement Preview"
-                className="w-full h-full border-0 bg-transparent"
-                onLoad={() => {
-                  if (lastFocusedFieldRef.current) {
-                    scrollToFieldInPreview(lastFocusedFieldRef.current, false, false);
-                  }
-                }}
-                style={{
-                  display: 'block',
-                  border: 'none',
-                }}
-              />
+            {/* Agreement Sheet Desk View */}
+            <div className="flex-1 overflow-y-auto bg-[#e8e6e3] dark:bg-[#121316] p-6 flex justify-center">
+              <div className="w-full max-w-[850px] min-h-full bg-white dark:bg-slate-900 rounded-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,0.1),0_4px_6px_-4px_rgba(0,0,0,0.1)] border border-slate-200/80 dark:border-slate-800 overflow-hidden flex flex-col">
+                <iframe
+                  ref={previewIframeRef}
+                  srcDoc={compiledHtml}
+                  title="Live Agreement Preview"
+                  className="w-full h-full border-0 bg-transparent flex-1"
+                  onLoad={() => {
+                    if (lastFocusedFieldRef.current) {
+                      scrollToFieldInPreview(lastFocusedFieldRef.current, false, false);
+                    }
+                  }}
+                  style={{
+                    display: 'block',
+                    border: 'none',
+                  }}
+                />
+              </div>
             </div>
           </div>
         )}

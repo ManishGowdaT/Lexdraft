@@ -1,6 +1,8 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { BarChart3, TrendingUp, Award, Zap } from 'lucide-react';
+import { PageHeader } from '../common/PageHeader';
+import { StatCard } from '../common/StatCard';
 
 export const AnalyticsView: React.FC = () => {
   const { templates, users, theme } = useApp();
@@ -10,44 +12,38 @@ export const AnalyticsView: React.FC = () => {
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       {/* Page header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5" style={{ borderColor: 'var(--color-stone-border)' }}>
-        <div className="space-y-1">
-          <p className="text-[11px] uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>Firm Performance · Turnaround Benchmarks</p>
-          <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
-            Firm Analytics
-          </h1>
-          <p className="text-sm" style={{ color: 'var(--color-warm-gray)' }}>
-            Document velocity, template reuse rates, turnaround benchmarks, and lawyer performance.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="FIRM PERFORMANCE · TURNAROUND BENCHMARKS"
+        title="Firm Analytics"
+        subtitle="Document velocity, template reuse rates, turnaround benchmarks, and lawyer performance."
+      />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        {[
-          { label: 'Avg Drafting Speed', val: '4.2 mins', desc: '72% faster than manual word docs', trend: true },
-          { label: 'Template Reuse Rate', val: '96.8%', desc: 'Zero duplicate agreement work', trend: false },
-          { label: 'First Pass Approval Rate', val: '94.2%', desc: 'Minimal revision cycles', trend: false },
-          { label: 'Hours Saved This Month', val: '184 hrs', desc: 'Firm billable time preserved', trend: false }
-        ].map((kpi, idx) => (
-          <div 
-            key={idx} 
-            className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E7ED] dark:border-slate-850 shadow-[0_4px_20px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_30px_rgba(15,23,42,0.09)] transition-all duration-200"
-          >
-            <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
-              {kpi.label}
-            </div>
-            <p className="text-2.5xl font-bold text-ink-black dark:text-white leading-none">{kpi.val}</p>
-            {kpi.trend ? (
-              <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center space-x-1 mt-2">
-                <TrendingUp className="w-3.5 h-3.5" />
-                <span>{kpi.desc}</span>
-              </p>
-            ) : (
-              <p className="text-xs text-slate-400 dark:text-slate-505 mt-2 font-light">{kpi.desc}</p>
-            )}
-          </div>
-        ))}
+        <StatCard
+          title="Avg Drafting Speed"
+          value="4.2 mins"
+          subtitle="72% faster than manual word docs"
+          icon={Zap}
+        />
+        <StatCard
+          title="Template Reuse Rate"
+          value="96.8%"
+          subtitle="Zero duplicate agreement work"
+          icon={BarChart3}
+        />
+        <StatCard
+          title="First Pass Approval Rate"
+          value="94.2%"
+          subtitle="Minimal revision cycles"
+          icon={TrendingUp}
+        />
+        <StatCard
+          title="Hours Saved This Month"
+          value="184 hrs"
+          subtitle="Firm billable time preserved"
+          icon={Award}
+        />
       </div>
 
       {/* Visual Lists Grid */}

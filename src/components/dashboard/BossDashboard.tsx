@@ -20,6 +20,9 @@ import { SignatureConfigModal } from '../signatures/SignatureConfigModal';
 import { SignatureStatusBadge } from '../signatures/SignatureStatusBadge';
 import { dataRepository } from '../../services/dataRepository';
 
+import { PageHeader } from '../common/PageHeader';
+import { StatCard } from '../common/StatCard';
+
 export const BossDashboard: React.FC = () => {
   const {
     documents,
@@ -89,33 +92,21 @@ export const BossDashboard: React.FC = () => {
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       {/* Page header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--color-stone-border)] pb-5">
-        <div className="space-y-1">
-          <p className="text-xs uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>Partner Dashboard</p>
-          <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
-            Rajesh Varma
-          </h1>
-          <p className="text-[15px]" style={{ color: 'var(--color-warm-gray)' }}>
-            <span className="font-medium" style={{ color: 'var(--color-ink-black)' }}>{pendingReviews.length} pending reviews</span>
-            {' '}and{' '}
-            <span className="font-medium" style={{ color: 'var(--color-ink-black)' }}>{pendingCustomizationsCount} customization requests</span>
-            {' '}awaiting attention.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-
-
+      <PageHeader
+        eyebrow="PARTNER DASHBOARD"
+        title="Rajesh Varma"
+        subtitle={`${pendingReviews.length} pending reviews and ${pendingCustomizationsCount} customization requests awaiting attention.`}
+        actions={
           <button
             onClick={() => setActiveTab('workflow')}
             aria-label="Open Workflow Kanban"
-            className="btn-filled text-sm cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer"
           >
             <Kanban className="w-3.5 h-3.5" />
             <span>Workflow Kanban</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Expiring Agreements Alert */}
       {expiringDocs.length > 0 && (
@@ -167,51 +158,48 @@ export const BossDashboard: React.FC = () => {
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        {[
-          { label: 'Total Documents', val: documents.length, desc: '+18% this month', icon: FileText },
-          { label: 'Pending Reviews', val: pendingReviews.length, desc: 'Requires partner sign-off', icon: AlertCircle, alert: true },
-          { label: 'Active Lawyers', val: activeEmployees.length, desc: 'All online', icon: Users },
-          { label: 'Legal Templates', val: templates.length, desc: 'Reused 170+ times', icon: Wand2 },
-          { label: 'Pending Requests', val: pendingCustomizationsCount, desc: 'Customization queue', icon: Sparkles },
-          { label: 'Approval Rate', val: '94.2%', desc: 'First-pass velocity', icon: TrendingUp }
-        ].map((kpi, idx) => {
-          const Icon = kpi.icon;
-          return (
-            <div
-              key={idx}
-              onClick={() => {
-                if (kpi.label === 'Total Documents' || kpi.label === 'Pending Reviews') {
-                  setActiveTab('documents');
-                } else if (kpi.label === 'Active Lawyers') {
-                  setActiveTab('settings');
-                } else if (kpi.label === 'Legal Templates' || kpi.label === 'Pending Requests') {
-                  setActiveTab('template_studio');
-                } else if (kpi.label === 'Approval Rate') {
-                  setActiveTab('analytics');
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click(); }}
-              className="p-4 rounded-xl border cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-cyan-signal)] focus-visible:outline-offset-2"
-              style={{
-                backgroundColor: 'var(--color-pure-white)',
-                borderColor: (kpi as any).alert ? '#fca5a5' : 'var(--color-stone-border)',
-                boxShadow: 'var(--shadow-card)',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.borderColor = (kpi as any).alert ? '#f87171' : 'var(--color-stone-muted)')}
-              onMouseLeave={e => (e.currentTarget.style.borderColor = (kpi as any).alert ? '#fca5a5' : 'var(--color-stone-border)')}
-            >
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-sm font-medium" style={{ color: 'var(--color-warm-gray)' }}>{kpi.label}</span>
-                <Icon className="w-3.5 h-3.5 shrink-0" style={{ color: (kpi as any).alert ? '#ef4444' : 'var(--color-ash-gray)' }} />
-              </div>
-              <p className="text-2xl font-bold leading-none" style={{ color: (kpi as any).alert && (kpi.val as number) > 0 ? '#dc2626' : 'var(--color-ink-black)' }}>{kpi.val}</p>
-              <p className="text-xs mt-2" style={{ color: 'var(--color-warm-gray)' }}>{kpi.desc}</p>
-            </div>
-          );
-        })}
+        <StatCard
+          title="Total Documents"
+          value={documents.length}
+          subtitle="+18% this month"
+          icon={FileText}
+        />
+        <StatCard
+          title="Pending Reviews"
+          value={pendingReviews.length}
+          subtitle="Requires partner sign-off"
+          icon={AlertCircle}
+          iconColor="text-rose-500"
+          attentionNeeded={pendingReviews.length > 0}
+        />
+        <StatCard
+          title="Active Lawyers"
+          value={activeEmployees.length}
+          subtitle="All online"
+          icon={Users}
+        />
+        <StatCard
+          title="Legal Templates"
+          value={templates.length}
+          subtitle="Reused 170+ times"
+          icon={Wand2}
+        />
+        <StatCard
+          title="Pending Requests"
+          value={pendingCustomizationsCount}
+          subtitle="Customization queue"
+          icon={Sparkles}
+          attentionNeeded={pendingCustomizationsCount > 0}
+          iconColor={pendingCustomizationsCount > 0 ? 'text-amber-500' : 'text-[#737373]'}
+        />
+        <StatCard
+          title="Approval Rate"
+          value="94.2%"
+          subtitle="First-pass velocity"
+          icon={TrendingUp}
+        />
       </div>
+
 
       {/* Main Grid: Pending Reviews & Live Updates */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

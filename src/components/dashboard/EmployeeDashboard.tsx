@@ -12,6 +12,8 @@ import {
   FileCheck2
 } from 'lucide-react';
 import { TaskPriority } from '../../types';
+import { PageHeader } from '../common/PageHeader';
+import { StatCard } from '../common/StatCard';
 
 export const EmployeeDashboard: React.FC = () => {
   const {
@@ -88,28 +90,18 @@ export const EmployeeDashboard: React.FC = () => {
     : activeKpi === 'under_review' 
       ? myUnderReviewDocs 
       : myApprovedDocs;
-
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       {/* Page header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--color-stone-border)] pb-5">
-        <div className="space-y-1">
-          <p className="text-xs uppercase tracking-[0.09em] font-semibold" style={{ color: 'var(--color-ash-gray)' }}>
-            {isBoss ? 'Partner Workbench' : 'Lawyer Workbench'}
-          </p>
-          <h1 className="text-[28px] font-semibold tracking-tight leading-tight" style={{ color: 'var(--color-ink-black)', fontFamily: 'Inter, system-ui, sans-serif' }}>
-            {currentUser.name}
-          </h1>
-          <p className="text-[15px]" style={{ color: 'var(--color-warm-gray)' }}>
-            {isBoss ? (
-              <><span className="font-medium" style={{ color: 'var(--color-ink-black)' }}>{myTasks.length} active cases</span> firm-wide under oversight.</>
-            ) : (
-              <>Working on <span className="font-medium" style={{ color: 'var(--color-ink-black)' }}>{myTasks.filter(t => t.status !== 'completed').length} active cases</span>. Use templates to draft agreements.</>
-            )}
-          </p>
-        </div>
-
-      </div>
+      <PageHeader
+        eyebrow={isBoss ? 'PARTNER WORKBENCH' : 'LAWYER WORKBENCH'}
+        title={currentUser.name}
+        subtitle={
+          isBoss
+            ? `${myTasks.length} active cases firm-wide under oversight.`
+            : `Working on ${myTasks.filter(t => t.status !== 'completed').length} active cases. Use templates to draft agreements.`
+        }
+      />
 
       {myExpiringDocs.length > 0 && (
         <div
@@ -134,43 +126,33 @@ export const EmployeeDashboard: React.FC = () => {
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {[
-          { id: 'assigned', label: 'Assigned Cases', val: myTasks.length, desc: isBoss ? 'Firm-wide active tasks' : 'Pending partner review', icon: Clock },
-          { id: 'draft', label: 'Active Drafts', val: myDraftDocs.length, desc: isBoss ? 'All drafts in progress' : 'Auto-saved versions', icon: FileText },
-          { id: 'under_review', label: 'Under Review', val: myUnderReviewDocs.length, desc: isBoss ? 'Awaiting your approval' : 'Submitted to Partner', icon: AlertCircle },
-          { id: 'approved', label: 'Approved & Sealed', val: myApprovedDocs.length, desc: isBoss ? 'Approved documents' : 'Ready for delivery', icon: CheckCircle2 }
-        ].map((kpi, idx) => {
-          const Icon = kpi.icon;
-          const isActive = (kpi.id === 'assigned' && activeKpi === 'draft') || (kpi.id === activeKpi);
-          return (
-            <div
-              key={idx}
-              onClick={() => {
-                if (kpi.id !== 'assigned') {
-                  setActiveKpi(kpi.id as any);
-                } else {
-                  setActiveTab('workflow');
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click(); }}
-              className="p-4 rounded-xl border cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-cyan-signal)] focus-visible:outline-offset-2"
-              style={{
-                backgroundColor: 'var(--color-pure-white)',
-                borderColor: isActive ? 'var(--color-cyan-signal)' : 'var(--color-stone-border)',
-                boxShadow: isActive ? '0 0 0 3px rgba(45,143,212,0.12)' : 'var(--shadow-card)',
-              }}
-            >
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-sm font-medium" style={{ color: 'var(--color-warm-gray)' }}>{kpi.label}</span>
-                <Icon className="w-3.5 h-3.5 shrink-0" style={{ color: isActive ? 'var(--color-cyan-signal)' : 'var(--color-ash-gray)' }} />
-              </div>
-              <p className="text-2xl font-bold leading-none" style={{ color: 'var(--color-ink-black)' }}>{kpi.val}</p>
-              <p className="text-xs mt-2" style={{ color: 'var(--color-warm-gray)' }}>{kpi.desc}</p>
-            </div>
-          );
-        })}
+        <StatCard
+          title="Assigned Cases"
+          value={myTasks.length}
+          subtitle={isBoss ? 'Firm-wide active tasks' : 'Pending partner review'}
+          icon={Clock}
+        />
+        <StatCard
+          title="Active Drafts"
+          value={myDraftDocs.length}
+          subtitle={isBoss ? 'All drafts in progress' : 'Auto-saved versions'}
+          icon={FileText}
+        />
+        <StatCard
+          title="Under Review"
+          value={myUnderReviewDocs.length}
+          subtitle={isBoss ? 'Awaiting your approval' : 'Submitted to Partner'}
+          icon={AlertCircle}
+          attentionNeeded={myUnderReviewDocs.length > 0}
+          iconColor="text-rose-500"
+        />
+        <StatCard
+          title="Approved & Sealed"
+          value={myApprovedDocs.length}
+          subtitle={isBoss ? 'Approved documents' : 'Ready for delivery'}
+          icon={CheckCircle2}
+          iconColor="text-emerald-500"
+        />
       </div>
 
       {/* Main Grid: Cases & Urgency Requirements */}
