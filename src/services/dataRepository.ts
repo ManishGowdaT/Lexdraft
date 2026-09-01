@@ -211,6 +211,10 @@ export const dataRepository = {
     const res = await api.post('/clients', client);
     return res.data.client;
   },
+  updateClient: async (id: string, updates: Partial<Omit<Client, 'id' | 'createdAt'>>): Promise<Client> => {
+    const res = await api.patch(`/clients/${id}`, updates);
+    return res.data.client;
+  },
 
   // Matters
   getMatters: async (): Promise<Matter[]> => {

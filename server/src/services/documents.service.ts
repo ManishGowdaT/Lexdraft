@@ -305,7 +305,7 @@ export const generateDocument = async (
     dueDate,
     content: sanitizeHtml(compiledHtml),
     variables: data.variables,
-    taskId: data.taskId,
+    taskId: data.taskId || undefined,
     organizationId,
     language: langKey
   });

@@ -71,6 +71,7 @@ interface AppContextType {
 
   // Client & Matter Actions
   createClient: (name: string, email: string, phone: string) => Promise<Client | null>;
+  updateClient: (id: string, updates: Partial<{ name: string; contactEmail: string; contactPhone: string }>) => Promise<Client | null>;
   createMatter: (clientId: string, title: string, matterCode: string) => Promise<Matter | null>;
 
   // Template Actions & Customizations
@@ -363,6 +364,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return newClient;
     } catch (err: any) {
       showToast(err.message || 'Failed to create client.', 'error');
+      return null;
+    }
+  };
+
+  const updateClient = async (id: string, updates: Partial<{ name: string; contactEmail: string; contactPhone: string }>): Promise<Client | null> => {
+    try {
+      const updated = await dataRepository.updateClient(id, updates);
+      setClients(prev => prev.map(c => c.id === id ? updated : c));
+      showToast(`Client details updated successfully.`, 'success');
+
+      const fetchedLogs = await dataRepository.getActivityLogs();
+      setActivityLogs(fetchedLogs);
+
+      return updated;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update client details.', 'error');
       return null;
     }
   };
@@ -858,6 +875,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       selectedTaskId,
       setSelectedTaskId,
       createClient,
+      updateClient,
       createMatter,
       createTemplate,
       updateTemplate,

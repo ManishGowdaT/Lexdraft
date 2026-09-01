@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
-import { Settings, Shield, Users, Building, Plus, Briefcase, Mail, Phone, CheckCircle2, UserX, Clock, Check, RefreshCw, UserPlus } from 'lucide-react';
+import { Settings, Shield, Users, Building, Plus, Briefcase, Mail, Phone, CheckCircle2, UserX, Clock, Check, RefreshCw, UserPlus, Edit3 } from 'lucide-react';
 import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/validation';
 import { PageHeader } from '../common/PageHeader';
 
 export const SettingsView: React.FC = () => {
-  const { organization, showToast, theme, clients, matters, createClient, createMatter, users } = useApp();
+  const { organization, showToast, theme, clients, matters, createClient, updateClient, createMatter, users } = useApp();
   const isDark = theme === 'dark';
 
   const [inviteEmail, setInviteEmail] = useState('');
@@ -25,9 +25,42 @@ export const SettingsView: React.FC = () => {
   const [initialMatter, setInitialMatter] = useState('');
   const [isSubmittingClient, setIsSubmittingClient] = useState(false);
 
+  // Client edit modal state
+  const [editingClient, setEditingClient] = useState<any | null>(null);
+  const [editClientName, setEditClientName] = useState('');
+  const [editClientEmail, setEditClientEmail] = useState('');
+  const [editClientPhone, setEditClientPhone] = useState('');
+  const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
+
   // Validation errors
   const [clientNameError, setClientNameError] = useState('');
   const [clientEmailError, setClientEmailError] = useState('');
+
+  const handleSaveClientEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingClient) return;
+    if (!editClientName.trim() || !editClientEmail.trim() || !editClientPhone.trim()) {
+      showToast('All client fields are required.', 'error');
+      return;
+    }
+    if (!validateEmailSyntax(editClientEmail.trim())) {
+      showToast('Please enter a valid email address.', 'error');
+      return;
+    }
+    setIsSubmittingEdit(true);
+    try {
+      const res = await updateClient(editingClient.id, {
+        name: editClientName.trim(),
+        contactEmail: editClientEmail.trim(),
+        contactPhone: editClientPhone.trim()
+      });
+      if (res) {
+        setEditingClient(null);
+      }
+    } finally {
+      setIsSubmittingEdit(false);
+    }
+  };
   const [clientPhoneError, setClientPhoneError] = useState('');
 
   const fetchInvitations = async () => {
@@ -378,18 +411,118 @@ export const SettingsView: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="text-right text-[11px] text-slate-400 font-light">
-                      {clientMatters.map(m => (
-                        <div key={m.id} className="text-slate-600 dark:text-slate-300 font-medium">
-                          {m.title} <span className="font-mono text-[10px] text-slate-400">({m.matterCode})</span>
-                        </div>
-                      ))}
+                    <div className="flex items-center gap-3">
+                      <div className="text-right text-[11px] text-slate-400 font-light">
+                        {clientMatters.map(m => (
+                          <div key={m.id} className="text-slate-600 dark:text-slate-300 font-medium">
+                            {m.title} <span className="font-mono text-[10px] text-slate-400">({m.matterCode})</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          setEditingClient(c);
+                          setEditClientName(c.name);
+                          setEditClientEmail(c.contactEmail);
+                          setEditClientPhone(c.contactPhone);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer flex items-center space-x-1.5 text-xs font-semibold shrink-0 shadow-2xs"
+                        title="Edit Client Email & Details"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>Edit Email</span>
+                      </button>
                     </div>
                   </div>
                 );
               })}
             </div>
           </div>
+
+          {/* Edit Client Modal */}
+          {editingClient && (
+            <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+              <div className="w-full max-w-md border border-slate-150 dark:border-slate-850 rounded-[24px] bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-5">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                  <div className="flex items-center space-x-2">
+                    <Mail className="w-4 h-4 text-blue-600" />
+                    <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
+                      Edit Client Email & Details
+                    </h3>
+                  </div>
+                  <button
+                    onClick={() => setEditingClient(null)}
+                    className="text-slate-400 hover:text-ink-black dark:hover:text-white p-1 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <form onSubmit={handleSaveClientEdit} className="space-y-4">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Client Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editClientName}
+                      onChange={(e) => setEditClientName(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Contact Email (All Reviews & Agreements sent here) *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={editClientEmail}
+                      onChange={(e) => setEditClientEmail(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
+                      placeholder="client@company.com"
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Updating this email will ensure all future client review links, signature dispatches, and PDF emails go to this updated address.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Contact Phone *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editClientPhone}
+                      onChange={(e) => setEditClientPhone(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setEditingClient(null)}
+                      className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmittingEdit}
+                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-md disabled:opacity-50 flex items-center space-x-1.5"
+                    >
+                      {isSubmittingEdit ? <span>Saving...</span> : <span>Save Changes</span>}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
 
           {/* Add Client Modal */}
           {showAddClient && (

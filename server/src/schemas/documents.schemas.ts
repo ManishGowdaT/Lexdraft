@@ -14,11 +14,13 @@ export const generateDocumentSchema = z.object({
   taskId: z
     .string()
     .min(1)
+    .nullable()
     .optional(),
   title: z
     .string()
     .min(3, 'Title must be at least 3 characters.')
     .max(200, 'Title cannot exceed 200 characters.')
+    .nullable()
     .optional(),
   priority: z
     .enum(['low', 'medium', 'high', 'urgent'])
@@ -26,14 +28,15 @@ export const generateDocumentSchema = z.object({
     .default('medium'),
   dueDate: z
     .string()
+    .nullable()
     .optional(),
   variables: z
     .record(z.string(), z.string())
     .refine((val) => typeof val === 'object' && val !== null, {
       message: 'Variables must be a key-value object.'
     }),
-  templateVersion: z.string().optional(),
-  language: z.nativeEnum(DocumentLanguage).optional(),
+  templateVersion: z.string().nullable().optional(),
+  language: z.nativeEnum(DocumentLanguage).nullable().optional(),
   translationSnapshot: z.object({
     snapshotId: z.string(),
     language: z.nativeEnum(DocumentLanguage),
@@ -43,7 +46,7 @@ export const generateDocumentSchema = z.object({
     provider: z.string(),
     timestamp: z.string(),
     status: z.enum(['complete', 'partial', 'failed'])
-  }).optional()
+  }).nullable().optional()
 });
 
 export type GenerateDocumentInput = z.infer<typeof generateDocumentSchema>;

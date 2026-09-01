@@ -1,5 +1,22 @@
 import { Request, Response, NextFunction } from 'express';
-import { listClients, createClient } from '../services/clients.service';
+import { listClients, createClient, updateClient } from '../services/clients.service';
+
+/**
+ * PATCH /api/clients/:id
+ * Updates an existing client. Requires BOSS role.
+ */
+export const patchClient = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const client = await updateClient(req.params.id, req.body, req.user!.organizationId);
+    res.status(200).json({ status: 'success', data: { client } });
+  } catch (err) {
+    next(err);
+  }
+};
 import { listMatters, createMatter } from '../services/clients.service';
 
 // ─── Clients ──────────────────────────────────────────────────────────────────

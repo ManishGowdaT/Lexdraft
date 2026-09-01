@@ -32,6 +32,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
     currentUser,
     activeTab,
     setActiveTab,
+    setSelectedDocumentId,
     templates,
     documents,
     tasks,
@@ -85,6 +86,9 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
   ];
 
   const handleNav = (id: NavTab) => {
+    if (id === 'documents') {
+      setSelectedDocumentId(null);
+    }
     setActiveTab(id);
     if (onClose) onClose();
   };

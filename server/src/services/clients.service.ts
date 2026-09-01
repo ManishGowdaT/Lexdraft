@@ -3,12 +3,14 @@ import {
   findAllClients,
   findClientById,
   createClient as repoCreateClient,
+  updateClient as repoUpdateClient,
   findAllMatters,
   matterCodeExistsForClient,
   createMatter as repoCreateMatter
 } from '../repositories/clients.repository';
 import {
   CreateClientInput,
+  UpdateClientInput,
   CreateMatterInput
 } from '../schemas/clients-matters-tasks.schemas';
 
@@ -30,6 +32,21 @@ export const createClient = async (
   organizationId: string
 ) => {
   return repoCreateClient(data, organizationId);
+};
+
+/**
+ * Updates an existing client in the organization.
+ */
+export const updateClient = async (
+  id: string,
+  data: UpdateClientInput,
+  organizationId: string
+) => {
+  const existing = await findClientById(id, organizationId);
+  if (!existing) {
+    throw new AppError('Client not found.', 404);
+  }
+  return repoUpdateClient(id, organizationId, data);
 };
 
 // ─── Matter Service ───────────────────────────────────────────────────────────
