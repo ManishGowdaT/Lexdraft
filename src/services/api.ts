@@ -1,9 +1,6 @@
-const cleanUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5001/api')
-  .replace(/\.onrender\.pi\b/gi, '.onrender.com')
-  .trim()
-  .replace(/\/+$/, '');
-const baseWithoutApi = cleanUrl.replace(/(\/api)+$/i, '');
-const API_BASE_URL = `${baseWithoutApi}/api`;
+// API base URL — reads VITE_API_URL from environment (set in Render/Vercel dashboard)
+// Falls back to localhost for local development
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5001/api').replace(/\/+$/, '');
 
 let accessToken: string | null = null;
 let isRefreshing = false;
