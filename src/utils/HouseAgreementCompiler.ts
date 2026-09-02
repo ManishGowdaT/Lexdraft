@@ -408,7 +408,7 @@ export function compileHouseAgreement(
     const deadline = (state.specifyDepositDeadline === 'yes' && state.specifySecurityDepositDeadline.trim())
       ? state.specifySecurityDepositDeadline.trim()
       : '30 Days';
-    const returnAddr = (state.tenantCurrentAddress || state.tenantNoticeAddress || state.tenantAddress || '').trim()
+    const returnAddr = (state.tenantCurrentAddress || state.tenantNoticeAddress || (state as any).tenantAddress || '').trim()
       || safe(state.propertyAddress, 'the Property address');
     html.push(clause(n(),
       `${t.clauseDepositDeadline.replace('{deadline}', v('specifySecurityDepositDeadline', `<strong>${deadline}</strong>`))}`
@@ -635,7 +635,7 @@ export function compileHouseAgreement(
   // Tenant notice address
   {
     const tl = makeLetterCounter();
-    const rawTenantAddr = (state.tenantCurrentAddress || state.tenantNoticeAddress || state.tenantAddress || '').trim();
+    const rawTenantAddr = (state.tenantCurrentAddress || state.tenantNoticeAddress || (state as any).tenantAddress || '').trim();
     const postTermAddr = rawTenantAddr
       ? tval('tenantCurrentAddress', tval('tenantNoticeAddress', rawTenantAddr))
       : '___________';

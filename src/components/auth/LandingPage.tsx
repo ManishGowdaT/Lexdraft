@@ -941,7 +941,7 @@ export const LandingPage: React.FC = () => {
                         color: 'var(--muted)',
                         display: 'flex',
                         alignItems: 'center',
-                        justify: 'center',
+                        justifyContent: 'center',
                         padding: '4px',
                         borderRadius: '4px'
                       }}
