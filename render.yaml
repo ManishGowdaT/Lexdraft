@@ -4,7 +4,8 @@ services:
     name: lexdraft-backend
     env: node
     rootDir: server
-    buildCommand: npm install && npx prisma generate && npx prisma migrate deploy && npm run build
+    buildCommand: npm ci && npx prisma generate && npm run build
+    preDeployCommand: npx prisma migrate deploy
     startCommand: npm run start
     envVars:
       - key: NODE_ENV
