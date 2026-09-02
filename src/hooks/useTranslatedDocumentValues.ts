@@ -262,7 +262,6 @@ export function useTranslatedDocumentValues({
    * GENERATION SAFETY (Requirement #5):
    * Block generation when translation is required but not yet ready or has failed.
    */
-<<<<<<< HEAD
   const isBlockingGeneration: boolean = Boolean(
     requiresTranslation && (
       translationStatus === 'loading' ||
@@ -270,13 +269,6 @@ export function useTranslatedDocumentValues({
       Boolean(snapshot && snapshot.status !== 'complete')
     )
   );
-=======
-  const isBlockingGeneration = Boolean(requiresTranslation && (
-    translationStatus === 'loading' ||
-    translationStatus === 'failed' ||
-    (snapshot && snapshot.status !== 'complete')
-  ));
->>>>>>> cac45f4f44afb2aef6e9d6515638d54679ba35bb
 
   const statusMessage: string = (() => {
     if (!requiresTranslation) return '';
