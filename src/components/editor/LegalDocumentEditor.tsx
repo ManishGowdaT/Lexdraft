@@ -218,7 +218,7 @@ export const LegalDocumentEditor: React.FC = () => {
 
       try {
         const token = getAccessToken();
-        const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+        const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
         const response = await fetch(`${apiBase}/documents/${doc.id}/download-sealed`, {
           method: 'GET',
           headers: token ? { Authorization: `Bearer ${token}` } : {},

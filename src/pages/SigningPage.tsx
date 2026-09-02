@@ -3,7 +3,7 @@ import { SignatureCanvas } from '../components/signatures/SignatureCanvas';
 import { SignatureUpload } from '../components/signatures/SignatureUpload';
 import { sanitizeHtml } from '../utils/sanitize';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
 type SignatureMethodTab = 'DRAWN' | 'UPLOADED';
 
