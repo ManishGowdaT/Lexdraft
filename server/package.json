@@ -9,10 +9,7 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "npx prisma generate && tsc",
-<<<<<<< HEAD
     "render-build": "npm install && npx prisma generate && npm run build",
-=======
->>>>>>> cac45f4f44afb2aef6e9d6515638d54679ba35bb
     "start": "node dist/server/src/index.js",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
