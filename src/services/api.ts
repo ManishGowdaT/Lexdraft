@@ -1,7 +1,9 @@
-const rawApiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5001/api')
+const cleanUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5001/api')
   .replace(/\.onrender\.pi\b/gi, '.onrender.com')
+  .trim()
   .replace(/\/+$/, '');
-const API_BASE_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`;
+const baseWithoutApi = cleanUrl.replace(/(\/api)+$/i, '');
+const API_BASE_URL = `${baseWithoutApi}/api`;
 
 let accessToken: string | null = null;
 let isRefreshing = false;
