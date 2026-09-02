@@ -239,13 +239,13 @@ export const WorkflowKanban: React.FC = () => {
       />
 
       {/* Kanban Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5 items-start">
+      <div className="flex gap-4 overflow-x-auto pb-6 items-start min-w-full">
         {columns.map((col) => {
           const columnTasks = tasks.filter(t => t.status === col.id);
           return (
-          <div
+            <div
               key={col.id}
-              className="rounded-xl border p-3 min-h-[480px] flex flex-col space-y-3"
+              className="w-[280px] min-w-[280px] shrink-0 rounded-xl border p-3 min-h-[480px] flex flex-col space-y-3"
               style={{
                 backgroundColor: 'var(--color-stone-canvas)',
                 borderColor: 'var(--color-stone-border)',
@@ -322,17 +322,17 @@ export const WorkflowKanban: React.FC = () => {
                       )}
                       {/* Client Approval Status Box */}
                       {t.latestClientApproval && (
-                        <div className="flex items-center justify-between border-t border-[var(--color-ash)] pt-2 text-[10px]">
-                          <span className="text-[var(--color-steel)] font-medium flex items-center gap-1">
-                            <Clock className="w-2.5 h-2.5" />
-                            <span>Client Approval:</span>
+                        <div className="flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800 pt-2 text-[10px]">
+                          <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1 shrink-0 whitespace-nowrap">
+                            <Clock className="w-3 h-3 text-slate-400" />
+                            <span>Client Approval</span>
                           </span>
-                          <span className={`px-2 py-0.5 rounded-full font-bold text-[9px] tracking-wide uppercase ${
+                          <span className={`px-2 py-0.5 rounded-full font-bold text-[9px] tracking-wide uppercase shrink-0 ${
                             t.latestClientApproval.status === 'ACCEPTED'
-                              ? 'bg-[var(--color-soft-mint)] text-[var(--color-vivid-green)] border border-[var(--color-ash)]'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
                               : t.latestClientApproval.status === 'REJECTED'
-                              ? 'bg-purple-50 dark:bg-purple-950/20 text-[var(--color-lavender)] border border-[var(--color-ash)]'
-                              : 'bg-amber-50 dark:bg-amber-950/20 text-[var(--color-tangerine)] border border-[var(--color-ash)]'
+                              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
+                              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800'
                           }`}>
                             {t.latestClientApproval.status}
                           </span>
@@ -341,7 +341,7 @@ export const WorkflowKanban: React.FC = () => {
 
                       {/* Send to Client for Review Button (When Draft Ready) */}
                       {t.status === 'draft_ready' && (
-                        <div className="pt-2 border-t border-[var(--color-ash)]">
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
                           <button
                             onClick={() => handleSendToClient(t.id, t.documentId || undefined)}
                             disabled={sendingTaskId === t.id}
@@ -355,10 +355,10 @@ export const WorkflowKanban: React.FC = () => {
 
                       {/* Start Signing Process / Check Status / View Signed Document (Task with document) */}
                       {t.documentId && (
-                        <div className="pt-2 border-t border-[var(--color-ash)] space-y-2">
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
                           {isCompletedSigned ? (
                             <div className="space-y-2">
-                              <div className="text-[10px] font-bold text-[var(--color-vivid-green)] flex items-center space-x-1.5 justify-center uppercase tracking-wider bg-[var(--color-soft-mint)] py-1.5 rounded-md border border-[var(--color-ash)]">
+                              <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center space-x-1.5 justify-center uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/40 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>FINAL SIGNED AGREEMENT</span>
                               </div>
@@ -367,7 +367,7 @@ export const WorkflowKanban: React.FC = () => {
                                   selectDocument(t.documentId || null);
                                   setActiveTab('documents');
                                 }}
-                                className="w-full py-1.5 px-3 btn-action-outlined text-[11px] font-semibold flex items-center justify-center space-x-1.5 cursor-pointer"
+                                className="w-full py-1.5 px-3 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-semibold flex items-center justify-center space-x-1.5 cursor-pointer shadow-xs transition-colors"
                               >
                                 <span>View Document</span>
                               </button>
@@ -376,14 +376,14 @@ export const WorkflowKanban: React.FC = () => {
                             <div className="space-y-2">
                               <button
                                 onClick={() => setStatusModalRequest(signatureMap[t.id])}
-                                className="w-full py-1.5 px-3 btn-action-outlined text-[11px] font-semibold flex items-center justify-between cursor-pointer"
+                                className="w-full py-1.5 px-3 bg-blue-50/80 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer shadow-xs active:scale-[0.98]"
                               >
-                                <span className="flex items-center gap-1.5">
-                                  <Clock className="w-3.5 h-3.5 text-[var(--color-tangerine)]" />
-                                  <span>Check Status</span>
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                  <Clock className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                                  <span className="truncate">Check Status</span>
                                 </span>
-                                <span className="text-[10px] bg-[var(--color-paper-mist)] text-[var(--color-charcoal)] border border-[var(--color-ash)] px-1.5 py-0.5 rounded font-mono font-bold">
-                                  {signatureMap[t.id]?.signers.filter((s) => s.status === 'SIGNED').length}/{signatureMap[t.id]?.signers.length} Signed
+                                <span className="text-[10px] bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-700 px-2 py-0.5 rounded-md font-mono font-bold shrink-0">
+                                  {signatureMap[t.id]?.signers.filter((s: any) => s.status === 'SIGNED').length || 0}/{signatureMap[t.id]?.signers.length || 0} Signed
                                 </span>
                               </button>
                             </div>

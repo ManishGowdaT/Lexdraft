@@ -44,6 +44,8 @@ app.use(
       const isAllowed =
         allowedOrigins.indexOf(origin) !== -1 ||
         allowedOrigins.includes('*') ||
+        origin.endsWith('.vercel.app') ||
+        origin.endsWith('.onrender.com') ||
         (env.NODE_ENV === 'development' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
 
       if (isAllowed) {
@@ -59,10 +61,11 @@ app.use(
   })
 );
 
-// Configurable Rate Limiter
+// Configurable Rate Limiter (Bypassed in development mode & for signer links)
 const limiter = rateLimit({
   windowMs: env.RATE_LIMIT_WINDOW_MS,
-  max: env.RATE_LIMIT_MAX,
+  max: env.NODE_ENV === 'development' ? 10000 : env.RATE_LIMIT_MAX,
+  skip: (req) => env.NODE_ENV === 'development' || req.path.includes('/signatures/signer'),
   standardHeaders: true,
   legacyHeaders: false,
   message: { status: 'error', message: 'Too many requests, please try again later.' }
