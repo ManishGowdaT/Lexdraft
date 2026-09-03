@@ -244,15 +244,33 @@ export const generateDocument = async (
 
       // Dynamically insert any approved custom variables clauses for wizard templates
       for (const v of variables as any[]) {
-        if (v.clause && v.insertionStrategy) {
+        try {
           const userVal = resolvedVariables[v.key] ?? v.defaultValue ?? '';
-          const resolvedClause = v.clause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), userVal !== '' ? `<strong>${userVal}</strong>` : '');
-          const formattedClause = formatAsNumberedClause(resolvedClause);
-          try {
-            compiledHtml = insertClause(compiledHtml, formattedClause, v.insertionStrategy, v.insertionTarget || undefined);
-          } catch (err) {
-            console.warn(`Dynamic clause insertion failed on backend for ${v.key}:`, err);
+          let rawClause = v.clause;
+          if (!rawClause || rawClause.trim() === '') {
+            rawClause = `<p>${v.label}: <strong>{{${v.key}}}</strong></p>`;
           }
+          const resolvedClause = rawClause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), userVal !== '' ? `<strong>${userVal}</strong>` : '');
+          const formattedClause = formatAsNumberedClause(resolvedClause);
+
+          const strategy = v.insertionStrategy || 'SECTION_ANCHOR';
+          const target = v.insertionTarget || 'Rent';
+
+          try {
+            compiledHtml = insertClause(compiledHtml, formattedClause, strategy, target);
+          } catch (err1) {
+            try {
+              compiledHtml = insertClause(compiledHtml, formattedClause, 'SECTION_ANCHOR', 'Rent');
+            } catch (err2) {
+              try {
+                compiledHtml = insertClause(compiledHtml, formattedClause, 'SECTION_ANCHOR', 'Term');
+              } catch (err3) {
+                compiledHtml = insertClause(compiledHtml, formattedClause, 'END_OF_DOCUMENT');
+              }
+            }
+          }
+        } catch (err) {
+          console.warn(`Dynamic clause insertion failed on backend for ${v.key}:`, err);
         }
       }
     } else {

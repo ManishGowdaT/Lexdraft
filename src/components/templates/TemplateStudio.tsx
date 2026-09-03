@@ -39,7 +39,7 @@ const SUGGESTED_CUSTOMIZATIONS = [
     reason: 'Client standard clause requiring minimum mandatory occupancy period before termination notice.',
     clause: '<p>The tenancy shall have a minimum lock-in period of <strong>{{Lockin_Period_Months}}</strong> months.</p>',
     insertionStrategy: 'SECTION_ANCHOR' as const,
-    insertionTarget: '2. TERM AND RENT'
+    insertionTarget: 'Rent'
   },
   {
     key: 'Pet_Deposit_Amount',
@@ -48,8 +48,8 @@ const SUGGESTED_CUSTOMIZATIONS = [
     defaultValue: '15000',
     reason: 'Clause addition for pet-friendly tenancy with refundable pet damage deposit.',
     clause: '<p>The Tenant shall pay a refundable pet damage security deposit of <strong>₹{{Pet_Deposit_Amount}}</strong>.</p>',
-    insertionStrategy: 'TEXT_ANCHOR' as const,
-    insertionTarget: 'refundable security deposit of <strong>₹{{Security_Deposit}}</strong> with the Lessor.'
+    insertionStrategy: 'SECTION_ANCHOR' as const,
+    insertionTarget: 'Rent'
   },
   {
     key: 'Society_Maintenance_Charges',
@@ -58,8 +58,8 @@ const SUGGESTED_CUSTOMIZATIONS = [
     defaultValue: '3500',
     reason: 'Explicitly demarcates RWA / society maintenance separate from base rental.',
     clause: '<p>The Tenant shall pay monthly society maintenance charges of <strong>₹{{Society_Maintenance_Charges}}</strong>.</p>',
-    insertionStrategy: 'TEXT_ANCHOR' as const,
-    insertionTarget: 'monthly rent of <strong>₹{{Monthly_Rent}}</strong>'
+    insertionStrategy: 'SECTION_ANCHOR' as const,
+    insertionTarget: 'Rent'
   },
   {
     key: 'Painting_Deduction_Cap',
@@ -69,7 +69,7 @@ const SUGGESTED_CUSTOMIZATIONS = [
     reason: 'Standardized wear-and-tear painting deduction at tenancy conclusion.',
     clause: '<p>Any painting cost deduction at the end of the tenancy shall be capped at <strong>₹{{Painting_Deduction_Cap}}</strong>.</p>',
     insertionStrategy: 'SECTION_ANCHOR' as const,
-    insertionTarget: '2. TERM AND RENT'
+    insertionTarget: 'Rent'
   },
   {
     key: 'Commercial_Usage_Prohibition',
@@ -78,8 +78,8 @@ const SUGGESTED_CUSTOMIZATIONS = [
     defaultValue: 'Strictly prohibited without prior written consent',
     reason: 'Enforces strict residential zoning compliance under local state tenancy laws.',
     clause: '<p>Commercial usage and subletting are <strong>{{Commercial_Usage_Prohibition}}</strong>.</p>',
-    insertionStrategy: 'END_OF_DOCUMENT' as const,
-    insertionTarget: ''
+    insertionStrategy: 'SECTION_ANCHOR' as const,
+    insertionTarget: 'Rent'
   }
 ];
 

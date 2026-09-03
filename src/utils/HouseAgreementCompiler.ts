@@ -1335,11 +1335,27 @@ export function insertClause(
   }
 
   if (strategy === 'TEXT_ANCHOR') {
-    const index = contentTemplate.indexOf(target);
+    let index = contentTemplate.indexOf(target);
+    let matchLen = target.length;
+
+    if (index === -1 && target) {
+      // 1. Strip {{...}} placeholders and HTML tags from target to find raw text anchor
+      const cleanTarget = target.replace(/\{\{\s*[\w_]+\s*\}\}/g, '').replace(/<[^>]*>/g, '').trim();
+      if (cleanTarget.length > 2) {
+        const lowerTemplate = contentTemplate.toLowerCase();
+        const lowerClean = cleanTarget.toLowerCase();
+        const foundIdx = lowerTemplate.indexOf(lowerClean);
+        if (foundIdx !== -1) {
+          index = foundIdx;
+          matchLen = cleanTarget.length;
+        }
+      }
+    }
+
     if (index === -1) {
       throw new Error(`Target anchor "${target}" not found in template.`);
     }
-    const insertPos = index + target.length;
+    const insertPos = index + matchLen;
     return contentTemplate.substring(0, insertPos) + '\n' + clause + contentTemplate.substring(insertPos);
   }
 
@@ -1496,25 +1512,49 @@ export function compileHouseAgreementWithCustomVariables(
   let html = compileHouseAgreement(state, language, templateVersion, translatedValues);
 
   // Process clause insertions for custom variables of the selected version
-  try {
-    customVariables.forEach((v: TemplateVariable) => {
-      if (v.clause && v.insertionStrategy) {
-        // Resolve custom variable inside its clause template
-        const userVal = (state as any)[v.key] ?? v.defaultValue ?? '';
-        // Apply translation if available for this custom variable key
-        const displayVal = (translatedValues && translatedValues[v.key]) ? translatedValues[v.key] : userVal;
-        
-        // Wrap in draft-var span for scrolling & highlighting in preview!
-        const wrappedVal = `<span class="draft-var" data-field="${v.key}"><strong>${displayVal || `[${v.label}]`}</strong></span>`;
-        
-        const resolvedClause = v.clause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
-        const formattedClause = formatAsNumberedClause(resolvedClause);
-        html = insertClause(html, formattedClause, v.insertionStrategy, v.insertionTarget);
+  customVariables.forEach((v: TemplateVariable) => {
+    try {
+      // Resolve custom variable inside its clause template
+      const userVal = (state as any)[v.key] ?? v.defaultValue ?? '';
+      const displayVal = (translatedValues && translatedValues[v.key]) ? translatedValues[v.key] : userVal;
+      
+      // Wrap in draft-var span for scrolling & highlighting in live preview!
+      const wrappedVal = `<span class="draft-var" data-field="${v.key}"><strong>${displayVal || `[${v.label}]`}</strong></span>`;
+      
+      let rawClause = v.clause;
+      if (!rawClause || rawClause.trim() === '') {
+        rawClause = `<p>${v.label}: <strong>{{${v.key}}}</strong></p>`;
       }
-    });
-  } catch (e) {
-    console.warn('Clause insertion preview warning:', e);
-  }
+
+      const resolvedClause = rawClause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
+      const formattedClause = formatAsNumberedClause(resolvedClause);
+      
+      const strategy = v.insertionStrategy || 'SECTION_ANCHOR';
+      const target = v.insertionTarget || 'Rent';
+
+      // Resilient Multi-Level Insertion Fallback:
+      // Level 1: Primary requested strategy & target anchor
+      // Level 2: Section anchor "Rent"
+      // Level 3: Section anchor "Term"
+      // Level 4: Append at END_OF_DOCUMENT
+      try {
+        html = insertClause(html, formattedClause, strategy, target);
+      } catch (err1) {
+        console.warn(`Primary clause insertion failed for ${v.key} (${strategy} -> "${target}"). Trying Rent section fallback:`, err1);
+        try {
+          html = insertClause(html, formattedClause, 'SECTION_ANCHOR', 'Rent');
+        } catch (err2) {
+          try {
+            html = insertClause(html, formattedClause, 'SECTION_ANCHOR', 'Term');
+          } catch (err3) {
+            html = insertClause(html, formattedClause, 'END_OF_DOCUMENT');
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Clause insertion preview warning for variable:', v.key, e);
+    }
+  });
   return renumberClauses(html);
 }
 

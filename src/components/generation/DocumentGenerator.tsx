@@ -250,20 +250,37 @@ export const DocumentGenerator: React.FC = () => {
       ]);
 
       const customVars = variablesToRender.filter((v: any) => !STANDARD_KEYS.has(v.key));
-      try {
-        customVars.forEach((v: any) => {
-          if (v.clause && v.insertionStrategy) {
-            const userVal = finalValues[v.key] ?? v.defaultValue ?? '';
-            // For final document compilation, use bold format directly (no edit spans needed)
-            const wrappedVal = `<strong>${userVal || `[${v.label}]`}</strong>`;
-            const resolvedClause = v.clause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
-            const formattedClause = formatAsNumberedClause(resolvedClause);
-            html = insertClause(html, formattedClause, v.insertionStrategy, v.insertionTarget);
+      customVars.forEach((v: any) => {
+        try {
+          const userVal = finalValues[v.key] ?? v.defaultValue ?? '';
+          const wrappedVal = `<strong>${userVal || `[${v.label}]`}</strong>`;
+          let rawClause = v.clause;
+          if (!rawClause || rawClause.trim() === '') {
+            rawClause = `<p>${v.label}: <strong>{{${v.key}}}</strong></p>`;
           }
-        });
-      } catch (e) {
-        console.warn('Clause insertion generator warning:', e);
-      }
+          const resolvedClause = rawClause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
+          const formattedClause = formatAsNumberedClause(resolvedClause);
+
+          const strategy = v.insertionStrategy || 'SECTION_ANCHOR';
+          const target = v.insertionTarget || 'Rent';
+
+          try {
+            html = insertClause(html, formattedClause, strategy, target);
+          } catch (err1) {
+            try {
+              html = insertClause(html, formattedClause, 'SECTION_ANCHOR', 'Rent');
+            } catch (err2) {
+              try {
+                html = insertClause(html, formattedClause, 'SECTION_ANCHOR', 'Term');
+              } catch (err3) {
+                html = insertClause(html, formattedClause, 'END_OF_DOCUMENT');
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('Clause insertion generator warning for variable:', v.key, e);
+        }
+      });
 
       finalValues.__content__ = renumberClauses(html);
     }
