@@ -57,10 +57,34 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
         'The LESSEE (TENANT) should be aware that any breach of this covenant may result in termination of the Lease and potential liability for damages.',
       ];
 
+  // Helper to extract or fallback relevance text for Indian statutory items
+  const getRelevanceText = (item: LegalBasisItem): string => {
+    const raw = item.relevance || (item as any).summary || (item as any).description || (item as any).explanation || (item as any).details || (item as any).rationale;
+    if (raw && typeof raw === 'string' && raw.trim().length > 0) {
+      return raw.trim();
+    }
+    const source = (item.source || '').toLowerCase();
+    if (source.includes('contract')) {
+      return 'Establishes statutory principles of lawful consideration, mutual consent, and legal enforceability under Indian contract law.';
+    }
+    if (source.includes('property')) {
+      return 'Governs statutory rights, liabilities, and covenants of Lessors and Lessees regarding demised premises in India.';
+    }
+    if (source.includes('registration')) {
+      return 'Mandates registration requirements for leases and legal instruments exceeding statutory duration limits.';
+    }
+    if (source.includes('arbitration')) {
+      return 'Provides statutory basis for dispute resolution, jurisdiction, and binding arbitration procedures.';
+    }
+    return `Provides statutory legal basis and enforceability principles under ${item.source || 'applicable Indian law'} (${item.reference || 'Section 10'}).`;
+  };
+
   // Determine legal basis to display
   const legalBasisToDisplay = (result.legalBasis && result.legalBasis.length > 0)
     ? result.legalBasis
     : DEFAULT_INDIAN_LEGAL_BASIS;
+
+  const actionLabel = ACTION_LABELS[result.action] || 'Rewrite Legally';
 
   return (
     <div
@@ -89,83 +113,69 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          animation: 'modalFadeIn 0.18s cubic-bezier(0.16,1,0.3,1)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <style>{`
-          @keyframes modalFadeIn {
-            from { opacity: 0; transform: translateY(10px) scale(0.98); }
-            to   { opacity: 1; transform: translateY(0)   scale(1); }
-          }
-        `}</style>
-
-        {/* ── Header ── */}
-        <div style={{
-          background: 'var(--color-pure-white)',
-          borderBottom: '1px solid var(--color-stone-border)',
-          padding: '18px 24px',
-          flexShrink: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '16px',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            {/* Icon badge */}
-            <div style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '9px',
-              background: 'rgba(45,143,212,0.1)',
-              border: '1px solid rgba(45,143,212,0.2)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}>
-              <Sparkles size={16} color="var(--color-cyan-signal)" strokeWidth={1.8} />
-            </div>
-
-            <div>
-              <h2 style={{
-                margin: 0,
-                fontSize: '16.5px',
-                fontWeight: 600,
-                color: 'var(--color-ink-black)',
-                fontFamily: 'var(--font-inter)',
-                letterSpacing: '-0.01em',
-                lineHeight: 1.3,
-              }}>
-                AI Rewrite Preview
-              </h2>
-              <p style={{
-                margin: '2px 0 0',
-                fontSize: '13.5px',
-                color: 'var(--color-warm-gray)',
-                fontFamily: 'var(--font-inter)',
+        {/* Modal Header */}
+        <div
+          style={{
+            padding: '16px 24px',
+            borderBottom: '1px solid var(--color-stone-border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            background: 'var(--color-pure-white)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '8px',
+                background: 'rgba(45,143,212,0.1)',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
-              }}>
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  background: 'var(--color-paper-mist)',
-                  border: '1px solid var(--color-stone-border)',
-                  borderRadius: '9999px',
-                  padding: '2.5px 9px',
-                  fontSize: '12px',
-                  fontWeight: 500,
-                  color: 'var(--color-ink-black)',
-                }}>
-                  {ACTION_LABELS[result.action] || 'Rewrite Legally'}
+                justifyContent: 'center',
+              }}
+            >
+              <Sparkles size={16} color="var(--color-cyan-signal)" />
+            </div>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h3
+                  style={{
+                    margin: 0,
+                    fontSize: '15px',
+                    fontWeight: 700,
+                    color: 'var(--color-ink-black)',
+                    fontFamily: 'var(--font-inter)',
+                  }}
+                >
+                  AI Rewrite Preview
+                </h3>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontFamily: 'var(--font-geist-mono)',
+                    padding: '2px 8px',
+                    background: 'var(--color-paper-mist)',
+                    borderRadius: '4px',
+                    color: 'var(--color-warm-gray)',
+                    border: '1px solid var(--color-stone-border)',
+                  }}
+                >
+                  {actionLabel}
                 </span>
-                <span style={{ color: 'var(--color-stone-muted)' }}>·</span>
-                <span>IN Indian Legal Drafting</span>
-                <span style={{ color: 'var(--color-stone-muted)' }}>·</span>
-                <span style={{ color: 'var(--color-cyan-signal)', fontWeight: 500 }}>{result.providerLabel}</span>
+              </div>
+              <p
+                style={{
+                  margin: '2px 0 0',
+                  fontSize: '12px',
+                  color: 'var(--color-warm-gray)',
+                }}
+              >
+                IN Indian Legal Drafting · Powered by {result.providerLabel}
               </p>
             </div>
           </div>
@@ -173,254 +183,288 @@ export const RewritePreviewModal: React.FC<RewritePreviewModalProps> = ({
           <button
             onClick={onCancel}
             style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '8px',
-              border: '1px solid var(--color-stone-border)',
-              background: 'transparent',
+              background: 'none',
+              border: 'none',
+              padding: '6px',
+              borderRadius: '6px',
+              cursor: 'pointer',
+              color: 'var(--color-warm-gray)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              cursor: 'pointer',
-              color: 'var(--color-warm-gray)',
-              transition: 'background 0.12s ease, color 0.12s ease',
-              flexShrink: 0,
-            }}
-            title="Close"
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.background = 'var(--color-paper-mist)';
-              (e.currentTarget as HTMLButtonElement).style.color = 'var(--color-ink-black)';
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.background = 'transparent';
-              (e.currentTarget as HTMLButtonElement).style.color = 'var(--color-warm-gray)';
             }}
           >
-            <X size={15} strokeWidth={1.8} />
+            <X size={18} />
           </button>
         </div>
 
-        {/* ── Body ── */}
-        <div style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '20px 24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-        }}>
-
-          {/* Statutory Cautions */}
+        {/* Modal Scrollable Body */}
+        <div
+          style={{
+            flex: 1,
+            overflowY: 'auto',
+            padding: '20px 24px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+          }}
+        >
+          {/* Statutory Cautions & Warnings */}
           {warningsToDisplay.length > 0 && (
-            <div style={{
-              padding: '12px 16px',
-              background: '#fffbeb',
-              border: '1px solid #fde68a',
-              borderRadius: '10px',
-              display: 'flex',
-              gap: '12px',
-              alignItems: 'flex-start',
-            }}>
-              <AlertTriangle size={15} color="#b45309" strokeWidth={2} style={{ flexShrink: 0, marginTop: '1px' }} />
-              <div>
-                <p style={{
-                  margin: '0 0 6px',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  color: '#b45309',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  fontFamily: 'var(--font-geist-mono)',
-                }}>
-                  Statutory Cautions &amp; Legal Warnings
-                </p>
-                <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  {warningsToDisplay.map((warning, idx) => (
-                    <li key={idx} style={{
-                      fontSize: '14px',
-                      color: '#92400e',
-                      lineHeight: 1.55,
-                      display: 'flex',
-                      gap: '6px',
-                    }}>
-                      <span style={{ color: '#b45309', flexShrink: 0 }}>•</span>
-                      {warning}
-                    </li>
-                  ))}
-                </ul>
+            <div
+              style={{
+                padding: '12px 16px',
+                background: '#fffbeb',
+                border: '1px solid #fde68a',
+                borderRadius: '10px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <AlertTriangle size={14} color="#b45309" />
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    color: '#b45309',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    fontFamily: 'var(--font-geist-mono)',
+                  }}
+                >
+                  Statutory Cautions & Legal Warnings
+                </span>
               </div>
+              {warningsToDisplay.map((w, idx) => (
+                <p
+                  key={idx}
+                  style={{
+                    margin: 0,
+                    fontSize: '12px',
+                    color: '#92400e',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  • {w}
+                </p>
+              ))}
             </div>
           )}
 
-          {/* Side-by-Side Diff Panel */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '12px', alignItems: 'stretch' }}>
+          {/* Original vs Suggested Split */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             {/* Original */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: 'var(--color-warm-gray)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  fontFamily: 'var(--font-geist-mono)',
-                }}>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    color: 'var(--color-warm-gray)',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    fontFamily: 'var(--font-geist-mono)',
+                  }}
+                >
                   Original
                 </span>
-                <span style={{
-                  fontSize: '12px',
-                  fontFamily: 'var(--font-geist-mono)',
-                  color: 'var(--color-ash-gray)',
-                }}>
+                <span style={{ fontSize: '11px', color: 'var(--color-ash-gray)', fontFamily: 'var(--font-geist-mono)' }}>
                   {result.originalText.length} chars
                 </span>
               </div>
-              <div style={{
-                flex: 1,
-                padding: '14px 16px',
-                background: 'var(--color-pure-white)',
-                border: '1px solid var(--color-stone-border)',
-                borderRadius: '10px',
-                fontSize: '14.5px',
-                color: 'var(--color-warm-gray)',
-                lineHeight: 1.65,
-                fontFamily: "'Times New Roman', Times, serif",
-                minHeight: '140px',
-                maxHeight: '220px',
-                overflowY: 'auto',
-              }}>
+              <div
+                style={{
+                  padding: '14px 16px',
+                  background: 'var(--color-pure-white)',
+                  border: '1px solid var(--color-stone-border)',
+                  borderRadius: '10px',
+                  fontSize: '13px',
+                  color: 'var(--color-ink-black)',
+                  lineHeight: 1.65,
+                  fontFamily: "'Times New Roman', Times, serif",
+                  minHeight: '140px',
+                  maxHeight: '220px',
+                  overflowY: 'auto',
+                }}
+              >
                 {result.originalText}
               </div>
             </div>
 
-            {/* Arrow divider */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingTop: '28px',
-              color: 'var(--color-cyan-signal)',
-            }}>
-              <ArrowRight size={18} strokeWidth={2} />
-            </div>
-
             {/* Suggested */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: '#15803d',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  fontFamily: 'var(--font-geist-mono)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                }}>
-                  <Check size={12} strokeWidth={2.5} />
-                  Suggested Text
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    color: '#16a34a',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    fontFamily: 'var(--font-geist-mono)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  <Check size={12} /> Suggested Text
                 </span>
-                <span style={{
-                  fontSize: '11px',
-                  fontFamily: 'var(--font-geist-mono)',
-                  color: '#15803d',
-                  fontWeight: 600,
-                }}>
+                <span style={{ fontSize: '11px', color: '#16a34a', fontFamily: 'var(--font-geist-mono)' }}>
                   {result.rewrittenText.length} chars
                 </span>
               </div>
-              <div style={{
-                flex: 1,
-                padding: '14px 16px',
-                background: '#f0fdf4',
-                border: '1.5px solid #bbf7d0',
-                borderRadius: '10px',
-                fontSize: '13px',
-                color: '#14532d',
-                lineHeight: 1.65,
-                fontFamily: "'Times New Roman', Times, serif",
-                minHeight: '140px',
-                maxHeight: '220px',
-                overflowY: 'auto',
-              }}>
+              <div
+                style={{
+                  padding: '14px 16px',
+                  background: '#f0fdf4',
+                  border: '1px solid #bbf7d0',
+                  borderRadius: '10px',
+                  fontSize: '13px',
+                  color: '#14532d',
+                  lineHeight: 1.65,
+                  fontFamily: "'Times New Roman', Times, serif",
+                  minHeight: '140px',
+                  maxHeight: '220px',
+                  overflowY: 'auto',
+                }}
+              >
                 {result.rewrittenText}
               </div>
             </div>
           </div>
 
           {/* Applicable Indian Statutory Basis */}
-          <div style={{
-            background: 'var(--color-pure-white)',
-            border: '1px solid var(--color-stone-border)',
-            borderRadius: '10px',
-            overflow: 'hidden',
-          }}>
-            <div style={{
-              padding: '12px 16px',
-              borderBottom: '1px solid var(--color-stone-border)',
+          <div
+            style={{
+              background: 'var(--color-pure-white)',
+              border: '1px solid var(--color-stone-border)',
+              borderRadius: '10px',
+              overflow: 'hidden',
               display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}>
-              <Scale size={14} color="var(--color-cyan-signal)" strokeWidth={1.8} />
-              <span style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                color: 'var(--color-ink-black)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.06em',
-                fontFamily: 'var(--font-geist-mono)',
-              }}>
-                Applicable Indian Statutory Basis
+              flexDirection: 'column',
+            }}
+          >
+            <div
+              style={{
+                padding: '12px 16px',
+                borderBottom: '1px solid var(--color-stone-border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Scale size={14} color="var(--color-cyan-signal)" strokeWidth={1.8} />
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    color: 'var(--color-ink-black)',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    fontFamily: 'var(--font-geist-mono)',
+                  }}
+                >
+                  Applicable Indian Statutory Basis
+                </span>
+              </div>
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 600,
+                  fontFamily: 'var(--font-geist-mono)',
+                  padding: '2px 8px',
+                  borderRadius: '9999px',
+                  background: 'var(--color-paper-mist, #f0efee)',
+                  color: 'var(--color-warm-gray, #78716c)',
+                }}
+              >
+                {legalBasisToDisplay.length} {legalBasisToDisplay.length === 1 ? 'Act' : 'Acts'}
               </span>
             </div>
-            <div style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {legalBasisToDisplay.map((item: LegalBasisItem, idx: number) => (
-                <div key={idx} style={{
-                  padding: '12px 14px',
-                  background: 'var(--color-stone-canvas)',
-                  border: '1px solid var(--color-stone-border)',
-                  borderRadius: '8px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                    <span style={{
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      color: 'var(--color-ink-black)',
-                      fontFamily: 'var(--font-inter)',
-                    }}>
-                      {item.source}
-                    </span>
-                    <span style={{
-                      fontSize: '11px',
-                      fontFamily: 'var(--font-geist-mono)',
-                      fontWeight: 600,
-                      padding: '2px 8px',
-                      background: 'rgba(45,143,212,0.08)',
-                      border: '1px solid rgba(45,143,212,0.2)',
-                      borderRadius: '9999px',
-                      color: 'var(--color-cyan-signal)',
-                      whiteSpace: 'nowrap',
+
+            <div
+              style={{
+                padding: '12px 16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                maxHeight: '360px',
+                overflowY: 'auto',
+              }}
+            >
+              {legalBasisToDisplay.map((item: LegalBasisItem, idx: number) => {
+                const relevanceText = getRelevanceText(item);
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      padding: '12px 14px',
+                      background: 'var(--color-stone-canvas, #fafaf9)',
+                      border: '1px solid var(--color-stone-border, #e2e8f0)',
+                      borderRadius: '8px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px',
                       flexShrink: 0,
-                    }}>
-                      {item.reference}
-                    </span>
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                      <span
+                        style={{
+                          fontSize: '13px',
+                          fontWeight: 600,
+                          color: 'var(--color-ink-black, #0c0a09)',
+                          fontFamily: 'var(--font-inter, sans-serif)',
+                        }}
+                      >
+                        {item.source}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          fontFamily: 'var(--font-geist-mono, monospace)',
+                          fontWeight: 600,
+                          padding: '2px 8px',
+                          background: 'rgba(45,143,212,0.1)',
+                          border: '1px solid rgba(45,143,212,0.25)',
+                          borderRadius: '9999px',
+                          color: 'var(--color-cyan-signal, #2563eb)',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.reference}
+                      </span>
+                    </div>
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: '12.5px',
+                        color: 'var(--color-warm-gray, #475569)',
+                        lineHeight: 1.6,
+                        fontFamily: 'var(--font-inter, sans-serif)',
+                      }}
+                    >
+                      {relevanceText}
+                    </p>
                   </div>
-                  <p style={{
-                    margin: 0,
-                    fontSize: '12.5px',
-                    color: 'var(--color-warm-gray)',
-                    lineHeight: 1.6,
-                    fontFamily: 'var(--font-inter)',
-                  }}>
-                    {item.relevance}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 

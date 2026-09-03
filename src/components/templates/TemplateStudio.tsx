@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { PageHeader } from '../common/PageHeader';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
@@ -238,7 +239,7 @@ export const TemplateStudio: React.FC = () => {
       return;
     }
     if (!rawText.trim()) return;
-    
+
     // Convert pasted raw text into a virtual File and run the real ingestion pipeline
     const file = new File([rawText], 'pasted-template.txt', { type: 'text/plain' });
     await uploadAndProcessFile(file);
@@ -337,16 +338,14 @@ export const TemplateStudio: React.FC = () => {
           : 'Browse reusable agreements or request custom clause variables awaiting Senior Partner approval.'
         }
         actions={
-          <div className={`flex items-center p-0.5 rounded-full border shrink-0 ${
-            isDark ? 'bg-slate-900 border-slate-800' : 'bg-mist-gray/60 border-slate-200/60'
-          }`}>
+          <div className={`flex items-center p-0.5 rounded-full border shrink-0 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-mist-gray/60 border-slate-200/60'
+            }`}>
             <button
               onClick={() => setActiveSubTab('library')}
-              className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
-                activeSubTab === 'library'
+              className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${activeSubTab === 'library'
                   ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
                   : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
+                }`}
             >
               <Layers className="w-3.5 h-3.5" />
               <span>Templates Library ({templates.length})</span>
@@ -356,11 +355,10 @@ export const TemplateStudio: React.FC = () => {
               <>
                 <button
                   onClick={() => setActiveSubTab('pending_approvals')}
-                  className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
-                    activeSubTab === 'pending_approvals'
+                  className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${activeSubTab === 'pending_approvals'
                       ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
                       : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
+                    }`}
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>Approvals</span>
@@ -373,11 +371,10 @@ export const TemplateStudio: React.FC = () => {
 
                 <button
                   onClick={() => setActiveSubTab('ai_extract')}
-                  className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
-                    activeSubTab === 'ai_extract'
+                  className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${activeSubTab === 'ai_extract'
                       ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
                       : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
+                    }`}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Upload &amp; Extract</span>
@@ -386,11 +383,10 @@ export const TemplateStudio: React.FC = () => {
             ) : (
               <button
                 onClick={() => setActiveSubTab('my_requests')}
-                className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
-                  activeSubTab === 'my_requests'
+                className={`px-4 py-1.5 rounded-full text-xs font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${activeSubTab === 'my_requests'
                     ? 'bg-ink-black text-paper-white dark:bg-paper-white dark:text-ink-black shadow-sm'
                     : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
+                  }`}
               >
                 <Sliders className="w-3.5 h-3.5" />
                 <span>My Requests ({myRequestsList.length})</span>
@@ -410,11 +406,10 @@ export const TemplateStudio: React.FC = () => {
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`text-xs tracking-wider transition-colors cursor-pointer font-sohne uppercase ${
-                    selectedCategory === cat
+                  className={`text-xs tracking-wider transition-colors cursor-pointer font-sohne uppercase ${selectedCategory === cat
                       ? 'text-ink-black dark:text-white font-semibold underline underline-offset-4'
                       : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                  }`}
+                    }`}
                 >
                   {cat}
                 </button>
@@ -766,11 +761,10 @@ export const TemplateStudio: React.FC = () => {
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className={`p-8 border border-dashed rounded-2xl text-center space-y-3 transition-colors cursor-pointer ${
-                isDragging
+              className={`p-8 border border-dashed rounded-2xl text-center space-y-3 transition-colors cursor-pointer ${isDragging
                   ? 'border-blue-500 bg-blue-50/20 dark:bg-blue-950/20'
                   : 'border-slate-200 dark:border-slate-800 bg-mist-gray/30 dark:bg-slate-900/30 hover:bg-slate-100/50 dark:hover:bg-slate-800/30'
-              }`}
+                }`}
             >
               <UploadCloud className="w-8 h-8 text-slate-400 mx-auto" />
               <div>
@@ -853,10 +847,11 @@ export const TemplateStudio: React.FC = () => {
       )}
 
       {/* ── MODAL 1: LAWYER CUSTOMIZATION REQUEST ── */}
-      {showCustomizationModal && targetTemplateForCustomization && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-[28px] bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 space-y-6 animate-scale-in">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+      {showCustomizationModal && targetTemplateForCustomization && createPortal(
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-xl max-h-[85vh] flex flex-col border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-scale-in">
+            {/* Modal Header */}
+            <div className="p-5 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-white/95 dark:bg-slate-900/95">
               <div>
                 <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
                   Request Template Customization
@@ -866,6 +861,7 @@ export const TemplateStudio: React.FC = () => {
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowCustomizationModal(false)}
                 className="text-slate-400 hover:text-ink-black dark:hover:text-white p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
@@ -873,172 +869,178 @@ export const TemplateStudio: React.FC = () => {
               </button>
             </div>
 
-            {/* Quick Presets for 1-Click Addition */}
-            <div className="space-y-2">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Quick Preset Legal Clauses (Click to populate):
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {SUGGESTED_CUSTOMIZATIONS.map((preset, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => handleApplyPreset(preset)}
-                    className="text-[10px] px-2.5 py-1 rounded-full bg-mist-gray dark:bg-slate-800 hover:bg-blue-500 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white text-slate-600 dark:text-slate-300 font-medium transition-colors cursor-pointer border border-slate-200 dark:border-slate-700"
-                  >
-                    + {preset.label}
-                  </button>
-                ))}
+            {/* Modal Scrollable Body */}
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+              {/* Quick Presets for 1-Click Addition */}
+              <div className="space-y-2">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Quick Preset Legal Clauses (Click to populate):
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {SUGGESTED_CUSTOMIZATIONS.map((preset, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleApplyPreset(preset)}
+                      className="text-[10px] px-2.5 py-1 rounded-full bg-mist-gray dark:bg-slate-800 hover:bg-blue-500 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white text-slate-600 dark:text-slate-300 font-medium transition-colors cursor-pointer border border-slate-200 dark:border-slate-700"
+                    >
+                      + {preset.label}
+                    </button>
+                  ))}
+                </div>
               </div>
+
+              <form id="customization-form" onSubmit={handleSubmitCustomizationRequest} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Variable Key (Identifier) <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={customVarKey}
+                      onChange={(e) => setCustomVarKey(e.target.value)}
+                      placeholder="e.g. Lockin_Period_Months"
+                      className="w-full input-composer font-mono text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Form Display Label <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={customVarLabel}
+                      onChange={(e) => setCustomVarLabel(e.target.value)}
+                      placeholder="e.g. Lock-in Period (Months)"
+                      className="w-full input-composer text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Variable Data Type</label>
+                    <select
+                      value={customVarType}
+                      onChange={(e) => setCustomVarType(e.target.value as VariableType)}
+                      className="w-full input-composer text-xs py-2"
+                    >
+                      <option value="text">Text Input</option>
+                      <option value="number">Number</option>
+                      <option value="currency">Currency (₹)</option>
+                      <option value="date">Date Picker</option>
+                      <option value="multiline">Multi-line Clause Text</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Default Fallback Value</label>
+                    <input
+                      type="text"
+                      value={customVarDefault}
+                      onChange={(e) => setCustomVarDefault(e.target.value)}
+                      placeholder="e.g. 11 or 15000"
+                      className="w-full input-composer text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                    Proposed Clause / Content Template
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={customClause}
+                    onChange={(e) => setCustomClause(e.target.value)}
+                    placeholder="e.g. <p>The tenancy shall have a minimum lock-in period of <strong>{{Lockin_Period_Months}}</strong> months.</p>"
+                    className="w-full input-composer text-xs h-16 resize-none leading-relaxed font-mono"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Insertion Strategy</label>
+                    <select
+                      value={customInsertionStrategy}
+                      onChange={(e) => setCustomInsertionStrategy(e.target.value as any)}
+                      className="w-full input-composer text-xs py-2"
+                    >
+                      <option value="END_OF_DOCUMENT">End of Document</option>
+                      <option value="SECTION_ANCHOR">Insert in Section (SECTION_ANCHOR)</option>
+                      <option value="TEXT_ANCHOR">Insert relative to text (TEXT_ANCHOR)</option>
+                      <option value="REPLACE_EXISTING">Replace existing text (REPLACE_EXISTING)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Insertion Target Anchor {customInsertionStrategy !== 'END_OF_DOCUMENT' && <span className="text-rose-500">*</span>}
+                    </label>
+                    <input
+                      type="text"
+                      required={customInsertionStrategy !== 'END_OF_DOCUMENT'}
+                      disabled={customInsertionStrategy === 'END_OF_DOCUMENT'}
+                      value={customInsertionTarget}
+                      onChange={(e) => setCustomInsertionTarget(e.target.value)}
+                      placeholder={customInsertionStrategy === 'SECTION_ANCHOR' ? "e.g. 2. TERM AND RENT" : "e.g. Rent to be paid"}
+                      className="w-full input-composer text-xs disabled:opacity-50"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                    Client Requirement Rationale / Justification <span className="text-rose-500">*</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={customReason}
+                    onChange={(e) => setCustomReason(e.target.value)}
+                    placeholder="Explain why this clause customization is needed for client matters (e.g. Specific landlord requirement for 11 months lock-in period)..."
+                    className="w-full input-composer text-xs h-20 resize-none leading-relaxed"
+                  />
+                </div>
+
+                <div className="p-3 bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 rounded-xl text-[11px] text-blue-800 dark:text-blue-300 font-light flex items-center space-x-2">
+                  <ShieldCheck className="w-4 h-4 text-blue-500 shrink-0" />
+                  <span>Upon Senior Partner approval, this variable will be added to the master template and bump version to v{calculateNextVersion(targetTemplateForCustomization.version)}.</span>
+                </div>
+              </form>
             </div>
 
-            <form onSubmit={handleSubmitCustomizationRequest} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                    Variable Key (Identifier) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={customVarKey}
-                    onChange={(e) => setCustomVarKey(e.target.value)}
-                    placeholder="e.g. Lockin_Period_Months"
-                    className="w-full input-composer font-mono text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                    Form Display Label <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={customVarLabel}
-                    onChange={(e) => setCustomVarLabel(e.target.value)}
-                    placeholder="e.g. Lock-in Period (Months)"
-                    className="w-full input-composer text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Variable Data Type</label>
-                  <select
-                    value={customVarType}
-                    onChange={(e) => setCustomVarType(e.target.value as VariableType)}
-                    className="w-full input-composer text-xs py-2"
-                  >
-                    <option value="text">Text Input</option>
-                    <option value="number">Number</option>
-                    <option value="currency">Currency (₹)</option>
-                    <option value="date">Date Picker</option>
-                    <option value="multiline">Multi-line Clause Text</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Default Fallback Value</label>
-                  <input
-                    type="text"
-                    value={customVarDefault}
-                    onChange={(e) => setCustomVarDefault(e.target.value)}
-                    placeholder="e.g. 11 or 15000"
-                    className="w-full input-composer text-xs"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                  Proposed Clause / Content Template
-                </label>
-                <textarea
-                  rows={2}
-                  value={customClause}
-                  onChange={(e) => setCustomClause(e.target.value)}
-                  placeholder="e.g. <p>The tenancy shall have a minimum lock-in period of <strong>{{Lockin_Period_Months}}</strong> months.</p>"
-                  className="w-full input-composer text-xs h-16 resize-none leading-relaxed font-mono"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Insertion Strategy</label>
-                  <select
-                    value={customInsertionStrategy}
-                    onChange={(e) => setCustomInsertionStrategy(e.target.value as any)}
-                    className="w-full input-composer text-xs py-2"
-                  >
-                    <option value="END_OF_DOCUMENT">End of Document</option>
-                    <option value="SECTION_ANCHOR">Insert in Section (SECTION_ANCHOR)</option>
-                    <option value="TEXT_ANCHOR">Insert relative to text (TEXT_ANCHOR)</option>
-                    <option value="REPLACE_EXISTING">Replace existing text (REPLACE_EXISTING)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                    Insertion Target Anchor {customInsertionStrategy !== 'END_OF_DOCUMENT' && <span className="text-rose-500">*</span>}
-                  </label>
-                  <input
-                    type="text"
-                    required={customInsertionStrategy !== 'END_OF_DOCUMENT'}
-                    disabled={customInsertionStrategy === 'END_OF_DOCUMENT'}
-                    value={customInsertionTarget}
-                    onChange={(e) => setCustomInsertionTarget(e.target.value)}
-                    placeholder={customInsertionStrategy === 'SECTION_ANCHOR' ? "e.g. 2. TERM AND RENT" : "e.g. Rent to be paid"}
-                    className="w-full input-composer text-xs disabled:opacity-50"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                  Client Requirement Rationale / Justification <span className="text-rose-500">*</span>
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={customReason}
-                  onChange={(e) => setCustomReason(e.target.value)}
-                  placeholder="Explain why this clause customization is needed for client matters (e.g. Specific landlord requirement for 11 months lock-in period)..."
-                  className="w-full input-composer text-xs h-20 resize-none leading-relaxed"
-                />
-              </div>
-
-              <div className="p-3 bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 rounded-xl text-[11px] text-blue-800 dark:text-blue-300 font-light flex items-center space-x-2">
-                <ShieldCheck className="w-4 h-4 text-blue-500 shrink-0" />
-                <span>Upon Senior Partner approval, this variable will be added to the master template and bump version to v{calculateNextVersion(targetTemplateForCustomization.version)}.</span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCustomizationModal(false)}
-                  className="btn-ghost text-xs rounded-full flex-1 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn-filled text-xs rounded-full flex-1 cursor-pointer shadow-sm"
-                >
-                  Submit for Partner Review
-                </button>
-              </div>
-            </form>
+            {/* Modal Footer */}
+            <div className="p-4 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-slate-50/80 dark:bg-slate-900/80">
+              <button
+                type="button"
+                onClick={() => setShowCustomizationModal(false)}
+                className="btn-ghost text-xs rounded-full flex-1 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="customization-form"
+                className="btn-filled text-xs rounded-full flex-1 cursor-pointer shadow-sm"
+              >
+                Submit for Partner Review
+              </button>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── MODAL 2: VERSION HISTORY SNAPSHOTS ── */}
-      {selectedTemplateForHistory && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg border border-slate-200 dark:border-slate-800 rounded-[28px] bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-8 space-y-6 animate-scale-in max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 shrink-0">
+      {selectedTemplateForHistory && createPortal(
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg max-h-[85vh] flex flex-col border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-scale-in">
+            <div className="p-5 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-white/95 dark:bg-slate-900/95">
               <div>
                 <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white flex items-center space-x-2">
                   <History className="w-4 h-4 text-blue-500" />
@@ -1049,6 +1051,7 @@ export const TemplateStudio: React.FC = () => {
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedTemplateForHistory(null)}
                 className="text-slate-400 hover:text-ink-black dark:hover:text-white p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
@@ -1056,7 +1059,7 @@ export const TemplateStudio: React.FC = () => {
               </button>
             </div>
 
-            <div className="space-y-4 overflow-y-auto flex-1 pr-1">
+            <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
               {selectedTemplateForHistory.versionHistory && selectedTemplateForHistory.versionHistory.length > 0 ? (
                 selectedTemplateForHistory.versionHistory.map((ver, idx) => (
                   <div
@@ -1081,7 +1084,7 @@ export const TemplateStudio: React.FC = () => {
                       {ver.changeSummary}
                     </p>
 
-                     {ver.variablesSnapshot && ver.variablesSnapshot.length > 0 && (
+                    {ver.variablesSnapshot && ver.variablesSnapshot.length > 0 && (
                       <div className="mt-2 space-y-1">
                         <span className="text-[9px] text-slate-405 dark:text-slate-400 uppercase font-semibold block">Variables Snapshot:</span>
                         <div className="flex flex-wrap gap-1">
@@ -1107,8 +1110,9 @@ export const TemplateStudio: React.FC = () => {
               )}
             </div>
 
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end shrink-0">
+            <div className="p-4 sm:px-6 border-t border-slate-100 dark:border-slate-800 flex justify-end shrink-0 bg-slate-50/80 dark:bg-slate-900/80">
               <button
+                type="button"
                 onClick={() => setSelectedTemplateForHistory(null)}
                 className="btn-filled text-xs rounded-full px-6 py-2 cursor-pointer"
               >
@@ -1116,7 +1120,8 @@ export const TemplateStudio: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
