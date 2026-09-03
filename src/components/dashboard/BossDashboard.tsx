@@ -163,6 +163,7 @@ export const BossDashboard: React.FC = () => {
           value={documents.length}
           subtitle="+18% this month"
           icon={FileText}
+          onClick={() => setActiveTab('documents')}
         />
         <StatCard
           title="Pending Reviews"
@@ -171,18 +172,21 @@ export const BossDashboard: React.FC = () => {
           icon={AlertCircle}
           iconColor="text-rose-500"
           attentionNeeded={pendingReviews.length > 0}
+          onClick={() => setActiveTab('workflow')}
         />
         <StatCard
           title="Active Lawyers"
           value={activeEmployees.length}
           subtitle="All online"
           icon={Users}
+          onClick={() => setActiveTab('lawyer_workbench')}
         />
         <StatCard
           title="Legal Templates"
           value={templates.length}
           subtitle="Reused 170+ times"
           icon={Wand2}
+          onClick={() => setActiveTab('template_studio')}
         />
         <StatCard
           title="Pending Requests"
@@ -191,12 +195,14 @@ export const BossDashboard: React.FC = () => {
           icon={Sparkles}
           attentionNeeded={pendingCustomizationsCount > 0}
           iconColor={pendingCustomizationsCount > 0 ? 'text-amber-500' : 'text-[#737373]'}
+          onClick={() => setActiveTab('template_studio')}
         />
         <StatCard
           title="Approval Rate"
           value="94.2%"
           subtitle="First-pass velocity"
           icon={TrendingUp}
+          onClick={() => setActiveTab('analytics')}
         />
       </div>
 

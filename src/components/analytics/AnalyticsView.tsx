@@ -5,7 +5,7 @@ import { PageHeader } from '../common/PageHeader';
 import { StatCard } from '../common/StatCard';
 
 export const AnalyticsView: React.FC = () => {
-  const { templates, users, theme } = useApp();
+  const { templates, users, theme, setActiveTab } = useApp();
   const isDark = theme === 'dark';
   const activeLawyers = users.filter(u => u.role === 'employee');
 
@@ -25,24 +25,28 @@ export const AnalyticsView: React.FC = () => {
           value="4.2 mins"
           subtitle="72% faster than manual word docs"
           icon={Zap}
+          onClick={() => setActiveTab('documents')}
         />
         <StatCard
           title="Template Reuse Rate"
           value="96.8%"
           subtitle="Zero duplicate agreement work"
           icon={BarChart3}
+          onClick={() => setActiveTab('template_studio')}
         />
         <StatCard
           title="First Pass Approval Rate"
           value="94.2%"
           subtitle="Minimal revision cycles"
           icon={TrendingUp}
+          onClick={() => setActiveTab('workflow')}
         />
         <StatCard
           title="Hours Saved This Month"
           value="184 hrs"
           subtitle="Firm billable time preserved"
           icon={Award}
+          onClick={() => setActiveTab('documents')}
         />
       </div>
 
