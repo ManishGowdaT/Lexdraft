@@ -1,4 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
+import path from 'path';
 import {
   listTemplates,
   getTemplate,
@@ -13,6 +15,20 @@ import {
 } from '../services/templates.service';
 import { extractTextFromBuffer, extractTemplateSchema } from '../services/templates.extraction.service';
 import { sanitizeHtml } from '../utils/sanitize';
+import { prisma } from '../lib/prisma';
+import { storage } from '../services/storage.service';
+import { enqueueTemplateProcessing } from '../services/templateProcessing.queue';
+import { AppError } from '../middlewares/errorHandler';
+import {
+  activateReviewedTemplate,
+  getReviewTemplate,
+  mergeReviewVariables,
+  splitReviewVariable,
+  updateReviewOccurrence,
+  updateReviewVariable,
+  manuallyMapCandidate,
+  saveReviewProgress,
+} from '../services/templateReview.service';
 
 // ─── Templates ────────────────────────────────────────────────────────────────
 
@@ -263,5 +279,189 @@ export const uploadAndExtractTemplate = async (
     res.status(200).json({ status: 'success', data: schema });
   } catch (err) {
     next(err);
+  }
+};
+
+export const getTemplateReview = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const template = await getReviewTemplate(req.params.id, req.user!.organizationId);
+    res.status(200).json({ status: 'success', data: { template } });
+  } catch (error) { next(error); }
+};
+
+export const patchReviewVariable = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const variable = await updateReviewVariable(req.params.id, req.params.variableId, req.user!.organizationId, req.body);
+    res.status(200).json({ status: 'success', data: { variable } });
+  } catch (error) { next(error); }
+};
+
+export const saveReviewProgressController = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const template = await saveReviewProgress(req.params.id, req.user!.organizationId, req.user!.userId, req.body);
+    res.status(200).json({ status: 'success', data: { template } });
+  } catch (error) { next(error); }
+};
+
+export const patchReviewOccurrence = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const occurrence = await updateReviewOccurrence(req.params.id, req.params.occurrenceId, req.user!.organizationId, req.body);
+    res.status(200).json({ status: 'success', data: { occurrence } });
+  } catch (error) { next(error); }
+};
+
+export const manualMapReviewCandidate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const variable = await manuallyMapCandidate(req.params.id, req.user!.organizationId, req.params.candidateId, req.body);
+    res.status(201).json({ status: 'success', data: { variable } });
+  } catch (error) { next(error); }
+};
+
+export const mergeReview = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const template = await mergeReviewVariables(req.params.id, req.user!.organizationId, req.body.variableIds, req.body);
+    res.status(200).json({ status: 'success', data: { template } });
+  } catch (error) { next(error); }
+};
+
+export const splitReview = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const template = await splitReviewVariable(req.params.id, req.user!.organizationId, req.params.variableId, req.body.splits);
+    res.status(200).json({ status: 'success', data: { template } });
+  } catch (error) { next(error); }
+};
+
+export const activateTemplate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const template = await activateReviewedTemplate(req.params.id, req.user!.organizationId, req.user!.userId);
+    res.status(200).json({ status: 'success', data: { template } });
+  } catch (error) { next(error); }
+};
+
+/**
+ * GET /api/templates/:id/master-pdf
+ * Authenticated access to the immutable source PDF for PDF.js preview.
+ */
+export const getTemplateMasterPdf = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const template = await prisma.legalTemplate.findFirst({
+      where: { id: req.params.id, organizationId: req.user!.organizationId },
+      select: { masterPdfUrl: true },
+    });
+    if (!template?.masterPdfUrl) throw new AppError('Master PDF not found.', 404);
+    const requestedFilename = typeof req.query.filename === 'string' ? req.query.filename : '';
+    const expectedFilename = `template_${req.params.id}_master.pdf`;
+    const filename = requestedFilename || expectedFilename;
+    if (filename !== expectedFilename) throw new AppError('Invalid master PDF asset.', 400);
+    const data = await storage.getFile(filename);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', data.byteLength);
+    res.setHeader('Content-Disposition', 'inline');
+    res.send(data);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Authenticated viewer for the master or preview-only masked asset. */
+export const getTemplatePdfAsset = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const template = await prisma.legalTemplate.findFirst({
+      where: { id: req.params.id, organizationId: req.user!.organizationId },
+      select: { masterPdfUrl: true, maskedPdfUrl: true },
+    });
+    if (!template) throw new AppError('Template not found.', 404);
+    const requestedFilename = typeof req.query.filename === 'string' ? path.basename(req.query.filename) : '';
+    const allowed = new Set([
+      `template_${req.params.id}_master.pdf`,
+      `template_${req.params.id}_masked.pdf`,
+    ]);
+    if (!allowed.has(requestedFilename)) throw new AppError('Invalid template PDF asset.', 400);
+    const data = await storage.getFile(requestedFilename);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', data.byteLength);
+    res.setHeader('Content-Disposition', 'inline');
+    res.send(data);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/templates/upload-pdf
+ * Creates a pending PDF template and enqueues extraction/classification.
+ * The legacy synchronous /upload-extract endpoint above is intentionally unchanged.
+ */
+export const uploadPdfTemplate = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.file) {
+      res.status(400).json({ status: 'fail', message: 'No PDF template uploaded.' });
+      return;
+    }
+
+    const originalFileName = path.basename(req.file.originalname);
+    const baseName = path.basename(originalFileName, path.extname(originalFileName)).trim();
+    const name = (baseName || 'Uploaded PDF Template').slice(0, 200);
+    const duplicate = await prisma.legalTemplate.findFirst({
+      where: { organizationId: req.user!.organizationId, name: { equals: name, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (duplicate) throw new AppError(`A template named "${name}" already exists in this organization.`, 409);
+
+    const templateId = crypto.randomUUID();
+    const masterFilename = `template_${templateId}_master.pdf`;
+    const masterPdfUrl = await storage.saveFile(masterFilename, req.file.buffer);
+    let templatePersisted = false;
+    try {
+      await prisma.legalTemplate.create({
+        data: {
+          id: templateId,
+          name,
+          category: 'General',
+          description: `Uploaded PDF template: ${originalFileName}`,
+          originalFileName,
+          contentTemplate: '',
+          status: 'inactive',
+          processingStatus: 'pending',
+          masterPdfUrl,
+          organizationId: req.user!.organizationId,
+        },
+      });
+      templatePersisted = true;
+      await enqueueTemplateProcessing({ templateId, organizationId: req.user!.organizationId });
+    } catch (error) {
+      if (templatePersisted) {
+        await prisma.legalTemplate.updateMany({
+          where: { id: templateId, organizationId: req.user!.organizationId },
+          data: { processingStatus: 'failed', processingError: 'Template processing could not be queued.' },
+        });
+      } else {
+        await storage.deleteFile(masterFilename).catch(() => undefined);
+      }
+      throw error;
+    }
+
+    res.status(202).json({
+      status: 'success',
+      data: {
+        templateId,
+        processingStatus: 'pending',
+        masterPdfUrl,
+      },
+    });
+  } catch (error) {
+    next(error);
   }
 };

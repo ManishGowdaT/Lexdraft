@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { env } from '../config/env';
 import { logger } from '../middlewares/errorHandler';
+import { prisma } from '../lib/prisma';
 
 export interface StorageProvider {
   saveFile(filename: string, data: Buffer | Uint8Array): Promise<string>;
@@ -9,6 +10,13 @@ export interface StorageProvider {
   deleteFile(filename: string): Promise<void>;
   fileExists(filename: string): Promise<boolean>;
   getPublicUrl(filename: string): string;
+}
+
+function templateAssetPath(filename: string): string | undefined {
+  const safeFilename = path.basename(filename);
+  const match = /^template_([0-9a-f-]{36})_(?:master|masked)\.pdf$/i.exec(safeFilename);
+  if (!match) return undefined;
+  return `/templates/${match[1]}/pdf-asset?filename=${encodeURIComponent(safeFilename)}`;
 }
 
 /**
@@ -42,7 +50,7 @@ export class LocalDiskStorageProvider implements StorageProvider {
     const targetPath = path.join(this.baseDir, safeFilename);
     await fs.promises.writeFile(targetPath, data);
     logger.info(`Storage: Saved file ${safeFilename} to disk (${this.baseDir})`);
-    return this.getPublicUrl(safeFilename);
+    return templateAssetPath(safeFilename) || this.getPublicUrl(safeFilename);
   }
 
   async getFile(filename: string): Promise<Buffer> {
@@ -68,7 +76,7 @@ export class LocalDiskStorageProvider implements StorageProvider {
 
   getPublicUrl(filename: string): string {
     const safeFilename = path.basename(filename);
-    return `/exports/${safeFilename}`;
+    return templateAssetPath(safeFilename) || `/exports/${safeFilename}`;
   }
 }
 
@@ -136,7 +144,58 @@ export class S3ObjectStorageProvider implements StorageProvider {
     if (this.config.endpoint) {
       return `${this.config.endpoint}/${this.bucket}/${safeFilename}`;
     }
-    return `/exports/${safeFilename}`;
+    return templateAssetPath(safeFilename) || `/exports/${safeFilename}`;
+  }
+}
+
+/**
+ * Render-free durable provider. Files are stored in PostgreSQL BYTEA rows so
+ * the API and queue worker can read the same immutable PDF without a shared
+ * filesystem. This is intentionally opt-in because the free database is only
+ * 1 GB and expires after 30 days; production deployments should use object storage.
+ */
+export class DatabaseStorageProvider implements StorageProvider {
+  private parse(filename: string): { templateId: string; filename: string } {
+    const safeFilename = path.basename(filename);
+    const match = /^template_([0-9a-f-]{36})_(.+)$/.exec(safeFilename);
+    if (!match) throw new Error('Database storage filenames must be template-scoped master PDFs.');
+    return { templateId: match[1], filename: safeFilename };
+  }
+
+  async saveFile(filename: string, data: Buffer | Uint8Array): Promise<string> {
+    const parsed = this.parse(filename);
+    await prisma.templateAsset.upsert({
+      where: { templateId_filename: { templateId: parsed.templateId, filename: parsed.filename } },
+      create: { templateId: parsed.templateId, filename: parsed.filename, contentType: 'application/pdf', data: Buffer.from(data) },
+      update: { data: Buffer.from(data), contentType: 'application/pdf' },
+    });
+    return this.getPublicUrl(parsed.filename);
+  }
+
+  async getFile(filename: string): Promise<Buffer> {
+    const parsed = this.parse(filename);
+    const asset = await prisma.templateAsset.findUnique({
+      where: { templateId_filename: { templateId: parsed.templateId, filename: parsed.filename } },
+      select: { data: true },
+    });
+    if (!asset) throw new Error(`Stored template asset not found: ${parsed.filename}`);
+    return Buffer.from(asset.data);
+  }
+
+  async deleteFile(filename: string): Promise<void> {
+    const parsed = this.parse(filename);
+    await prisma.templateAsset.deleteMany({ where: { templateId: parsed.templateId, filename: parsed.filename } });
+  }
+
+  async fileExists(filename: string): Promise<boolean> {
+    const parsed = this.parse(filename);
+    const count = await prisma.templateAsset.count({ where: { templateId: parsed.templateId, filename: parsed.filename } });
+    return count > 0;
+  }
+
+  getPublicUrl(filename: string): string {
+    const parsed = this.parse(filename);
+    return `/templates/${parsed.templateId}/pdf-asset?filename=${encodeURIComponent(parsed.filename)}`;
   }
 }
 
@@ -155,6 +214,9 @@ export function createStorageProvider(): StorageProvider {
       accessKeyId: env.S3_ACCESS_KEY_ID,
       secretAccessKey: env.S3_SECRET_ACCESS_KEY
     });
+  }
+  if (env.STORAGE_DRIVER === 'database') {
+    return new DatabaseStorageProvider();
   }
   return new LocalDiskStorageProvider();
 }

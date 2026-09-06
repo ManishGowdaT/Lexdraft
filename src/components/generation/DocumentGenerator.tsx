@@ -7,7 +7,7 @@ import {
   ArrowRight,
   Edit3
 } from 'lucide-react';
-import { TaskPriority } from '../../types';
+import { LegalTemplate, TaskPriority } from '../../types';
 import { compileHouseAgreement, insertClause, formatAsNumberedClause, renumberClauses } from '../../utils/HouseAgreementCompiler';
 import { DEFAULT_HOUSE_WIZARD_STATE } from '../../types/houseWizardTypes';
 import { DocumentLanguage } from '../../../shared/localization/types';
@@ -17,6 +17,8 @@ import { CreateClientModal } from '../common/CreateClientModal';
 import { NumericInput } from '../common/NumericInput';
 import { useTranslatedDocumentValues } from '../../hooks/useTranslatedDocumentValues';
 import { PageHeader } from '../common/PageHeader';
+import { dataRepository } from '../../services/dataRepository';
+import { PdfTemplateGenerator } from './PdfTemplateGenerator';
 
 export const DocumentGenerator: React.FC = () => {
   const {
@@ -46,8 +48,42 @@ export const DocumentGenerator: React.FC = () => {
   const [dueDate, setDueDate] = useState<string>(new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
   const [formValues, setFormValues] = useState<Record<string, any>>({});
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [loadedTemplate, setLoadedTemplate] = useState<LegalTemplate | null>(null);
 
-  const selectedTemplate = templates.find(t => t.id === activeTemplateId) || templates[0];
+  const listedTemplate = templates.find(t => t.id === activeTemplateId);
+  // After activation the app-level template list can still contain the
+  // pre-activation snapshot. Prefer the freshly fetched record for an
+  // explicitly selected template so the generator never renders stale state.
+  const selectedTemplate = selectedTemplateId
+    ? (loadedTemplate || listedTemplate)
+    : (listedTemplate || templates[0]);
+
+  const listedTemplateIsReady = !listedTemplate?.masterPdfUrl ||
+    (listedTemplate.status === 'active' && listedTemplate.processingStatus === 'active');
+  const awaitingFreshSelectedTemplate = Boolean(selectedTemplateId && listedTemplate && !listedTemplateIsReady && !loadedTemplate);
+  const selectedPdfIsReady = !selectedTemplate?.masterPdfUrl ||
+    (selectedTemplate.status === 'active' && selectedTemplate.processingStatus === 'active');
+
+  useEffect(() => {
+    if (awaitingFreshSelectedTemplate || !selectedTemplate?.masterPdfUrl || selectedPdfIsReady) return;
+    showToast('This PDF template is not active yet. Complete Partner Review and Confirm & Activate before generating.', 'warning');
+    setSelectedTemplateId(null);
+    setActiveTab('template_studio');
+  }, [awaitingFreshSelectedTemplate, selectedTemplate, selectedPdfIsReady, setSelectedTemplateId, setActiveTab, showToast]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const listed = templates.find((template) => template.id === selectedTemplateId);
+    const listedIsReady = !listed?.masterPdfUrl || (listed.status === 'active' && listed.processingStatus === 'active');
+    if (!selectedTemplateId || (listed && listedIsReady)) {
+      setLoadedTemplate(null);
+      return;
+    }
+    void dataRepository.getTemplateById(selectedTemplateId)
+      .then((template) => { if (!cancelled) setLoadedTemplate(template); })
+      .catch(() => { if (!cancelled) showToast('The activated template could not be loaded. Refresh and try again.', 'error'); });
+    return () => { cancelled = true; };
+  }, [selectedTemplateId, templates, showToast]);
 
   // ── Translation pipeline (for tpl_house_rental) ──────────────────────────
   // Input fields always remain in English; translated values used in compilation only.
@@ -303,6 +339,24 @@ export const DocumentGenerator: React.FC = () => {
       setActiveTab('document_editor');
     }
   };
+
+  if (selectedTemplateId && !selectedTemplate) {
+    return <div className="h-full flex items-center justify-center text-sm text-slate-500">Loading activated template…</div>;
+  }
+
+  if (selectedTemplate?.masterPdfUrl && selectedPdfIsReady) {
+    return <PdfTemplateGenerator
+      template={selectedTemplate}
+      clients={clients}
+      matters={matters}
+      priority={priority}
+      dueDate={dueDate}
+      generateDocument={generateDocument}
+      setActiveTab={setActiveTab}
+      setSelectedDocumentId={setSelectedDocumentId}
+      showToast={showToast}
+    />;
+  }
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">

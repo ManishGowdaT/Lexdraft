@@ -201,8 +201,9 @@ export const LegalDocumentEditor: React.FC = () => {
   const [sealedPdfError, setSealedPdfError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Only fetch if the document has a sealed PDF URL in /exports/ format
-    if (!doc?.id || !doc?.pdfExportUrl || !doc.pdfExportUrl.startsWith('/exports/')) {
+    // PDF-template drafts may use the authenticated database asset endpoint;
+    // legacy HTML documents continue to use their existing sealed flow.
+    if (!doc?.id || !doc?.pdfExportUrl) {
       setSealedPdfBlobUrl(null);
       setSealedPdfError(null);
       return;
@@ -219,7 +220,10 @@ export const LegalDocumentEditor: React.FC = () => {
       try {
         const token = getAccessToken();
         const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
-        const response = await fetch(`${apiBase}/documents/${doc.id}/download-sealed`, {
+        const endpoint = doc.status === 'approved' || Boolean(doc.lockedAt)
+          ? `/documents/${doc.id}/download-sealed`
+          : `/documents/${doc.id}/pdf`;
+        const response = await fetch(`${apiBase}${endpoint}`, {
           method: 'GET',
           headers: token ? { Authorization: `Bearer ${token}` } : {},
           credentials: 'include'
@@ -1563,7 +1567,7 @@ export const LegalDocumentEditor: React.FC = () => {
             }}
           >
             {/* Paper with CSS transform zoom — origin top-center so it anchors correctly */}
-            {doc.pdfExportUrl && doc.pdfExportUrl.startsWith('/exports/') ? (
+            {doc.pdfExportUrl ? (
               <div
                 style={{
                   width: '820px',

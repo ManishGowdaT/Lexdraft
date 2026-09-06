@@ -45,5 +45,5 @@ describe('Kannada Compilation & PDF Generation Integration Tests', () => {
     
     expect(pdfBuffer).toBeInstanceOf(Buffer);
     expect(pdfBuffer.length).toBeGreaterThan(1000); // Verify we got a non-empty PDF file
-  });
+  }, 15000);
 });

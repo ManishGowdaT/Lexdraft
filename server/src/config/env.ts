@@ -1,9 +1,19 @@
 import dotenv from 'dotenv';
+import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
 
-// Load environmental variables from .env file
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+// Load local variables from the server project regardless of whether the
+// process is running from ts-node source or compiled server/dist output.
+// In Render, process.env is injected by the platform and no .env file is
+// required. Existing process variables intentionally take precedence.
+const envFile = [
+  path.resolve(process.cwd(), '.env'),
+  path.resolve(__dirname, '../../.env'),
+  path.resolve(__dirname, '../../../../.env'),
+].find((candidate) => fs.existsSync(candidate));
+
+if (envFile) dotenv.config({ path: envFile });
 
 const envSchema = z.object({
   DATABASE_URL: z.string().url("DATABASE_URL must be a valid PostgreSQL connection URL"),
@@ -16,19 +26,33 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.string().transform((val) => parseInt(val, 10)).default('500'),
   RATE_LIMIT_WINDOW_MS: z.string().transform((val) => parseInt(val, 10)).default('900000'), // 15 mins
   FRONTEND_URL: z.string().optional(),
-  STORAGE_DRIVER: z.enum(['local', 'persistent_disk', 's3']).default('local'),
+  STORAGE_DRIVER: z.enum(['local', 'persistent_disk', 'database', 's3']).default('local'),
   STORAGE_PATH: z.string().optional(),
   S3_BUCKET: z.string().optional(),
   S3_REGION: z.string().optional(),
   S3_ENDPOINT: z.string().optional(),
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
+  // PDF-template classification providers. Optional because development
+  // defaults to the deterministic mock classifier.
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().optional(),
+  GROK_API_KEY: z.string().optional(),
+  XAI_API_KEY: z.string().optional(),
+  GROK_MODEL: z.string().optional(),
+  GROK_BASE_URL: z.string().url().optional(),
   // Translation: kept optional so dev builds work without credentials.
   // When absent, the NoOpTranslationProvider is used (returns source text unchanged).
   GOOGLE_TRANSLATION_API_KEY: z.string().optional(),
   GEMINI_TRANSLATION_API_KEY: z.string().optional(),
   MYMEMORY_API_KEY: z.string().optional(),
   ALLOW_NOOP_TRANSLATION: z.string().optional(),
+  REDIS_URL: z.string().url().optional(),
+  TEMPLATE_QUEUE_NAME: z.string().default('lexdraft-template-processing'),
+  OCR_SERVICE_URL: z.string().url().optional(),
+  // Live provider calls are opt-in for explicit manual testing only.
+  CLASSIFICATION_MODE: z.enum(['live', 'mock']).default('mock'),
+  RUN_TEMPLATE_WORKER: z.enum(['true', 'false']).default('false'),
 });
 
 const parseEnv = () => {

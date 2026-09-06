@@ -28,6 +28,7 @@ export type NavTab =
   | 'template_studio'
   | 'document_generator'
   | 'house_rental_wizard'
+  | 'template_partner_review'
   | 'documents'
   | 'document_editor'
   | 'workflow'
@@ -130,8 +131,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' | 'warning' | 'error' } | null>(null);
 
-  const [activeTab, setActiveTab] = useState<NavTab>('employee_dashboard');
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<NavTab>(() =>
+    (localStorage.getItem('lexdraft_active_tab') as NavTab | null) || 'employee_dashboard'
+  );
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(() =>
+    localStorage.getItem('lexdraft_selected_template_id')
+  );
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
@@ -153,6 +158,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     localStorage.setItem('lexdraft_theme', JSON.stringify(theme));
   }, [theme]);
+
+  // Keep an in-progress template review resumable across refreshes/re-login.
+  useEffect(() => {
+    localStorage.setItem('lexdraft_active_tab', activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (selectedTemplateId) localStorage.setItem('lexdraft_selected_template_id', selectedTemplateId);
+    else localStorage.removeItem('lexdraft_selected_template_id');
+  }, [selectedTemplateId]);
 
   // Silent refresh on mount
   useEffect(() => {
@@ -296,6 +311,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAccessToken(null);
       setIsAuthenticated(false);
       setCurrentUser(initialUsers[0]);
+      setActiveTab('employee_dashboard');
+      setSelectedTemplateId(null);
       showToast('Signed out successfully.', 'info');
     }
   };

@@ -1,5 +1,7 @@
 import { DocumentStatus, TaskPriority, EntityType } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { env } from '../config/env';
+import { storage } from '../services/storage.service';
 
 // ─── Include Shapes ───────────────────────────────────────────────────────────
 
@@ -201,6 +203,7 @@ export interface GenerateDocumentTxData {
   taskId?: string;
   organizationId: string;
   language?: string;
+  pdfBuffer?: Buffer;
 }
 
 /**
@@ -228,6 +231,19 @@ export const generateDocumentTx = async (data: GenerateDocumentTxData) => {
         language: data.language
       }
     });
+
+    if (data.pdfBuffer) {
+      const filename = `document_${doc.id}_v1.pdf`;
+      const pdfUrl = env.STORAGE_DRIVER === 'database'
+        ? `/api/documents/${doc.id}/pdf-asset`
+        : await storage.saveFile(filename, data.pdfBuffer);
+      if (env.STORAGE_DRIVER === 'database') {
+        await tx.documentAsset.create({
+          data: { documentId: doc.id, filename, contentType: 'application/pdf', data: data.pdfBuffer },
+        });
+      }
+      await tx.legalDocument.update({ where: { id: doc.id }, data: { pdfExportUrl: pdfUrl } });
+    }
 
     // 2. Create initial DocumentVersion (v1)
     await tx.documentVersion.create({

@@ -49,8 +49,43 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: GROK_API_KEY
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: lexdraft-redis
+          property: connectionString
+      - key: TEMPLATE_QUEUE_NAME
+        value: lexdraft-template-processing
+      - key: CLASSIFICATION_MODE
+        value: mock
+      - key: RUN_TEMPLATE_WORKER
+        value: true
+      - key: STORAGE_DRIVER
+        value: database
+      - key: OCR_SERVICE_URL
+        value: https://lexdraft-ocr.onrender.com
       - key: GEMINI_TRANSLATION_API_KEY
         sync: false
+
+  # ── OCR sidecar: scanned pages only ──
+  - type: web
+    name: lexdraft-ocr
+    env: docker
+    rootDir: services/ocr-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PADDLEOCR_LANG
+        value: en
+
+  # ── Free ephemeral queue/cache ──
+  - type: keyvalue
+    name: lexdraft-redis
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
 
   # ── 2. Frontend React SPA Static Site ──
   - type: web
@@ -67,7 +102,7 @@ services:
         source: /*
         destination: /index.html
 
-# ── 3. PostgreSQL Database ──
+# ── Free durable metadata/PDF storage ──
 databases:
   - name: lexdraft-db
     databaseName: lex_draft

@@ -222,11 +222,33 @@ const templateFullInclude = {
       label: true,
       type: true,
       required: true,
+      section: true,
+      stepOrder: true,
+      detectionMethod: true,
+      confidence: true,
       defaultValue: true,
       options: true,
       clause: true,
       insertionStrategy: true,
-      insertionTarget: true
+      insertionTarget: true,
+      occurrences: {
+        select: {
+          id: true,
+          page: true,
+          x: true,
+          y: true,
+          width: true,
+          height: true,
+          sourceText: true,
+          riskType: true,
+          requiresManualReview: true,
+          reviewedByPartner: true,
+          safeReplacementConfirmed: true,
+          hasNonWhiteBackground: true,
+          isComplexBackground: true,
+        },
+        orderBy: { page: 'asc' as const },
+      },
     },
     orderBy: { createdAt: 'asc' as const }
   },
@@ -267,10 +289,15 @@ export const findAllTemplates = async (
   organizationId: string,
   status?: 'active' | 'inactive' | 'all'
 ) => {
-  const where =
-    status === 'all'
-      ? { organizationId }
-      : { organizationId, status: status ?? 'active' };
+  const where = status === 'all'
+    ? { organizationId }
+    : status === 'active' || !status
+      ? {
+          organizationId,
+          status: 'active',
+          OR: [{ masterPdfUrl: null }, { processingStatus: 'active' }],
+        }
+      : { organizationId, status };
 
   return prisma.legalTemplate.findMany({
     where,

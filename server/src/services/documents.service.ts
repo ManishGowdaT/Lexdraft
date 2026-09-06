@@ -26,6 +26,9 @@ import {
 import { insertClause, formatAsNumberedClause, renumberClauses } from '../repositories/templates.repository';
 import { filterTranslatableFields } from '../../../shared/localization/fieldMetadata';
 import { hashRawValues } from './translation/translation.service';
+import { storage } from './storage.service';
+import { fillMasterPdf } from './pdfTemplateFill.service';
+import path from 'path';
 
 // ─── Document Service ─────────────────────────────────────────────────────────
 
@@ -86,13 +89,16 @@ export const generateDocument = async (
   // 1. Verify template exists, belongs to org, and is active
   const template = await prisma.legalTemplate.findFirst({
     where: { id: data.templateId, organizationId },
-    include: { variables: true }
+    include: { variables: { include: { occurrences: true } } }
   });
   if (!template) {
     throw new AppError('Template not found.', 404);
   }
   if (template.status !== 'active') {
     throw new AppError('Cannot generate documents from an inactive template.', 422);
+  }
+  if (template.masterPdfUrl && template.processingStatus !== 'active') {
+    throw new AppError('This PDF template must be activated after Partner Review before it can generate documents.', 422);
   }
 
   // 1.1. Translation snapshot integrity verification
@@ -197,6 +203,37 @@ export const generateDocument = async (
       `Validation error: The following required variables are missing: ${missingVariables.join(', ')}.`,
       400
     );
+  }
+
+  // PDF templates use the immutable master and persisted partner-confirmed
+  // occurrence coordinates. The legacy HTML/Puppeteer path below is unchanged.
+  if (template.masterPdfUrl) {
+    const masterFilename = decodeURIComponent(template.masterPdfUrl.split('filename=')[1] || path.basename(template.masterPdfUrl.split('?')[0]));
+    if (!/^template_[0-9a-f-]{36}_master\.pdf$/i.test(masterFilename)) {
+      throw new AppError('PDF generation blocked: invalid immutable master PDF reference.', 422);
+    }
+    const masterPdf = await storage.getFile(masterFilename);
+    const finalPdf = await fillMasterPdf(masterPdf, variables as any, data.variables);
+    const title = data.title && data.title.trim() ? data.title.trim() : `${template.name.split(' ')[0]} - ${client.name}`;
+    const dueDate = data.dueDate ? new Date(data.dueDate) : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    return generateDocumentTx({
+      templateId: template.id,
+      templateVersion: data.templateVersion || template.version,
+      templateName: template.name,
+      title,
+      clientId: client.id,
+      clientName: client.name,
+      matterId: matter.id,
+      authorId: userId,
+      priority: (data.priority as TaskPriority) || TaskPriority.medium,
+      dueDate,
+      content: '[PDF_TEMPLATE_MASTER_DOCUMENT]',
+      variables: data.variables,
+      taskId: data.taskId || undefined,
+      organizationId,
+      language: langKey,
+      pdfBuffer: finalPdf,
+    });
   }
 
   // 6. Compile template HTML with resolved variables

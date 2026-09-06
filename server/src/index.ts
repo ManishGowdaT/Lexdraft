@@ -3,8 +3,11 @@ import { env } from './config/env';
 import { logger } from './middlewares/errorHandler';
 import { prisma } from './lib/prisma';
 import { Server } from 'http';
+import { createTemplateProcessingWorker } from './services/templateProcessing.worker';
+import { recoverPendingTemplateJobs } from './services/templateProcessing.queue';
 
 let server: Server;
+let templateWorker: ReturnType<typeof createTemplateProcessingWorker> | undefined;
 
 async function startServer() {
   try {
@@ -13,9 +16,37 @@ async function startServer() {
     await prisma.$connect();
     logger.info('Database connection successfully established.');
 
-    server = app.listen(env.PORT, () => {
-      logger.info(`🚀 LexDraft backend server successfully started on port ${env.PORT} [${env.NODE_ENV}]`);
-    });
+    if (env.RUN_TEMPLATE_WORKER === 'true') {
+      templateWorker = createTemplateProcessingWorker();
+      const recovered = await recoverPendingTemplateJobs();
+      logger.info('Template-processing worker started in the API process.');
+      logger.info(`Recovered ${recovered} pending template-processing job(s).`);
+    }
+
+    const bindServer = () => {
+      server = app.listen(env.PORT, () => {
+        logger.info(`🚀 LexDraft backend server successfully started on port ${env.PORT} [${env.NODE_ENV}]`);
+      });
+
+      server.on('error', async (error: any) => {
+        if (error.code === 'EADDRINUSE') {
+          logger.warn(`Port ${env.PORT} already in use. Auto-releasing port and retrying...`);
+          try {
+            const killPort = require('kill-port');
+            await killPort(env.PORT);
+            setTimeout(bindServer, 800);
+          } catch (killError) {
+            logger.error(`Could not auto-release port ${env.PORT}:`, killError);
+            process.exit(1);
+          }
+        } else {
+          logger.error('Server error:', error);
+          process.exit(1);
+        }
+      });
+    };
+
+    bindServer();
   } catch (error) {
     logger.error('Failed to start server due to database connection error:', error);
     process.exit(1);
@@ -26,9 +57,13 @@ async function gracefulShutdown(signal: string) {
   logger.info(`Received ${signal}. Starting graceful shutdown...`);
 
   if (server) {
+    if (typeof (server as any).closeAllConnections === 'function') {
+      (server as any).closeAllConnections();
+    }
     server.close(async () => {
       logger.info('Express HTTP server closed.');
       try {
+        await templateWorker?.close();
         await prisma.$disconnect();
         logger.info('Database connection gracefully closed.');
         process.exit(0);

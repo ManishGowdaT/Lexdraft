@@ -168,6 +168,15 @@ export const TemplateStudio: React.FC = () => {
       const formData = new FormData();
       formData.append('file', file);
 
+      if (extension === 'pdf') {
+        const uploadResponse = await api.post('/templates/upload-pdf', formData);
+        const uploadData = uploadResponse.data || uploadResponse;
+        setSelectedTemplateId(uploadData.templateId);
+        setActiveTab('template_partner_review');
+        showToast('PDF uploaded. Processing has started; Partner Review will open when ready.', 'info');
+        return;
+      }
+
       const res = await api.post('/templates/upload-extract', formData);
       const resData = res.data || res;
       if (resData) {

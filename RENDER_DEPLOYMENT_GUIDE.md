@@ -16,7 +16,7 @@ LexDraft includes a pre-configured `render.yaml` blueprint file in the repositor
    - **PostgreSQL Database** (`lexdraft-db`)
    - **Backend Web Service** (`lexdraft-backend`)
    - **Frontend Static Site** (`lexdraft-frontend`)
-6. Enter your secret API keys (Groq, Gemini, Resend) when prompted in the UI, then click **Apply**.
+6. Enter your secret API keys (Gemini, Grok, legacy Groq, and Resend) when prompted in the UI, then click **Apply**.
 
 ---
 
@@ -72,6 +72,16 @@ If you prefer configuring each service manually in the Render UI, follow the 3 s
 | `APP_BASE_URL` | `https://lexdraft-backend.onrender.com` |
 | `GROQ_API_KEY` | *Your Groq API Key* |
 | `GEMINI_API_KEY` | *Your Gemini API Key* |
+| `GROK_API_KEY` | *Your xAI Grok API Key used by PDF-template classification fallback* |
+| `GEMINI_MODEL` | Optional; defaults to `gemini-3.6-flash` |
+| `GROK_MODEL` | Optional; defaults to `grok-2-latest` |
+| `GROK_BASE_URL` | Optional; defaults to `https://api.x.ai/v1` |
+| `REDIS_URL` | Linked from the `lexdraft-redis` Render Key Value service by `render.yaml` |
+| `TEMPLATE_QUEUE_NAME` | `lexdraft-template-processing` |
+| `CLASSIFICATION_MODE` | `mock` by default; use `live` only for intentional real-provider classification |
+| `RUN_TEMPLATE_WORKER` | `true` for the co-located BullMQ worker |
+| `STORAGE_DRIVER` | `database` for Postgres-backed immutable PDF assets |
+| `OCR_SERVICE_URL` | `https://lexdraft-ocr.onrender.com` |
 | `GEMINI_TRANSLATION_API_KEY` | *Your Gemini API Key* |
 | `RESEND_API_KEY` | *Your Resend API Key* |
 
@@ -79,6 +89,19 @@ If you prefer configuring each service manually in the Render UI, follow the 3 s
    - Your backend will be live at `https://lexdraft-backend.onrender.com`.
 
 ---
+
+### OCR sidecar configuration
+
+The OCR service is deployed separately from the Node backend. Its current
+configuration is defined in `render.yaml`:
+
+| Key | Value / Instructions |
+|---|---|
+| `PADDLEOCR_LANG` | `en` |
+| `OCR_MIN_CONFIDENCE` | Optional; defaults to `0.50` in `services/ocr-service/main.py` |
+
+RapidOCR is the primary OCR engine and PaddleOCR is a lazy fallback. OCR does
+not call Gemini, Grok, or Groq.
 
 ### Step 3: Create Frontend Static Site (React App)
 

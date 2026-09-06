@@ -7,10 +7,12 @@
   },
   "main": "dist/index.js",
   "scripts": {
-    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "predev": "kill-port 5001",
+    "dev": "ts-node-dev --respawn --exit-child --watch src --ignore-watch exports --transpile-only src/index.ts",
     "build": "npx prisma generate && tsc",
     "render-build": "npm install && npx prisma generate && npm run build",
     "start": "node dist/server/src/index.js",
+    "start:worker": "node dist/server/src/worker.js",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
@@ -21,6 +23,8 @@
     "seed": "ts-node prisma/seed.ts"
   },
   "dependencies": {
+    "@google/genai": "^2.21.0",
+    "@napi-rs/canvas": "^1.0.8",
     "@prisma/client": "^5.21.1",
     "@sparticuz/chromium": "^149.0.0",
     "@types/bcrypt": "^5.0.2",
@@ -34,19 +38,23 @@
     "@types/nodemailer": "^8.0.1",
     "@types/pdfkit": "^0.17.6",
     "bcrypt": "^5.1.1",
+    "bullmq": "^6.3.4",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.1",
     "express-rate-limit": "^7.4.1",
     "helmet": "^8.0.0",
+    "ioredis": "^6.0.0",
     "isomorphic-dompurify": "^3.19.0",
     "jsonwebtoken": "^9.0.2",
     "mammoth": "^1.8.0",
     "morgan": "^1.10.0",
     "multer": "^1.4.5-lts.1",
     "nodemailer": "^9.0.6",
+    "pdf-lib": "^1.17.1",
     "pdf-parse": "^1.1.1",
+    "pdfjs-dist": "^6.3.289",
     "pdfkit": "^0.19.1",
     "prisma": "^5.21.1",
     "puppeteer": "^22.12.0",
@@ -61,5 +69,8 @@
   },
   "overrides": {
     "tar": "7.5.22"
+  },
+  "devDependencies": {
+    "kill-port": "^2.0.1"
   }
 }

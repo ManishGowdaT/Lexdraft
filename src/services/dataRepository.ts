@@ -50,6 +50,9 @@ const mapTemplate = (t: any): LegalTemplate => ({
   version: t.version || '1.0',
   usageCount: t.usageCount ?? 0,
   status: (t.status || 'ACTIVE').toLowerCase() as 'active' | 'inactive',
+  processingStatus: t.processingStatus || null,
+  masterPdfUrl: t.masterPdfUrl || null,
+  maskedPdfUrl: t.maskedPdfUrl || null,
   versionHistory: (t.versions || []).map((v: any, idx: number) => ({
     version: v.version ? `${v.version}` : (v.versionNumber ? `${v.versionNumber}` : `${t.version || '1.0'}`),
     editedBy: v.editedBy?.name || 'Senior Partner',
@@ -234,6 +237,10 @@ export const dataRepository = {
   getTemplates: async (): Promise<LegalTemplate[]> => {
     const res = await api.get('/templates');
     return (res.data.templates || []).map(mapTemplate);
+  },
+  getTemplateById: async (id: string): Promise<LegalTemplate> => {
+    const res = await api.get(`/templates/${id}`);
+    return mapTemplate(res.data?.template || res.data?.data?.template);
   },
   addTemplate: async (template: LegalTemplate): Promise<LegalTemplate> => {
     const res = await api.post('/templates', template);

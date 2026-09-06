@@ -6,6 +6,7 @@ import {
   postSaveDraft,
   postRestoreVersion,
   getDocumentPdf,
+  getDocumentPdfAsset,
   postDeliverDocument,
   postRenewDocument,
   getExpiringDocuments,
@@ -71,6 +72,7 @@ router.post('/generate', validate(generateDocumentSchema), postGenerateDocument)
  * Returns cryptographic verification and PDF download metadata for a sealed document.
  */
 router.get('/:id/pdf', getDocumentPdf);
+router.get('/:id/pdf-asset', getDocumentPdfAsset);
 
 /**
  * GET /api/documents/:id/download-sealed
