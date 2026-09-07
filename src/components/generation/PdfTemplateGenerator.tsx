@@ -15,6 +15,23 @@ function assetUrl(templateId: string, storedUrl: string | null | undefined, suff
   return `${API_BASE_URL}/templates/${templateId}/pdf-asset?filename=${encodeURIComponent(filename)}&v=${encodeURIComponent(version)}`;
 }
 
+/**
+ * Returns true when the CSS font-family should be bold.
+ * PDF.js fontName values are internal resource identifiers, e.g.
+ * "g_d0_f1", "ABCDEF+TimesNewRomanPS-BoldMT", "TimesNewRoman,Bold".
+ * We must check for every known bold suffix/keyword used in PDF naming.
+ */
+function isBoldFont(fontName: string | null | undefined): boolean {
+  if (!fontName) return false;
+  const n = fontName.toLowerCase();
+  return (
+    /[-+,_]bold/i.test(n) ||
+    /bold[-+,_]|boldmt|bolditalic|boldoblique/i.test(n) ||
+    /\bbd\b/i.test(n) ||
+    n.endsWith('b') && !/[aeiou]b$/.test(n)   // Adobe short names like "TimesB"
+  );
+}
+
 function previewFont(fontName?: string | null): string {
   const name = String(fontName || '').toLowerCase();
   if (name.includes('courier')) return 'Courier New, monospace';
@@ -22,18 +39,52 @@ function previewFont(fontName?: string | null): string {
   return 'Arial, Helvetica, sans-serif';
 }
 
+/**
+ * Returns the CSS font-size (in screen px) to use for the overlay.
+ *
+ * ROOT CAUSE FIX: occurrence.fontSize is the per-line font size as extracted
+ * from the PDF text item (item.height from PDF.js = the font em-square in
+ * user-space units). This is already the correct per-line size for BOTH
+ * single-line and multiline occurrences.
+ *
+ * The previous code used Math.min(preferred, height/lineCount*0.78) which
+ * ALWAYS underestimates because PDF line slots include ~20-25% leading:
+ *   totalHeight/lineCount * 0.78 ≈ fontSize * 1.2 * 0.78 ≈ fontSize * 0.94
+ * So Math.min always picked the smaller, wrong value.
+ *
+ * Fix: use occurrence.fontSize directly. Fall back to height-heuristic only
+ * when fontSize is absent (very rare for native PDFs).
+ */
 function measuredPreviewSize(occurrence: Occurrence, value: string, scale: number): number {
-  const preferred = occurrence.fontSize || 12;
-  let size = occurrence.sourceText.includes('\n')
-    ? Math.min(preferred, Math.max(5.5, occurrence.height * 0.78))
-    : preferred;
-  if (occurrence.sourceText.includes('\n') || typeof document === 'undefined' || !value) return size * scale;
+  const isMultiline = occurrence.sourceText.includes('\n');
+
+  // Determine the per-line font size in PDF user-space units.
+  const preferred: number = occurrence.fontSize
+    ? occurrence.fontSize
+    : isMultiline
+      ? (() => {
+          // Fallback only: no fontSize metadata. Estimate from line slots.
+          const lineCount = Math.max(1, occurrence.sourceText.split('\n').filter((l) => l.trim()).length);
+          return Math.max(5.5, (occurrence.height / lineCount) * 0.78);
+        })()
+      : 12;
+
+  if (isMultiline) {
+    // Use the PDF's own per-line fontSize scaled to screen px.
+    // Do NOT cap by height/lineCount — that formula always undershoots.
+    return Math.max(5.5, preferred) * scale;
+  }
+
+  // Single-line: start at preferred size and shrink until text fits the
+  // occurrence width (prevents overflow on short/constrained boxes).
+  if (typeof document === 'undefined' || !value) return Math.max(5.5, preferred) * scale;
   const context = document.createElement('canvas').getContext('2d');
-  if (!context) return size * scale;
+  if (!context) return Math.max(5.5, preferred) * scale;
   const family = previewFont(occurrence.fontName);
-  const weight = /bold/i.test(occurrence.fontName || '') ? 700 : 400;
+  const weight = isBoldFont(occurrence.fontName) ? 700 : 400;
   const style = /italic|oblique/i.test(occurrence.fontName || '') ? 'italic' : 'normal';
   const availableWidth = occurrence.width * scale;
+  let size = preferred;
   while (size >= 5.5) {
     const renderedSize = size * scale;
     context.font = `${style} ${weight} ${renderedSize}px ${family}`;
@@ -168,7 +219,7 @@ export const PdfTemplateGenerator: React.FC<{
   return <div className="p-6 w-full h-full overflow-auto space-y-5">
     <div className="flex items-center justify-between"><div><p className="text-[10px] uppercase tracking-widest text-blue-600 font-bold">PDF Template Generator</p><h1 className="text-xl font-bold">{template.name}</h1><p className="text-xs text-slate-500">Reusable definition · v{template.version}</p></div><button onClick={() => setActiveTab('template_studio')} className="px-3 py-2 border rounded-lg text-xs"><ArrowLeft size={14} className="inline mr-1" />Back</button></div>
     <div className="flex gap-1 overflow-x-auto border-b pb-1">{sections.map((section, index) => <button key={section} onClick={() => setActiveSectionIndex(index)} className={`whitespace-nowrap px-3 py-2 text-sm font-medium border-b-2 ${index === activeSectionIndex ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500'}`}>{section}</button>)}</div>
-    <div className="grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] gap-6">
+    <div className="grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] gap-6 items-start">
       <div className="space-y-4"><div className="p-4 rounded-xl border bg-white dark:bg-slate-900"><h2 className="font-semibold text-sm mb-3">Client + Matter</h2><select value={clientId} onChange={(event) => setClientId(event.target.value)} className="w-full border rounded p-2 text-xs mb-2">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select><select value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full border rounded p-2 text-xs">{activeMatters.map((matter) => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></div>
         <div className="p-4 rounded-xl border bg-white dark:bg-slate-900"><div className="flex items-center justify-between mb-3"><h2 className="font-semibold text-sm">{activeSection}</h2><span className="text-xs text-slate-500">{progress}% complete</span></div>{activeVariables.map((variable) => {
           const normalizedType = String(variable.type || 'text').toLowerCase();
@@ -179,7 +230,51 @@ export const PdfTemplateGenerator: React.FC<{
         })}<div className="flex justify-between border-t pt-3 mt-4"><button disabled={activeSectionIndex === 0} onClick={() => setActiveSectionIndex((index) => Math.max(0, index - 1))} className="px-3 py-2 border rounded text-xs disabled:opacity-40"><ChevronLeft size={14} className="inline" /> Back</button><button disabled={activeSectionIndex >= sections.length - 1} onClick={() => setActiveSectionIndex((index) => Math.min(sections.length - 1, index + 1))} className="px-3 py-2 border rounded text-xs disabled:opacity-40">Next <ChevronRight size={14} className="inline" /></button></div></div>
         <button onClick={() => void submit()} className="w-full px-4 py-3 rounded-lg bg-blue-600 text-white text-sm font-bold"><FileText size={15} className="inline mr-1" />Generate Final PDF</button>
       </div>
-      <div className="bg-[#e8e6e3] p-5 rounded-xl space-y-5"><div className="text-xs font-bold uppercase tracking-wider">Live PDF Preview · clean mapped fields</div>{pages.map((meta) => <div key={meta.page} ref={(element) => { pageContainers.current[meta.page] = element; }} className="relative mx-auto bg-white shadow-lg" style={{ width: meta.width, height: meta.height }}><canvas ref={(element) => { canvases.current[meta.page] = element; }} className="block" />{variables.flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => { const mapped = mapOccurrenceToViewport(occurrence as any, meta as any); const text = displayValue(variable, occurrence, values); const size = measuredPreviewSize(occurrence, text, meta.scale); const baselineDistance = occurrence.baselineY == null ? size / meta.scale * 0.8 : occurrence.baselineY - occurrence.y; const top = mapped.top + baselineDistance * meta.scale - size * 0.8; return <div key={occurrence.id} aria-label={`${variable.label} occurrence`} className="absolute overflow-hidden whitespace-pre-wrap break-words bg-transparent p-0" style={{ ...mapped, top, height: Math.max(mapped.height, size * 1.15), fontFamily: previewFont(occurrence.fontName), fontWeight: /bold/i.test(occurrence.fontName || '') ? 700 : 400, fontStyle: /italic|oblique/i.test(occurrence.fontName || '') ? 'italic' : 'normal', fontSize: `${size}px`, lineHeight: `${size * 1.15}px`, color: occurrence.fillColor || '#111827' }}><span style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{text}</span></div>; }))}</div>)}</div>
+      <div className="bg-[#e8e6e3] dark:bg-[#121316] rounded-xl overflow-hidden border border-slate-300/40 dark:border-slate-800 flex flex-col max-h-[calc(100vh-210px)] xl:sticky xl:top-0 shadow-sm">
+        <div className="shrink-0 px-5 py-3 border-b border-slate-300/50 dark:border-slate-800 bg-[#e0deda] dark:bg-[#18191c] flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Live PDF Preview · clean mapped fields</span>
+          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-black/5 dark:bg-white/10 px-2 py-0.5 rounded-full">{pages.length} page{pages.length !== 1 ? 's' : ''}</span>
+        </div>
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {pages.map((meta) => <div key={meta.page} ref={(element) => { pageContainers.current[meta.page] = element; }} className="relative mx-auto bg-white shadow-lg" style={{ width: meta.width, height: meta.height }}><canvas ref={(element) => { canvases.current[meta.page] = element; }} className="block" />{variables.flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => {
+            const mapped = mapOccurrenceToViewport(occurrence as any, meta as any);
+            const text = displayValue(variable, occurrence, values);
+            const isMultiline = occurrence.sourceText.includes('\n');
+            const size = measuredPreviewSize(occurrence, text, meta.scale); // screen px per line
+            /**
+             * Vertical positioning:
+             * • Multiline blocks: anchor at the exact top of the occurrence
+             *   bounding box (mapped.top). No baseline adjustment — the block
+             *   height already encodes all line positions as extracted from PDF.
+             * • Single-line: shift by the baseline-to-top distance so the ink
+             *   sits on the same baseline as the original PDF glyph.
+             */
+            const top = isMultiline
+              ? mapped.top
+              : mapped.top + (occurrence.baselineY == null
+                  ? (size / meta.scale) * 0.8
+                  : occurrence.baselineY - occurrence.y
+                ) * meta.scale - size * 0.8;
+            /**
+             * Line-height:
+             * • Multiline: derive from the actual PDF slot each source line
+             *   occupied (total height / line count), converted to screen px.
+             *   This makes inter-line spacing match the original document.
+             * • Single-line: standard typographic 1.15× leading.
+             */
+            const sourceLineCount = isMultiline
+              ? Math.max(1, occurrence.sourceText.split('\n').filter((l) => l.trim()).length)
+              : 1;
+            const lineHeightPx = isMultiline
+              ? (occurrence.height / sourceLineCount) * meta.scale
+              : size * 1.15;
+            // Overlay height = full occurrence box height (screen px), never
+            // smaller than one line so empty fields don't collapse.
+            const overlayHeight = Math.max(mapped.height, lineHeightPx);
+            return <div key={occurrence.id} aria-label={`${variable.label} occurrence`} className="absolute overflow-hidden whitespace-pre-wrap break-words bg-transparent p-0" style={{ ...mapped, top, height: overlayHeight, fontFamily: previewFont(occurrence.fontName), fontWeight: isBoldFont(occurrence.fontName) ? 700 : 400, fontStyle: /italic|oblique/i.test(occurrence.fontName || '') ? 'italic' : 'normal', fontSize: `${size}px`, lineHeight: `${lineHeightPx}px`, color: occurrence.fillColor || '#111827' }}><span style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{text}</span></div>;
+          }))}</div>)}
+        </div>
+      </div>
     </div>
   </div>;
 };

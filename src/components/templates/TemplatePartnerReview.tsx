@@ -52,7 +52,7 @@ const statusText: Record<string, string> = {
 };
 
 export const TemplatePartnerReview: React.FC = () => {
-  const { selectedTemplateId, setActiveTab, theme, showToast } = useApp();
+  const { selectedTemplateId, setActiveTab, theme, showToast, refreshTemplates } = useApp();
   const [template, setTemplate] = useState<ReviewTemplate | null>(null);
   const [activeSection, setActiveSection] = useState('');
   const [activeOccurrence, setActiveOccurrence] = useState<string | null>(null);
@@ -61,6 +61,7 @@ export const TemplatePartnerReview: React.FC = () => {
   const [pdfDocument, setPdfDocument] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [activating, setActivating] = useState(false);
   const canvasRefs = useRef<Record<number, HTMLCanvasElement | null>>({});
   const pageRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const pdfLoadGeneration = useRef(0);
@@ -314,7 +315,8 @@ export const TemplatePartnerReview: React.FC = () => {
   };
 
   const activate = async () => {
-    if (!template || reviewBlocked) return;
+    if (!template || reviewBlocked || activating) return;
+    setActivating(true);
     try {
       const response = await api.post(`/templates/${template.id}/activate`);
       const activated = response.data?.template || response.template;
@@ -322,8 +324,15 @@ export const TemplatePartnerReview: React.FC = () => {
         throw new Error('Activation did not complete on the server. Please refresh and try again.');
       }
       showToast('Template activated.', 'success');
+      // Refresh global templates state BEFORE navigating so DocumentGenerator
+      // receives the activated record and does not show a blank page.
+      await refreshTemplates();
       setActiveTab('document_generator');
-    } catch (error) { showToast(error instanceof Error ? error.message : 'Activation was blocked.', 'error'); }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Activation was blocked.', 'error');
+    } finally {
+      setActivating(false);
+    }
   };
 
   if (!selectedTemplateId) return <div className="p-8">Select a PDF template to review.</div>;
@@ -335,7 +344,7 @@ export const TemplatePartnerReview: React.FC = () => {
       <div className="shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="px-6 py-4 flex items-center justify-between">
           <div><p className="text-[10px] uppercase tracking-widest text-blue-600 font-bold">Partner Review · PDF Template</p><h1 className="text-xl font-bold">{template.name}</h1><p className="text-xs text-slate-500">{statusText[template.processingStatus || 'pending']}</p></div>
-          <div className="flex gap-2"><button onClick={() => setActiveTab('template_studio')} className="px-3 py-2 border rounded-lg text-xs"><X size={14} className="inline mr-1" />Exit</button><button onClick={() => void saveProgress()} disabled={saving || template.processingStatus === 'active'} className="px-3 py-2 border rounded-lg text-xs disabled:opacity-40">Save Progress</button><button onClick={activate} disabled={reviewBlocked || template.processingStatus === 'active'} className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold disabled:opacity-40">Confirm & Activate</button></div>
+          <div className="flex gap-2"><button onClick={() => setActiveTab('template_studio')} className="px-3 py-2 border rounded-lg text-xs"><X size={14} className="inline mr-1" />Exit</button><button onClick={() => void saveProgress()} disabled={saving || template.processingStatus === 'active'} className="px-3 py-2 border rounded-lg text-xs disabled:opacity-40">Save Progress</button><button onClick={() => void activate()} disabled={reviewBlocked || template.processingStatus === 'active' || activating} className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1.5">{activating ? <><Loader2 size={13} className="animate-spin" />Activating…</> : 'Confirm & Activate'}</button></div>
         </div>
         <div className="px-6 flex overflow-x-auto">{sections.map((section, index) => <button key={section.title} onClick={() => setActiveSection(section.title)} className={`px-5 py-3 text-sm font-semibold border-b-2 ${section.title === currentSection?.title ? 'border-blue-600 text-blue-600' : index < currentSectionIndex ? 'text-emerald-600 border-transparent' : 'text-slate-500 border-transparent'}`}>{index < currentSectionIndex && <CheckCircle2 size={14} className="inline mr-1" />}{section.title}</button>)}</div>
         <div className="h-1 bg-slate-100"><div className="h-full bg-blue-600 transition-all" style={{ width: `${sections.length ? ((currentSectionIndex + 1) / sections.length) * 100 : 0}%` }} /></div>

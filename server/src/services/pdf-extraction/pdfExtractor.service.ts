@@ -356,7 +356,10 @@ export async function extractPageContent(pdfDoc: any, pageNumber: number): Promi
     // items are admitted only when their own rendered pixels contain a
     // sufficiently sized red span; that span supplies both text cropping and
     // geometry, so surrounding black prose cannot enter the candidate.
-    const renderedRed = renderedPage && hasMeaningfulCandidateText(text) ? redInkSpans(renderedPage, run) : [];
+    // Scan for red ink pixels for ANY non-empty text item — we must mask ALL red
+    // glyphs including punctuation (commas, periods, symbols that are red but
+    // have no meaningful letter/digit content for AI variable detection).
+    const renderedRed = renderedPage ? redInkSpans(renderedPage, run) : [];
     if (renderedRed.length) {
       const left = Math.min(...renderedRed.map((span) => span.x));
       const top = Math.min(...renderedRed.map((span) => span.y));
@@ -371,7 +374,10 @@ export async function extractPageContent(pdfDoc: any, pageNumber: number): Promi
       // glyph span is a minority of an overlapping mixed-color item.
       const homogeneousPaint = isRedFillColor(run.fillColor) && redCoverage >= 0.65;
       const redText = (homogeneousPaint ? text : text.slice(start, end)).trim();
-      if (hasMeaningfulCandidateText(redText)) {
+      // Always push as a masking candidate when confirmed-red pixels exist.
+      // hasMeaningfulCandidateText guards AI variable usefulness, NOT masking:
+      // a red comma or period is invisible to the AI but must still be erased.
+      if (redText) {
         const redRun: ExtractedTextRun = { ...run, x: left, y: top, width: redWidth, height: bottom - top, fillColor: renderedRed[0].fillColor };
         rawCandidates.push(makeCandidate(pageNumber, index * 1000, redText, redRun, 'color', 0.95, rawItems));
       }

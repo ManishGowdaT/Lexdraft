@@ -79,6 +79,7 @@ interface AppContextType {
   createTemplate: (template: Omit<LegalTemplate, 'id' | 'createdAt' | 'updatedAt' | 'usageCount' | 'versionHistory' | 'status'>) => Promise<LegalTemplate | null>;
   updateTemplate: (id: string, updates: Partial<LegalTemplate>) => Promise<void>;
   deleteTemplate: (id: string) => Promise<void>;
+  refreshTemplates: () => Promise<void>;
   requestTemplateCustomization: (templateId: string, customVariables: any[], reason: string) => Promise<void>;
   approveTemplateCustomization: (customizationId: string) => Promise<void>;
   rejectTemplateCustomization: (customizationId: string) => Promise<void>;
@@ -235,8 +236,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActivityLogs(fetchedLogs);
         setNotifications(fetchedNotifications);
 
-        // Adjust tab for dashboard mapping
-        setActiveTab(currentUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
+        // Only redirect to the role-appropriate dashboard on first data load
+        // (when the user lands on a generic dashboard tab). If they are already
+        // on a feature tab (e.g. document_generator after activation or
+        // template_partner_review in progress), preserve that tab.
+        setActiveTab((current) => {
+          if (current === 'boss_dashboard' || current === 'employee_dashboard') {
+            return currentUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard';
+          }
+          return current;
+        });
       } catch (err) {
         console.error('Failed to load operational data from backend API:', err);
       }
@@ -472,6 +481,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Template deleted successfully.', 'info');
     } catch (err: any) {
       showToast(err.message || 'Failed to delete template.', 'error');
+    }
+  };
+
+  /**
+   * Re-fetches the templates list from the server and updates global state.
+   * Call this after activation so DocumentGenerator sees the activated record
+   * before navigation occurs, preventing the blank-page race condition.
+   */
+  const refreshTemplates = async () => {
+    try {
+      const fresh = await dataRepository.getTemplates();
+      setTemplates(fresh);
+    } catch (err) {
+      console.error('refreshTemplates: failed to reload templates', err);
     }
   };
 
@@ -897,6 +920,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createTemplate,
       updateTemplate,
       deleteTemplate,
+      refreshTemplates,
       requestTemplateCustomization,
       approveTemplateCustomization,
       rejectTemplateCustomization,
