@@ -3,7 +3,7 @@ import { PDFDocument, PDFFont, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { AppError } from '../middlewares/errorHandler';
 import { formatPdfDate, isNormalizedIsoDate } from '../../../shared/legalDate';
-import { sourceLineCount, sourceLineHeight } from '../../../shared/pdfPlacement';
+import { sourceLineHeight } from '../../../shared/pdfPlacement';
 
 export type FillOccurrence = {
   page: number;
@@ -82,13 +82,72 @@ function wrapLines(value: string, font: PDFFont, size: number, width: number): s
   });
 }
 
-function fitText(value: string, font: PDFFont, boxWidth: number, boxHeight: number, preferredSize?: number | null, sourceText = ''): { size: number; lines: string[] } {
-  const singleLineSource = !/[\r\n]/.test(sourceText);
+type SourceMetric = Record<string, any>;
+
+type CanonicalLineLayout = {
+  metrics: SourceMetric[];
+  groupSizes: number[];
+};
+
+function canonicalLineLayout(occurrence: FillOccurrence): CanonicalLineLayout {
+  const sourceMetrics = Array.isArray(occurrence.lineMetrics)
+    ? occurrence.lineMetrics.filter((metric): metric is SourceMetric => Boolean(metric && typeof metric === 'object'))
+    : [];
+  if (!sourceMetrics.length) return { metrics: [], groupSizes: [] };
+
+  const ordered = sourceMetrics
+    .map((metric, index) => ({ metric, index }))
+    .sort((a, b) => {
+      const aBaseline = Number.isFinite(a.metric.baselineY) ? a.metric.baselineY : a.metric.y;
+      const bBaseline = Number.isFinite(b.metric.baselineY) ? b.metric.baselineY : b.metric.y;
+      return aBaseline - bBaseline || (a.metric.x || 0) - (b.metric.x || 0) || a.index - b.index;
+    });
+  const groups: Array<{ metrics: SourceMetric[]; baseline: number }> = [];
+  for (const item of ordered) {
+    const baseline = Number.isFinite(item.metric.baselineY) ? item.metric.baselineY : item.metric.y;
+    const current = groups[groups.length - 1];
+    if (!current || Math.abs(baseline - current.baseline) > 1.5) groups.push({ metrics: [item.metric], baseline });
+    else current.metrics.push(item.metric);
+  }
+  return {
+    metrics: groups.map((group) => {
+      const preferred = group.metrics.find((metric) => Number(metric.fontWeight) >= 700) || group.metrics[0];
+      return { ...preferred, baselineY: group.baseline };
+    }),
+    groupSizes: groups.map((group) => group.metrics.length),
+  };
+}
+
+function valueLinesForOccurrence(value: string, layout: CanonicalLineLayout): string[] {
+  const lines = value.split(/\r?\n/);
+  const rawMetricCount = layout.groupSizes.reduce((sum, count) => sum + count, 0);
+  if (rawMetricCount === lines.length && layout.groupSizes.some((count) => count > 1)) {
+    const merged: string[] = [];
+    let cursor = 0;
+    for (const groupSize of layout.groupSizes) {
+      merged.push(lines.slice(cursor, cursor + groupSize).join(' ').trim());
+      cursor += groupSize;
+    }
+    return merged;
+  }
+  return lines;
+}
+
+function fitText(
+  value: string,
+  font: PDFFont,
+  boxWidth: number,
+  boxHeight: number,
+  preferredSize?: number | null,
+  multiline = false,
+  preservedLines = value.split(/\r?\n/),
+): { size: number; lines: string[] } {
+  const singleLineSource = !multiline;
   const preferredStart = singleLineSource
     ? preferredSize || 12
     : Math.min(preferredSize || 12, Math.max(5.5, boxHeight * 0.78));
   for (let size = preferredStart; size >= 5.5; size -= 0.5) {
-    const lines = singleLineSource ? wrapLines(value, font, size, boxWidth) : value.split(/\r?\n/);
+    const lines = singleLineSource ? wrapLines(value, font, size, boxWidth) : preservedLines;
     const verticalLimit = singleLineSource ? Math.max(boxHeight, size * 1.15) : boxHeight;
     if (lines.length * size * 1.15 <= verticalLimit + 0.01 && lines.every((line) => font.widthOfTextAtSize(line, size) <= boxWidth + 0.01)) {
       return { size, lines };
@@ -136,6 +195,101 @@ function pdfColor(value?: string | null) {
   return rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255);
 }
 
+type CleanupRegion = { x: number; y: number; width: number; height: number };
+
+const RED_RENDER_SCALE = 4;
+// Search slightly beyond the persisted text bbox for descenders and raster
+// cells clipped by PDF.js rounding; masks themselves remain glyph-tight.
+const RED_SCAN_PAD = 3;
+
+async function renderPageForRedCleanup(pdfDocument: any, pageNumber: number): Promise<{ canvas: any; scale: number }> {
+  const page = await pdfDocument.getPage(pageNumber);
+  const viewport = page.getViewport({ scale: RED_RENDER_SCALE });
+  const canvasRuntime = await import('@napi-rs/canvas');
+  const canvas = canvasRuntime.createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+  return { canvas, scale: RED_RENDER_SCALE };
+}
+
+function redCleanupRegions(
+  rendered: { canvas: any; scale: number },
+  occurrence: FillOccurrence,
+  pageWidth: number,
+  pageHeight: number,
+): CleanupRegion[] {
+  const { canvas, scale } = rendered;
+  const x = Math.max(0, occurrence.x - RED_SCAN_PAD);
+  const y = Math.max(0, occurrence.y - RED_SCAN_PAD);
+  const right = Math.min(pageWidth, occurrence.x + occurrence.width + RED_SCAN_PAD);
+  const bottom = Math.min(pageHeight, occurrence.y + occurrence.height + RED_SCAN_PAD);
+  const left = Math.max(0, Math.floor(x * scale));
+  const top = Math.max(0, Math.floor(y * scale));
+  const width = Math.min(Math.ceil((right - x) * scale), canvas.width - left);
+  const height = Math.min(Math.ceil((bottom - y) * scale), canvas.height - top);
+  if (width <= 0 || height <= 0) return [];
+  const pixels = canvas.getContext('2d').getImageData(left, top, width, height).data;
+  const columns = Array.from({ length: width }, () => ({ minY: height, maxY: -1, count: 0 }));
+  for (let index = 0; index < pixels.length; index += 4) {
+    const pixel = index / 4;
+    const column = columns[pixel % width];
+    const row = Math.floor(pixel / width);
+    const red = pixels[index];
+    const green = pixels[index + 1];
+    const blue = pixels[index + 2];
+    const alpha = pixels[index + 3];
+    // Include every chromatic red edge pixel while excluding grayscale ink.
+    // The occurrence geometry is already red-field scoped, so strict channel
+    // ordering is safer than dropping faint anti-aliased coverage.
+    if (alpha <= 8 || red <= green || red <= blue) continue;
+    column.minY = Math.min(column.minY, row);
+    column.maxY = Math.max(column.maxY, row);
+    column.count += 1;
+  }
+  const regions: CleanupRegion[] = [];
+  let start = -1;
+  let end = -1;
+  const flush = () => {
+    if (start < 0 || end < start) return;
+    const active = columns.slice(start, end + 1).filter((column) => column.count > 0);
+    if (!active.length) return;
+    const minY = Math.min(...active.map((column) => column.minY));
+    const maxY = Math.max(...active.map((column) => column.maxY));
+    regions.push({ x: (left + start) / scale, y: (top + minY) / scale, width: (end - start + 1) / scale, height: (maxY - minY + 1) / scale });
+  };
+  for (let columnIndex = 0; columnIndex < columns.length; columnIndex += 1) {
+    const active = columns[columnIndex].count > 0;
+    if (active && start < 0) start = columnIndex;
+    if (active) end = columnIndex;
+    if (!active && start >= 0 && columnIndex - end > 2) {
+      flush();
+      start = -1;
+      end = -1;
+    }
+  }
+  flush();
+  return regions;
+}
+
+function fallbackCleanupRegions(occurrence: FillOccurrence, layout: CanonicalLineLayout): CleanupRegion[] {
+  const metrics = layout.metrics.filter((metric) =>
+    Number.isFinite(metric.x) && Number.isFinite(metric.y) && Number(metric.width) > 0 && Number(metric.height) > 0,
+  );
+  if (metrics.length) return metrics.map((metric) => ({ x: metric.x, y: metric.y, width: metric.width, height: metric.height }));
+  return [{ x: occurrence.x, y: occurrence.y, width: occurrence.width, height: occurrence.height }];
+}
+
+function drawCleanupRegion(page: any, region: CleanupRegion, pageHeight: number): void {
+  page.drawRectangle({
+    x: region.x,
+    y: pageHeight - region.y - region.height,
+    width: region.width,
+    height: region.height,
+    color: rgb(1, 1, 1),
+    opacity: 1,
+    borderWidth: 0,
+  });
+}
+
 /**
  * Fills only partner-confirmed occurrence regions on immutable master bytes.
  * Extraction coordinates are top-left; pdf-lib coordinates are bottom-left.
@@ -143,6 +297,17 @@ function pdfColor(value?: string | null) {
 export async function fillMasterPdf(masterPdf: Buffer, variables: FillVariable[], values: Record<string, unknown>): Promise<Buffer> {
   const document = await PDFDocument.load(masterPdf, { updateMetadata: false });
   document.registerFontkit(fontkit as any);
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const sourcePdfJsDocument = await pdfjs.getDocument({ data: new Uint8Array(masterPdf), useSystemFonts: true }).promise;
+  const renderedPages = new Map<number, Promise<{ canvas: any; scale: number }>>();
+  const getRenderedPage = (pageNumber: number) => {
+    let rendered = renderedPages.get(pageNumber);
+    if (!rendered) {
+      rendered = renderPageForRedCleanup(sourcePdfJsDocument, pageNumber);
+      renderedPages.set(pageNumber, rendered);
+    }
+    return rendered;
+  };
   const fonts = new Map<string, PDFFont>();
   const getFont = async (occurrence: FillOccurrence) => {
     const sourceFile = sourceFontFile(occurrence.fontFamily, occurrence.fontWeight, occurrence.fontStyle);
@@ -179,21 +344,26 @@ export async function fillMasterPdf(masterPdf: Buffer, variables: FillVariable[]
       const pageWidth = page.getWidth();
       const pageHeight = page.getHeight();
       assertSafeOccurrence(occurrence, pageWidth, pageHeight);
+      const layout = canonicalLineLayout(occurrence);
+      const preservedLines = valueLinesForOccurrence(valueForOccurrence, layout);
       const font = await getFont(occurrence);
-      const { size, lines } = fitText(valueForOccurrence, font, occurrence.width, occurrence.height, occurrence.fontSize, occurrence.sourceText);
+      const multilineSource = layout.metrics.length > 1 || (!layout.metrics.length && /[\r\n]/.test(occurrence.sourceText));
+      const { size, lines } = fitText(valueForOccurrence, font, occurrence.width, occurrence.height, occurrence.fontSize, multilineSource, preservedLines);
       const sourceSize = occurrence.fontSize && occurrence.fontSize > 0 ? occurrence.fontSize : size;
       const fitScale = Math.min(1, size / sourceSize);
+      const rendered = await getRenderedPage(occurrence.page);
+      const redRegions = redCleanupRegions(rendered, occurrence, pageWidth, pageHeight);
+      const cleanupRegions = redRegions.length ? redRegions : fallbackCleanupRegions(occurrence, layout);
+      for (const region of cleanupRegions) drawCleanupRegion(page, region, pageHeight);
       const bottomY = pageHeight - occurrence.y - occurrence.height;
-      page.drawRectangle({ x: occurrence.x, y: bottomY, width: occurrence.width, height: occurrence.height, color: rgb(1, 1, 1), opacity: 1, borderWidth: 0 });
-      const lineHeight = occurrence.lineHeight || (sourceLineCount(occurrence) > 1 ? sourceLineHeight(occurrence) : size * 1.15);
+      const lineHeight = occurrence.lineHeight || (layout.metrics.length > 1 ? sourceLineHeight(occurrence) : size * 1.15);
       const firstBaseline = occurrence.baselineY == null
         ? bottomY + occurrence.height - size
         : pageHeight - occurrence.baselineY;
-      const sourceLines = Array.isArray(occurrence.lineMetrics) ? occurrence.lineMetrics.filter((metric): metric is Record<string, unknown> => Boolean(metric && typeof metric === 'object')) : [];
       for (const [index, line] of lines.entries()) {
-        const metric = (sourceLines[index] || sourceLines[sourceLines.length - 1] || {}) as Record<string, any>;
+        const metric = (layout.metrics[index] || layout.metrics[layout.metrics.length - 1] || {}) as Record<string, any>;
         const lineOccurrence: FillOccurrence = { ...occurrence, ...metric };
-        const lineFont = index === 0 && !sourceLines.length ? font : await getFont(lineOccurrence);
+        const lineFont = index === 0 && !layout.metrics.length ? font : await getFont(lineOccurrence);
         const lineSize = (typeof metric.fontSize === 'number' && metric.fontSize > 0 ? metric.fontSize : sourceSize) * fitScale;
         const baseline = typeof metric.baselineY === 'number' ? pageHeight - metric.baselineY : firstBaseline - index * lineHeight;
         page.drawText(line, { x: occurrence.x, y: baseline, size: lineSize, font: lineFont, color: pdfColor(metric.fillColor || occurrence.fillColor), maxWidth: occurrence.width });
