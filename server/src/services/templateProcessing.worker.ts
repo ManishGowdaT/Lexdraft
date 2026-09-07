@@ -21,7 +21,7 @@ function storedFilename(url: string, templateId: string): string {
 function candidateFromRecord(record: {
   candidateId: string; page: number; x: number; y: number; width: number; height: number;
   sourceText: string; signalType: string; confidence: number; surroundingContext: string | null;
-  fillColor: string | null; fontName: string | null; fontSize: number | null; baselineY: number | null;
+  fillColor: string | null; fontName: string | null; fontFamily: string | null; fontWeight: number | null; fontStyle: string | null; fontSize: number | null; baselineY: number | null; lineHeight: number | null; lineMetrics: unknown;
 }): ExtractedCandidate {
   return {
     candidateId: record.candidateId,
@@ -32,8 +32,13 @@ function candidateFromRecord(record: {
     confidence: record.confidence,
     fillColor: record.fillColor || undefined,
     fontName: record.fontName || undefined,
+    fontFamily: record.fontFamily || undefined,
+    fontWeight: record.fontWeight || undefined,
+    fontStyle: record.fontStyle || undefined,
     fontSize: record.fontSize || undefined,
     baselineY: record.baselineY || undefined,
+    lineHeight: record.lineHeight || undefined,
+    lineMetrics: Array.isArray(record.lineMetrics) ? record.lineMetrics as ExtractedCandidate['lineMetrics'] : undefined,
     surroundingContext: record.surroundingContext || undefined,
   };
 }
@@ -63,8 +68,13 @@ async function persistCandidates(templateId: string, candidates: ExtractedCandid
           surroundingContext: candidate.surroundingContext,
           fillColor: candidate.fillColor,
           fontName: candidate.fontName,
+          fontFamily: candidate.fontFamily,
+          fontWeight: candidate.fontWeight,
+          fontStyle: candidate.fontStyle,
           fontSize: candidate.fontSize,
           baselineY: candidate.baselineY,
+          lineHeight: candidate.lineHeight,
+          lineMetrics: candidate.lineMetrics as any,
         })),
       });
     }
@@ -107,8 +117,13 @@ async function persistClassifications(
           sourceText: candidate.text,
           fillColor: candidate.fillColor,
           fontName: candidate.fontName,
+          fontFamily: candidate.fontFamily,
+          fontWeight: candidate.fontWeight,
+          fontStyle: candidate.fontStyle,
           fontSize: candidate.fontSize,
           baselineY: candidate.baselineY,
+          lineHeight: candidate.lineHeight,
+          lineMetrics: candidate.lineMetrics as any,
         })),
       });
     }

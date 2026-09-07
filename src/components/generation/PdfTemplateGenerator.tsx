@@ -4,10 +4,25 @@ import { api, API_BASE_URL, getAccessToken } from '../../services/api';
 import { mapOccurrenceToViewport } from '../templates/TemplatePartnerReview';
 import { LegalTemplate, Matter, Client, TaskPriority } from '../../types';
 import { formatPdfDate } from '../../../shared/legalDate';
+import { sourceLineCount, sourceLineHeight } from '../../../shared/pdfPlacement';
 
-type Occurrence = { id: string; page: number; x: number; y: number; width: number; height: number; sourceText: string; reviewedByPartner: boolean; riskType: string | null; requiresManualReview: boolean; safeReplacementConfirmed: boolean; fillColor?: string | null; fontName?: string | null; fontSize?: number | null; baselineY?: number | null };
+type Occurrence = { id: string; page: number; x: number; y: number; width: number; height: number; sourceText: string; reviewedByPartner: boolean; riskType: string | null; requiresManualReview: boolean; safeReplacementConfirmed: boolean; fillColor?: string | null; fontName?: string | null; fontFamily?: string | null; fontWeight?: number | null; fontStyle?: string | null; fontSize?: number | null; baselineY?: number | null; lineHeight?: number | null; lineMetrics?: Array<Record<string, any>> | null };
 type Variable = { id: string; key: string; label: string; type: string; required: boolean; section: string; stepOrder: number; occurrences: Occurrence[] };
 type PageMeta = { page: number; width: number; height: number; pdfHeight: number; scale: number; transform: [number, number, number, number, number, number] };
+
+function occurrenceWithMetricStyle(occurrence: Occurrence, metric?: Record<string, any>): Occurrence {
+  if (!metric) return occurrence;
+  return {
+    ...occurrence,
+    fontName: metric.fontName ?? occurrence.fontName,
+    fontFamily: metric.fontFamily ?? occurrence.fontFamily,
+    fontWeight: metric.fontWeight ?? occurrence.fontWeight,
+    fontStyle: metric.fontStyle ?? occurrence.fontStyle,
+    fontSize: metric.fontSize ?? occurrence.fontSize,
+    baselineY: metric.baselineY ?? occurrence.baselineY,
+    fillColor: metric.fillColor ?? occurrence.fillColor,
+  };
+}
 
 function assetUrl(templateId: string, storedUrl: string | null | undefined, suffix: string, version: string) {
   const match = storedUrl && /(?:^|[/\\])([^/\\?]+\.pdf)(?:\?.*)?$/i.exec(storedUrl);
@@ -21,7 +36,8 @@ function assetUrl(templateId: string, storedUrl: string | null | undefined, suff
  * "g_d0_f1", "ABCDEF+TimesNewRomanPS-BoldMT", "TimesNewRoman,Bold".
  * We must check for every known bold suffix/keyword used in PDF naming.
  */
-function isBoldFont(fontName: string | null | undefined): boolean {
+function isBoldFont(fontName: string | null | undefined, fontWeight?: number | null): boolean {
+  if (fontWeight === 700) return true;
   if (!fontName) return false;
   const n = fontName.toLowerCase();
   return (
@@ -32,10 +48,10 @@ function isBoldFont(fontName: string | null | undefined): boolean {
   );
 }
 
-function previewFont(fontName?: string | null): string {
-  const name = String(fontName || '').toLowerCase();
+function previewFont(fontName?: string | null, fontFamily?: string | null): string {
+  const name = `${String(fontFamily || '')} ${String(fontName || '')}`.toLowerCase();
   if (name.includes('courier')) return 'Courier New, monospace';
-  if (name.includes('times') || name.includes('serif')) return 'Times New Roman, serif';
+  if (name.includes('times') || name.includes('bookman') || name.includes('serif')) return 'Bookman Old Style, Times New Roman, serif';
   return 'Arial, Helvetica, sans-serif';
 }
 
@@ -80,9 +96,9 @@ function measuredPreviewSize(occurrence: Occurrence, value: string, scale: numbe
   if (typeof document === 'undefined' || !value) return Math.max(5.5, preferred) * scale;
   const context = document.createElement('canvas').getContext('2d');
   if (!context) return Math.max(5.5, preferred) * scale;
-  const family = previewFont(occurrence.fontName);
-  const weight = isBoldFont(occurrence.fontName) ? 700 : 400;
-  const style = /italic|oblique/i.test(occurrence.fontName || '') ? 'italic' : 'normal';
+  const family = previewFont(occurrence.fontName, occurrence.fontFamily);
+  const weight = isBoldFont(occurrence.fontName, occurrence.fontWeight) ? 700 : 400;
+  const style = occurrence.fontStyle || (/italic|oblique/i.test(occurrence.fontName || '') ? 'italic' : 'normal');
   const availableWidth = occurrence.width * scale;
   let size = preferred;
   while (size >= 5.5) {
@@ -92,6 +108,43 @@ function measuredPreviewSize(occurrence: Occurrence, value: string, scale: numbe
     size -= 0.5;
   }
   return 5.5 * scale;
+}
+
+function previewAscent(occurrence: Occurrence, size: number): number {
+  if (typeof document === 'undefined') return size * 0.8;
+  const context = document.createElement('canvas').getContext('2d');
+  if (!context) return size * 0.8;
+  const family = previewFont(occurrence.fontName, occurrence.fontFamily);
+  const weight = isBoldFont(occurrence.fontName, occurrence.fontWeight) ? 700 : 400;
+  const style = occurrence.fontStyle || (/italic|oblique/i.test(occurrence.fontName || '') ? 'italic' : 'normal');
+  context.font = `${style} ${weight} ${size}px ${family}`;
+  const metrics = context.measureText('Hg');
+  return metrics.actualBoundingBoxAscent || size * 0.8;
+}
+
+function previewFitScale(occurrence: Occurrence, value: string, scale: number): number {
+  if (typeof document === 'undefined' || !value || !occurrence.width) return 1;
+  const context = document.createElement('canvas').getContext('2d');
+  if (!context) return 1;
+  const sourceLines = Array.isArray(occurrence.lineMetrics) ? occurrence.lineMetrics : [];
+  const lines = value.split(/\r?\n/);
+  let fit = 1;
+  for (const [index, line] of lines.entries()) {
+    const metric = occurrenceWithMetricStyle(occurrence, sourceLines[index] || sourceLines[sourceLines.length - 1]) as Occurrence;
+    const sourceSize = metric.fontSize || occurrence.fontSize || 12;
+    const family = previewFont(metric.fontName, metric.fontFamily);
+    const weight = isBoldFont(metric.fontName, metric.fontWeight) ? 700 : 400;
+    const style = metric.fontStyle || (/italic|oblique/i.test(metric.fontName || '') ? 'italic' : 'normal');
+    context.font = `${style} ${weight} ${sourceSize * scale}px ${family}`;
+    const width = context.measureText(line).width;
+    if (width > occurrence.width * scale && width > 0) fit = Math.min(fit, (occurrence.width * scale) / width);
+  }
+  return Math.max(5.5 / (occurrence.fontSize || 12), Math.min(1, fit));
+}
+
+function mapPdfPointToViewport(x: number, y: number, meta: PageMeta): [number, number] {
+  const [a, b, c, d, e, f] = meta.transform;
+  return [a * x + c * y + e, b * x + d * y + f];
 }
 
 function displayValue(variable: Variable, occurrence: Occurrence, values: Record<string, string>): string {
@@ -239,39 +292,20 @@ export const PdfTemplateGenerator: React.FC<{
           {pages.map((meta) => <div key={meta.page} ref={(element) => { pageContainers.current[meta.page] = element; }} className="relative mx-auto bg-white shadow-lg" style={{ width: meta.width, height: meta.height }}><canvas ref={(element) => { canvases.current[meta.page] = element; }} className="block" />{variables.flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => {
             const mapped = mapOccurrenceToViewport(occurrence as any, meta as any);
             const text = displayValue(variable, occurrence, values);
-            const isMultiline = occurrence.sourceText.includes('\n');
-            const size = measuredPreviewSize(occurrence, text, meta.scale); // screen px per line
-            /**
-             * Vertical positioning:
-             * • Multiline blocks: anchor at the exact top of the occurrence
-             *   bounding box (mapped.top). No baseline adjustment — the block
-             *   height already encodes all line positions as extracted from PDF.
-             * • Single-line: shift by the baseline-to-top distance so the ink
-             *   sits on the same baseline as the original PDF glyph.
-             */
-            const top = isMultiline
-              ? mapped.top
-              : mapped.top + (occurrence.baselineY == null
-                  ? (size / meta.scale) * 0.8
-                  : occurrence.baselineY - occurrence.y
-                ) * meta.scale - size * 0.8;
-            /**
-             * Line-height:
-             * • Multiline: derive from the actual PDF slot each source line
-             *   occupied (total height / line count), converted to screen px.
-             *   This makes inter-line spacing match the original document.
-             * • Single-line: standard typographic 1.15× leading.
-             */
-            const sourceLineCount = isMultiline
-              ? Math.max(1, occurrence.sourceText.split('\n').filter((l) => l.trim()).length)
-              : 1;
-            const lineHeightPx = isMultiline
-              ? (occurrence.height / sourceLineCount) * meta.scale
-              : size * 1.15;
-            // Overlay height = full occurrence box height (screen px), never
-            // smaller than one line so empty fields don't collapse.
-            const overlayHeight = Math.max(mapped.height, lineHeightPx);
-            return <div key={occurrence.id} aria-label={`${variable.label} occurrence`} className="absolute overflow-hidden whitespace-pre-wrap break-words bg-transparent p-0" style={{ ...mapped, top, height: overlayHeight, fontFamily: previewFont(occurrence.fontName), fontWeight: isBoldFont(occurrence.fontName) ? 700 : 400, fontStyle: /italic|oblique/i.test(occurrence.fontName || '') ? 'italic' : 'normal', fontSize: `${size}px`, lineHeight: `${lineHeightPx}px`, color: occurrence.fillColor || '#111827' }}><span style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{text}</span></div>;
+            const isMultiline = occurrence.sourceText.includes('\n') || text.includes('\n');
+            const sourceLines = Array.isArray(occurrence.lineMetrics) ? occurrence.lineMetrics : [];
+            const firstMetric = occurrenceWithMetricStyle(occurrence, sourceLines[0]) as Occurrence;
+            const sourceSizePx = (firstMetric.fontSize || occurrence.fontSize || 12) * meta.scale;
+            const measuredSize = measuredPreviewSize(firstMetric, text, meta.scale);
+            const fitScale = Math.min(1, measuredSize / sourceSizePx, previewFitScale(occurrence, text, meta.scale));
+            const size = sourceSizePx * fitScale;
+            const ascent = previewAscent(firstMetric, size);
+            const baselinePdfY = meta.pdfHeight - (firstMetric.baselineY ?? occurrence.baselineY ?? occurrence.y + occurrence.height);
+            const [baselineX, baselineY] = mapPdfPointToViewport(occurrence.x, baselinePdfY, meta);
+            const lineHeightPx = (occurrence.lineHeight || (isMultiline ? sourceLineHeight(occurrence) : size / meta.scale * 1.15)) * meta.scale;
+            const valueLines = text.split(/\r?\n/);
+            const overlayHeight = Math.max(mapped.height, lineHeightPx * Math.max(sourceLineCount(occurrence), valueLines.length));
+            return <div key={occurrence.id} aria-label={`${variable.label} occurrence`} className="absolute overflow-hidden whitespace-pre-wrap break-words bg-transparent p-0" style={{ ...mapped, left: baselineX, top: baselineY - ascent, height: overlayHeight, fontFamily: previewFont(firstMetric.fontName, firstMetric.fontFamily), fontWeight: isBoldFont(firstMetric.fontName, firstMetric.fontWeight) ? 700 : 400, fontStyle: firstMetric.fontStyle || (/italic|oblique/i.test(firstMetric.fontName || '') ? 'italic' : 'normal'), fontSize: `${size}px`, lineHeight: `${lineHeightPx}px`, color: firstMetric.fillColor || occurrence.fillColor || '#111827' }}>{valueLines.map((line, index) => { const metric = occurrenceWithMetricStyle(occurrence, sourceLines[index] || sourceLines[sourceLines.length - 1]) as Occurrence; const lineSize = (metric.fontSize || firstMetric.fontSize || occurrence.fontSize || 12) * meta.scale * fitScale; return <span key={`${occurrence.id}-${index}`} style={{ display: 'block', whiteSpace: 'pre', fontFamily: previewFont(metric.fontName, metric.fontFamily), fontWeight: isBoldFont(metric.fontName, metric.fontWeight) ? 700 : 400, fontStyle: metric.fontStyle || (/italic|oblique/i.test(metric.fontName || '') ? 'italic' : 'normal'), fontSize: `${lineSize}px`, lineHeight: `${lineHeightPx}px`, color: metric.fillColor || occurrence.fillColor || '#111827' }}>{line}</span>; })}</div>;
           }))}</div>)}
         </div>
       </div>

@@ -6,9 +6,42 @@ import {
   ExtractedPageResult,
   ExtractedTextRun,
   ExtractionPipelineResult,
+  PdfLineMetric,
 } from './types';
 
 let pdfjsLib: any;
+
+type SourceFontDescriptor = { family: string; weight: number; style: string };
+
+function sourceFontDescriptors(pdfBuffer: Buffer | Uint8Array): Map<string, SourceFontDescriptor> {
+  const raw = Buffer.from(pdfBuffer).toString('latin1');
+  const names = [...raw.matchAll(/\/BaseFont\s*\/(?:[A-Z0-9]{6}\+)?([A-Za-z0-9._-]+)/g)]
+    .map((match) => match[1])
+    .filter((name, index, all) => all.indexOf(name) === index);
+  const descriptors = new Map<string, SourceFontDescriptor>();
+  for (const name of names) {
+    const lower = name.toLowerCase();
+    const family = lower.includes('times') ? 'Times New Roman'
+      : lower.includes('courier') ? 'Courier New'
+        : lower.includes('arial') || lower.includes('helvetica') ? 'Arial'
+          : lower.includes('calibri') ? 'Calibri'
+            : lower.includes('cambria') ? 'Cambria'
+              : name;
+    descriptors.set(name, {
+      family,
+      weight: /bold|black|heavy|semibold/i.test(name) ? 700 : 400,
+      style: /italic|oblique/i.test(name) ? 'italic' : 'normal',
+    });
+  }
+  return descriptors;
+}
+
+function descriptorForFont(fontName: string | undefined, descriptors: Map<string, SourceFontDescriptor>): SourceFontDescriptor | undefined {
+  if (!fontName) return undefined;
+  const index = /f(\d+)$/.exec(fontName)?.[1];
+  const names = [...descriptors.keys()];
+  return (index ? descriptors.get(names[Number(index) - 1]) : undefined) || descriptors.values().next().value;
+}
 
 async function getPdfJs(): Promise<any> {
   if (pdfjsLib) return pdfjsLib;
@@ -210,6 +243,7 @@ export function mergeCandidateRegions(
     primary.text = sameLine ? `${primary.text} ${candidate.text}`.trim() : `${primary.text}\n${candidate.text}`;
     primary.bbox = union(primary.bbox, candidate.bbox);
     primary.confidence = Math.min(primary.confidence, candidate.confidence);
+    if (primary.lineMetrics || candidate.lineMetrics) primary.lineMetrics = [...(primary.lineMetrics || []), ...(candidate.lineMetrics || [])];
     primary.surroundingContext = [primary.surroundingContext, candidate.surroundingContext].filter(Boolean).join(' ');
     // A later wide span can bridge two earlier spans that were not adjacent
     // in PDF.js reading order. Collapse that connected component now.
@@ -219,6 +253,7 @@ export function mergeCandidateRegions(
       primary.text = `${duplicate.text}\n${primary.text}`.trim();
       primary.bbox = union(primary.bbox, duplicate.bbox);
       primary.confidence = Math.min(primary.confidence, duplicate.confidence);
+      if (primary.lineMetrics || duplicate.lineMetrics) primary.lineMetrics = [...(duplicate.lineMetrics || []), ...(primary.lineMetrics || [])];
       primary.surroundingContext = [duplicate.surroundingContext, primary.surroundingContext].filter(Boolean).join(' ');
       merged.splice(compatible[i].index, 1);
     }
@@ -266,7 +301,7 @@ function union(a: ExtractedCandidate['bbox'], b: ExtractedCandidate['bbox']): Ex
   return { x, y, width: right - x, height: bottom - y };
 }
 
-export async function extractPageContent(pdfDoc: any, pageNumber: number): Promise<ExtractedPageResult> {
+export async function extractPageContent(pdfDoc: any, pageNumber: number, descriptors: Map<string, SourceFontDescriptor> = new Map()): Promise<ExtractedPageResult> {
   const page = await pdfDoc.getPage(pageNumber);
   const viewport = page.getViewport({ scale: 1 });
   const textContent = await page.getTextContent();
@@ -338,6 +373,7 @@ export async function extractPageContent(pdfDoc: any, pageNumber: number): Promi
     const text = String(item.str || '');
     if (!text.trim()) continue;
     const transform = item.transform || [1, 0, 0, 1, 0, 0];
+    const descriptor = descriptorForFont(item.fontName, descriptors);
     const run: ExtractedTextRun = {
       text,
       page: pageNumber,
@@ -347,6 +383,9 @@ export async function extractPageContent(pdfDoc: any, pageNumber: number): Promi
       height: Math.max(8, item.height || Math.abs(transform[0]) || 12),
       fillColor: colors[colorIndex] || fillColor,
       fontName: item.fontName,
+      fontFamily: descriptor?.family,
+      fontWeight: descriptor?.weight,
+      fontStyle: descriptor?.style,
       fontSize: item.height || Math.abs(transform[0]) || 12,
       baselineY: Math.max(0, viewport.height - transform[5]),
     };
@@ -385,18 +424,21 @@ export async function extractPageContent(pdfDoc: any, pageNumber: number): Promi
     if (!renderedRed.length && detectPlaceholderPatterns(text)) rawCandidates.push(makeCandidate(pageNumber, index, text, run, 'placeholder', 0.9, rawItems));
   }
   rawCandidates.push(...detectFormattingSignals(textRuns, drawnLines, pageNumber));
-  return { pageNumber, pageWidth: viewport.width, pageHeight: viewport.height, isScanned: false, textRuns, candidates: mergeCandidateRegions(rawCandidates, textRuns), drawnLines };
+  const candidates = mergeCandidateRegions(rawCandidates, textRuns);
+  attachLineMetrics(candidates, textRuns);
+  return { pageNumber, pageWidth: viewport.width, pageHeight: viewport.height, isScanned: false, textRuns, candidates, drawnLines };
 }
 
 export async function extractDocumentContent(pdfBuffer: Buffer | Uint8Array): Promise<ExtractionPipelineResult> {
   const pdfjs = await getPdfJs();
   const document = await pdfjs.getDocument({ data: new Uint8Array(pdfBuffer), useSystemFonts: true }).promise;
+  const descriptors = sourceFontDescriptors(pdfBuffer);
   const pages: ExtractedPageResult[] = [];
   const allCandidates: ExtractedCandidate[] = [];
   let scannedPagesCount = 0;
   let manualMappingRequired = false;
   for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
-    const result = await extractPageContent(document, pageNumber);
+    const result = await extractPageContent(document, pageNumber, descriptors);
     if (result.isScanned) {
       scannedPagesCount += 1;
       const ocr = await extractScannedPageWithOcr(document, pageNumber, result);
@@ -428,7 +470,41 @@ async function extractScannedPageWithOcr(pdfDoc: any, pageNumber: number, pageRe
 function makeCandidate(page: number, index: number, text: string, run: ExtractedTextRun, signalType: CandidateSignalType, confidence: number, items: any[]): ExtractedCandidate {
   const start = Math.max(0, index - 2);
   const end = Math.min(items.length, index + 3);
-  return { candidateId: `cand_p${page}_${signalType}_${index}`, text: text.trim(), page, bbox: { x: run.x, y: run.y, width: run.width, height: run.height }, confidence, signalType, fillColor: run.fillColor, fontName: run.fontName, fontSize: run.fontSize, baselineY: run.baselineY, surroundingContext: items.slice(start, end).map((item) => String(item.str || '')).join(' ').trim() };
+  return { candidateId: `cand_p${page}_${signalType}_${index}`, text: text.trim(), page, bbox: { x: run.x, y: run.y, width: run.width, height: run.height }, confidence, signalType, fillColor: run.fillColor, fontName: run.fontName, fontFamily: run.fontFamily, fontWeight: run.fontWeight, fontStyle: run.fontStyle, fontSize: run.fontSize, baselineY: run.baselineY, lineMetrics: [{ text: run.text, x: run.x, y: run.y, width: run.width, height: run.height, baselineY: run.baselineY, fontFamily: run.fontFamily, fontWeight: run.fontWeight, fontStyle: run.fontStyle, fontSize: run.fontSize, fillColor: run.fillColor }], surroundingContext: items.slice(start, end).map((item) => String(item.str || '')).join(' ').trim() };
+}
+
+function attachLineMetrics(candidates: ExtractedCandidate[], textRuns: ExtractedTextRun[]): void {
+  for (const candidate of candidates) {
+    const candidateRight = candidate.bbox.x + candidate.bbox.width;
+    const candidateBottom = candidate.bbox.y + candidate.bbox.height;
+    const matchingRuns = textRuns
+      .filter((run) => run.page === candidate.page &&
+        run.x < candidateRight && run.x + run.width > candidate.bbox.x &&
+        run.y < candidateBottom && run.y + run.height > candidate.bbox.y)
+      .sort((a, b) => (a.baselineY || a.y) - (b.baselineY || b.y) || a.x - b.x);
+    const metricSource = candidate.lineMetrics?.length ? candidate.lineMetrics : matchingRuns;
+    const baselines = metricSource
+      .filter((run) => run.baselineY != null)
+      .map((run) => run.baselineY as number)
+      .sort((a, b) => a - b)
+      .filter((value, index, values) => index === 0 || Math.abs(value - values[index - 1]) > 1);
+    const deltas = baselines.slice(1).map((value, index) => value - baselines[index]).filter((value) => value > 1);
+    if (deltas.length) candidate.lineHeight = deltas.sort((a, b) => a - b)[Math.floor(deltas.length / 2)];
+    const lineMetrics: PdfLineMetric[] = candidate.lineMetrics?.length ? candidate.lineMetrics : matchingRuns.map((run) => ({
+      text: run.text,
+      x: run.x,
+      y: run.y,
+      width: run.width,
+      height: run.height,
+      baselineY: run.baselineY,
+      fontFamily: run.fontFamily,
+      fontWeight: run.fontWeight,
+      fontStyle: run.fontStyle,
+      fontSize: run.fontSize,
+      fillColor: run.fillColor,
+    }));
+    if (lineMetrics.length) candidate.lineMetrics = lineMetrics;
+  }
 }
 
 function rgbToHex(r: number, g: number, b: number): string {

@@ -285,8 +285,13 @@ model TemplateCandidate {
   surroundingContext  String?
   fillColor           String?
   fontName            String?
+  fontFamily          String?
+  fontWeight          Int?
+  fontStyle           String?
   fontSize            Float?
   baselineY           Float?
+  lineHeight          Float?
+  lineMetrics         Json?
   classified          Boolean      @default(false)
   requiresManualMapping Boolean    @default(false)
   createdAt           DateTime     @default(now())
@@ -323,8 +328,13 @@ model TemplateVariableOccurrence {
   sourceText        String
   fillColor         String?
   fontName          String?
+  fontFamily        String?
+  fontWeight        Int?
+  fontStyle         String?
   fontSize          Float?
   baselineY         Float?
+  lineHeight        Float?
+  lineMetrics       Json?
   riskType          String?
   requiresManualReview Boolean @default(false)
   reviewedByPartner Boolean @default(false)

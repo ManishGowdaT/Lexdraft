@@ -1,6 +1,9 @@
+import fs from 'fs';
 import { PDFDocument, PDFFont, StandardFonts, rgb } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
 import { AppError } from '../middlewares/errorHandler';
 import { formatPdfDate, isNormalizedIsoDate } from '../../../shared/legalDate';
+import { sourceLineCount, sourceLineHeight } from '../../../shared/pdfPlacement';
 
 export type FillOccurrence = {
   page: number;
@@ -17,8 +20,13 @@ export type FillOccurrence = {
   isComplexBackground?: boolean;
   fillColor?: string | null;
   fontName?: string | null;
+  fontFamily?: string | null;
+  fontWeight?: number | null;
+  fontStyle?: string | null;
   fontSize?: number | null;
   baselineY?: number | null;
+  lineHeight?: number | null;
+  lineMetrics?: unknown;
 };
 
 export type FillVariable = {
@@ -80,7 +88,7 @@ function fitText(value: string, font: PDFFont, boxWidth: number, boxHeight: numb
     ? preferredSize || 12
     : Math.min(preferredSize || 12, Math.max(5.5, boxHeight * 0.78));
   for (let size = preferredStart; size >= 5.5; size -= 0.5) {
-    const lines = wrapLines(value, font, size, boxWidth);
+    const lines = singleLineSource ? wrapLines(value, font, size, boxWidth) : value.split(/\r?\n/);
     const verticalLimit = singleLineSource ? Math.max(boxHeight, size * 1.15) : boxHeight;
     if (lines.length * size * 1.15 <= verticalLimit + 0.01 && lines.every((line) => font.widthOfTextAtSize(line, size) <= boxWidth + 0.01)) {
       return { size, lines };
@@ -89,19 +97,36 @@ function fitText(value: string, font: PDFFont, boxWidth: number, boxHeight: numb
   throw new AppError('PDF generation blocked: value does not fit the mapped occurrence.', 422);
 }
 
-function standardFontFor(fontName?: string | null): StandardFonts {
-  const name = String(fontName || '').toLowerCase();
+function standardFontFor(fontName?: string | null, fontFamily?: string | null, fontWeight?: number | null, fontStyle?: string | null): StandardFonts {
+  const name = `${String(fontFamily || '')} ${String(fontName || '')}`.toLowerCase();
+  const bold = fontWeight === 700 || /bold|black|heavy|semibold/.test(name);
+  const italic = /italic|oblique/.test(String(fontStyle || '').toLowerCase()) || /italic|oblique/.test(name);
   if (name.includes('courier')) return name.includes('bold') ? StandardFonts.CourierBold : StandardFonts.Courier;
-  if (name.includes('times') || name.includes('serif')) {
-    if (name.includes('bolditalic') || (name.includes('bold') && name.includes('italic'))) return StandardFonts.TimesRomanBoldItalic;
-    if (name.includes('bold')) return StandardFonts.TimesRomanBold;
-    if (name.includes('italic') || name.includes('oblique')) return StandardFonts.TimesRomanItalic;
+  if (name.includes('times') || name.includes('bookman') || name.includes('serif')) {
+    if (bold && italic) return StandardFonts.TimesRomanBoldItalic;
+    if (bold) return StandardFonts.TimesRomanBold;
+    if (italic) return StandardFonts.TimesRomanItalic;
     return StandardFonts.TimesRoman;
   }
-  if (name.includes('bolditalic') || (name.includes('bold') && name.includes('italic'))) return StandardFonts.HelveticaBoldOblique;
-  if (name.includes('bold')) return StandardFonts.HelveticaBold;
-  if (name.includes('italic') || name.includes('oblique')) return StandardFonts.HelveticaOblique;
+  if (bold && italic) return StandardFonts.HelveticaBoldOblique;
+  if (bold) return StandardFonts.HelveticaBold;
+  if (italic) return StandardFonts.HelveticaOblique;
   return StandardFonts.Helvetica;
+}
+
+function sourceFontFile(fontFamily?: string | null, fontWeight?: number | null, fontStyle?: string | null): string | undefined {
+  const name = String(fontFamily || '').toLowerCase();
+  const bold = fontWeight === 700;
+  const italic = /italic|oblique/i.test(String(fontStyle || ''));
+  const suffix = bold && italic ? 'BI' : bold ? 'B' : italic ? 'I' : '';
+  const base = name.includes('bookman') ? `BOOKOS${suffix}.TTF`
+    : name.includes('times') ? `times${suffix.toLowerCase()}.ttf`
+      : name.includes('arial') || name.includes('helvetica') ? `arial${suffix.toLowerCase()}.ttf`
+        : name.includes('courier') ? `cour${suffix.toLowerCase()}.ttf`
+          : undefined;
+  if (!base) return undefined;
+  const candidate = `C:\\Windows\\Fonts\\${base}`;
+  return fs.existsSync(candidate) ? candidate : undefined;
 }
 
 function pdfColor(value?: string | null) {
@@ -117,13 +142,24 @@ function pdfColor(value?: string | null) {
  */
 export async function fillMasterPdf(masterPdf: Buffer, variables: FillVariable[], values: Record<string, unknown>): Promise<Buffer> {
   const document = await PDFDocument.load(masterPdf, { updateMetadata: false });
-  const fonts = new Map<StandardFonts, PDFFont>();
-  const getFont = async (fontName?: string | null) => {
-    const standardFont = standardFontFor(fontName);
-    const cached = fonts.get(standardFont);
+  document.registerFontkit(fontkit as any);
+  const fonts = new Map<string, PDFFont>();
+  const getFont = async (occurrence: FillOccurrence) => {
+    const sourceFile = sourceFontFile(occurrence.fontFamily, occurrence.fontWeight, occurrence.fontStyle);
+    if (sourceFile) {
+      const key = `file:${sourceFile}`;
+      const cached = fonts.get(key);
+      if (cached) return cached;
+      const embedded = await document.embedFont(fs.readFileSync(sourceFile), { subset: true });
+      fonts.set(key, embedded);
+      return embedded;
+    }
+    const standardFont = standardFontFor(occurrence.fontName, occurrence.fontFamily, occurrence.fontWeight, occurrence.fontStyle);
+    const key = `standard:${standardFont}`;
+    const cached = fonts.get(key);
     if (cached) return cached;
     const embedded = await document.embedFont(standardFont);
-    fonts.set(standardFont, embedded);
+    fonts.set(key, embedded);
     return embedded;
   };
   const knownKeys = new Set(variables.map((variable) => variable.key));
@@ -143,15 +179,25 @@ export async function fillMasterPdf(masterPdf: Buffer, variables: FillVariable[]
       const pageWidth = page.getWidth();
       const pageHeight = page.getHeight();
       assertSafeOccurrence(occurrence, pageWidth, pageHeight);
-      const font = await getFont(occurrence.fontName);
+      const font = await getFont(occurrence);
       const { size, lines } = fitText(valueForOccurrence, font, occurrence.width, occurrence.height, occurrence.fontSize, occurrence.sourceText);
+      const sourceSize = occurrence.fontSize && occurrence.fontSize > 0 ? occurrence.fontSize : size;
+      const fitScale = Math.min(1, size / sourceSize);
       const bottomY = pageHeight - occurrence.y - occurrence.height;
       page.drawRectangle({ x: occurrence.x, y: bottomY, width: occurrence.width, height: occurrence.height, color: rgb(1, 1, 1), opacity: 1, borderWidth: 0 });
-      const lineHeight = size * 1.15;
+      const lineHeight = occurrence.lineHeight || (sourceLineCount(occurrence) > 1 ? sourceLineHeight(occurrence) : size * 1.15);
       const firstBaseline = occurrence.baselineY == null
         ? bottomY + occurrence.height - size
         : pageHeight - occurrence.baselineY;
-      lines.forEach((line, index) => page.drawText(line, { x: occurrence.x, y: firstBaseline - index * lineHeight, size, font, color: pdfColor(occurrence.fillColor), maxWidth: occurrence.width }));
+      const sourceLines = Array.isArray(occurrence.lineMetrics) ? occurrence.lineMetrics.filter((metric): metric is Record<string, unknown> => Boolean(metric && typeof metric === 'object')) : [];
+      for (const [index, line] of lines.entries()) {
+        const metric = (sourceLines[index] || sourceLines[sourceLines.length - 1] || {}) as Record<string, any>;
+        const lineOccurrence: FillOccurrence = { ...occurrence, ...metric };
+        const lineFont = index === 0 && !sourceLines.length ? font : await getFont(lineOccurrence);
+        const lineSize = (typeof metric.fontSize === 'number' && metric.fontSize > 0 ? metric.fontSize : sourceSize) * fitScale;
+        const baseline = typeof metric.baselineY === 'number' ? pageHeight - metric.baselineY : firstBaseline - index * lineHeight;
+        page.drawText(line, { x: occurrence.x, y: baseline, size: lineSize, font: lineFont, color: pdfColor(metric.fillColor || occurrence.fillColor), maxWidth: occurrence.width });
+      }
     }
   }
   return Buffer.from(await document.save({ useObjectStreams: false, addDefaultPage: false }));

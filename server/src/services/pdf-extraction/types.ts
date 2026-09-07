@@ -5,6 +5,20 @@ export interface BoundingBox {
   height: number;
 }
 
+export interface PdfLineMetric {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  baselineY?: number;
+  fontFamily?: string;
+  fontWeight?: number;
+  fontStyle?: string;
+  fontSize?: number;
+  fillColor?: string;
+}
+
 export type CandidateSignalType = 'color' | 'placeholder' | 'formatting' | 'ocr';
 
 export interface ExtractedTextRun {
@@ -16,8 +30,13 @@ export interface ExtractedTextRun {
   height: number;
   fillColor: string;
   fontName?: string;
+  fontFamily?: string;
+  fontWeight?: number;
+  fontStyle?: string;
   fontSize?: number;
   baselineY?: number;
+  lineHeight?: number;
+  lineMetrics?: PdfLineMetric[];
 }
 
 export interface ExtractedCandidate {
@@ -29,8 +48,13 @@ export interface ExtractedCandidate {
   signalType: CandidateSignalType;
   fillColor?: string;
   fontName?: string;
+  fontFamily?: string;
+  fontWeight?: number;
+  fontStyle?: string;
   fontSize?: number;
   baselineY?: number;
+  lineHeight?: number;
+  lineMetrics?: PdfLineMetric[];
   surroundingContext?: string;
 }
 
