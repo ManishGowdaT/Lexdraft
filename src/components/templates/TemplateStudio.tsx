@@ -25,9 +25,11 @@ import {
   Tag,
   Sliders,
   HelpCircle,
-  Home
+  Home,
+  MousePointer2
 } from 'lucide-react';
 import { LegalTemplate, TemplateVariable, VariableType } from '../../types';
+import { ManualPdfTemplateCreator } from './ManualPdfTemplateCreator';
 
 // Preset suggested customizations for legal templates (especially House Rental Agreement)
 const SUGGESTED_CUSTOMIZATIONS = [
@@ -119,6 +121,7 @@ export const TemplateStudio: React.FC = () => {
   const [extractedVariables, setExtractedVariables] = useState<TemplateVariable[]>([]);
   const [contentTemplate, setContentTemplate] = useState('');
   const [isExtracting, setIsExtracting] = useState(false);
+  const [showManualPdfCreator, setShowManualPdfCreator] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -339,6 +342,12 @@ export const TemplateStudio: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
+      {showManualPdfCreator && isBoss && (
+        <ManualPdfTemplateCreator
+          onCancel={() => setShowManualPdfCreator(false)}
+          onSelectionCreated={() => showToast('Text selection captured. Field definition will be available in Phase 2.', 'info')}
+        />
+      )}
       <PageHeader
         eyebrow="LEGAL TEMPLATES · MASTER COMPILER"
         title="Template Studio"
@@ -760,6 +769,13 @@ export const TemplateStudio: React.FC = () => {
                 <UploadCloud className="w-4.5 h-4.5 text-slate-400" />
                 <span>Upload Master Template</span>
               </h2>
+              <button
+                type="button"
+                onClick={() => setShowManualPdfCreator(true)}
+                className="btn-ghost text-xs inline-flex items-center gap-1.5 mt-3"
+              >
+                <MousePointer2 className="w-3.5 h-3.5" /> Manual PDF selection
+              </button>
               <p className="text-[11px] text-slate-400 mt-1 font-light font-sohne">
                 Paste agreement text below to automatically extract dynamic fields using LexDraft AI.
               </p>
