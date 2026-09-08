@@ -28,3 +28,31 @@ export function lineBaselines(occurrence: PdfOccurrenceGeometry, lines = sourceL
   const lineHeight = sourceLineHeight(occurrence);
   return Array.from({ length: Math.max(1, lines) }, (_, index) => first + index * lineHeight);
 }
+
+/** Word-style wrapping at the source font size. The caller supplies native font metrics. */
+export function wrapTextLines(value: string, width: number, measure: (text: string) => number): string[] {
+  const output: string[] = [];
+  for (const paragraph of value.split(/\r?\n/)) {
+    const words = paragraph.split(/\s+/).filter(Boolean);
+    if (!words.length) { output.push(''); continue; }
+    let current = '';
+    for (const word of words) {
+      const joined = current ? `${current} ${word}` : word;
+      if (measure(joined) <= width) { current = joined; continue; }
+      if (!current) {
+        let segment = '';
+        for (const character of word) {
+          const candidate = `${segment}${character}`;
+          if (!segment || measure(candidate) <= width) segment = candidate;
+          else { output.push(segment); segment = character; }
+        }
+        current = segment;
+        continue;
+      }
+      output.push(current);
+      current = word;
+    }
+    if (current) output.push(current);
+  }
+  return output.length ? output : [''];
+}

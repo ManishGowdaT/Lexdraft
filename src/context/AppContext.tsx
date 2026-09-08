@@ -135,9 +135,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeTab, setActiveTab] = useState<NavTab>(() =>
     (localStorage.getItem('lexdraft_active_tab') as NavTab | null) || 'employee_dashboard'
   );
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(() =>
-    localStorage.getItem('lexdraft_selected_template_id')
-  );
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(() => {
+    const savedTab = localStorage.getItem('lexdraft_active_tab');
+    if (savedTab === 'template_partner_review') {
+      return localStorage.getItem('lexdraft_selected_template_id');
+    }
+    return null;
+  });
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 

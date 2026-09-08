@@ -39,7 +39,7 @@ export const DocumentGenerator: React.FC = () => {
 
   const isDark = theme === 'dark';
   const [step, setStep] = useState<1 | 2 | 3>(selectedTemplateId ? 2 : 1);
-  const [activeTemplateId, setActiveTemplateId] = useState<string>(selectedTemplateId || (templates[0]?.id || ''));
+  const [activeTemplateId, setActiveTemplateId] = useState<string>(selectedTemplateId || '');
   const [selectedVersion, setSelectedVersion] = useState<string>('latest');
   const [language, setLanguage] = useState<DocumentLanguage>(DocumentLanguage.EN);
   const [clientId, setClientId] = useState<string>('');
@@ -50,13 +50,23 @@ export const DocumentGenerator: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [loadedTemplate, setLoadedTemplate] = useState<LegalTemplate | null>(null);
 
+  useEffect(() => {
+    if (selectedTemplateId) {
+      setActiveTemplateId(selectedTemplateId);
+      setStep(2);
+    } else {
+      setActiveTemplateId('');
+      setStep(1);
+    }
+  }, [selectedTemplateId]);
+
   const listedTemplate = templates.find(t => t.id === activeTemplateId);
   // After activation the app-level template list can still contain the
   // pre-activation snapshot. Prefer the freshly fetched record for an
   // explicitly selected template so the generator never renders stale state.
   const selectedTemplate = selectedTemplateId
     ? (loadedTemplate || listedTemplate)
-    : (listedTemplate || templates[0]);
+    : (step >= 2 ? listedTemplate : null);
 
   const listedTemplateIsReady = !listedTemplate?.masterPdfUrl ||
     (listedTemplate.status === 'active' && listedTemplate.processingStatus === 'active');
@@ -344,7 +354,7 @@ export const DocumentGenerator: React.FC = () => {
     return <div className="h-full flex items-center justify-center text-sm text-slate-500">Loading activated template…</div>;
   }
 
-  if (selectedTemplate?.masterPdfUrl && selectedPdfIsReady) {
+  if (step >= 2 && selectedTemplate?.masterPdfUrl && selectedPdfIsReady) {
     return <PdfTemplateGenerator
       template={selectedTemplate}
       clients={clients}
@@ -355,6 +365,10 @@ export const DocumentGenerator: React.FC = () => {
       setActiveTab={setActiveTab}
       setSelectedDocumentId={setSelectedDocumentId}
       showToast={showToast}
+      onBack={() => {
+        setSelectedTemplateId(null);
+        setStep(1);
+      }}
     />;
   }
 
@@ -622,7 +636,10 @@ export const DocumentGenerator: React.FC = () => {
 
             <div className="flex justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
               <button
-                onClick={() => setStep(1)}
+                onClick={() => {
+                  setSelectedTemplateId(null);
+                  setStep(1);
+                }}
                 className="btn-ghost text-xs rounded-full cursor-pointer"
               >
                 Change Template

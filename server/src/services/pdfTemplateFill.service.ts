@@ -3,7 +3,7 @@ import { PDFDocument, PDFFont, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { AppError } from '../middlewares/errorHandler';
 import { formatPdfDate, isNormalizedIsoDate } from '../../../shared/legalDate';
-import { sourceLineHeight } from '../../../shared/pdfPlacement';
+import { sourceLineHeight, wrapTextLines } from '../../../shared/pdfPlacement';
 
 export type FillOccurrence = {
   page: number;
@@ -67,19 +67,7 @@ function assertSafeOccurrence(occurrence: FillOccurrence, pageWidth: number, pag
 }
 
 function wrapLines(value: string, font: PDFFont, size: number, width: number): string[] {
-  return value.split(/\r?\n/).flatMap((line) => {
-    const words = line.split(/\s+/).filter(Boolean);
-    if (!words.length) return [''];
-    const lines: string[] = [];
-    let current = '';
-    for (const word of words) {
-      const next = current ? `${current} ${word}` : word;
-      if (font.widthOfTextAtSize(next, size) <= width || !current) current = next;
-      else { lines.push(current); current = word; }
-    }
-    if (current) lines.push(current);
-    return lines;
-  });
+  return wrapTextLines(value, width, (text) => font.widthOfTextAtSize(text, size));
 }
 
 type SourceMetric = Record<string, any>;
@@ -142,18 +130,20 @@ function fitText(
   multiline = false,
   preservedLines = value.split(/\r?\n/),
 ): { size: number; lines: string[] } {
-  const singleLineSource = !multiline;
-  const preferredStart = singleLineSource
-    ? preferredSize || 12
-    : Math.min(preferredSize || 12, Math.max(5.5, boxHeight * 0.78));
-  for (let size = preferredStart; size >= 5.5; size -= 0.5) {
-    const lines = singleLineSource ? wrapLines(value, font, size, boxWidth) : preservedLines;
-    const verticalLimit = singleLineSource ? Math.max(boxHeight, size * 1.15) : boxHeight;
-    if (lines.length * size * 1.15 <= verticalLimit + 0.01 && lines.every((line) => font.widthOfTextAtSize(line, size) <= boxWidth + 0.01)) {
-      return { size, lines };
-    }
+  void boxHeight;
+  const size = Math.max(5.5, preferredSize || 12);
+  const lines = multiline ? preservedLines.flatMap((line) => wrapLines(line, font, size, boxWidth)) : wrapLines(value, font, size, boxWidth);
+  if (!lines.every((line) => font.widthOfTextAtSize(line, size) <= boxWidth + 0.01)) {
+    throw new AppError('PDF generation blocked: value does not fit the mapped occurrence.', 422);
   }
-  throw new AppError('PDF generation blocked: value does not fit the mapped occurrence.', 422);
+  return { size, lines };
+}
+
+function fitDateText(value: string, font: PDFFont, boxWidth: number, preferredSize?: number | null): { size: number; lines: string[] } {
+  for (let size = Math.max(5.5, preferredSize || 12); size >= 5.5; size -= 0.5) {
+    if (font.widthOfTextAtSize(value, size) <= boxWidth + 0.01) return { size, lines: [value] };
+  }
+  throw new AppError('PDF generation blocked: date cannot fit the mapped occurrence.', 422);
 }
 
 function standardFontFor(fontName?: string | null, fontFamily?: string | null, fontWeight?: number | null, fontStyle?: string | null): StandardFonts {
@@ -278,24 +268,13 @@ function fallbackCleanupRegions(occurrence: FillOccurrence, layout: CanonicalLin
   return [{ x: occurrence.x, y: occurrence.y, width: occurrence.width, height: occurrence.height }];
 }
 
-function drawCleanupRegion(page: any, region: CleanupRegion, pageHeight: number): void {
-  page.drawRectangle({
-    x: region.x,
-    y: pageHeight - region.y - region.height,
-    width: region.width,
-    height: region.height,
-    color: rgb(1, 1, 1),
-    opacity: 1,
-    borderWidth: 0,
-  });
-}
-
 /**
  * Fills only partner-confirmed occurrence regions on immutable master bytes.
  * Extraction coordinates are top-left; pdf-lib coordinates are bottom-left.
  */
 export async function fillMasterPdf(masterPdf: Buffer, variables: FillVariable[], values: Record<string, unknown>): Promise<Buffer> {
-  const document = await PDFDocument.load(masterPdf, { updateMetadata: false });
+  const sourceDocument = await PDFDocument.load(masterPdf, { updateMetadata: false });
+  const document = await PDFDocument.create();
   document.registerFontkit(fontkit as any);
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const sourcePdfJsDocument = await pdfjs.getDocument({ data: new Uint8Array(masterPdf), useSystemFonts: true }).promise;
@@ -331,6 +310,24 @@ export async function fillMasterPdf(masterPdf: Buffer, variables: FillVariable[]
   const unknownKeys = Object.keys(values).filter((key) => key !== '__content__' && !knownKeys.has(key));
   if (unknownKeys.length) throw new AppError(`Unknown PDF field(s): ${unknownKeys.join(', ')}.`, 400);
 
+  type Prepared = {
+    variable: FillVariable;
+    occurrence: FillOccurrence;
+    pageWidth: number;
+    pageHeight: number;
+    layout: CanonicalLineLayout;
+    font: PDFFont;
+    lines: string[];
+    size: number;
+    lineHeight: number;
+    sourceLineCount: number;
+    extraHeight: number;
+    dateField: boolean;
+    shiftBefore: number;
+  };
+  const prepared: Prepared[] = [];
+  const sourcePages = sourceDocument.getPages();
+
   for (const variable of variables) {
     const rawValue = validateValue(variable, values[variable.key]);
     if (!rawValue && !variable.required) continue;
@@ -339,35 +336,150 @@ export async function fillMasterPdf(masterPdf: Buffer, variables: FillVariable[]
       const valueForOccurrence = variable.type.toLowerCase() === 'date'
         ? formatPdfDate(rawValue, occurrence.sourceText)
         : rawValue;
-      const page = document.getPage(occurrence.page - 1);
+      const page = sourcePages[occurrence.page - 1];
       if (!page) throw new AppError(`PDF generation blocked: page ${occurrence.page} does not exist.`, 422);
       const pageWidth = page.getWidth();
       const pageHeight = page.getHeight();
       assertSafeOccurrence(occurrence, pageWidth, pageHeight);
       const layout = canonicalLineLayout(occurrence);
-      const preservedLines = valueLinesForOccurrence(valueForOccurrence, layout);
+      const dateField = variable.type.toLowerCase() === 'date';
+      const preservedLines = dateField ? [valueForOccurrence] : valueLinesForOccurrence(valueForOccurrence, layout);
       const font = await getFont(occurrence);
-      const multilineSource = layout.metrics.length > 1 || (!layout.metrics.length && /[\r\n]/.test(occurrence.sourceText));
-      const { size, lines } = fitText(valueForOccurrence, font, occurrence.width, occurrence.height, occurrence.fontSize, multilineSource, preservedLines);
+      const multilineSource = !dateField && (layout.metrics.length > 1 || (!layout.metrics.length && /[\r\n]/.test(occurrence.sourceText)));
+      const { size, lines } = dateField
+        ? fitDateText(valueForOccurrence, font, occurrence.width, occurrence.fontSize)
+        : fitText(valueForOccurrence, font, occurrence.width, occurrence.height, occurrence.fontSize, multilineSource, preservedLines);
       const sourceSize = occurrence.fontSize && occurrence.fontSize > 0 ? occurrence.fontSize : size;
-      const fitScale = Math.min(1, size / sourceSize);
-      const rendered = await getRenderedPage(occurrence.page);
-      const redRegions = redCleanupRegions(rendered, occurrence, pageWidth, pageHeight);
-      const cleanupRegions = redRegions.length ? redRegions : fallbackCleanupRegions(occurrence, layout);
-      for (const region of cleanupRegions) drawCleanupRegion(page, region, pageHeight);
-      const bottomY = pageHeight - occurrence.y - occurrence.height;
-      const lineHeight = occurrence.lineHeight || (layout.metrics.length > 1 ? sourceLineHeight(occurrence) : size * 1.15);
-      const firstBaseline = occurrence.baselineY == null
-        ? bottomY + occurrence.height - size
-        : pageHeight - occurrence.baselineY;
-      for (const [index, line] of lines.entries()) {
-        const metric = (layout.metrics[index] || layout.metrics[layout.metrics.length - 1] || {}) as Record<string, any>;
-        const lineOccurrence: FillOccurrence = { ...occurrence, ...metric };
-        const lineFont = index === 0 && !layout.metrics.length ? font : await getFont(lineOccurrence);
-        const lineSize = (typeof metric.fontSize === 'number' && metric.fontSize > 0 ? metric.fontSize : sourceSize) * fitScale;
-        const baseline = typeof metric.baselineY === 'number' ? pageHeight - metric.baselineY : firstBaseline - index * lineHeight;
-        page.drawText(line, { x: occurrence.x, y: baseline, size: lineSize, font: lineFont, color: pdfColor(metric.fillColor || occurrence.fillColor), maxWidth: occurrence.width });
+      const lineHeight = occurrence.lineHeight || (layout.metrics.length > 1 ? sourceLineHeight(occurrence) : sourceSize * 1.15);
+      const sourceLineCount = Math.max(1, layout.metrics.length || preservedLines.length || 1);
+      const extraHeight = dateField ? 0 : Math.max(0, lines.length - sourceLineCount) * lineHeight;
+      prepared.push({ variable, occurrence, pageWidth, pageHeight, layout, font, lines, size, lineHeight, sourceLineCount, extraHeight, dateField, shiftBefore: 0 });
+    }
+  }
+
+  // Reflow is calculated in source top-origin coordinates. Every later band
+  // moves as one unit, exactly like a word processor paragraph flow.
+  const pageOffsets: number[] = [];
+  const pageCounts: number[] = [];
+  const pageContentBottoms: number[] = [];
+  const hasReflow = prepared.some((item) => item.extraHeight > 0);
+  for (let pageIndex = 0; pageIndex < sourcePages.length; pageIndex += 1) {
+    const pageNumber = pageIndex + 1;
+    const pageHeight = sourcePages[pageIndex].getHeight();
+    let contentBottom = pageHeight;
+    if (hasReflow) {
+      const rendered = await getRenderedPage(pageNumber);
+      const pixels = rendered.canvas.getContext('2d').getImageData(0, 0, rendered.canvas.width, rendered.canvas.height).data;
+      contentBottom = 0;
+      for (let row = rendered.canvas.height - 1; row >= 0 && contentBottom === 0; row -= 1) {
+        for (let column = 0; column < rendered.canvas.width; column += 1) {
+          const pixel = (row * rendered.canvas.width + column) * 4;
+          if (pixels[pixel + 3] > 8 && (pixels[pixel] < 250 || pixels[pixel + 1] < 250 || pixels[pixel + 2] < 250)) {
+            contentBottom = (row + 1) / rendered.scale;
+            break;
+          }
+        }
       }
+    }
+    const occurrenceBottom = prepared.filter((item) => item.occurrence.page === pageNumber)
+      .reduce((max, item) => Math.max(max, item.occurrence.y + item.occurrence.height), 0);
+    pageContentBottoms[pageIndex] = Math.min(pageHeight, Math.max(contentBottom, occurrenceBottom));
+  }
+  for (let pageIndex = 0; pageIndex < sourcePages.length; pageIndex += 1) {
+    const pageNumber = pageIndex + 1;
+    const pageHeight = sourcePages[pageIndex].getHeight();
+    const extra = prepared.filter((item) => item.occurrence.page === pageNumber).reduce((sum, item) => sum + item.extraHeight, 0);
+    pageOffsets[pageIndex] = pageCounts.reduce((sum, count) => sum + count, 0);
+    pageCounts[pageIndex] = Math.max(1, Math.ceil((pageContentBottoms[pageIndex] + extra) / pageHeight));
+  }
+
+  const shiftAt = (pageNumber: number, sourceY: number): number => prepared
+    .filter((item) => item.occurrence.page === pageNumber && item.occurrence.y + item.occurrence.height <= sourceY + 0.001)
+    .reduce((sum, item) => sum + item.extraHeight, 0);
+  for (const item of prepared) item.shiftBefore = shiftAt(item.occurrence.page, item.occurrence.y);
+
+  const outputPages: any[] = [];
+  for (let i = 0; i < pageCounts.reduce((sum, count) => sum + count, 0); i += 1) {
+    const sourcePageIndex = pageCounts.findIndex((count, index) => i >= pageOffsets[index] && i < pageOffsets[index] + count);
+    outputPages.push(document.addPage([sourcePages[sourcePageIndex].getWidth(), sourcePages[sourcePageIndex].getHeight()]));
+  }
+
+  const drawSourceBand = async (sourcePage: any, pageHeight: number, sourceTop: number, sourceBottom: number, shift: number, pageOffset: number) => {
+    if (sourceBottom <= sourceTop) return;
+    const virtualTop = sourceTop + shift;
+    const virtualBottom = sourceBottom + shift;
+    const firstChunk = Math.floor(virtualTop / pageHeight);
+    const lastChunk = Math.floor(Math.max(virtualTop, virtualBottom - 0.001) / pageHeight);
+    for (let chunk = firstChunk; chunk <= lastChunk; chunk += 1) {
+      const chunkTop = chunk * pageHeight;
+      const partVirtualTop = Math.max(virtualTop, chunkTop);
+      const partVirtualBottom = Math.min(virtualBottom, chunkTop + pageHeight);
+      const partTop = partVirtualTop - shift;
+      const partBottom = partVirtualBottom - shift;
+      if (partBottom <= partTop) continue;
+      const embedded = await document.embedPage(sourcePage, { left: 0, right: sourcePage.getWidth(), bottom: pageHeight - partBottom, top: pageHeight - partTop });
+      outputPages[pageOffset + chunk].drawPage(embedded, { x: 0, y: pageHeight - (partVirtualBottom - chunkTop), width: sourcePage.getWidth(), height: partBottom - partTop });
+    }
+  };
+
+  for (let pageIndex = 0; pageIndex < sourcePages.length; pageIndex += 1) {
+    const pageNumber = pageIndex + 1;
+    const sourcePage = sourcePages[pageIndex];
+    const pageHeight = sourcePage.getHeight();
+    const compositionBottom = pageContentBottoms[pageIndex];
+    const points = prepared.filter((item) => item.occurrence.page === pageNumber)
+      .map((item) => item.occurrence.y + item.occurrence.height)
+      .filter((value) => value > 0 && value < compositionBottom)
+      .sort((a, b) => a - b);
+    const boundaries = [...new Set([0, ...points, compositionBottom])];
+    for (let i = 0; i < boundaries.length - 1; i += 1) {
+      const top = boundaries[i];
+      const bottom = boundaries[i + 1];
+      await drawSourceBand(sourcePage, pageHeight, top, bottom, shiftAt(pageNumber, top), pageOffsets[pageIndex]);
+    }
+  }
+
+  const outputPageFor = (pageNumber: number, virtualY: number): { page: any; localY: number } => {
+    const sourceIndex = pageNumber - 1;
+    const chunk = Math.max(0, Math.min(pageCounts[sourceIndex] - 1, Math.floor(virtualY / sourcePages[sourceIndex].getHeight())));
+    const localY = virtualY - chunk * sourcePages[sourceIndex].getHeight();
+    return { page: outputPages[pageOffsets[sourceIndex] + chunk], localY };
+  };
+  const drawMappedRegion = (pageNumber: number, region: CleanupRegion) => {
+    const sourcePage = sourcePages[pageNumber - 1];
+    const pageHeight = sourcePage.getHeight();
+    const start = region.y;
+    const end = region.y + region.height;
+    const boundaries = prepared.filter((item) => item.occurrence.page === pageNumber).map((item) => item.occurrence.y + item.occurrence.height).filter((value) => value > start && value < end);
+    const cuts = [start, ...boundaries.sort((a, b) => a - b), end];
+    for (let index = 0; index < cuts.length - 1; index += 1) {
+      const top = cuts[index];
+      const bottom = cuts[index + 1];
+      const shift = shiftAt(pageNumber, top);
+      const mapped = outputPageFor(pageNumber, top + shift);
+      const height = bottom - top;
+      mapped.page.drawRectangle({ x: region.x, y: pageHeight - (mapped.localY + height), width: region.width, height, color: rgb(1, 1, 1), opacity: 1, borderWidth: 0 });
+    }
+  };
+
+  for (const item of prepared) {
+    const rendered = await getRenderedPage(item.occurrence.page);
+    const regions = redCleanupRegions(rendered, item.occurrence, item.pageWidth, item.pageHeight);
+    for (const region of (regions.length ? regions : fallbackCleanupRegions(item.occurrence, item.layout))) drawMappedRegion(item.occurrence.page, region);
+    const sourceMetrics = item.layout.metrics;
+    const usedBySource = new Map<number, number>();
+    const firstBaseline = item.occurrence.baselineY ?? item.occurrence.y + item.size;
+    for (const [index, line] of item.lines.entries()) {
+      const sourceIndex = sourceMetrics.length ? Math.min(index, sourceMetrics.length - 1) : 0;
+      const metric = (sourceMetrics[sourceIndex] || {}) as Record<string, any>;
+      const sameSourceLine = usedBySource.get(sourceIndex) || 0;
+      usedBySource.set(sourceIndex, sameSourceLine + 1);
+      const baseline = (typeof metric.baselineY === 'number' ? metric.baselineY : firstBaseline + sourceIndex * item.lineHeight) + item.shiftBefore + (sameSourceLine * item.lineHeight);
+      const mapped = outputPageFor(item.occurrence.page, baseline);
+      const lineOccurrence: FillOccurrence = { ...item.occurrence, ...metric };
+      const lineFont = index === 0 && !sourceMetrics.length ? item.font : await getFont(lineOccurrence);
+      const lineSize = typeof metric.fontSize === 'number' && metric.fontSize > 0 ? metric.fontSize : item.size;
+      mapped.page.drawText(line, { x: item.occurrence.x, y: item.pageHeight - mapped.localY, size: lineSize, font: lineFont, color: pdfColor(metric.fillColor || item.occurrence.fillColor), maxWidth: item.occurrence.width });
     }
   }
   return Buffer.from(await document.save({ useObjectStreams: false, addDefaultPage: false }));

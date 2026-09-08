@@ -74,6 +74,7 @@ export const CommandPalette: React.FC = () => {
               <div className="space-y-1">
                 <button
                   onClick={() => {
+                    setSelectedTemplateId(null);
                     setActiveTab('document_generator');
                     setIsCommandPaletteOpen(false);
                   }}

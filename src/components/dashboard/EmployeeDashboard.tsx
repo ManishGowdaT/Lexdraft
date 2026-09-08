@@ -276,7 +276,10 @@ export const EmployeeDashboard: React.FC = () => {
                 </p>
                 {activeKpi === 'draft' && (
                   <button
-                    onClick={() => setActiveTab('document_generator')}
+                    onClick={() => {
+                      setSelectedTemplateId(null);
+                      setActiveTab('document_generator');
+                    }}
                     className="mt-3 btn-filled text-xs"
                   >
                     Generate Document

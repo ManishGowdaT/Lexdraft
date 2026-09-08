@@ -4,7 +4,7 @@ import { api, API_BASE_URL, getAccessToken } from '../../services/api';
 import { mapOccurrenceToViewport } from '../templates/TemplatePartnerReview';
 import { LegalTemplate, Matter, Client, TaskPriority } from '../../types';
 import { formatPdfDate } from '../../../shared/legalDate';
-import { sourceLineCount, sourceLineHeight } from '../../../shared/pdfPlacement';
+import { sourceLineCount, sourceLineHeight, wrapTextLines } from '../../../shared/pdfPlacement';
 
 type Occurrence = { id: string; page: number; x: number; y: number; width: number; height: number; sourceText: string; reviewedByPartner: boolean; riskType: string | null; requiresManualReview: boolean; safeReplacementConfirmed: boolean; fillColor?: string | null; fontName?: string | null; fontFamily?: string | null; fontWeight?: number | null; fontStyle?: string | null; fontSize?: number | null; baselineY?: number | null; lineHeight?: number | null; lineMetrics?: Array<Record<string, any>> | null };
 type Variable = { id: string; key: string; label: string; type: string; required: boolean; section: string; stepOrder: number; occurrences: Occurrence[] };
@@ -142,6 +142,18 @@ function previewFitScale(occurrence: Occurrence, value: string, scale: number): 
   return Math.max(5.5 / (occurrence.fontSize || 12), Math.min(1, fit));
 }
 
+function previewWrappedLines(occurrence: Occurrence, value: string, scale: number): string[] {
+  if (typeof document === 'undefined') return value.split(/\r?\n/);
+  const context = document.createElement('canvas').getContext('2d');
+  if (!context) return value.split(/\r?\n/);
+  const metric = occurrenceWithMetricStyle(occurrence, occurrence.lineMetrics?.[0]);
+  const family = previewFont(metric.fontName, metric.fontFamily);
+  const weight = isBoldFont(metric.fontName, metric.fontWeight) ? 700 : 400;
+  const style = metric.fontStyle || (/italic|oblique/i.test(metric.fontName || '') ? 'italic' : 'normal');
+  context.font = `${style} ${weight} ${(metric.fontSize || occurrence.fontSize || 12) * scale}px ${family}`;
+  return wrapTextLines(value, occurrence.width * scale, (text) => context.measureText(text).width);
+}
+
 function mapPdfPointToViewport(x: number, y: number, meta: PageMeta): [number, number] {
   const [a, b, c, d, e, f] = meta.transform;
   return [a * x + c * y + e, b * x + d * y + f];
@@ -162,7 +174,8 @@ export const PdfTemplateGenerator: React.FC<{
   setActiveTab: (tab: any) => void;
   setSelectedDocumentId: (id: string | null) => void;
   showToast: (message: string, type: 'success' | 'info' | 'warning' | 'error') => void;
-}> = ({ template, clients, matters, priority, dueDate, generateDocument, setActiveTab, setSelectedDocumentId, showToast }) => {
+  onBack?: () => void;
+}> = ({ template, clients, matters, priority, dueDate, generateDocument, setActiveTab, setSelectedDocumentId, showToast, onBack }) => {
   const [variables, setVariables] = useState<Variable[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [clientId, setClientId] = useState(clients[0]?.id || '');
@@ -227,6 +240,29 @@ export const PdfTemplateGenerator: React.FC<{
     return () => { cancelled = true; task?.destroy?.(); loaded?.destroy?.(); };
   }, [template.id, template.masterPdfUrl, template.maskedPdfUrl, template.updatedAt]);
 
+  const pageExtra = useMemo<Record<number, number>>(() => {
+    const result: Record<number, number> = {};
+    for (const meta of pages) {
+      result[meta.page] = variables.filter((variable) => variable.type.toLowerCase() !== 'date')
+        .flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => {
+          const text = values[variable.key] || '';
+          const lines = previewWrappedLines(occurrence, text, meta.scale);
+          return Math.max(0, lines.length - sourceLineCount(occurrence)) * (occurrence.lineHeight || sourceLineHeight(occurrence));
+        })).reduce((sum, value) => sum + value, 0) * meta.scale;
+    }
+    return result;
+  }, [pages, variables, values]);
+
+  const shiftBefore = (page: number, sourceY: number): number => variables
+    .flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === page && occurrence.y + occurrence.height <= sourceY + 0.001)
+      .map((occurrence) => {
+        if (variable.type.toLowerCase() === 'date') return 0;
+        const meta = pages.find((candidate) => candidate.page === page);
+        if (!meta) return 0;
+        return Math.max(0, previewWrappedLines(occurrence, values[variable.key] || '', meta.scale).length - sourceLineCount(occurrence)) * (occurrence.lineHeight || sourceLineHeight(occurrence));
+      }))
+    .reduce((sum, value) => sum + value, 0);
+
   useEffect(() => {
     if (!pdf || !pages.length) return;
     let cancelled = false;
@@ -240,15 +276,31 @@ export const PdfTemplateGenerator: React.FC<{
         const viewport = page.getViewport({ scale: meta.scale * dpr, rotation: page.rotate, dontFlip: false });
         const canvas = canvases.current[meta.page];
         if (!canvas) continue;
-        canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
-        canvas.style.width = `${meta.width}px`; canvas.style.height = `${meta.height}px`;
-        const task = page.render({ canvasContext: canvas.getContext('2d'), viewport });
+        const sourceCanvas = document.createElement('canvas');
+        sourceCanvas.width = Math.ceil(viewport.width); sourceCanvas.height = Math.ceil(viewport.height);
+        const task = page.render({ canvasContext: sourceCanvas.getContext('2d'), viewport });
         renderTasks.push(task);
         await task.promise;
+        const extra = pageExtra[meta.page] || 0;
+        canvas.width = sourceCanvas.width;
+        canvas.height = Math.ceil(viewport.height + extra * dpr);
+        canvas.style.width = `${meta.width}px`;
+        canvas.style.height = `${meta.height + extra}px`;
+        const target = canvas.getContext('2d');
+        if (!target) continue;
+        target.fillStyle = '#fff';
+        target.fillRect(0, 0, canvas.width, canvas.height);
+        const boundaries = [...new Set([0, ...variables.flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => occurrence.y + occurrence.height)), meta.pdfHeight])].sort((a, b) => a - b);
+        for (let index = 0; index < boundaries.length - 1; index += 1) {
+          const top = boundaries[index];
+          const bottom = boundaries[index + 1];
+          const shift = shiftBefore(meta.page, top);
+          target.drawImage(sourceCanvas, 0, top * meta.scale * dpr, sourceCanvas.width, (bottom - top) * meta.scale * dpr, 0, (top + shift) * meta.scale * dpr, sourceCanvas.width, (bottom - top) * meta.scale * dpr);
+        }
       }
     })().catch(() => { if (!cancelled) showToastRef.current('Unable to render the PDF preview.', 'error'); });
     return () => { cancelled = true; renderTasks.forEach((task) => task.cancel?.()); };
-  }, [pdf, pages]);
+  }, [pdf, pages, variables, values, pageExtra]);
 
   const activeMatters = useMemo(() => matters.filter((matter) => matter.clientId === clientId && matter.status === 'active'), [matters, clientId]);
   const sections = useMemo(() => [...new Set(variables.map((variable) => variable.section || 'General'))], [variables]);
@@ -270,7 +322,7 @@ export const PdfTemplateGenerator: React.FC<{
 
   if (loading) return <div className="h-full flex items-center justify-center gap-2"><Loader2 className="animate-spin" /> Loading PDF template…</div>;
   return <div className="p-6 w-full h-full overflow-auto space-y-5">
-    <div className="flex items-center justify-between"><div><p className="text-[10px] uppercase tracking-widest text-blue-600 font-bold">PDF Template Generator</p><h1 className="text-xl font-bold">{template.name}</h1><p className="text-xs text-slate-500">Reusable definition · v{template.version}</p></div><button onClick={() => setActiveTab('template_studio')} className="px-3 py-2 border rounded-lg text-xs"><ArrowLeft size={14} className="inline mr-1" />Back</button></div>
+    <div className="flex items-center justify-between"><div><p className="text-[10px] uppercase tracking-widest text-blue-600 font-bold">PDF Template Generator</p><h1 className="text-xl font-bold">{template.name}</h1><p className="text-xs text-slate-500">Reusable definition · v{template.version}</p></div><button onClick={() => { if (onBack) onBack(); else setActiveTab('template_studio'); }} className="px-3 py-2 border rounded-lg text-xs"><ArrowLeft size={14} className="inline mr-1" />Back</button></div>
     <div className="flex gap-1 overflow-x-auto border-b pb-1">{sections.map((section, index) => <button key={section} onClick={() => setActiveSectionIndex(index)} className={`whitespace-nowrap px-3 py-2 text-sm font-medium border-b-2 ${index === activeSectionIndex ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500'}`}>{section}</button>)}</div>
     <div className="grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] gap-6 items-start">
       <div className="space-y-4"><div className="p-4 rounded-xl border bg-white dark:bg-slate-900"><h2 className="font-semibold text-sm mb-3">Client + Matter</h2><select value={clientId} onChange={(event) => setClientId(event.target.value)} className="w-full border rounded p-2 text-xs mb-2">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select><select value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full border rounded p-2 text-xs">{activeMatters.map((matter) => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></div>
@@ -289,21 +341,22 @@ export const PdfTemplateGenerator: React.FC<{
           <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-black/5 dark:bg-white/10 px-2 py-0.5 rounded-full">{pages.length} page{pages.length !== 1 ? 's' : ''}</span>
         </div>
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {pages.map((meta) => <div key={meta.page} ref={(element) => { pageContainers.current[meta.page] = element; }} className="relative mx-auto bg-white shadow-lg" style={{ width: meta.width, height: meta.height }}><canvas ref={(element) => { canvases.current[meta.page] = element; }} className="block" />{variables.flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => {
+          {pages.map((meta) => <div key={meta.page} ref={(element) => { pageContainers.current[meta.page] = element; }} className="relative mx-auto bg-white shadow-lg" style={{ width: meta.width, height: meta.height + (pageExtra[meta.page] || 0) }}><canvas ref={(element) => { canvases.current[meta.page] = element; }} className="block" />{variables.flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => {
             const mapped = mapOccurrenceToViewport(occurrence as any, meta as any);
             const text = displayValue(variable, occurrence, values);
-            const isMultiline = occurrence.sourceText.includes('\n') || text.includes('\n');
+            const dateField = variable.type.toLowerCase() === 'date';
+            const isMultiline = !dateField && (occurrence.sourceText.includes('\n') || text.includes('\n'));
             const sourceLines = Array.isArray(occurrence.lineMetrics) ? occurrence.lineMetrics : [];
             const firstMetric = occurrenceWithMetricStyle(occurrence, sourceLines[0]) as Occurrence;
             const sourceSizePx = (firstMetric.fontSize || occurrence.fontSize || 12) * meta.scale;
             const measuredSize = measuredPreviewSize(firstMetric, text, meta.scale);
-            const fitScale = Math.min(1, measuredSize / sourceSizePx, previewFitScale(occurrence, text, meta.scale));
+            const fitScale = dateField ? Math.min(1, measuredSize / sourceSizePx, previewFitScale(occurrence, text, meta.scale)) : 1;
             const size = sourceSizePx * fitScale;
             const ascent = previewAscent(firstMetric, size);
-            const baselinePdfY = meta.pdfHeight - (firstMetric.baselineY ?? occurrence.baselineY ?? occurrence.y + occurrence.height);
+            const baselinePdfY = meta.pdfHeight - ((firstMetric.baselineY ?? occurrence.baselineY ?? occurrence.y + occurrence.height) + shiftBefore(meta.page, occurrence.y));
             const [baselineX, baselineY] = mapPdfPointToViewport(occurrence.x, baselinePdfY, meta);
             const lineHeightPx = (occurrence.lineHeight || (isMultiline ? sourceLineHeight(occurrence) : size / meta.scale * 1.15)) * meta.scale;
-            const valueLines = text.split(/\r?\n/);
+            const valueLines = dateField ? [text] : previewWrappedLines(occurrence, text, meta.scale);
             const overlayHeight = Math.max(mapped.height, lineHeightPx * Math.max(sourceLineCount(occurrence), valueLines.length));
             return <div key={occurrence.id} aria-label={`${variable.label} occurrence`} className="absolute overflow-hidden whitespace-pre-wrap break-words bg-transparent p-0" style={{ ...mapped, left: baselineX, top: baselineY - ascent, height: overlayHeight, fontFamily: previewFont(firstMetric.fontName, firstMetric.fontFamily), fontWeight: isBoldFont(firstMetric.fontName, firstMetric.fontWeight) ? 700 : 400, fontStyle: firstMetric.fontStyle || (/italic|oblique/i.test(firstMetric.fontName || '') ? 'italic' : 'normal'), fontSize: `${size}px`, lineHeight: `${lineHeightPx}px`, color: firstMetric.fillColor || occurrence.fillColor || '#111827' }}>{valueLines.map((line, index) => { const metric = occurrenceWithMetricStyle(occurrence, sourceLines[index] || sourceLines[sourceLines.length - 1]) as Occurrence; const lineSize = (metric.fontSize || firstMetric.fontSize || occurrence.fontSize || 12) * meta.scale * fitScale; return <span key={`${occurrence.id}-${index}`} style={{ display: 'block', whiteSpace: 'pre', fontFamily: previewFont(metric.fontName, metric.fontFamily), fontWeight: isBoldFont(metric.fontName, metric.fontWeight) ? 700 : 400, fontStyle: metric.fontStyle || (/italic|oblique/i.test(metric.fontName || '') ? 'italic' : 'normal'), fontSize: `${lineSize}px`, lineHeight: `${lineHeightPx}px`, color: metric.fillColor || occurrence.fillColor || '#111827' }}>{line}</span>; })}</div>;
           }))}</div>)}
