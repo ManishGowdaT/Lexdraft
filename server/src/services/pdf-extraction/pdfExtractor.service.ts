@@ -421,13 +421,16 @@ export async function extractPageContent(pdfDoc: any, pageNumber: number, descri
       // a red comma or period is invisible to the AI but must still be erased.
       if (redText) {
         const redRun: ExtractedTextRun = { ...run, x: left, y: top, width: redWidth, height: bottom - top, fillColor: renderedRed[0].fillColor };
-        rawCandidates.push(makeCandidate(pageNumber, index * 1000, redText, redRun, 'color', 0.95, rawItems));
+        // Keep the PDF item index for bounded context. Multiplying it for the
+        // candidate ID previously moved the context window outside the page.
+        rawCandidates.push(makeCandidate(pageNumber, index, redText, redRun, 'color', 0.95, rawItems));
       }
     }
     if (!renderedRed.length && detectPlaceholderPatterns(text)) rawCandidates.push(makeCandidate(pageNumber, index, text, run, 'placeholder', 0.9, rawItems));
   }
   rawCandidates.push(...detectFormattingSignals(textRuns, drawnLines, pageNumber));
   const candidates = mergeCandidateRegions(rawCandidates, textRuns);
+  candidates.forEach((candidate) => { candidate.pageHeight = viewport.height; });
   attachLineMetrics(candidates, textRuns);
   attachFlowMetrics(candidates, textRuns);
   return { pageNumber, pageWidth: viewport.width, pageHeight: viewport.height, isScanned: false, textRuns, candidates, drawnLines };
@@ -451,6 +454,7 @@ export async function extractDocumentContent(pdfBuffer: Buffer | Uint8Array): Pr
       manualMappingRequired ||= ocr.manualMappingRequired;
     }
     pages.push(result);
+    result.candidates.forEach((candidate) => { candidate.pageHeight = result.pageHeight; });
     allCandidates.push(...result.candidates);
   }
   return { pageCount: document.numPages, pages, allCandidates, scannedPagesCount, manualMappingRequired };

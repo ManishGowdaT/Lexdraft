@@ -44,6 +44,7 @@ export interface ExtractedCandidate {
   candidateId: string;
   text: string;
   page: number;
+  pageHeight?: number;
   bbox: BoundingBox;
   confidence: number;
   signalType: CandidateSignalType;

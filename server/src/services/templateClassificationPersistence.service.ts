@@ -1,5 +1,6 @@
 import { ExtractedCandidate } from './pdf-extraction/types';
 import { ClassifiedVariable } from './ai/classify.types';
+import { isPdfPageContinuation } from '../../../shared/pdfPlacement';
 
 export type GroupedClassification = {
   classification: ClassifiedVariable;
@@ -18,9 +19,19 @@ export function groupClassifications(
     const candidate = candidateById.get(classification.candidateId);
     if (!candidate) throw new Error(`Classifier returned an ungrounded candidate: ${classification.candidateId}`);
     const baseKey = classification.key || `field${candidate.candidateId.replace(/\W/g, '')}`;
-    const existing = groups.get(baseKey);
-    if (existing && canReuseLogicalField(existing.candidates[0], candidate)) {
-      existing.candidates.push(candidate);
+    const keyed = groups.get(baseKey);
+    const continuation = !keyed && [...groups.values()].find((group) =>
+      group.classification.section === classification.section
+      && group.classification.type === classification.type
+      && group.candidates[0].signalType === candidate.signalType
+      && isCandidatePageContinuation(group.candidates[0], candidate),
+    );
+    if (keyed && canReuseLogicalField(keyed.candidates[0], candidate)) {
+      keyed.candidates.push(candidate);
+      continue;
+    }
+    if (continuation) {
+      continuation.candidates.push(candidate);
       continue;
     }
     const count = (keyCounts.get(baseKey) || 0) + 1;
@@ -42,9 +53,17 @@ function canReuseLogicalField(first: ExtractedCandidate, next: ExtractedCandidat
   const firstText = normalize(first.text);
   const nextText = normalize(next.text);
   if (firstText === nextText) return true;
+  if (first.signalType === next.signalType && isCandidatePageContinuation(first, next)) return true;
   // Different values may repeat only when the bounded context provides the
   // same role/label. Otherwise fail closed and keep separate fields.
   return Boolean(firstRole && nextRole && firstRole === nextRole);
+}
+
+function isCandidatePageContinuation(first: ExtractedCandidate, next: ExtractedCandidate): boolean {
+  return isPdfPageContinuation(
+    { page: first.page, y: first.bbox.y, height: first.bbox.height, pageHeight: first.pageHeight, sourceText: first.text },
+    { page: next.page, y: next.bbox.y, height: next.bbox.height, pageHeight: next.pageHeight, sourceText: next.text },
+  );
 }
 
 function roleContext(candidate: ExtractedCandidate): string {

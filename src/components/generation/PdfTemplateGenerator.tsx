@@ -4,9 +4,9 @@ import { api, API_BASE_URL, getAccessToken } from '../../services/api';
 import { mapOccurrenceToViewport } from '../templates/TemplatePartnerReview';
 import { LegalTemplate, Matter, Client, TaskPriority } from '../../types';
 import { formatPdfDate } from '../../../shared/legalDate';
-import { afterFlowMetrics, sourceLineCount, sourceLineHeight, wrapTextLines } from '../../../shared/pdfPlacement';
+import { afterFlowMetrics, sourceLineCount, sourceLineHeight, splitValueLinesAcrossOccurrences, wrapTextLines } from '../../../shared/pdfPlacement';
 
-type Occurrence = { id: string; page: number; x: number; y: number; width: number; height: number; sourceText: string; reviewedByPartner: boolean; riskType: string | null; requiresManualReview: boolean; safeReplacementConfirmed: boolean; fillColor?: string | null; fontName?: string | null; fontFamily?: string | null; fontWeight?: number | null; fontStyle?: string | null; fontSize?: number | null; baselineY?: number | null; lineHeight?: number | null; lineMetrics?: Array<Record<string, any>> | null; flowMetrics?: Array<Record<string, any>> | null };
+type Occurrence = { id: string; page: number; x: number; y: number; width: number; height: number; sourceText: string; reviewedByPartner: boolean; riskType: string | null; requiresManualReview: boolean; safeReplacementConfirmed: boolean; fillColor?: string | null; fontName?: string | null; fontFamily?: string | null; fontWeight?: number | null; fontStyle?: string | null; fontSize?: number | null; baselineY?: number | null; lineHeight?: number | null; lineMetrics?: Array<Record<string, any>> | null; flowMetrics?: Array<Record<string, any>> | null; pageHeight?: number };
 type Variable = { id: string; key: string; label: string; type: string; required: boolean; section: string; stepOrder: number; occurrences: Occurrence[] };
 type PageMeta = { page: number; width: number; height: number; pdfHeight: number; scale: number; transform: [number, number, number, number, number, number] };
 
@@ -154,6 +154,18 @@ function previewWrappedLines(occurrence: Occurrence, value: string, scale: numbe
   return wrapTextLines(value, occurrence.width * scale, (text) => context.measureText(text).width);
 }
 
+function previewLinesByOccurrence(variable: Variable, value: string, pages: PageMeta[]): Map<string, string[]> {
+  const segments = variable.occurrences.map((occurrence) => ({
+    ...occurrence,
+    pageHeight: pages.find((page) => page.page === occurrence.page)?.pdfHeight,
+  }));
+  const allocated = splitValueLinesAcrossOccurrences(value, segments, (occurrence, remaining) => {
+    const page = pages.find((meta) => meta.page === occurrence.page);
+    return previewWrappedLines(occurrence, remaining, page?.scale || 1);
+  });
+  return new Map([...allocated.entries()].map(([occurrence, lines]) => [occurrence.id, lines]));
+}
+
 function mapPdfPointToViewport(x: number, y: number, meta: PageMeta): [number, number] {
   const [a, b, c, d, e, f] = meta.transform;
   return [a * x + c * y + e, b * x + d * y + f];
@@ -246,7 +258,7 @@ export const PdfTemplateGenerator: React.FC<{
       result[meta.page] = variables.filter((variable) => variable.type.toLowerCase() !== 'date')
         .flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => {
           const text = values[variable.key] || '';
-          const lines = previewWrappedLines(occurrence, text, meta.scale);
+          const lines = previewLinesByOccurrence(variable, text, pages).get(occurrence.id) || previewWrappedLines(occurrence, text, meta.scale);
           return Math.max(0, lines.length - sourceLineCount(occurrence)) * (occurrence.lineHeight || sourceLineHeight(occurrence));
         })).reduce((sum, value) => sum + value, 0) * meta.scale;
     }
@@ -356,7 +368,7 @@ export const PdfTemplateGenerator: React.FC<{
             const baselinePdfY = meta.pdfHeight - ((firstMetric.baselineY ?? occurrence.baselineY ?? occurrence.y + occurrence.height) + shiftBefore(meta.page, occurrence.y));
             const [baselineX, baselineY] = mapPdfPointToViewport(occurrence.x, baselinePdfY, meta);
             const lineHeightPx = (occurrence.lineHeight || (isMultiline ? sourceLineHeight(occurrence) : size / meta.scale * 1.15)) * meta.scale;
-            const valueLines = dateField ? [text] : previewWrappedLines(occurrence, text, meta.scale);
+            const valueLines = dateField ? [text] : (previewLinesByOccurrence(variable, text, pages).get(occurrence.id) || previewWrappedLines(occurrence, text, meta.scale));
             const overlayHeight = Math.max(mapped.height, lineHeightPx * Math.max(sourceLineCount(occurrence), valueLines.length));
             const flowMetrics = Array.isArray(occurrence.flowMetrics) ? occurrence.flowMetrics : [];
             const sourceBaseline = firstMetric.baselineY ?? occurrence.baselineY ?? occurrence.y + occurrence.height;

@@ -104,6 +104,19 @@ describe('Phase 8 document-type validation', () => {
     expect(grouped.map((group) => group.classification.label)).toEqual(['Party Address', 'Party Address (Purchaser)']);
   });
 
+  it('keeps a property field together when its source continues across a page break', () => {
+    const candidates: ExtractedCandidate[] = [
+      { candidateId: 'property-1', text: 'Sy.No.63, measuring 3 Acres 20', page: 1, pageHeight: 792, bbox: { x: 296, y: 751, width: 227, height: 10 }, confidence: 0.9, signalType: 'color' },
+      { candidateId: 'property-2', text: 'Lakkenahall Village, Solur Hobli of land, situated at', page: 2, pageHeight: 792, bbox: { x: 73, y: 75, width: 300, height: 20 }, confidence: 0.9, signalType: 'color' },
+    ];
+    const grouped = groupClassifications(candidates, [
+      { candidateId: 'property-1', key: 'propertyDetails', label: 'Property Details', type: 'multiline', required: true, section: 'Property', confidence: 0.8 },
+      { candidateId: 'property-2', key: 'propertyContinuation', label: 'Property Details', type: 'multiline', required: true, section: 'Property', confidence: 0.8 },
+    ]);
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0].candidates.map((candidate) => candidate.candidateId)).toEqual(['property-1', 'property-2']);
+  });
+
   it('fills final PDFs from mapped master coordinates and fails closed on overflow', async () => {
     const master = await makeFixture('bracket');
     const extraction = await extractDocumentContent(master);

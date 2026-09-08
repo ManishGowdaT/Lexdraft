@@ -3,7 +3,7 @@ import { PDFDocument, PDFFont, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { AppError } from '../middlewares/errorHandler';
 import { formatPdfDate, isNormalizedIsoDate } from '../../../shared/legalDate';
-import { afterFlowMetrics, sourceLineHeight, wrapTextLines } from '../../../shared/pdfPlacement';
+import { afterFlowMetrics, isPdfPageContinuation, sourceLineHeight, splitValueLinesAcrossOccurrences, wrapTextLines } from '../../../shared/pdfPlacement';
 
 export type FillOccurrence = {
   page: number;
@@ -333,6 +333,17 @@ export async function fillMasterPdf(masterPdf: Buffer, variables: FillVariable[]
     const rawValue = validateValue(variable, values[variable.key]);
     if (!rawValue && !variable.required) continue;
     if (!variable.occurrences.length) throw new AppError(`PDF generation blocked: field ${variable.label} has no mapped occurrences.`, 422);
+    type Segment = FillOccurrence & { pageHeight: number; font: PDFFont; original: FillOccurrence };
+    const segments: Segment[] = [];
+    for (const occurrence of variable.occurrences) {
+      const page = sourcePages[occurrence.page - 1];
+      if (!page) throw new AppError(`PDF generation blocked: page ${occurrence.page} does not exist.`, 422);
+      segments.push({ ...occurrence, pageHeight: page.getHeight(), font: await getFont(occurrence), original: occurrence });
+    }
+    const dateVariable = variable.type.toLowerCase() === 'date';
+    const orderedSegments = [...segments].sort((a, b) => a.page - b.page || a.y - b.y);
+    const hasContinuation = orderedSegments.some((segment, index) => index > 0 && isPdfPageContinuation(orderedSegments[index - 1], segment));
+    const allocatedLines = dateVariable ? new Map<Segment, string[]>() : splitValueLinesAcrossOccurrences(rawValue, segments, (segment, remaining) => wrapLines(remaining, segment.font, segment.fontSize || 12, segment.width));
     for (const occurrence of variable.occurrences) {
       const valueForOccurrence = variable.type.toLowerCase() === 'date'
         ? formatPdfDate(rawValue, occurrence.sourceText)
@@ -344,9 +355,10 @@ export async function fillMasterPdf(masterPdf: Buffer, variables: FillVariable[]
       assertSafeOccurrence(occurrence, pageWidth, pageHeight);
       const layout = canonicalLineLayout(occurrence);
       const dateField = variable.type.toLowerCase() === 'date';
-      const preservedLines = dateField ? [valueForOccurrence] : valueLinesForOccurrence(valueForOccurrence, layout);
-      const font = await getFont(occurrence);
-      const multilineSource = !dateField && (layout.metrics.length > 1 || (!layout.metrics.length && /[\r\n]/.test(occurrence.sourceText)));
+      const segment = segments.find((item) => item.original === occurrence);
+      const preservedLines = dateField ? [valueForOccurrence] : (allocatedLines.get(segment!) || valueLinesForOccurrence(valueForOccurrence, layout));
+      const font = segment!.font;
+      const multilineSource = !dateField && (hasContinuation || layout.metrics.length > 1 || (!layout.metrics.length && /[\r\n]/.test(occurrence.sourceText)));
       const { size, lines } = dateField
         ? fitDateText(valueForOccurrence, font, occurrence.width, occurrence.fontSize)
         : fitText(valueForOccurrence, font, occurrence.width, occurrence.height, occurrence.fontSize, multilineSource, preservedLines);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterFlowMetrics, lineBaselines, sourceLineHeight } from '../../shared/pdfPlacement';
+import { afterFlowMetrics, lineBaselines, sourceLineHeight, splitValueLinesAcrossOccurrences } from '../../shared/pdfPlacement';
 
 describe('PDF source placement metrics', () => {
   it('uses persisted source baseline and line spacing instead of CSS multipliers', () => {
@@ -31,5 +31,13 @@ describe('PDF source placement metrics', () => {
       { text: 'before', x: 50, y: 200, width: 45, height: 12, baselineY: 210 },
     ];
     expect(afterFlowMetrics(metrics, occurrence, occurrence.baselineY).map((metric) => metric.text)).toEqual([' suffix']);
+  });
+
+  it('allocates a page-continuation value once instead of repeating it on both pages', () => {
+    const first = { page: 1, pageHeight: 792, y: 751, height: 10, sourceText: 'first fragment' };
+    const second = { page: 2, pageHeight: 792, y: 75, height: 20, sourceText: 'second fragment' };
+    const allocated = splitValueLinesAcrossOccurrences('line one line two line three', [first, second], (_occurrence, remaining) => remaining.split(' ').reduce<string[]>((lines, word, index) => { if (index % 2 === 0) lines.push(word); else lines[lines.length - 1] += ` ${word}`; return lines; }, []));
+    expect(allocated.get(first)).toEqual(['line one']);
+    expect(allocated.get(second)).toEqual(['line two', 'line three']);
   });
 });

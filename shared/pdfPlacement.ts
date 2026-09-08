@@ -17,6 +17,50 @@ export type PdfFlowMetric = {
   [key: string]: unknown;
 };
 
+export type PdfOccurrenceSegment = {
+  page: number;
+  y: number;
+  height: number;
+  pageHeight?: number;
+  sourceText: string;
+};
+
+/** True when two occurrence boxes are the visual continuation of one field. */
+export function isPdfPageContinuation(first: PdfOccurrenceSegment, next: PdfOccurrenceSegment): boolean {
+  if (next.page !== first.page + 1 || !first.pageHeight || !next.pageHeight) return false;
+  const nearBottom = first.y + first.height >= first.pageHeight - Math.max(96, first.height * 4);
+  const nearTop = next.y <= Math.max(120, next.height * 4);
+  const noTerminalPunctuation = !/[.!?:;]$/.test(first.sourceText.trim());
+  const notNewSection = !/^(whereas|between|in favour|schedule|agreement)\b/i.test(next.sourceText.trim());
+  return nearBottom && nearTop && noTerminalPunctuation && notNewSection;
+}
+
+/** Allocates wrapped text once across a page-continuation chain. */
+export function splitValueLinesAcrossOccurrences<T extends PdfOccurrenceSegment>(
+  value: string,
+  occurrences: T[],
+  wrap: (occurrence: T, remaining: string) => string[],
+): Map<T, string[]> {
+  const result = new Map<T, string[]>();
+  const ordered = [...occurrences].sort((a, b) => a.page - b.page || a.y - b.y);
+  const hasContinuation = ordered.some((occurrence, index) => index > 0 && isPdfPageContinuation(ordered[index - 1], occurrence));
+  if (!hasContinuation) {
+    ordered.forEach((occurrence) => result.set(occurrence, wrap(occurrence, value)));
+    return result;
+  }
+  let remaining = value;
+  for (let index = 0; index < ordered.length; index += 1) {
+    const occurrence = ordered[index];
+    const lines = wrap(occurrence, remaining);
+    const continues = index < ordered.length - 1 && isPdfPageContinuation(occurrence, ordered[index + 1]);
+    const capacity = continues ? sourceLineCount(occurrence) : lines.length;
+    const selected = lines.slice(0, Math.max(1, capacity));
+    result.set(occurrence, selected);
+    remaining = lines.slice(selected.length).join(' ');
+  }
+  return result;
+}
+
 /** Fixed text runs on the same source line and after the variable occurrence. */
 export function afterFlowMetrics(
   metrics: PdfFlowMetric[],
