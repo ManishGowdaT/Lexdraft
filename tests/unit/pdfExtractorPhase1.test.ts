@@ -97,4 +97,10 @@ describe('Phase 1 PDF extraction contracts', () => {
     const second = { ...candidate('b', 'Red two', 100), bbox: { x: 110, y: 100, width: 30, height: 12 } };
     expect(mergeCandidateRegions([first, second], [run('Red one', 100, 10), { ...run('fixed black prose', 100, 45), fillColor: '#000000' }, run('Red two', 100, 110)])).toHaveLength(2);
   });
+
+  it('does not merge adjacent red blocks with different party roles', () => {
+    const first = { ...candidate('vendor', 'Vendor address', 100), surroundingContext: 'VENDOR' };
+    const second = { ...candidate('purchaser', 'Purchaser address', 116), surroundingContext: 'PURCHASER' };
+    expect(mergeCandidateRegions([first, second])).toHaveLength(2);
+  });
 });

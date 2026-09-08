@@ -21,7 +21,7 @@ function storedFilename(url: string, templateId: string): string {
 function candidateFromRecord(record: {
   candidateId: string; page: number; x: number; y: number; width: number; height: number;
   sourceText: string; signalType: string; confidence: number; surroundingContext: string | null;
-  fillColor: string | null; fontName: string | null; fontFamily: string | null; fontWeight: number | null; fontStyle: string | null; fontSize: number | null; baselineY: number | null; lineHeight: number | null; lineMetrics: unknown;
+  fillColor: string | null; fontName: string | null; fontFamily: string | null; fontWeight: number | null; fontStyle: string | null; fontSize: number | null; baselineY: number | null; lineHeight: number | null; lineMetrics: unknown; flowMetrics?: unknown;
 }): ExtractedCandidate {
   return {
     candidateId: record.candidateId,
@@ -39,6 +39,7 @@ function candidateFromRecord(record: {
     baselineY: record.baselineY || undefined,
     lineHeight: record.lineHeight || undefined,
     lineMetrics: Array.isArray(record.lineMetrics) ? record.lineMetrics as ExtractedCandidate['lineMetrics'] : undefined,
+    flowMetrics: Array.isArray(record.flowMetrics) ? record.flowMetrics as ExtractedCandidate['flowMetrics'] : undefined,
     surroundingContext: record.surroundingContext || undefined,
   };
 }
@@ -75,6 +76,7 @@ async function persistCandidates(templateId: string, candidates: ExtractedCandid
           baselineY: candidate.baselineY,
           lineHeight: candidate.lineHeight,
           lineMetrics: candidate.lineMetrics as any,
+          flowMetrics: candidate.flowMetrics as any,
         })),
       });
     }
@@ -124,6 +126,7 @@ async function persistClassifications(
           baselineY: candidate.baselineY,
           lineHeight: candidate.lineHeight,
           lineMetrics: candidate.lineMetrics as any,
+          flowMetrics: candidate.flowMetrics as any,
         })),
       });
     }

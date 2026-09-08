@@ -32,12 +32,13 @@ const validResponse = [
 ];
 
 describe('Phase 2 AI classification contracts', () => {
-  it('sends only candidate IDs and extracted text to the prompt', () => {
+  it('sends bounded geometry and context so nearby party blocks remain distinguishable', () => {
     const prompt = buildClassificationPrompt(candidates, 'Agreement');
     expect(prompt).toContain('cand-1');
     expect(prompt).toContain('Vendor details');
-    expect(prompt).not.toContain('"x"');
-    expect(prompt).not.toContain('"bbox"');
+    expect(prompt).toContain('"geometry"');
+    expect(prompt).toContain('"page"');
+    expect(prompt).toContain('bounded context');
     expect(prompt).toContain('ONE indivisible field');
   });
 

@@ -123,15 +123,25 @@ export class MockClassificationProvider implements ClassificationProvider {
 }
 
 export function buildClassificationPrompt(candidates: ExtractedCandidate[], documentTitle?: string): string {
-  const input = candidates.map((candidate) => ({ candidateId: candidate.candidateId, extractedText: candidate.text }));
+  const input = candidates.map((candidate) => ({
+    candidateId: candidate.candidateId,
+    extractedText: candidate.text,
+    page: candidate.page,
+    geometry: candidate.bbox,
+    surroundingContext: candidate.surroundingContext || '',
+    lineMetrics: candidate.lineMetrics || [],
+  }));
   return `You are classifying candidate text regions extracted from a legal document${documentTitle ? ` (${documentTitle})` : ''}.
 Each candidate has already been merged into a single semantic block by the extraction system — it may contain multiple lines.
-You are given only its candidateId and extracted text — never its position.
+You are given bounded context and source geometry only to distinguish nearby
+fields and party blocks. Geometry is grounding metadata, not a value to infer
+or return.
 
 CRITICAL: Treat each candidate as ONE indivisible field. Do not split a candidate into multiple fields. The boundary was decided before you saw it. Your only job is to name and type the complete block you are given.
 
 Return ONLY a JSON array. Do not invent candidates that were not provided.
-Do not return coordinates, page numbers, or positions — you do not have access to them and must not guess them.
+Do not return coordinates, page numbers, or positions. Always return the exact
+candidateId for the field being classified.
 
 For each candidate, return:
 {

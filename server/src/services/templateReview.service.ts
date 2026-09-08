@@ -195,6 +195,7 @@ export async function manuallyMapCandidate(
           fontWeight: (candidate as any).fontWeight, fontStyle: (candidate as any).fontStyle,
           fontSize: candidate.fontSize, baselineY: candidate.baselineY, lineHeight: (candidate as any).lineHeight,
           lineMetrics: (candidate as any).lineMetrics,
+          flowMetrics: (candidate as any).flowMetrics,
         } },
       }, include: { occurrences: true },
     });
@@ -244,6 +245,7 @@ export async function mergeReviewVariables(
           baselineY: pageOccurrences[0].baselineY,
           lineHeight: (pageOccurrences[0] as any).lineHeight,
           lineMetrics: (pageOccurrences[0] as any).lineMetrics,
+          flowMetrics: (pageOccurrences[0] as any).flowMetrics,
           riskType: 'partner_merged',
           requiresManualReview: true,
           reviewedByPartner: false,

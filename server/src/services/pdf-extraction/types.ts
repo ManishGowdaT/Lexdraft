@@ -37,6 +37,7 @@ export interface ExtractedTextRun {
   baselineY?: number;
   lineHeight?: number;
   lineMetrics?: PdfLineMetric[];
+  flowMetrics?: PdfLineMetric[];
 }
 
 export interface ExtractedCandidate {
@@ -55,6 +56,7 @@ export interface ExtractedCandidate {
   baselineY?: number;
   lineHeight?: number;
   lineMetrics?: PdfLineMetric[];
+  flowMetrics?: PdfLineMetric[];
   surroundingContext?: string;
 }
 

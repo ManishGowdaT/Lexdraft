@@ -262,6 +262,9 @@ export function mergeCandidateRegions(
 }
 
 function canMerge(previous: ExtractedCandidate, next: ExtractedCandidate, textRuns: ExtractedTextRun[], threshold: number): boolean {
+  const previousRole = candidateRole(previous);
+  const nextRole = candidateRole(next);
+  if (previousRole && nextRole && previousRole !== nextRole) return false;
   if (previous.signalType === 'color' && next.signalType === 'color') {
     const previousRight = previous.bbox.x + previous.bbox.width;
     const nextRight = next.bbox.x + next.bbox.width;
@@ -426,6 +429,7 @@ export async function extractPageContent(pdfDoc: any, pageNumber: number, descri
   rawCandidates.push(...detectFormattingSignals(textRuns, drawnLines, pageNumber));
   const candidates = mergeCandidateRegions(rawCandidates, textRuns);
   attachLineMetrics(candidates, textRuns);
+  attachFlowMetrics(candidates, textRuns);
   return { pageNumber, pageWidth: viewport.width, pageHeight: viewport.height, isScanned: false, textRuns, candidates, drawnLines };
 }
 
@@ -504,6 +508,23 @@ function attachLineMetrics(candidates: ExtractedCandidate[], textRuns: Extracted
       fillColor: run.fillColor,
     }));
     if (lineMetrics.length) candidate.lineMetrics = lineMetrics;
+  }
+}
+
+function candidateRole(candidate: ExtractedCandidate): string {
+  const context = `${candidate.text} ${candidate.surroundingContext || ''}`.toLowerCase();
+  if (/purchaser|buyer|second\s+part/.test(context)) return 'purchaser';
+  if (/vendor|seller|first\s+part/.test(context)) return 'vendor';
+  if (/tenant|lessee/.test(context)) return 'tenant';
+  if (/landlord|lessor/.test(context)) return 'landlord';
+  return '';
+}
+
+function attachFlowMetrics(candidates: ExtractedCandidate[], textRuns: ExtractedTextRun[]): void {
+  for (const candidate of candidates) {
+    const baseline = candidate.baselineY ?? candidate.bbox.y + candidate.bbox.height;
+    const sameLine = textRuns.filter((run) => run.page === candidate.page && Math.abs((run.baselineY ?? run.y + run.height) - baseline) <= Math.max(2, candidate.bbox.height * 0.35));
+    if (sameLine.length) candidate.flowMetrics = sameLine.sort((a, b) => a.x - b.x).map((run) => ({ text: run.text, x: run.x, y: run.y, width: run.width, height: run.height, baselineY: run.baselineY, fontName: run.fontName, fontFamily: run.fontFamily, fontWeight: run.fontWeight, fontStyle: run.fontStyle, fontSize: run.fontSize, fillColor: run.fillColor }));
   }
 }
 

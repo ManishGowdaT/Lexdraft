@@ -7,6 +7,30 @@ export type PdfOccurrenceGeometry = {
   lineHeight?: number | null;
 };
 
+export type PdfFlowMetric = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  baselineY?: number | null;
+  text?: string | null;
+  [key: string]: unknown;
+};
+
+/** Fixed text runs on the same source line and after the variable occurrence. */
+export function afterFlowMetrics(
+  metrics: PdfFlowMetric[],
+  occurrence: Pick<PdfOccurrenceGeometry, 'y' | 'height'> & { x: number; width: number },
+  baseline?: number | null,
+): PdfFlowMetric[] {
+  const sourceBaseline = baseline ?? occurrence.y + occurrence.height;
+  const tolerance = Math.max(2, occurrence.height * 0.5);
+  return metrics.filter((metric) =>
+    Number(metric.x) >= occurrence.x + occurrence.width - 1
+    && Math.abs(Number(metric.baselineY ?? metric.y + metric.height) - sourceBaseline) <= tolerance,
+  );
+}
+
 export function sourceLineCount(occurrence: PdfOccurrenceGeometry): number {
   return Math.max(1, occurrence.sourceText.split(/\r?\n/).length);
 }

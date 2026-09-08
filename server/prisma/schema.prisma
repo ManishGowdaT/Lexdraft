@@ -292,6 +292,7 @@ model TemplateCandidate {
   baselineY           Float?
   lineHeight          Float?
   lineMetrics         Json?
+  flowMetrics         Json?
   classified          Boolean      @default(false)
   requiresManualMapping Boolean    @default(false)
   createdAt           DateTime     @default(now())
@@ -335,6 +336,7 @@ model TemplateVariableOccurrence {
   baselineY         Float?
   lineHeight        Float?
   lineMetrics       Json?
+  flowMetrics       Json?
   riskType          String?
   requiresManualReview Boolean @default(false)
   reviewedByPartner Boolean @default(false)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineBaselines, sourceLineHeight } from '../../shared/pdfPlacement';
+import { afterFlowMetrics, lineBaselines, sourceLineHeight } from '../../shared/pdfPlacement';
 
 describe('PDF source placement metrics', () => {
   it('uses persisted source baseline and line spacing instead of CSS multipliers', () => {
@@ -20,5 +20,16 @@ describe('PDF source placement metrics', () => {
   it('falls back to source line slots when older occurrences lack lineHeight', () => {
     const occurrence = { y: 70, height: 30, sourceText: 'First\nSecond', fontSize: 14 };
     expect(sourceLineHeight(occurrence)).toBe(15);
+  });
+
+  it('selects only same-line fixed runs after the variable for safe inline reflow', () => {
+    const occurrence = { x: 100, y: 200, width: 40, height: 12, sourceText: 'Old', baselineY: 210 };
+    const metrics = [
+      { text: 'Old', x: 100, y: 200, width: 40, height: 12, baselineY: 210 },
+      { text: ' suffix', x: 145, y: 200, width: 45, height: 12, baselineY: 210 },
+      { text: 'above', x: 145, y: 180, width: 35, height: 12, baselineY: 190 },
+      { text: 'before', x: 50, y: 200, width: 45, height: 12, baselineY: 210 },
+    ];
+    expect(afterFlowMetrics(metrics, occurrence, occurrence.baselineY).map((metric) => metric.text)).toEqual([' suffix']);
   });
 });

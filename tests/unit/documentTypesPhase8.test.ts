@@ -90,6 +90,20 @@ describe('Phase 8 document-type validation', () => {
     expect(grouped[0].candidates).toHaveLength(2);
   });
 
+  it('keeps same-key party fields separate when bounded context identifies different roles', () => {
+    const candidates: ExtractedCandidate[] = [
+      { candidateId: 'vendor', text: '12 Main Street', page: 1, bbox: { x: 90, y: 120, width: 80, height: 10 }, confidence: 0.9, signalType: 'color', surroundingContext: 'IN FAVOUR OF: VENDOR' },
+      { candidateId: 'purchaser', text: '12 Main Street', page: 1, bbox: { x: 90, y: 260, width: 80, height: 10 }, confidence: 0.9, signalType: 'color', surroundingContext: 'IN FAVOUR OF: PURCHASER' },
+    ];
+    const grouped = groupClassifications(candidates, [
+      { candidateId: 'vendor', key: 'partyAddress', label: 'Party Address', type: 'address', required: true, section: 'Parties', confidence: 0.8 },
+      { candidateId: 'purchaser', key: 'partyAddress', label: 'Party Address', type: 'address', required: true, section: 'Parties', confidence: 0.8 },
+    ]);
+    expect(grouped).toHaveLength(2);
+    expect(grouped.map((group) => group.classification.key)).toEqual(['partyAddress', 'partyAddress2']);
+    expect(grouped.map((group) => group.classification.label)).toEqual(['Party Address', 'Party Address (Purchaser)']);
+  });
+
   it('fills final PDFs from mapped master coordinates and fails closed on overflow', async () => {
     const master = await makeFixture('bracket');
     const extraction = await extractDocumentContent(master);

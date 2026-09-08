@@ -3,7 +3,7 @@ import { PDFDocument, PDFFont, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { AppError } from '../middlewares/errorHandler';
 import { formatPdfDate, isNormalizedIsoDate } from '../../../shared/legalDate';
-import { sourceLineHeight, wrapTextLines } from '../../../shared/pdfPlacement';
+import { afterFlowMetrics, sourceLineHeight, wrapTextLines } from '../../../shared/pdfPlacement';
 
 export type FillOccurrence = {
   page: number;
@@ -27,6 +27,7 @@ export type FillOccurrence = {
   baselineY?: number | null;
   lineHeight?: number | null;
   lineMetrics?: unknown;
+  flowMetrics?: unknown;
 };
 
 export type FillVariable = {
@@ -464,6 +465,26 @@ export async function fillMasterPdf(masterPdf: Buffer, variables: FillVariable[]
 
   for (const item of prepared) {
     const rendered = await getRenderedPage(item.occurrence.page);
+    const flowMetrics = Array.isArray(item.occurrence.flowMetrics)
+      ? item.occurrence.flowMetrics.filter((metric): metric is Record<string, any> => Boolean(metric && typeof metric === 'object'))
+      : [];
+    const sourceBaseline = item.occurrence.baselineY ?? item.occurrence.y + item.occurrence.height;
+    const afterRuns = afterFlowMetrics(flowMetrics as any, item.occurrence, sourceBaseline);
+    if (item.extraHeight > 0 && afterRuns.length) {
+      const lineTop = Math.min(...afterRuns.map((metric) => Number(metric.y)), item.occurrence.y);
+      const lineBottom = Math.max(...afterRuns.map((metric) => Number(metric.y) + Number(metric.height)), item.occurrence.y + item.occurrence.height);
+      const lineRight = Math.max(...afterRuns.map((metric) => Number(metric.x) + Number(metric.width)));
+      const suffixStart = item.occurrence.x + item.occurrence.width;
+      const suffixWidth = lineRight - suffixStart;
+      if (suffixWidth > 0) drawMappedRegion(item.occurrence.page, { x: suffixStart, y: lineTop, width: suffixWidth, height: lineBottom - lineTop });
+      for (const metric of afterRuns) {
+        const afterOccurrence: FillOccurrence = { ...item.occurrence, ...metric };
+        const afterFont = await getFont(afterOccurrence);
+        const baseline = Number(metric.baselineY ?? metric.y + metric.height) + item.shiftBefore + item.extraHeight;
+        const mapped = outputPageFor(item.occurrence.page, baseline);
+        mapped.page.drawText(String(metric.text || ''), { x: Number(metric.x), y: item.pageHeight - mapped.localY, size: Number(metric.fontSize || item.size), font: afterFont, color: pdfColor(typeof metric.fillColor === 'string' ? metric.fillColor : item.occurrence.fillColor) });
+      }
+    }
     const regions = redCleanupRegions(rendered, item.occurrence, item.pageWidth, item.pageHeight);
     for (const region of (regions.length ? regions : fallbackCleanupRegions(item.occurrence, item.layout))) drawMappedRegion(item.occurrence.page, region);
     const sourceMetrics = item.layout.metrics;
