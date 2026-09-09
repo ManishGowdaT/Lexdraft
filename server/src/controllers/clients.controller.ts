@@ -40,7 +40,7 @@ export const getClients = async (
 
 /**
  * POST /api/clients
- * Creates a new client. Requires BOSS role.
+ * Creates a new client. Lawyer access is controlled by the action permission service.
  */
 export const postClient = async (
   req: Request,
@@ -48,7 +48,7 @@ export const postClient = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const client = await createClient(req.body, req.user!.organizationId);
+    const client = await createClient(req.body, req.user!.organizationId, req.user);
     res.status(201).json({ status: 'success', data: { client } });
   } catch (err) {
     next(err);
@@ -85,7 +85,7 @@ export const postMatter = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const matter = await createMatter(req.body, req.user!.organizationId);
+    const matter = await createMatter(req.body, req.user!.organizationId, req.user);
     res.status(201).json({ status: 'success', data: { matter } });
   } catch (err) {
     next(err);

@@ -1,4 +1,5 @@
 import { AppError } from '../middlewares/errorHandler';
+import { assertActionPermission } from './actionPermissions.service';
 import {
   findAllClients,
   findClientById,
@@ -29,8 +30,10 @@ export const listClients = async (organizationId: string) => {
  */
 export const createClient = async (
   data: CreateClientInput,
-  organizationId: string
+  organizationId: string,
+  actor?: { userId: string; role: string }
 ) => {
+  if (actor) await assertActionPermission(actor, 'invite_clients');
   return repoCreateClient(data, organizationId);
 };
 
@@ -77,8 +80,10 @@ export const listMatters = async (
  */
 export const createMatter = async (
   data: CreateMatterInput,
-  organizationId: string
+  organizationId: string,
+  actor?: { userId: string; role: string }
 ) => {
+  if (actor) await assertActionPermission(actor, 'invite_clients');
   // 1. Verify client belongs to this organization
   const client = await findClientById(data.clientId, organizationId);
   if (!client) {

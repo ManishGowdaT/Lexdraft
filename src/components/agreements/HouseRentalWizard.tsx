@@ -31,6 +31,7 @@ import {
 import { TemplateVariable } from '../../types';
 import { validateTabFields } from '../../utils/wizardValidation';
 import { CreateClientModal } from '../common/CreateClientModal';
+import { canInviteClients } from '../../utils/permissions';
 import { NumericInput } from '../common/NumericInput';
 import {
   compileHouseAgreementWithCustomVariables,
@@ -476,7 +477,8 @@ export const HouseRentalWizard: React.FC = () => {
     setSelectedTemplateId,
     theme,
     showToast,
-    templates
+    templates,
+    currentUser
   } = useApp();
 
   const isDark = theme === 'dark';
@@ -1078,7 +1080,8 @@ export const HouseRentalWizard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIsCreateModalOpen(true)}
-                      className="text-xs font-bold text-blue-500 hover:text-blue-700 cursor-pointer"
+                      disabled={!canInviteClients(currentUser)}
+                      className="text-xs font-bold text-blue-500 hover:text-blue-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       + Create New Client
                     </button>

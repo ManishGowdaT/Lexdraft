@@ -8,7 +8,7 @@
   "main": "dist/index.js",
   "scripts": {
     "predev": "kill-port 5001",
-    "dev": "ts-node-dev --respawn --exit-child --watch src --ignore-watch exports --transpile-only src/index.ts",
+    "dev": "npx prisma generate && ts-node-dev --respawn --exit-child --watch src --ignore-watch exports --transpile-only src/index.ts",
     "build": "npx prisma generate && tsc",
     "render-build": "npm install && npx prisma generate && npm run build",
     "start": "node dist/server/src/index.js",

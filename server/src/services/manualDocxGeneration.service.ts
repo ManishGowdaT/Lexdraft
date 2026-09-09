@@ -94,43 +94,69 @@ function resolveRunIndex(id: string): number | null {
 }
 
 export function replaceMappedText(xml: string, mappings: ManualDocxMapping[], value: string): string {
+  return replaceMappedTexts(xml, [{ mappings, value }]);
+}
+
+type MappedReplacement = { fieldKey?: string; mappings: ManualDocxMapping[]; value: string };
+
+/**
+ * Apply all replacements to a source XML part in one pass.
+ *
+ * Mapping offsets are offsets into the original DOCX runs.  Re-parsing and
+ * mutating the XML once per field makes those offsets stale as soon as a
+ * previous value changes the run length.  It also used to insert a multiline
+ * value once for every paragraph in its mapping, duplicating the value.
+ * Build all edits from the untouched DOM and rewrite each affected run once.
+ */
+export function replaceMappedTexts(xml: string, replacements: MappedReplacement[]): string {
   const document = new DOMParser().parseFromString(xml, 'application/xml');
   const paragraphs = descendants(document, 'p');
-  const grouped = new Map<number, ManualDocxMapping[]>();
-  for (const mapping of mappings) {
-    const paragraphIndex = resolveParagraphIndex(mapping.paragraphId);
-    if (paragraphIndex === null) continue;
-    const list = grouped.get(paragraphIndex) || [];
-    list.push(mapping);
-    grouped.set(paragraphIndex, list);
-  }
+  type Edit = { start: number; end: number; value?: string; order: number };
+  const editsByRun = new Map<any, Edit[]>();
 
-  for (const [paragraphIndex, paragraphMappings] of grouped) {
-    const paragraph = paragraphs[paragraphIndex];
-    if (!paragraph) continue;
-    const runs = directChildren(paragraph, 'r');
-    const ordered = paragraphMappings
-      .map((mapping) => ({ mapping, runIndex: resolveRunIndex(mapping.runId) }))
-      .filter((item): item is { mapping: ManualDocxMapping; runIndex: number } => item.runIndex !== null)
-      .sort((a, b) => b.runIndex - a.runIndex || b.mapping.startOffset - a.mapping.startOffset);
-    if (!ordered.length) continue;
+  replacements.forEach((replacement, replacementOrder) => {
+    const mapped = replacement.mappings
+      .map((mapping) => {
+        const paragraphIndex = resolveParagraphIndex(mapping.paragraphId);
+        const runIndex = resolveRunIndex(mapping.runId);
+        const paragraph = paragraphIndex === null ? null : paragraphs[paragraphIndex];
+        const run = paragraph && runIndex !== null ? directChildren(paragraph, 'r')[runIndex] : null;
+        return { mapping, paragraphIndex, runIndex, run };
+      })
+      .filter((item): item is { mapping: ManualDocxMapping; paragraphIndex: number; runIndex: number; run: any } =>
+        item.paragraphIndex !== null && item.runIndex !== null && Boolean(item.run));
+    if (!mapped.length) return;
 
-    const first = ordered[ordered.length - 1];
-    const firstRun = runs[first.runIndex];
-    if (!firstRun) continue;
-    const firstText = runText(firstRun);
-    const start = Math.max(0, Math.min(first.mapping.startOffset, firstText.length));
-    const end = Math.max(start, Math.min(first.mapping.endOffset, firstText.length));
-    setRunText(firstRun, `${firstText.slice(0, start)}${value}${firstText.slice(end)}`, document);
-
-    for (const item of ordered.slice(0, -1)) {
-      const run = runs[item.runIndex];
-      if (!run) continue;
-      const text = runText(run);
-      const startOffset = Math.max(0, Math.min(item.mapping.startOffset, text.length));
-      const endOffset = Math.max(startOffset, Math.min(item.mapping.endOffset, text.length));
-      setRunText(run, `${text.slice(0, startOffset)}${text.slice(endOffset)}`, document);
+    // A field is one selected range, even when it crosses paragraphs.  Insert
+    // its value only at the first mapped run; all remaining mapped text is
+    // removed without inserting another copy.
+    const first = [...mapped].sort((a, b) =>
+      a.paragraphIndex - b.paragraphIndex || a.runIndex - b.runIndex || a.mapping.startOffset - b.mapping.startOffset
+    )[0];
+    for (const item of mapped) {
+      const textLength = runText(item.run).length;
+      const start = Math.max(0, Math.min(item.mapping.startOffset, textLength));
+      const end = Math.max(start, Math.min(item.mapping.endOffset, textLength));
+      const edits = editsByRun.get(item.run) || [];
+      edits.push({ start, end, value: item === first ? replacement.value : undefined, order: replacementOrder });
+      editsByRun.set(item.run, edits);
     }
+  });
+
+  for (const [run, edits] of editsByRun) {
+    const original = runText(run);
+    const ordered = [...edits].sort((a, b) => a.start - b.start || a.order - b.order || a.end - b.end);
+    let cursor = 0;
+    let output = '';
+    for (const edit of ordered) {
+      const start = Math.max(cursor, Math.min(edit.start, original.length));
+      const end = Math.max(start, Math.min(edit.end, original.length));
+      output += original.slice(cursor, start);
+      if (edit.value !== undefined) output += edit.value;
+      cursor = Math.max(cursor, end);
+    }
+    output += original.slice(cursor);
+    setRunText(run, output, document);
   }
   return new XMLSerializer().serializeToString(document);
 }
@@ -170,20 +196,24 @@ export async function generateManualDocxPdf(sourceBuffer: Buffer, fields: Manual
   const validationError = validateManualDocxPackage('source.docx', DOCX_MIME, sourceBuffer.byteLength, entries, uncompressedSize);
   if (validationError) throw new ManualDocxGenerationError('INVALID_DOCX', validationError);
 
-  const parts = new Map<string, string>();
+  const replacementsByPart = new Map<string, MappedReplacement[]>();
   for (const field of fields) {
-    const grouped = new Map<string, ManualDocxMapping[]>();
     for (const mapping of field.sourceMappings || []) {
-      const list = grouped.get(mapping.sourcePart) || [];
-      list.push(mapping);
-      grouped.set(mapping.sourcePart, list);
+      const replacements = replacementsByPart.get(mapping.sourcePart) || [];
+      let replacement = replacements.find((item) => item.fieldKey === field.key);
+      if (!replacement) {
+        replacement = { fieldKey: field.key, mappings: [], value: values[field.key] == null ? '' : String(values[field.key]) };
+        replacements.push(replacement);
+      }
+      replacement.mappings.push(mapping);
+      replacementsByPart.set(mapping.sourcePart, replacements);
     }
-    for (const [part, mappings] of grouped) {
-      const entry = zip.file(part);
-      if (!entry) continue;
-      const current = parts.get(part) ?? await entry.async('text');
-      parts.set(part, replaceMappedText(current, mappings, values[field.key] == null ? '' : String(values[field.key])));
-    }
+  }
+  const parts = new Map<string, string>();
+  for (const [part, replacements] of replacementsByPart) {
+    const entry = zip.file(part);
+    if (!entry) continue;
+    parts.set(part, replaceMappedTexts(await entry.async('text'), replacements));
   }
   for (const [part, xml] of parts) zip.file(part, xml);
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateManualDocxPackage } from '../../shared/manualDocx';
 import { hydrateManualDocxValues, mappedSelectionText, normalizeManualDocxFieldType, renderDocxHtml, type ManualDocxSourceMapping } from '../../src/components/templates/ManualDocxTemplateCreator';
+import { replaceMappedTexts } from '../../server/src/services/manualDocxGeneration.service';
 
 const fields = [{
   id: 'field-1', key: 'party_address', label: 'Party address', type: 'multiline' as const,
@@ -79,5 +80,31 @@ describe('manual DOCX package validation', () => {
     ];
     const root = { querySelectorAll: () => nodes } as unknown as ParentNode;
     expect(mappedSelectionText(root, [{ sourcePart: 'table-cell-a', paragraphId: 'p-1', runId: 'r-1-0', startOffset: 0, endOffset: 19 }])).toBe('Selected cell text,');
+  });
+
+  it('inserts a multiline field once across mapped paragraphs', () => {
+    const xml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+      + '<w:p><w:r><w:t>Owner line one</w:t></w:r></w:p>'
+      + '<w:p><w:r><w:t>Owner line two</w:t></w:r></w:p>'
+      + '</w:body></w:document>';
+    const mappings = [0, 1].map((paragraph) => ({ sourcePart: 'word/document.xml', paragraphId: `p-${paragraph}`, runId: `r-${paragraph}-0`, startOffset: 0, endOffset: 14 }));
+    const result = replaceMappedTexts(xml, [{ fieldKey: 'owner', mappings, value: 'Bengaluru' }]);
+    expect((result.match(/Bengaluru/g) || []).length).toBe(1);
+    expect(result).not.toContain('Owner line one');
+    expect(result).not.toContain('Owner line two');
+  });
+
+  it('applies multiple fields from original offsets without cross-field corruption', () => {
+    const xml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+      + '<w:p><w:r><w:t>First source</w:t></w:r><w:r><w:t>Second source</w:t></w:r></w:p>'
+      + '</w:body></w:document>';
+    const result = replaceMappedTexts(xml, [
+      { fieldKey: 'first', mappings: [{ sourcePart: 'word/document.xml', paragraphId: 'p-0', runId: 'r-0-0', startOffset: 0, endOffset: 12 }], value: 'A much longer first value' },
+      { fieldKey: 'second', mappings: [{ sourcePart: 'word/document.xml', paragraphId: 'p-0', runId: 'r-0-1', startOffset: 0, endOffset: 13 }], value: 'B' },
+    ]);
+    expect(result).toContain('A much longer first value');
+    expect(result).toContain('>B</w:t>');
+    expect(result).not.toContain('First source');
+    expect(result).not.toContain('Second source');
   });
 });

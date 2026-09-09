@@ -1,5 +1,7 @@
 import { DocumentStatus, TaskPriority } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { generateManualDocxPdf, ManualDocxGenerationError } from './manualDocxGeneration.service';
+import { normalizeManualDocxModel } from './manualDocxPersistence.service';
 import { AppError } from '../middlewares/errorHandler';
 import { getExpiryStatus } from '../utils/expiry';
 import { sanitizeHtml } from '../utils/sanitize';
@@ -94,9 +96,6 @@ export const generateDocument = async (
   if (!template) {
     throw new AppError('Template not found.', 404);
   }
-  if (template.status !== 'active') {
-    throw new AppError('Cannot generate documents from an inactive template.', 422);
-  }
   if (template.masterPdfUrl && template.processingStatus !== 'active') {
     throw new AppError('This PDF template must be activated after Partner Review before it can generate documents.', 422);
   }
@@ -177,6 +176,16 @@ export const generateDocument = async (
     }
   }
 
+  // Manual DOCX templates remain in draft status until the Partner's template
+  // workflow activates them. A Partner may work on one directly, and an
+  // Employee may use one only through a task assigned to that Employee. The
+  // task/tenant checks above must run before this exception is granted.
+  const canUseInactiveManualDocx = template.documentType === 'manual_docx' &&
+    (role === 'BOSS' || Boolean(data.taskId));
+  if (template.status !== 'active' && !canUseInactiveManualDocx) {
+    throw new AppError('Cannot generate documents from an inactive template.', 422);
+  }
+
   // 5. Resolve and validate template variables
   const resolvedVariables: Record<string, string> = {};
   const missingVariables: string[] = [];
@@ -203,6 +212,63 @@ export const generateDocument = async (
       `Validation error: The following required variables are missing: ${missingVariables.join(', ')}.`,
       400
     );
+  }
+
+  // Manual DOCX templates participate in the same document lifecycle as every
+  // other template. The persisted source/model remains the single source of
+  // truth; only the final PDF asset is specialized for the DOCX format.
+  if (template.documentType === 'manual_docx') {
+    const wizardSteps = template.wizardSteps && typeof template.wizardSteps === 'object'
+      ? template.wizardSteps as Record<string, unknown>
+      : {};
+    const documentModel = wizardSteps.documentModel && typeof wizardSteps.documentModel === 'object'
+      ? wizardSteps.documentModel as Record<string, unknown>
+      : null;
+    if (!documentModel) throw new AppError('Manual DOCX document model is unavailable.', 409);
+
+    const sourceAsset = await prisma.templateAsset.findFirst({
+      where: { templateId: template.id, filename: 'source.docx' },
+      select: { data: true },
+    });
+    if (!sourceAsset) throw new AppError('Manual DOCX source document is unavailable.', 409);
+
+    let finalPdf: Buffer;
+    try {
+      const model = normalizeManualDocxModel(
+        documentModel.fields,
+        documentModel.blocks,
+        documentModel.previewConfig,
+        documentModel.originalBlocks,
+        documentModel.currentValues,
+      );
+      finalPdf = await generateManualDocxPdf(sourceAsset.data, model.fields as any[], resolvedVariables);
+    } catch (error) {
+      if (error instanceof ManualDocxGenerationError) {
+        throw new AppError(error.message, error.code === 'INVALID_DOCX' ? 400 : 422);
+      }
+      throw error;
+    }
+
+    const title = data.title && data.title.trim() ? data.title.trim() : `${template.name.split(' ')[0]} - ${client.name}`;
+    const dueDate = data.dueDate ? new Date(data.dueDate) : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    return generateDocumentTx({
+      templateId: template.id,
+      templateVersion: data.templateVersion || template.version,
+      templateName: template.name,
+      title,
+      clientId: client.id,
+      clientName: client.name,
+      matterId: matter.id,
+      authorId: userId,
+      priority: (data.priority as TaskPriority) || TaskPriority.medium,
+      dueDate,
+      content: '[MANUAL_DOCX_GENERATED_DOCUMENT]',
+      variables: resolvedVariables,
+      taskId: data.taskId || undefined,
+      organizationId,
+      language: langKey,
+      pdfBuffer: finalPdf,
+    });
   }
 
   // PDF templates use the immutable master and persisted partner-confirmed

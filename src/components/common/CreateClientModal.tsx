@@ -3,6 +3,7 @@ import { X, Plus, AlertCircle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Client, Matter } from '../../types';
 import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/validation';
+import { canInviteClients as canInviteClientsForUser } from '../../utils/permissions';
 
 interface CreateClientModalProps {
   isOpen: boolean;
@@ -11,7 +12,8 @@ interface CreateClientModalProps {
 }
 
 export const CreateClientModal: React.FC<CreateClientModalProps> = ({ isOpen, onClose, onCreated }) => {
-  const { createClient, createMatter, clients, showToast } = useApp();
+  const { createClient, createMatter, clients, showToast, currentUser } = useApp();
+  const canInviteClients = canInviteClientsForUser(currentUser);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -22,7 +24,7 @@ export const CreateClientModal: React.FC<CreateClientModalProps> = ({ isOpen, on
   const [emailError, setEmailError] = useState('');
   const [phoneError, setPhoneError] = useState('');
 
-  if (!isOpen) return null;
+    if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,6 +72,10 @@ export const CreateClientModal: React.FC<CreateClientModalProps> = ({ isOpen, on
     }
 
     setIsSubmitting(true);
+    if (!canInviteClients) {
+      showToast('Client invitation is disabled for your account.', 'warning');
+      return;
+    }
     try {
       const normalizedPhone = normalizePhone(phone);
       const newClient = await createClient(name.trim(), email.trim(), normalizedPhone);
@@ -201,14 +207,14 @@ export const CreateClientModal: React.FC<CreateClientModalProps> = ({ isOpen, on
             <button
               type="button"
               onClick={onClose}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !canInviteClients}
               className="px-4 py-2 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-semibold transition-all disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !canInviteClients}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-all shadow-lg shadow-blue-500/20 disabled:opacity-60 flex items-center gap-1.5"
             >
               {isSubmitting ? 'Creating...' : 'Create Client'}

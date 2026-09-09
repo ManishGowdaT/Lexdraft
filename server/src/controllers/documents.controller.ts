@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { DocumentStatus } from '@prisma/client';
 import path from 'path';
+import { assertActionPermission } from '../services/actionPermissions.service';
 import fs from 'fs';
 import { sanitizeHtml } from '../utils/sanitize';
 import {
@@ -164,13 +165,16 @@ export const getDocumentPdf = async (
   try {
     const documentId = req.params.id;
     const { organizationId, userId, role } = req.user!;
+    if (req.query.download === 'true' || req.query.download === '1') {
+      await assertActionPermission(req.user!, 'download_documents');
+    }
 
     // 1. Fetch document and check access bounds
     const doc = await prisma.legalDocument.findFirst({
       where: { id: documentId, organizationId },
       include: {
         versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
-        template: { select: { masterPdfUrl: true } }
+        template: { select: { masterPdfUrl: true, documentType: true } }
       }
     });
 
@@ -182,7 +186,10 @@ export const getDocumentPdf = async (
       throw new AppError('Access denied. You can only view documents you authored.', 403);
     }
 
-    if (doc.template.masterPdfUrl) {
+    // Manual DOCX documents also persist a canonical generated PDF asset. Serve
+    // that asset directly instead of rendering the lifecycle marker stored in
+    // the editable HTML content.
+    if (doc.template.masterPdfUrl || doc.template.documentType === 'manual_docx') {
       if (doc.pdfExportUrl?.startsWith('/api/documents/')) {
         const asset = await prisma.documentAsset.findFirst({ where: { documentId: doc.id }, orderBy: { createdAt: 'desc' } });
         if (!asset) throw new AppError('Generated PDF is not available.', 404);
@@ -397,6 +404,11 @@ export const getDocumentSealedPdf = async (
   try {
     const { id } = req.params;
     const { organizationId, userId, role } = req.user!;
+    // The editor uses this same stream to display an approved document. Keep
+    // preview loading available; explicit download requests remain protected.
+    if (req.query.preview !== 'true') {
+      await assertActionPermission(req.user!, 'download_documents');
+    }
 
     // 1. Fetch document — WHERE clause enforces tenant boundary
     const doc = await prisma.legalDocument.findFirst({

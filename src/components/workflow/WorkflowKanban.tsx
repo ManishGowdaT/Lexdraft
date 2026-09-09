@@ -512,7 +512,10 @@ export const WorkflowKanban: React.FC = () => {
                   onChange={(e) => setTemplateId(e.target.value)}
                   className="w-full input-composer text-xs py-2"
                 >
-                  {templates.filter(t => t.status === 'active').map(t => (
+                  {templates.filter(t =>
+                    t.status === 'active' ||
+                    (t.documentType === 'manual_docx' && t.processingStatus === 'review_ready')
+                  ).map(t => (
                     <option key={t.id} value={t.id}>{t.name} ({t.category})</option>
                   ))}
                 </select>

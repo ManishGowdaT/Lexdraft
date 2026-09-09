@@ -8,6 +8,7 @@ import {
   sendClientApprovalNotification,
   sendClientRejectionNotification
 } from './email.service';
+import { storage } from './storage.service';
 
 const APP_BASE_URL = (process.env.APP_BASE_URL || 'http://localhost:5000').replace(/\/+$/, '');
 const TOKEN_EXPIRY_DAYS = parseInt(process.env.CLIENT_APPROVAL_TOKEN_EXPIRY_DAYS || '7', 10);
@@ -56,7 +57,8 @@ export async function sendAgreementToClient(params: {
   const doc = await prisma.legalDocument.findFirst({
     where: { id: docId, organizationId },
     include: {
-      versions: { orderBy: { versionNumber: 'desc' }, take: 1 }
+      versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+      template: { select: { documentType: true } }
     }
   });
 
@@ -129,16 +131,39 @@ export async function sendAgreementToClient(params: {
     });
   }
 
-  // 8. Generate PDF Buffer from exact DocumentVersion
+  // 8. Generate the attachment from the same canonical source used by the
+  // Manual DOCX preview. Manual DOCX lifecycle content intentionally contains
+  // only an internal marker, so rendering latestVersion.content would email a
+  // one-page marker PDF instead of the generated document asset.
   let pdfBuffer: Buffer;
-  try {
-    pdfBuffer = await buildPdfBufferFromVersion(
-      latestVersion.content,
-      doc.title
-    );
-  } catch (pdfErr) {
-    console.error('PDF Generation failed, fallback to plain text PDF buffer:', pdfErr);
-    pdfBuffer = await buildPdfBufferFromVersion(doc.content, doc.title);
+  if (doc.template?.documentType === 'manual_docx' && doc.pdfExportUrl) {
+    try {
+      if (doc.pdfExportUrl.startsWith('/api/documents/')) {
+        const asset = await prisma.documentAsset.findFirst({
+          where: { documentId: doc.id },
+          orderBy: { createdAt: 'desc' },
+          select: { data: true }
+        });
+        if (!asset) throw new Error('Generated Manual DOCX PDF asset not found.');
+        pdfBuffer = Buffer.from(asset.data);
+      } else if (doc.pdfExportUrl.startsWith('/exports/')) {
+        const filename = doc.pdfExportUrl.replace(/^\/exports\//, '');
+        if (!/^[a-zA-Z0-9_.-]+\.pdf$/.test(filename)) throw new Error('Invalid generated PDF reference.');
+        pdfBuffer = await storage.getFile(filename);
+      } else {
+        throw new Error('Unsupported generated PDF reference.');
+      }
+    } catch (pdfErr) {
+      console.error('Manual DOCX PDF asset could not be loaded:', pdfErr);
+      throw new AppError('Generated Manual DOCX PDF is not available for client review.', 422);
+    }
+  } else {
+    try {
+      pdfBuffer = await buildPdfBufferFromVersion(latestVersion.content, doc.title);
+    } catch (pdfErr) {
+      console.error('PDF Generation failed, fallback to plain text PDF buffer:', pdfErr);
+      pdfBuffer = await buildPdfBufferFromVersion(doc.content, doc.title);
+    }
   }
 
   // 9. Build Scanner-Safe Review URLs

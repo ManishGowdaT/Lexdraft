@@ -41,6 +41,7 @@ interface AppContextType {
   isAuthenticated: boolean;
   currentUser: User;
   users: User[];
+  updateUserActionPermissions: (userId: string, permissions: { canInviteClients: boolean; canDownloadDocuments: boolean }) => Promise<User | null>;
   organization: Organization;
   theme: 'light' | 'dark';
   toggleTheme: () => void;
@@ -192,7 +193,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           role: user.role.toLowerCase() === 'boss' ? 'boss' : 'employee',
           title: user.title || 'Legal Professional',
           avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
-          status: 'online'
+          status: 'online',
+          canInviteClients: user.canInviteClients !== false,
+          canDownloadDocuments: user.canDownloadDocuments !== false
         });
         setIsAuthenticated(true);
       } catch (err) {
@@ -223,7 +226,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           dataRepository.getOrganization(),
           dataRepository.getClients(),
           dataRepository.getMatters(),
-          dataRepository.getTemplates(),
+          // Use the existing complete-list contract on initial hydration.
+          // The API still applies role authorization (employees receive only
+          // active templates; Partners may receive all statuses), keeping the
+          // initial set consistent with post-create Template Studio refreshes.
+          dataRepository.getTemplates('all'),
           dataRepository.getDocuments(),
           dataRepository.getTasks(),
           dataRepository.getActivityLogs(),
@@ -304,7 +311,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         role: user.role.toLowerCase() === 'boss' ? 'boss' : 'employee',
         title: user.title || 'Legal Professional',
         avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
-        status: 'online'
+        status: 'online',
+        canInviteClients: user.canInviteClients !== false,
+        canDownloadDocuments: user.canDownloadDocuments !== false
       };
 
       setCurrentUser(mappedUser);
@@ -343,7 +352,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         role: user.role.toLowerCase() === 'boss' ? 'boss' : 'employee',
         title: user.title || 'Legal Professional',
         avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
-        status: 'online'
+        status: 'online',
+        canInviteClients: user.canInviteClients !== false,
+        canDownloadDocuments: user.canDownloadDocuments !== false
       };
 
       // Clear selection states to prevent stale selected data rendering
@@ -394,6 +405,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return newClient;
     } catch (err: any) {
       showToast(err.message || 'Failed to create client.', 'error');
+      return null;
+    }
+  };
+
+  const updateUserActionPermissions = async (
+    userId: string,
+    permissions: { canInviteClients: boolean; canDownloadDocuments: boolean }
+  ): Promise<User | null> => {
+    try {
+      const updated = await dataRepository.updateUserActionPermissions(userId, permissions);
+      setUsers(previous => previous.map(user => user.id === updated.id ? updated : user));
+      return updated;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update lawyer permissions.', 'error');
       return null;
     }
   };
@@ -892,6 +917,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isAuthenticated,
       currentUser,
       users,
+      updateUserActionPermissions,
       organization,
       theme,
       toggleTheme,

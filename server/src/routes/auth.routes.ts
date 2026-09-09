@@ -1,10 +1,11 @@
 import { Router } from 'express';
-import { login, refresh, logout, me, getUsers } from '../controllers/auth.controller';
+import { login, refresh, logout, me, getUsers, patchUserActionPermissions } from '../controllers/auth.controller';
 import { forgotPassword, validateResetTokenHandler, resetPasswordHandler } from '../controllers/password-reset.controller';
 import { authenticate } from '../middlewares/authenticate';
 import { validate } from '../middlewares/validate';
 import { authRateLimiter } from '../middlewares/rateLimiter';
 import { loginSchema } from '../schemas/auth.schemas';
+import { authorize } from '../middlewares/authorize';
 
 const router = Router();
 
@@ -37,6 +38,7 @@ router.get('/me', authenticate, me);
  * Protected. Returns list of all users/lawyers in the same organization.
  */
 router.get('/users', authenticate, getUsers);
+router.patch('/users/:id/action-permissions', authenticate, authorize('BOSS'), patchUserActionPermissions);
 
 /**
  * POST /api/auth/forgot-password

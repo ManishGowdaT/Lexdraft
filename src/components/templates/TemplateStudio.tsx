@@ -359,8 +359,10 @@ export const TemplateStudio: React.FC = () => {
     setShowManualPdfCreator(false);
     setSavedManualDocxId(null);
     setSelectedTemplateId(templateId);
-    setActiveTab('template_studio');
-    setActiveSubTab('library');
+    // The saved model is now registered in the same generator state. Keep the
+    // existing draft/review governance intact; activation remains the normal
+    // prerequisite for non-Partner users and final generation.
+    setActiveTab('document_generator');
   };
 
   return (

@@ -22,7 +22,9 @@ const mapUser = (u: any): User => ({
   role: mapUserRole(u.role),
   title: u.title || 'Legal Professional',
   avatar: u.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name)}&background=0F172A&color=fff`,
-  status: (u.status || 'online') as 'online' | 'offline'
+  status: (u.status || 'online') as 'online' | 'offline',
+  canInviteClients: u.canInviteClients !== false,
+  canDownloadDocuments: u.canDownloadDocuments !== false
 });
 
 const mapTemplate = (t: any): LegalTemplate => ({
@@ -51,6 +53,9 @@ const mapTemplate = (t: any): LegalTemplate => ({
   usageCount: t.usageCount ?? 0,
   status: (t.status || 'ACTIVE').toLowerCase() as 'active' | 'inactive',
   documentType: t.documentType || null,
+  manualDocxModel: t.documentType === 'manual_docx' && t.wizardSteps?.documentModel
+    ? t.wizardSteps.documentModel
+    : null,
   processingStatus: t.processingStatus || null,
   masterPdfUrl: t.masterPdfUrl || null,
   maskedPdfUrl: t.maskedPdfUrl || null,
@@ -190,6 +195,10 @@ export const dataRepository = {
   getUsers: async (): Promise<User[]> => {
     const res = await api.get('/auth/users');
     return (res.data.users || []).map(mapUser);
+  },
+  updateUserActionPermissions: async (userId: string, permissions: { canInviteClients: boolean; canDownloadDocuments: boolean }): Promise<User> => {
+    const res = await api.patch(`/auth/users/${userId}/action-permissions`, permissions);
+    return mapUser(res.data.user);
   },
 
   getOrganization: async (): Promise<Organization> => {

@@ -6,7 +6,7 @@ import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/
 import { PageHeader } from '../common/PageHeader';
 
 export const SettingsView: React.FC = () => {
-  const { organization, showToast, theme, clients, matters, createClient, updateClient, createMatter, users } = useApp();
+  const { organization, showToast, theme, clients, matters, createClient, updateClient, createMatter, users, currentUser, updateUserActionPermissions } = useApp();
   const isDark = theme === 'dark';
 
   const [inviteEmail, setInviteEmail] = useState('');
@@ -24,6 +24,14 @@ export const SettingsView: React.FC = () => {
   const [clientPhone, setClientPhone] = useState('');
   const [initialMatter, setInitialMatter] = useState('');
   const [isSubmittingClient, setIsSubmittingClient] = useState(false);
+
+  const setLawyerPermission = async (member: any, key: 'canInviteClients' | 'canDownloadDocuments') => {
+    await updateUserActionPermissions(member.id, {
+      canInviteClients: member.canInviteClients !== false,
+      canDownloadDocuments: member.canDownloadDocuments !== false,
+      [key]: !(member[key] !== false)
+    });
+  };
 
   // Client edit modal state
   const [editingClient, setEditingClient] = useState<any | null>(null);
@@ -289,13 +297,29 @@ export const SettingsView: React.FC = () => {
                           <div className="text-xs text-slate-400 font-light font-mono">{member.email}</div>
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="flex items-center gap-4">
+                        {member.role === 'employee' && currentUser.role === 'boss' && (
+                          <div className="flex items-center gap-3 text-[10px] text-slate-500">
+                            {(['canInviteClients', 'canDownloadDocuments'] as const).map((permission) => {
+                              const enabled = member[permission] !== false;
+                              const label = permission === 'canInviteClients' ? 'Allow Client Invitation' : 'Allow Agreement Download';
+                              return <label key={permission} className="flex items-center gap-1.5 whitespace-nowrap cursor-pointer" title={label}>
+                                <span>{label}</span>
+                                <button type="button" role="switch" aria-checked={enabled} aria-label={`${label} for ${member.name}`} onClick={() => void setLawyerPermission(member, permission)} className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${enabled ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'}`}>
+                                  <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${enabled ? 'translate-x-4' : 'translate-x-1'}`} />
+                                </button>
+                              </label>;
+                            })}
+                          </div>
+                        )}
+                        <div className="text-right">
                         <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold uppercase ${
                           member.role === 'boss' ? 'bg-[#F3D6C4] text-sienna-brown' : 'bg-[#EEF4FA] text-[#6F8FB8]'
                         }`}>
                           {member.role === 'boss' ? 'Partner' : 'Lawyer'}
                         </span>
-                        <div className="text-xs text-slate-405 mt-0.5">{member.title || 'Legal Professional'}</div>
+                          <div className="text-xs text-slate-405 mt-0.5">{member.title || 'Legal Professional'}</div>
+                        </div>
                       </div>
                     </div>
                   ))}

@@ -41,6 +41,7 @@ import {
   Filter,
   Plus
 } from 'lucide-react';
+import { canDownloadDocuments } from '../../utils/permissions';
 import { VersionHistoryModal } from './VersionHistoryModal';
 import { FloatingAiToolbar } from './FloatingAiToolbar';
 import { RewritePreviewModal } from './RewritePreviewModal';
@@ -92,6 +93,7 @@ export const LegalDocumentEditor: React.FC = () => {
   } = useApp();
 
   const isBoss = currentUser?.role === 'boss';
+  const canDownload = canDownloadDocuments(currentUser);
   const [isSendingClient, setIsSendingClient] = useState(false);
   const [isEditingUnderReview, setIsEditingUnderReview] = useState(false);
   const [isResubmitting, setIsResubmitting] = useState(false);
@@ -221,7 +223,7 @@ export const LegalDocumentEditor: React.FC = () => {
         const token = getAccessToken();
         const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
         const endpoint = doc.status === 'approved' || Boolean(doc.lockedAt)
-          ? `/documents/${doc.id}/download-sealed`
+          ? `/documents/${doc.id}/download-sealed?preview=true`
           : `/documents/${doc.id}/pdf`;
         const response = await fetch(`${apiBase}${endpoint}`, {
           method: 'GET',
@@ -484,6 +486,10 @@ export const LegalDocumentEditor: React.FC = () => {
   };
 
   const handlePrint = () => {
+    if (!canDownload) {
+      showToast('Agreement download is disabled for your account.', 'warning');
+      return;
+    }
     const currentContent = editorRef.current?.innerHTML || contentHtml || '';
     const fullHtml = wrapDocument(currentContent);
 
@@ -1157,8 +1163,9 @@ export const LegalDocumentEditor: React.FC = () => {
 
           <button
             onClick={handlePrint}
-            className="p-1.5 border border-slate-200 dark:border-slate-800 rounded-full hover:bg-slate-100 dark:hover:bg-slate-850 text-slate-600 dark:text-slate-300 cursor-pointer"
-            title="Print or Export PDF (Ctrl+P)"
+            disabled={!canDownload}
+            className="p-1.5 border border-slate-200 dark:border-slate-800 rounded-full hover:bg-slate-100 dark:hover:bg-slate-850 text-slate-600 dark:text-slate-300 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            title={canDownload ? 'Print or Export PDF (Ctrl+P)' : 'Agreement download disabled by Partner'}
           >
             <Printer className="w-4 h-4" />
           </button>

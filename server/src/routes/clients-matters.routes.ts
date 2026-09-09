@@ -22,9 +22,10 @@ router.get('/clients', authenticate, getClients);
 
 /**
  * POST /api/clients
- * Only BOSS (Senior Partner) can create clients.
+ * Partners always can create clients; lawyers require the partner-managed
+ * client-invitation permission enforced by the service.
  */
-router.post('/clients', authenticate, authorize('BOSS'), validate(createClientSchema), postClient);
+router.post('/clients', authenticate, validate(createClientSchema), postClient);
 
 /**
  * PATCH /api/clients/:id
@@ -42,8 +43,9 @@ router.get('/matters', authenticate, getMatters);
 
 /**
  * POST /api/matters
- * Only BOSS can create matters.
+ * Partners always can create matters; lawyers require the partner-managed
+ * client-invitation permission because client creation creates its default matter.
  */
-router.post('/matters', authenticate, authorize('BOSS'), validate(createMatterSchema), postMatter);
+router.post('/matters', authenticate, validate(createMatterSchema), postMatter);
 
 export default router;

@@ -1,0 +1,3 @@
+ALTER TABLE "User"
+  ADD COLUMN "canInviteClients" BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN "canDownloadDocuments" BOOLEAN NOT NULL DEFAULT true;
