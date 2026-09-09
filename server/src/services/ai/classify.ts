@@ -203,7 +203,7 @@ export async function classifyCandidates(
   if (!providers.length) throw new Error('No AI classification provider is configured.');
   let selected: ClassificationProvider | undefined;
   let classifications: ClassifiedVariable[] | undefined;
-  let lastError: unknown;
+  const providerErrors: string[] = [];
   for (const provider of providers) {
     try {
       const response = await provider.classify(candidates, documentTitle);
@@ -211,10 +211,12 @@ export async function classifyCandidates(
       selected = provider;
       break;
     } catch (error) {
-      lastError = error;
+      providerErrors.push(`${provider.name}: ${String((error as Error)?.message || error)}`);
     }
   }
-  if (!selected || !classifications) throw new Error(`AI classification failed after provider fallback: ${String((lastError as Error)?.message || lastError)}`);
+  if (!selected || !classifications) {
+    throw new Error(`AI classification failed after provider fallback: ${providerErrors.join(' | ')}`);
+  }
   const classifiedIds = new Set(classifications.map((item) => item.candidateId));
   const variables = classifications.map((item) => ({ ...item, stepOrder: 0 }));
   const sectionOrder: string[] = [];
@@ -241,13 +243,23 @@ export async function classifyCandidates(
 }
 
 function defaultProviders(forcedProvider?: 'gemini' | 'grok' | 'groq'): ClassificationProvider[] {
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  // Keep the dedicated classification keys first. The translation key is a
+  // compatible Gemini credential and is used only as a final credential
+  // fallback when no dedicated second classification key is configured.
+  const geminiKeys = [
+    process.env.GEMINI_API_KEY,
+    process.env.GEMINI_API_KEY_2,
+    process.env.GEMINI_API_KEY_FALLBACK,
+    process.env.GEMINI_TRANSLATION_API_KEY,
+  ]
+    .map((key) => key?.trim())
+    .filter((key): key is string => Boolean(key));
   const groqKey = process.env.GROQ_API_KEY?.trim();
-  if (forcedProvider === 'gemini') return geminiKey ? [new GeminiClassifier(geminiKey)] : [];
+  if (forcedProvider === 'gemini') return geminiKeys.map((key) => new GeminiClassifier(key));
   if (forcedProvider === 'grok' || forcedProvider === 'groq') return groqKey ? [new GroqClassifier(groqKey)] : [];
   if ((process.env.CLASSIFICATION_MODE || 'mock') !== 'live') return [new MockClassificationProvider()];
   const providers: ClassificationProvider[] = [];
-  if (geminiKey) providers.push(new GeminiClassifier(geminiKey));
+  geminiKeys.forEach((key) => providers.push(new GeminiClassifier(key)));
   if (groqKey) providers.push(new GroqClassifier(groqKey));
   return providers;
 }

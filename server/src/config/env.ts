@@ -36,6 +36,8 @@ const envSchema = z.object({
   // PDF-template classification providers. Optional because development
   // defaults to the deterministic mock classifier.
   GEMINI_API_KEY: z.string().optional(),
+  GEMINI_API_KEY_2: z.string().optional(),
+  GEMINI_API_KEY_FALLBACK: z.string().optional(),
   GEMINI_MODEL: z.string().optional(),
   GROK_API_KEY: z.string().optional(),
   XAI_API_KEY: z.string().optional(),
