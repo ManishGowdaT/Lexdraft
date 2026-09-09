@@ -11,6 +11,7 @@ import {
   uploadAndExtractTemplate,
   generateManualDocx,
   saveManualDocxTemplate,
+  generateSavedManualDocx,
   getManualDocxSource,
   uploadPdfTemplate,
   getTemplateReview,
@@ -200,6 +201,7 @@ router.post('/upload-extract', authorize('BOSS'), upload.single('file'), validat
 /** In-memory manual DOCX generation; does not persist a template or source file. */
 router.post('/manual-docx/generate', authorize('BOSS'), upload.single('file'), validateUploadedFile, validateDocxUpload, generateManualDocx);
 router.post('/manual-docx/save', authorize('BOSS'), upload.single('file'), validateUploadedFile, validateDocxUpload, saveManualDocxTemplate);
+router.post('/:id/manual-docx/generate', authorize('BOSS'), generateSavedManualDocx);
 router.get('/:id/manual-docx-source', getManualDocxSource);
 
 /**

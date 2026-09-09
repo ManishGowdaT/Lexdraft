@@ -20,6 +20,7 @@ import { storage } from '../services/storage.service';
 import { enqueueTemplateProcessing } from '../services/templateProcessing.queue';
 import { AppError } from '../middlewares/errorHandler';
 import { generateManualDocxPdf, ManualDocxGenerationError } from '../services/manualDocxGeneration.service';
+import { normalizeManualDocxModel } from '../services/manualDocxPersistence.service';
 import {
   activateReviewedTemplate,
   getReviewTemplate,
@@ -332,8 +333,9 @@ export const saveManualDocxTemplate = async (
     }
     let fields: unknown;
     let blocks: unknown;
-    try { fields = JSON.parse(String(req.body.fields || '[]')); blocks = JSON.parse(String(req.body.blocks || '[]')); } catch { throw new AppError('Manual DOCX model is invalid.', 400); }
-    if (!Array.isArray(fields) || fields.length > 100 || !Array.isArray(blocks) || blocks.length > 5000) throw new AppError('Manual DOCX model is invalid.', 400);
+    let previewConfig: unknown;
+    try { fields = JSON.parse(String(req.body.fields || '[]')); blocks = JSON.parse(String(req.body.blocks || '[]')); previewConfig = req.body.previewConfig ? JSON.parse(String(req.body.previewConfig)) : undefined; } catch { throw new AppError('Manual DOCX model is invalid.', 400); }
+    const model = normalizeManualDocxModel(fields, blocks, previewConfig);
     const sourceHash = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
     const template = await prisma.$transaction(async (tx) => {
       const created = await tx.legalTemplate.create({
@@ -341,13 +343,13 @@ export const saveManualDocxTemplate = async (
           name, category, description, originalFileName: path.basename(req.file!.originalname),
           contentTemplate: '<p data-manual-docx="true">Manual DOCX source</p>', version: '1.0', status: 'draft',
           organizationId: req.user!.organizationId, documentType: 'manual_docx', processingStatus: 'review_ready',
-          wizardSteps: { extractionMethod: 'manual_docx', source: { sha256: sourceHash, mimeType: req.file!.mimetype, size: req.file!.size }, blocks, warnings: [] },
+          wizardSteps: { extractionMethod: 'manual_docx', source: { sha256: sourceHash, mimeType: req.file!.mimetype, size: req.file!.size, filename: path.basename(req.file!.originalname) }, documentModel: model, blocks: model.blocks, previewConfig: model.previewConfig, warnings: [] },
         },
       });
-      const incomingFields = fields as Array<Record<string, any>>;
-      if (incomingFields.length) await tx.templateVariable.createMany({ data: incomingFields.map((field) => ({ templateId: created.id, key: String(field.key), label: String(field.label), type: field.type || 'text', required: Boolean(field.required), section: String(field.section || 'General'), stepOrder: Number.isInteger(field.stepOrder) ? field.stepOrder : 0, detectionMethod: 'manual_docx', confidence: 1, defaultValue: null, options: Array.isArray(field.options) ? field.options.map(String) : [] })) });
+      const incomingFields = model.fields;
+      if (incomingFields.length) await tx.templateVariable.createMany({ data: incomingFields.map((field) => ({ templateId: created.id, key: field.key, label: field.label, type: field.type as any, required: field.required, section: field.section, stepOrder: field.stepOrder, detectionMethod: 'manual_docx', confidence: 1, defaultValue: null, options: field.options })) });
       await tx.templateAsset.create({ data: { templateId: created.id, filename: 'source.docx', contentType: req.file!.mimetype, data: req.file!.buffer } });
-      await tx.templateVersion.create({ data: { templateId: created.id, version: '1.0', variablesSnapshot: incomingFields as any, versionText: JSON.stringify({ blocks }), changeSummary: 'Manual DOCX template created as draft.', editedById: req.user!.userId } });
+      await tx.templateVersion.create({ data: { templateId: created.id, version: '1.0', variablesSnapshot: incomingFields as any, versionText: JSON.stringify({ blocks: model.blocks, fields: incomingFields, previewConfig: model.previewConfig }), changeSummary: 'Manual DOCX template created as draft.', editedById: req.user!.userId } });
       await tx.activityLog.create({ data: { userId: req.user!.userId, action: 'Created Manual DOCX Template', entityType: 'template', entityId: created.id, entityName: name, details: 'Manual DOCX template created in draft state.', organizationId: req.user!.organizationId } });
       return tx.legalTemplate.findUniqueOrThrow({ where: { id: created.id }, include: { variables: { include: { occurrences: true } }, versions: true } });
     });
@@ -361,6 +363,39 @@ export const getManualDocxSource = async (req: Request, res: Response, next: Nex
     if (!asset) throw new AppError('Manual DOCX source not found.', 404);
     res.type('application/vnd.openxmlformats-officedocument.wordprocessingml.document').set('Content-Disposition', 'attachment; filename="source.docx"').send(asset.data);
   } catch (error) { next(error); }
+};
+
+/**
+ * POST /api/templates/:id/manual-docx/generate
+ * Generates from the persisted manual DOCX model. Only active, tenant-owned
+ * templates can be used for document generation.
+ */
+export const generateSavedManualDocx = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const template = await prisma.legalTemplate.findFirst({
+      where: { id: req.params.id, organizationId: req.user!.organizationId, documentType: 'manual_docx', status: 'active' },
+      select: { wizardSteps: true },
+    });
+    if (!template) throw new AppError('Active manual DOCX template not found.', 404);
+    const asset = await prisma.templateAsset.findFirst({ where: { templateId: req.params.id, filename: 'source.docx' }, select: { data: true } });
+    if (!asset) throw new AppError('Manual DOCX source not found.', 404);
+    const wizardSteps = template.wizardSteps && typeof template.wizardSteps === 'object' ? template.wizardSteps as Record<string, unknown> : {};
+    const documentModel = wizardSteps.documentModel && typeof wizardSteps.documentModel === 'object' ? wizardSteps.documentModel as Record<string, unknown> : null;
+    if (!documentModel) throw new AppError('Saved manual DOCX document model is unavailable.', 409);
+    let values: unknown;
+    try { values = req.body?.values; } catch { values = undefined; }
+    if (!values || typeof values !== 'object' || Array.isArray(values)) throw new AppError('Manual DOCX values are invalid.', 400);
+    const model = normalizeManualDocxModel(documentModel.fields, documentModel.blocks, documentModel.previewConfig);
+    const pdf = await generateManualDocxPdf(asset.data, model.fields as any[], values as Record<string, unknown>);
+    res.status(200).type('application/pdf').set('Content-Disposition', 'attachment; filename="generated-document.pdf"').send(pdf);
+  } catch (error) {
+    if (error instanceof ManualDocxGenerationError) {
+      const status = error.code === 'INVALID_DOCX' ? 400 : 422;
+      next(new AppError(error.message, status));
+      return;
+    }
+    next(error);
+  }
 };
 
 export const getTemplateReview = async (req: Request, res: Response, next: NextFunction): Promise<void> => {

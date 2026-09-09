@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { PageHeader } from '../common/PageHeader';
 import { useApp } from '../../context/AppContext';
@@ -123,6 +123,13 @@ export const TemplateStudio: React.FC = () => {
   const [contentTemplate, setContentTemplate] = useState('');
   const [isExtracting, setIsExtracting] = useState(false);
   const [showManualPdfCreator, setShowManualPdfCreator] = useState(false);
+
+  useEffect(() => {
+    if (!isBoss) return;
+    const openManualDocx = () => setShowManualPdfCreator(true);
+    window.addEventListener('lexdraft:open-manual-docx', openManualDocx);
+    return () => window.removeEventListener('lexdraft:open-manual-docx', openManualDocx);
+  }, [isBoss]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -349,11 +356,12 @@ export const TemplateStudio: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
-      {showManualPdfCreator && isBoss && (
+      {showManualPdfCreator && isBoss && createPortal(
         <ManualDocxTemplateCreator
           onCancel={() => setShowManualPdfCreator(false)}
           onSaved={handleManualDocxSaved}
-        />
+        />,
+        document.body,
       )}
       <PageHeader
         eyebrow="LEGAL TEMPLATES · MASTER COMPILER"
