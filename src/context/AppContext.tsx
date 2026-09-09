@@ -43,6 +43,7 @@ interface AppContextType {
   users: User[];
   updateUserActionPermissions: (userId: string, permissions: { canInviteClients: boolean; canDownloadDocuments: boolean }) => Promise<User | null>;
   organization: Organization;
+  updateLawyerLimit: (lawyerLimit: number) => Promise<Organization | null>;
   theme: 'light' | 'dark';
   toggleTheme: () => void;
   isCommandPaletteOpen: boolean;
@@ -133,16 +134,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' | 'warning' | 'error' } | null>(null);
 
-  const [activeTab, setActiveTab] = useState<NavTab>(() =>
-    (localStorage.getItem('lexdraft_active_tab') as NavTab | null) || 'employee_dashboard'
-  );
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(() => {
-    const savedTab = localStorage.getItem('lexdraft_active_tab');
-    if (savedTab === 'template_partner_review') {
-      return localStorage.getItem('lexdraft_selected_template_id');
-    }
-    return null;
-  });
+  // Feature navigation is session-local. Never restore a page or template
+  // selection from a previous authenticated session.
+  const [activeTab, setActiveTab] = useState<NavTab>('employee_dashboard');
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
@@ -164,16 +159,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     localStorage.setItem('lexdraft_theme', JSON.stringify(theme));
   }, [theme]);
-
-  // Keep an in-progress template review resumable across refreshes/re-login.
-  useEffect(() => {
-    localStorage.setItem('lexdraft_active_tab', activeTab);
-  }, [activeTab]);
-
-  useEffect(() => {
-    if (selectedTemplateId) localStorage.setItem('lexdraft_selected_template_id', selectedTemplateId);
-    else localStorage.removeItem('lexdraft_selected_template_id');
-  }, [selectedTemplateId]);
 
   // Silent refresh on mount
   useEffect(() => {
@@ -197,6 +182,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           canInviteClients: user.canInviteClients !== false,
           canDownloadDocuments: user.canDownloadDocuments !== false
         });
+        setSelectedTemplateId(null);
+        setActiveTab(user.role.toLowerCase() === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
         setIsAuthenticated(true);
       } catch (err) {
         setIsAuthenticated(false);
@@ -247,16 +234,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActivityLogs(fetchedLogs);
         setNotifications(fetchedNotifications);
 
-        // Only redirect to the role-appropriate dashboard on first data load
-        // (when the user lands on a generic dashboard tab). If they are already
-        // on a feature tab (e.g. document_generator after activation or
-        // template_partner_review in progress), preserve that tab.
-        setActiveTab((current) => {
-          if (current === 'boss_dashboard' || current === 'employee_dashboard') {
-            return currentUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard';
-          }
-          return current;
-        });
       } catch (err) {
         console.error('Failed to load operational data from backend API:', err);
       }
@@ -317,6 +294,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
 
       setCurrentUser(mappedUser);
+      setActiveTab(mappedUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
       setIsAuthenticated(true);
       showToast(`Welcome back, ${mappedUser.name}!`, 'success');
     } catch (err: any) {
@@ -335,6 +313,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setCurrentUser(initialUsers[0]);
       setActiveTab('employee_dashboard');
       setSelectedTemplateId(null);
+      localStorage.removeItem('lexdraft_active_tab');
+      localStorage.removeItem('lexdraft_selected_template_id');
       showToast('Signed out successfully.', 'info');
     }
   };
@@ -372,6 +352,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setNotifications([]);
 
       setCurrentUser(mappedUser);
+      setActiveTab(mappedUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
       setIsAuthenticated(true);
 
       showToast(`Switched account to ${mappedUser.name}!`, 'success');
@@ -419,6 +400,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return updated;
     } catch (err: any) {
       showToast(err.message || 'Failed to update lawyer permissions.', 'error');
+      return null;
+    }
+  };
+
+  const updateLawyerLimit = async (lawyerLimit: number): Promise<Organization | null> => {
+    try {
+      const updated = await dataRepository.updateLawyerLimit(lawyerLimit);
+      setOrganization(updated);
+      return updated;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update lawyer limit.', 'error');
       return null;
     }
   };
@@ -919,6 +911,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       users,
       updateUserActionPermissions,
       organization,
+      updateLawyerLimit,
       theme,
       toggleTheme,
       isCommandPaletteOpen,

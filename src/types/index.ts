@@ -42,6 +42,7 @@ export interface Organization {
   name: string;
   plan: 'Enterprise' | 'Pro' | 'Starter';
   totalMembers: number;
+  lawyerLimit?: number;
 }
 
 export interface TemplateVariable {

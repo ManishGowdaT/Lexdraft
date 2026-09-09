@@ -82,7 +82,7 @@ export const DocumentGenerator: React.FC = () => {
   const isManualDocxTemplate = selectedTemplate?.documentType === 'manual_docx';
   const isPartner = currentUser.role === 'boss';
   const isGeneratorTemplate = (template: LegalTemplate) =>
-    template.status === 'active' || (isPartner && template.documentType === 'manual_docx');
+    template.status === 'active' || (isPartner && template.documentType === 'manual_docx' && template.status !== 'inactive');
 
   const listedTemplateIsReady = !listedTemplate?.masterPdfUrl ||
     (listedTemplate.status === 'active' && listedTemplate.processingStatus === 'active');
@@ -395,6 +395,10 @@ export const DocumentGenerator: React.FC = () => {
       setActiveTab={setActiveTab}
       setSelectedDocumentId={setSelectedDocumentId}
       showToast={showToast}
+      initialClientId={clientId}
+      initialMatterId={matterId}
+      lockClientMatter={Boolean(selectedTaskId)}
+      taskId={selectedTaskId || undefined}
       onBack={() => {
         setSelectedTemplateId(null);
         setStep(1);

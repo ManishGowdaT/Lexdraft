@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCircle2, ChevronLeft, ChevronRight, Edit3, FileText, GitBranch, GitMerge, Loader2, ShieldAlert, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, ChevronLeft, ChevronRight, Edit3, FileText, GitBranch, GitMerge, Loader2, ShieldAlert, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL, api, getAccessToken } from '../../services/api';
 import { VariableType } from '../../types';
@@ -68,6 +68,7 @@ export const TemplatePartnerReview: React.FC = () => {
   const canvasRenderGeneration = useRef(0);
   const renderTasks = useRef<any[]>([]);
   const showToastRef = useRef(showToast);
+  const previousProcessingStatus = useRef<string | null>(null);
   showToastRef.current = showToast;
 
   const loadReview = useCallback(async () => {
@@ -77,6 +78,15 @@ export const TemplatePartnerReview: React.FC = () => {
     setTemplate(next);
     setActiveSection((current) => current || next.variables[0]?.section || '');
     setLoading(false);
+    const previous = previousProcessingStatus.current;
+    if (previous && ['pending', 'processing'].includes(previous)) {
+      if (['review_ready', 'manual_mapping_required'].includes(next.processingStatus || '')) {
+        showToastRef.current('PDF processed successfully. Partner Review is ready.', 'success');
+      } else if (next.processingStatus === 'failed') {
+        showToastRef.current(next.processingError || 'PDF processing failed. See the error details for more information.', 'error');
+      }
+    }
+    previousProcessingStatus.current = next.processingStatus;
     return next;
   }, [selectedTemplateId]);
 
@@ -337,6 +347,27 @@ export const TemplatePartnerReview: React.FC = () => {
 
   if (!selectedTemplateId) return <div className="p-8">Select a PDF template to review.</div>;
   if (loading || !template) return <div className="h-full flex items-center justify-center gap-3"><Loader2 className="animate-spin" /> Loading Partner Review…</div>;
+  if (template.processingStatus === 'pending' || template.processingStatus === 'processing') {
+    return <div className={`h-full flex items-center justify-center p-8 ${theme === 'dark' ? 'bg-slate-950' : 'bg-[#F4F6F8]'}`}>
+      <div className="w-full max-w-xl rounded-2xl border border-blue-200 dark:border-blue-900/50 bg-white dark:bg-slate-900 shadow-xl p-8 text-center">
+        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 dark:bg-blue-950/40"><Loader2 className="h-8 w-8 animate-spin text-blue-600 dark:text-blue-400" /></div>
+        <p className="text-[10px] uppercase tracking-[0.18em] font-bold text-blue-600 dark:text-blue-400">PDF template processing</p>
+        <h1 className="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">Preparing your template</h1>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{statusText[template.processingStatus] || 'Processing your PDF…'}</p>
+        <div className="mt-7 grid grid-cols-3 gap-2 text-[11px] text-slate-500 dark:text-slate-400"><div className="rounded-lg bg-blue-50 dark:bg-blue-950/30 px-2 py-3 text-blue-700 dark:text-blue-300">1. PDF received</div><div className="rounded-lg bg-blue-50 dark:bg-blue-950/30 px-2 py-3 text-blue-700 dark:text-blue-300">2. Extracting text</div><div className="rounded-lg bg-slate-50 dark:bg-slate-800 px-2 py-3">3. Review ready</div></div>
+        <p className="mt-6 text-xs text-slate-400">This page updates automatically. Please keep it open while processing completes.</p>
+      </div>
+    </div>;
+  }
+  if (template.processingStatus === 'failed') {
+    return <div className={`h-full flex items-center justify-center p-8 ${theme === 'dark' ? 'bg-slate-950' : 'bg-[#F4F6F8]'}`}>
+      <div className="w-full max-w-xl rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-white dark:bg-slate-900 shadow-xl p-8">
+        <div className="flex items-start gap-4"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-50 dark:bg-rose-950/40"><AlertCircle className="h-6 w-6 text-rose-600" /></div><div><p className="text-[10px] uppercase tracking-[0.18em] font-bold text-rose-600">PDF processing failed</p><h1 className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">We could not prepare this template</h1></div></div>
+        <div className="mt-6 rounded-xl border border-rose-100 dark:border-rose-900/40 bg-rose-50/70 dark:bg-rose-950/20 p-4"><p className="text-xs font-semibold text-rose-800 dark:text-rose-300">Error details</p><p className="mt-2 whitespace-pre-wrap break-words text-xs text-rose-700 dark:text-rose-400">{template.processingError || 'The processing service did not return a detailed error.'}</p></div>
+        <button type="button" onClick={() => setActiveTab('template_studio')} className="mt-6 rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200">Back to Template Studio</button>
+      </div>
+    </div>;
+  }
   if (!currentSection && template.processingStatus !== 'review_ready' && template.processingStatus !== 'manual_mapping_required') return <div className="p-8">{statusText[template.processingStatus || 'pending'] || 'Processing…'}</div>;
 
   return (

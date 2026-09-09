@@ -394,10 +394,68 @@ export async function activateReviewedTemplate(templateId: string, organizationI
     occurrence.width <= 0 || occurrence.height <= 0 || !occurrence.sourceText.trim()
   );
   if (invalid.length) throw new AppError('All mapped occurrences must be reviewed and safety-confirmed before activation.', 422);
+  // Persist the reviewed PDF as the same reusable document-model contract used
+  // by manually saved templates. The immutable PDF asset remains the source;
+  // this snapshot only records the reviewed fields and exact occurrences.
+  const pdfDocumentModel = {
+    version: 1,
+    kind: 'pdf',
+    source: {
+      masterPdfUrl: template.masterPdfUrl,
+      originalFileName: template.originalFileName,
+    },
+    fields: template.variables.map((variable) => ({
+      id: variable.id,
+      key: variable.key,
+      label: variable.label,
+      type: variable.type,
+      required: variable.required,
+      section: variable.section,
+      stepOrder: variable.stepOrder,
+      defaultValue: variable.defaultValue,
+      options: variable.options,
+      occurrences: variable.occurrences.map((occurrence) => ({
+        id: occurrence.id,
+        page: occurrence.page,
+        x: occurrence.x,
+        y: occurrence.y,
+        width: occurrence.width,
+        height: occurrence.height,
+        sourceText: occurrence.sourceText,
+        reviewedByPartner: occurrence.reviewedByPartner,
+        riskType: occurrence.riskType,
+        requiresManualReview: occurrence.requiresManualReview,
+        safeReplacementConfirmed: occurrence.safeReplacementConfirmed,
+        fillColor: occurrence.fillColor,
+        fontName: occurrence.fontName,
+        fontFamily: occurrence.fontFamily,
+        fontWeight: occurrence.fontWeight,
+        fontStyle: occurrence.fontStyle,
+        fontSize: occurrence.fontSize,
+        baselineY: occurrence.baselineY,
+        lineHeight: occurrence.lineHeight,
+        lineMetrics: occurrence.lineMetrics,
+        flowMetrics: occurrence.flowMetrics,
+      })),
+    })),
+  };
   return prisma.$transaction(async (tx) => {
     const activated = await tx.legalTemplate.update({
       where: { id: templateId },
-      data: { processingStatus: 'active', status: 'active', processingError: null },
+      data: {
+        processingStatus: 'active',
+        status: 'active',
+        processingError: null,
+        wizardSteps: {
+          extractionMethod: 'pdf',
+          source: {
+            masterPdfUrl: template.masterPdfUrl,
+            filename: template.originalFileName,
+          },
+          documentModel: pdfDocumentModel,
+          warnings: [],
+        },
+      },
     });
     await tx.activityLog.create({
       data: {

@@ -201,6 +201,12 @@ export const dataRepository = {
     return mapUser(res.data.user);
   },
 
+  updateLawyerLimit: async (lawyerLimit: number): Promise<Organization> => {
+    const res = await api.patch('/auth/organization/lawyer-limit', { lawyerLimit });
+    const organization = res.data.organization;
+    return { id: organization.id, name: organization.name, plan: organization.plan, totalMembers: organization.totalMembers, lawyerLimit: organization.lawyerLimit };
+  },
+
   getOrganization: async (): Promise<Organization> => {
     const res = await api.get('/auth/me');
     const u = res.data.user;
@@ -209,7 +215,8 @@ export const dataRepository = {
         id: u.organization.id,
         name: u.organization.name,
         plan: u.organization.plan,
-        totalMembers: u.organization.totalMembers
+        totalMembers: u.organization.totalMembers,
+        lawyerLimit: u.organization.lawyerLimit
       };
     }
     throw new Error('Organization profile details are unavailable.');

@@ -6,8 +6,26 @@ import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/
 import { PageHeader } from '../common/PageHeader';
 
 export const SettingsView: React.FC = () => {
-  const { organization, showToast, theme, clients, matters, createClient, updateClient, createMatter, users, currentUser, updateUserActionPermissions } = useApp();
+  const { organization, showToast, theme, clients, matters, createClient, updateClient, createMatter, users, currentUser, updateUserActionPermissions, updateLawyerLimit } = useApp();
   const isDark = theme === 'dark';
+  const [lawyerLimit, setLawyerLimit] = useState(String(organization.lawyerLimit ?? 10));
+  const [isSavingLawyerLimit, setIsSavingLawyerLimit] = useState(false);
+
+  useEffect(() => {
+    setLawyerLimit(String(organization.lawyerLimit ?? 10));
+  }, [organization.lawyerLimit]);
+
+  const saveLawyerLimit = async (event?: React.FormEvent) => {
+    event?.preventDefault();
+    const limit = Number(lawyerLimit);
+    if (!Number.isInteger(limit) || limit < 0) {
+      showToast('Lawyer limit must be a whole number of 0 or more.', 'warning');
+      return;
+    }
+    setIsSavingLawyerLimit(true);
+    await updateLawyerLimit(limit);
+    setIsSavingLawyerLimit(false);
+  };
 
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
@@ -16,6 +34,17 @@ export const SettingsView: React.FC = () => {
 
   const [invitations, setInvitations] = useState<any[]>([]);
   const [loadingInvites, setLoadingInvites] = useState(false);
+
+  const activeLawyerCount = users.filter((member) => member.role === 'employee').length;
+  const pendingLawyerCount = invitations.filter((invitation) =>
+    String(invitation.role).toUpperCase() === 'EMPLOYEE' &&
+    !invitation.acceptedAt &&
+    !invitation.revokedAt &&
+    (!invitation.expiresAt || new Date(invitation.expiresAt).getTime() > Date.now())
+  ).length;
+  const lawyerLimitReached = Number.isInteger(Number(lawyerLimit)) &&
+    Number(lawyerLimit) >= 0 &&
+    activeLawyerCount + pendingLawyerCount >= Number(lawyerLimit);
 
   // Client addition modal / form
   const [showAddClient, setShowAddClient] = useState(false);
@@ -144,6 +173,10 @@ export const SettingsView: React.FC = () => {
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (String(inviteRole).toUpperCase() === 'EMPLOYEE' && lawyerLimitReached) {
+      showToast(`Lawyer invitation limit reached (${lawyerLimit}).`, 'warning');
+      return;
+    }
     if (!inviteEmail || !inviteName) return;
 
     const trimmedEmail = inviteEmail.trim();
@@ -213,6 +246,13 @@ export const SettingsView: React.FC = () => {
                 <p className="font-semibold text-ink-black dark:text-white mt-0.5">{organization.totalMembers} Members</p>
               </div>
               <div className="space-y-1">
+                <span className="text-slate-400 font-light">Lawyer Limit:</span>
+                <form onSubmit={saveLawyerLimit} className="flex items-center gap-2 mt-0.5">
+                  <input type="number" min="0" step="1" value={lawyerLimit} onChange={(event) => setLawyerLimit(event.target.value)} onBlur={() => void saveLawyerLimit()} className="input-composer w-20 py-1 px-2 text-xs" aria-label="Lawyer invitation limit" />
+                  <button type="submit" disabled={isSavingLawyerLimit} className="px-2.5 py-1 rounded-full bg-ink-black text-white text-[10px] font-semibold disabled:opacity-50">{isSavingLawyerLimit ? 'Saving…' : 'Save'}</button>
+                </form>
+              </div>
+              <div className="space-y-1">
                 <span className="text-slate-400 font-light">Sandbox Status:</span>
                 <p className="font-semibold text-emerald-600 dark:text-emerald-450 mt-0.5">Active Isolation Sandbox</p>
               </div>
@@ -265,8 +305,9 @@ export const SettingsView: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={isInviting}
-                className="flex items-center gap-2 px-5 py-2.5 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition-all disabled:opacity-60 cursor-pointer shadow-xs"
+                disabled={isInviting || (String(inviteRole).toUpperCase() === 'EMPLOYEE' && lawyerLimitReached)}
+                title={String(inviteRole).toUpperCase() === 'EMPLOYEE' && lawyerLimitReached ? `Lawyer invitation limit reached (${lawyerLimit})` : undefined}
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer shadow-xs"
               >
                 <UserPlus className="w-4 h-4" />
                 <span>{isInviting ? 'Sending Invitation...' : 'Send Invitation'}</span>

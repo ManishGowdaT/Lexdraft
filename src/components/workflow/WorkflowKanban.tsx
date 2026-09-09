@@ -514,7 +514,7 @@ export const WorkflowKanban: React.FC = () => {
                 >
                   {templates.filter(t =>
                     t.status === 'active' ||
-                    (t.documentType === 'manual_docx' && t.processingStatus === 'review_ready')
+                    (t.documentType === 'manual_docx' && t.status !== 'inactive' && t.processingStatus === 'review_ready')
                   ).map(t => (
                     <option key={t.id} value={t.id}>{t.name} ({t.category})</option>
                   ))}

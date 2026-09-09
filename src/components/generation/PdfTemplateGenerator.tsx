@@ -186,12 +186,16 @@ export const PdfTemplateGenerator: React.FC<{
   setActiveTab: (tab: any) => void;
   setSelectedDocumentId: (id: string | null) => void;
   showToast: (message: string, type: 'success' | 'info' | 'warning' | 'error') => void;
+  initialClientId?: string;
+  initialMatterId?: string;
+  lockClientMatter?: boolean;
+  taskId?: string;
   onBack?: () => void;
-}> = ({ template, clients, matters, priority, dueDate, generateDocument, setActiveTab, setSelectedDocumentId, showToast, onBack }) => {
+}> = ({ template, clients, matters, priority, dueDate, generateDocument, setActiveTab, setSelectedDocumentId, showToast, initialClientId, initialMatterId, lockClientMatter, taskId, onBack }) => {
   const [variables, setVariables] = useState<Variable[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
-  const [clientId, setClientId] = useState(clients[0]?.id || '');
-  const [matterId, setMatterId] = useState('');
+  const [clientId, setClientId] = useState(initialClientId || clients[0]?.id || '');
+  const [matterId, setMatterId] = useState(initialMatterId || '');
   const [pdf, setPdf] = useState<any>(null);
   const [pages, setPages] = useState<PageMeta[]>([]);
   const [activeSectionIndex, setActiveSectionIndex] = useState(0);
@@ -202,13 +206,19 @@ export const PdfTemplateGenerator: React.FC<{
   const showToastRef = useRef(showToast);
 
   useEffect(() => {
+    if (initialClientId) setClientId(initialClientId);
+    if (initialMatterId) setMatterId(initialMatterId);
+  }, [initialClientId, initialMatterId]);
+
+  useEffect(() => {
     showToastRef.current = showToast;
   }, [showToast]);
 
   useEffect(() => {
+    if (lockClientMatter) return;
     const firstMatter = matters.find((matter) => matter.clientId === clientId && matter.status === 'active');
     setMatterId(firstMatter?.id || '');
-  }, [clientId, matters]);
+  }, [clientId, matters, lockClientMatter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -328,7 +338,7 @@ export const PdfTemplateGenerator: React.FC<{
     if (!clientId || !matterId) { showToast('Select a Client and Matter before generating.', 'warning'); return; }
     const missing = variables.filter((variable) => variable.required && !String(values[variable.key] || '').trim());
     if (missing.length) { showToast(`Fill all required fields: ${missing.map((variable) => variable.label).join(', ')}`, 'warning'); return; }
-    const document = await generateDocument(template.id, clientId, matterId, values, priority, dueDate, undefined, template.version);
+    const document = await generateDocument(template.id, clientId, matterId, values, priority, dueDate, taskId, template.version);
     if (document?.id) { setSelectedDocumentId(document.id); setActiveTab('document_editor'); }
   };
 
@@ -337,7 +347,7 @@ export const PdfTemplateGenerator: React.FC<{
     <div className="flex items-center justify-between"><div><p className="text-[10px] uppercase tracking-widest text-blue-600 font-bold">PDF Template Generator</p><h1 className="text-xl font-bold">{template.name}</h1><p className="text-xs text-slate-500">Reusable definition · v{template.version}</p></div><button onClick={() => { if (onBack) onBack(); else setActiveTab('template_studio'); }} className="px-3 py-2 border rounded-lg text-xs"><ArrowLeft size={14} className="inline mr-1" />Back</button></div>
     <div className="flex gap-1 overflow-x-auto border-b pb-1">{sections.map((section, index) => <button key={section} onClick={() => setActiveSectionIndex(index)} className={`whitespace-nowrap px-3 py-2 text-sm font-medium border-b-2 ${index === activeSectionIndex ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500'}`}>{section}</button>)}</div>
     <div className="grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] gap-6 items-start">
-      <div className="space-y-4"><div className="p-4 rounded-xl border bg-white dark:bg-slate-900"><h2 className="font-semibold text-sm mb-3">Client + Matter</h2><select value={clientId} onChange={(event) => setClientId(event.target.value)} className="w-full border rounded p-2 text-xs mb-2">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select><select value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full border rounded p-2 text-xs">{activeMatters.map((matter) => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select></div>
+      <div className="space-y-4"><div className="p-4 rounded-xl border bg-white dark:bg-slate-900"><h2 className="font-semibold text-sm mb-3">Client</h2>{lockClientMatter ? <div className="w-full border rounded p-2 text-xs text-slate-700 dark:text-slate-200">{clients.find((client) => client.id === clientId)?.name || 'Assigned client'}</div> : <select value={clientId} onChange={(event) => setClientId(event.target.value)} className="w-full border rounded p-2 text-xs">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select>}{!lockClientMatter && <select value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full border rounded p-2 text-xs mt-2">{activeMatters.map((matter) => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select>}</div>
         <div className="p-4 rounded-xl border bg-white dark:bg-slate-900"><div className="flex items-center justify-between mb-3"><h2 className="font-semibold text-sm">{activeSection}</h2><span className="text-xs text-slate-500">{progress}% complete</span></div>{activeVariables.map((variable) => {
           const normalizedType = String(variable.type || 'text').toLowerCase();
           const multiline = normalizedType.includes('multi') || normalizedType.includes('textarea');

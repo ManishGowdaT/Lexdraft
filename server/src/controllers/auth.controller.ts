@@ -5,7 +5,8 @@ import {
   logoutUser,
   getCurrentUser,
   listOrganizationUsers,
-  updateUserActionPermissions
+  updateUserActionPermissions,
+  updateOrganizationLawyerLimit
 } from '../services/auth.service';
 import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
@@ -182,5 +183,18 @@ export const patchUserActionPermissions = async (
     }
     const user = await updateUserActionPermissions(req.params.id, req.user!.organizationId, { canInviteClients, canDownloadDocuments });
     res.status(200).json({ status: 'success', data: { user } });
+  } catch (err) { next(err); }
+};
+
+export const patchOrganizationLawyerLimit = async (
+  req: Request, res: Response, next: NextFunction
+): Promise<void> => {
+  try {
+    const lawyerLimit = Number(req.body?.lawyerLimit);
+    if (!Number.isInteger(lawyerLimit) || lawyerLimit < 0 || lawyerLimit > 100000) {
+      throw new AppError('Lawyer limit must be a whole number from 0 to 100000.', 400);
+    }
+    const organization = await updateOrganizationLawyerLimit(req.user!.organizationId, lawyerLimit);
+    res.status(200).json({ status: 'success', data: { organization } });
   } catch (err) { next(err); }
 };

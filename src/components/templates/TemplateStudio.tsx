@@ -246,7 +246,7 @@ export const TemplateStudio: React.FC = () => {
     c.requestedByLawyerId === currentUser.id || c.requestedByLawyerName === currentUser.name
   );
 
-  const filteredTemplates = templates.filter(t => t.status === 'active' || (isBoss && t.documentType === 'manual_docx')).filter(t => {
+  const filteredTemplates = templates.filter(t => t.status === 'active' || (isBoss && t.documentType === 'manual_docx' && t.status !== 'inactive')).filter(t => {
     const matchesCategory = selectedCategory === 'All' || t.category === selectedCategory;
     const matchesSearch =
       t.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
@@ -354,15 +354,12 @@ export const TemplateStudio: React.FC = () => {
     return `${major || 1}.${(minor ?? 0) + 1}`;
   };
 
-  const handleManualDocxSaved = async (templateId: string) => {
+  const handleManualDocxSaved = async (_templateId: string) => {
     await refreshTemplates('all');
     setShowManualPdfCreator(false);
     setSavedManualDocxId(null);
-    setSelectedTemplateId(templateId);
-    // The saved model is now registered in the same generator state. Keep the
-    // existing draft/review governance intact; activation remains the normal
-    // prerequisite for non-Partner users and final generation.
-    setActiveTab('document_generator');
+    // Saving registers the template in the library but does not implicitly
+    // open another workflow. The partner can choose the next destination.
   };
 
   return (
@@ -393,7 +390,7 @@ export const TemplateStudio: React.FC = () => {
                 }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Templates Library ({templates.length})</span>
+              <span>Templates Library ({templates.filter((template) => template.status !== 'inactive').length})</span>
             </button>
 
             {isBoss ? (

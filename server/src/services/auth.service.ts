@@ -164,8 +164,20 @@ export const getCurrentUser = async (userId: string): Promise<Record<string, unk
       id: org.id,
       name: org.name,
       plan: org.plan,
-      totalMembers: actualMemberCount
+      totalMembers: actualMemberCount,
+      lawyerLimit: org.lawyerLimit
     }
+  };
+};
+
+export const updateOrganizationLawyerLimit = async (organizationId: string, lawyerLimit: number): Promise<Record<string, unknown>> => {
+  const organization = await prisma.organization.update({ where: { id: organizationId }, data: { lawyerLimit } });
+  return {
+    id: organization.id,
+    name: organization.name,
+    plan: organization.plan,
+    totalMembers: await prisma.user.count({ where: { organizationId } }),
+    lawyerLimit: organization.lawyerLimit
   };
 };
 

@@ -21,6 +21,17 @@ export async function createAndSendInvitation(
 ) {
   const normalizedEmail = email.toLowerCase().trim();
 
+  if (role === UserRole.EMPLOYEE) {
+    const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { lawyerLimit: true } });
+    const [lawyerCount, pendingLawyerCount] = await Promise.all([
+      prisma.user.count({ where: { organizationId, role: UserRole.EMPLOYEE } }),
+      prisma.workspaceInvitation.count({ where: { organizationId, role: UserRole.EMPLOYEE, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } } })
+    ]);
+    if (organization && lawyerCount + pendingLawyerCount >= organization.lawyerLimit) {
+      throw new Error(`Lawyer invitation limit reached (${organization.lawyerLimit}). Increase the limit in Settings/Team to invite another lawyer.`);
+    }
+  }
+
   // Check if user already exists in this org
   const existing = await prisma.user.findFirst({
     where: { email: normalizedEmail, organizationId },
