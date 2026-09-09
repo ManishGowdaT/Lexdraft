@@ -53,6 +53,7 @@ const envSchema = z.object({
   // Live provider calls are opt-in for explicit manual testing only.
   CLASSIFICATION_MODE: z.enum(['live', 'mock']).default('mock'),
   RUN_TEMPLATE_WORKER: z.enum(['true', 'false']).default('false'),
+  LIBREOFFICE_PATH: z.string().optional(),
 });
 
 const parseEnv = () => {

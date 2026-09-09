@@ -9,6 +9,9 @@ import {
   getVersionHistory,
   deleteTemplateById,
   uploadAndExtractTemplate,
+  generateManualDocx,
+  saveManualDocxTemplate,
+  getManualDocxSource,
   uploadPdfTemplate,
   getTemplateReview,
   patchReviewVariable,
@@ -33,6 +36,7 @@ import {
   reviewProgressSchema
 } from '../schemas/templates.schemas';
 import multer from 'multer';
+import path from 'path';
 
 /**
  * Allowed MIME types for template uploads.
@@ -138,6 +142,22 @@ export function validatePdfUpload(
   next();
 }
 
+export function validateDocxUpload(
+  req: import('express').Request,
+  res: import('express').Response,
+  next: import('express').NextFunction,
+): void {
+  if (!req.file || req.file.mimetype !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || path.extname(req.file.originalname).toLowerCase() !== '.docx') {
+    res.status(400).json({ status: 'fail', message: 'A valid .docx file is required.' });
+    return;
+  }
+  if (!hasMagicBytes(req.file.buffer, req.file.mimetype)) {
+    res.status(400).json({ status: 'fail', message: 'File content is not a valid DOCX package.' });
+    return;
+  }
+  next();
+}
+
 
 
 const router = Router();
@@ -176,6 +196,11 @@ router.post('/', authorize('BOSS'), validate(createTemplateSchema), postTemplate
  * Validation chain: multer (size + MIME + extension) → validateUploadedFile (empty + magic bytes) → controller.
  */
 router.post('/upload-extract', authorize('BOSS'), upload.single('file'), validateUploadedFile, uploadAndExtractTemplate);
+
+/** In-memory manual DOCX generation; does not persist a template or source file. */
+router.post('/manual-docx/generate', authorize('BOSS'), upload.single('file'), validateUploadedFile, validateDocxUpload, generateManualDocx);
+router.post('/manual-docx/save', authorize('BOSS'), upload.single('file'), validateUploadedFile, validateDocxUpload, saveManualDocxTemplate);
+router.get('/:id/manual-docx-source', getManualDocxSource);
 
 /**
  * POST /api/templates/upload-pdf

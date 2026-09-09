@@ -29,7 +29,7 @@ import {
   MousePointer2
 } from 'lucide-react';
 import { LegalTemplate, TemplateVariable, VariableType } from '../../types';
-import { ManualPdfTemplateCreator } from './ManualPdfTemplateCreator';
+import { ManualDocxTemplateCreator } from './ManualDocxTemplateCreator';
 
 // Preset suggested customizations for legal templates (especially House Rental Agreement)
 const SUGGESTED_CUSTOMIZATIONS = [
@@ -96,6 +96,7 @@ export const TemplateStudio: React.FC = () => {
     rejectTemplateCustomization,
     setActiveTab,
     setSelectedTemplateId,
+    refreshTemplates,
     theme,
     showToast
   } = useApp();
@@ -340,12 +341,18 @@ export const TemplateStudio: React.FC = () => {
     return `${major || 1}.${(minor ?? 0) + 1}`;
   };
 
+  const handleManualDocxSaved = async () => {
+    await refreshTemplates();
+    setShowManualPdfCreator(false);
+    setActiveSubTab('library');
+  };
+
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       {showManualPdfCreator && isBoss && (
-        <ManualPdfTemplateCreator
+        <ManualDocxTemplateCreator
           onCancel={() => setShowManualPdfCreator(false)}
-          onSelectionCreated={() => showToast('Text selection captured. Field definition will be available in Phase 2.', 'info')}
+          onSaved={handleManualDocxSaved}
         />
       )}
       <PageHeader
@@ -774,7 +781,7 @@ export const TemplateStudio: React.FC = () => {
                 onClick={() => setShowManualPdfCreator(true)}
                 className="btn-ghost text-xs inline-flex items-center gap-1.5 mt-3"
               >
-                <MousePointer2 className="w-3.5 h-3.5" /> Manual PDF selection
+                <MousePointer2 className="w-3.5 h-3.5" /> Manual DOCX selection
               </button>
               <p className="text-[11px] text-slate-400 mt-1 font-light font-sohne">
                 Paste agreement text below to automatically extract dynamic fields using LexDraft AI.
