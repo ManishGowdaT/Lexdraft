@@ -9,9 +9,91 @@ import {
   sendClientRejectionNotification
 } from './email.service';
 import { storage } from './storage.service';
+import { env } from '../config/env';
+import { normalizePhone } from '../utils/validation';
 
 const APP_BASE_URL = (process.env.APP_BASE_URL || 'http://localhost:5000').replace(/\/+$/, '');
 const TOKEN_EXPIRY_DAYS = parseInt(process.env.CLIENT_APPROVAL_TOKEN_EXPIRY_DAYS || '7', 10);
+const REVIEW_VERIFICATION_TTL_SECONDS = 15 * 60;
+
+function hashReviewSecurityCode(phone: string): string {
+  return crypto.createHmac('sha256', env.JWT_ACCESS_SECRET).update(normalizePhone(phone)).digest('hex');
+}
+
+function createReviewVerification(rawToken: string): string {
+  const expiresAt = Math.floor(Date.now() / 1000) + REVIEW_VERIFICATION_TTL_SECONDS;
+  const payload = `${rawToken}.${expiresAt}`;
+  const signature = crypto.createHmac('sha256', env.JWT_ACCESS_SECRET).update(payload).digest('hex');
+  return `${payload}.${signature}`;
+}
+
+export function isReviewVerificationValid(rawToken: string, verification: string | undefined): boolean {
+  if (!verification) return false;
+  const parts = verification.split('.');
+  if (parts.length !== 3) return false;
+  const [token, expiryText, signature] = parts;
+  const expiresAt = Number(expiryText);
+  if (token !== rawToken || !Number.isSafeInteger(expiresAt) || expiresAt < Math.floor(Date.now() / 1000)) return false;
+  const expected = crypto.createHmac('sha256', env.JWT_ACCESS_SECRET).update(`${token}.${expiryText}`).digest('hex');
+  const actualBuffer = Buffer.from(signature, 'hex');
+  const expectedBuffer = Buffer.from(expected, 'hex');
+  return actualBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
+}
+
+export async function verifyReviewSecurityCode(rawToken: string, securityCode: string) {
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const approval = await prisma.clientAgreementApproval.findUnique({
+    where: { tokenHash },
+    select: { status: true, expiresAt: true, securityCodeHash: true }
+  });
+  if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt || !approval.securityCodeHash) {
+    return { valid: false as const, verification: undefined };
+  }
+  const expectedBuffer = Buffer.from(approval.securityCodeHash, 'hex');
+  const actualBuffer = Buffer.from(hashReviewSecurityCode(securityCode), 'hex');
+  const valid = expectedBuffer.length === actualBuffer.length && crypto.timingSafeEqual(expectedBuffer, actualBuffer);
+  return { valid, verification: valid ? createReviewVerification(rawToken) : undefined };
+}
+
+export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const approval = await prisma.clientAgreementApproval.findUnique({
+    where: { tokenHash },
+    select: {
+      status: true,
+      expiresAt: true,
+      documentId: true,
+      document: { select: { pdfExportUrl: true } }
+    }
+  });
+  if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt) {
+    throw new AppError('This review link is invalid or has expired.', 404);
+  }
+  const storedUrl = approval.document.pdfExportUrl;
+  if (!storedUrl) throw new AppError('The review document is unavailable.', 404);
+
+  if (storedUrl.startsWith('/api/documents/')) {
+    const asset = await prisma.documentAsset.findFirst({
+      where: { documentId: approval.documentId },
+      orderBy: { createdAt: 'desc' },
+      select: { data: true }
+    });
+    if (!asset) throw new AppError('The review document is unavailable.', 404);
+    return Buffer.from(asset.data);
+  }
+
+  if (storedUrl.startsWith('/exports/')) {
+    const filename = storedUrl.replace(/^\/exports\//, '');
+    if (!/^[a-zA-Z0-9_.-]+\.pdf$/.test(filename)) throw new AppError('The review document is unavailable.', 404);
+    try {
+      return await storage.getFile(filename);
+    } catch {
+      throw new AppError('The review document is unavailable.', 404);
+    }
+  }
+
+  throw new AppError('The review document is unavailable.', 404);
+}
 
 /**
  * Initiates agreement review delivery to the client.
@@ -111,6 +193,7 @@ export async function sendAgreementToClient(params: {
       recipientEmail: task.client.contactEmail,
       status: ClientApprovalStatus.PENDING,
       tokenHash,
+      securityCodeHash: hashReviewSecurityCode(task.client.contactPhone),
       expiresAt
     }
   });

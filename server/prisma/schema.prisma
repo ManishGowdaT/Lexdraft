@@ -525,6 +525,7 @@ model ClientAgreementApproval {
   recipientEmail     String
   status             ClientApprovalStatus @default(PENDING)
   tokenHash          String               @unique
+  securityCodeHash   String?
   expiresAt          DateTime
   usedAt             DateTime?
   approvedAt         DateTime?

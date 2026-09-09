@@ -437,8 +437,6 @@ export async function sendAgreementForReviewEmail(params: {
   documentId: string;
 }) {
   const subject = 'LexDraft — Agreement Ready for Your Review';
-  const cleanTitle = params.matterTitle.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const pdfFilename = `${cleanTitle}_v${params.versionNumber}.pdf`;
 
   const text = `Dear ${params.clientName},
 
@@ -450,9 +448,7 @@ ${params.matterTitle}
 Lawyer:
 ${params.lawyerName}
 
-The final agreement is attached to this email as a PDF.
-
-Please review the attached agreement.
+Open the secure review link below. You will need the phone number registered with LexDraft for this client before the agreement is shown.
 
 To Approve:
 ${params.approveUrl}
@@ -464,8 +460,8 @@ Regards,
 LexDraft
 Legal Workflow System
 
-ATTACHMENT:
-${pdfFilename}`;
+SECURITY:
+Phone verification is required before the agreement is displayed.`;
 
   const html = `
 <!DOCTYPE html>
@@ -501,12 +497,12 @@ ${pdfFilename}`;
       </div>
       <div>
         <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; font-weight: 700; margin-bottom: 2px;">Attachment</div>
-        <div style="font-size: 13px; color: #059669; font-weight: 600; line-height: 1.4; word-break: break-all;">📎 ${pdfFilename}</div>
+        <div style="font-size: 13px; color: #059669; font-weight: 600; line-height: 1.4; word-break: break-word;">Secure review link</div>
       </div>
     </div>
 
     <p style="font-size: 13px; line-height: 1.5; color: #475569; margin-bottom: 20px;">
-      The complete agreement is attached to this email as a PDF. Please review the attached document and click your decision below:
+      Open the secure review link below to view the complete agreement. Phone verification is required before the document or decision controls are shown:
     </p>
 
     <!-- Action Buttons (Scanner-Safe Review Links) -->
@@ -540,12 +536,6 @@ ${pdfFilename}`;
     subject,
     text,
     html,
-    attachments: [
-      {
-        filename: pdfFilename,
-        content: params.pdfBuffer
-      }
-    ],
     emailType: 'AGREEMENT_REVIEW',
     taskId: params.taskId,
     documentId: params.documentId

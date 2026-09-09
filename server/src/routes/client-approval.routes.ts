@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getReviewPage, postClientAction } from '../controllers/client-approval.controller';
+import { getReviewPage, getReviewPdf, postClientAction, postReviewSecurityVerification } from '../controllers/client-approval.controller';
 
 const router = Router();
 
@@ -8,6 +8,8 @@ const router = Router();
  * Client does not require login; authentication is provided by the single-use 256-bit cryptographically secure token.
  */
 router.get('/review/:token', getReviewPage);
+router.get('/review/:token/pdf', getReviewPdf);
+router.post('/verify', postReviewSecurityVerification);
 router.post('/submit', postClientAction);
 
 // Convenience direct redirects from email links
