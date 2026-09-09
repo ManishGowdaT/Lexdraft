@@ -4,10 +4,13 @@ import {
   refreshUserSession,
   logoutUser,
   getCurrentUser,
-  listOrganizationUsers
+  listOrganizationUsers,
+  updateUserActionPermissions,
+  updateOrganizationLawyerLimit
 } from '../services/auth.service';
 import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
+import { AppError } from '../middlewares/errorHandler';
 
 const COOKIE_NAME = 'lexdraft_refresh_token';
 
@@ -167,4 +170,31 @@ export const getUsers = async (
   } catch (err) {
     next(err);
   }
+};
+
+/** PATCH /api/auth/users/:id/action-permissions — partner-managed lawyer controls. */
+export const patchUserActionPermissions = async (
+  req: Request, res: Response, next: NextFunction
+): Promise<void> => {
+  try {
+    const { canInviteClients, canDownloadDocuments } = req.body || {};
+    if (typeof canInviteClients !== 'boolean' || typeof canDownloadDocuments !== 'boolean') {
+      throw new AppError('Both action permissions must be boolean.', 400);
+    }
+    const user = await updateUserActionPermissions(req.params.id, req.user!.organizationId, { canInviteClients, canDownloadDocuments });
+    res.status(200).json({ status: 'success', data: { user } });
+  } catch (err) { next(err); }
+};
+
+export const patchOrganizationLawyerLimit = async (
+  req: Request, res: Response, next: NextFunction
+): Promise<void> => {
+  try {
+    const lawyerLimit = Number(req.body?.lawyerLimit);
+    if (!Number.isInteger(lawyerLimit) || lawyerLimit < 0 || lawyerLimit > 100000) {
+      throw new AppError('Lawyer limit must be a whole number from 0 to 100000.', 400);
+    }
+    const organization = await updateOrganizationLawyerLimit(req.user!.organizationId, lawyerLimit);
+    res.status(200).json({ status: 'success', data: { organization } });
+  } catch (err) { next(err); }
 };

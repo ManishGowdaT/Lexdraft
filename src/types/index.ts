@@ -15,6 +15,8 @@ export interface User {
   title: string;
   avatar: string;
   status: 'online' | 'offline';
+  canInviteClients?: boolean;
+  canDownloadDocuments?: boolean;
 }
 
 export interface Client {
@@ -40,6 +42,7 @@ export interface Organization {
   name: string;
   plan: 'Enterprise' | 'Pro' | 'Starter';
   totalMembers: number;
+  lawyerLimit?: number;
 }
 
 export interface TemplateVariable {
@@ -90,6 +93,18 @@ export interface LegalTemplate {
   version: string;
   usageCount: number;
   status: 'active' | 'inactive';
+  documentType?: string | null;
+  /** Persisted document model for Manual DOCX templates. */
+  manualDocxModel?: {
+    fields: any[];
+    blocks: Array<{ html: string; text: string; sourcePart: string }>;
+    originalBlocks?: Array<{ html: string; text: string; sourcePart: string }>;
+    previewConfig?: Record<string, unknown>;
+    currentValues?: Record<string, string>;
+  } | null;
+  processingStatus?: string | null;
+  masterPdfUrl?: string | null;
+  maskedPdfUrl?: string | null;
   versionHistory: TemplateVersionEntry[];
   pendingCustomizations?: TemplateCustomizationRequest[];
 }

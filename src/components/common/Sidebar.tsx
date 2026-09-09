@@ -10,7 +10,8 @@ import {
   Settings,
   PlusCircle,
   Briefcase,
-  X
+  X,
+  MousePointer2
 } from 'lucide-react';
 
 type NavItem = {
@@ -32,6 +33,8 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
     currentUser,
     activeTab,
     setActiveTab,
+    setSelectedDocumentId,
+    setSelectedTemplateId,
     templates,
     documents,
     tasks,
@@ -85,6 +88,12 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
   ];
 
   const handleNav = (id: NavTab) => {
+    if (id === 'documents') {
+      setSelectedDocumentId(null);
+    }
+    if (id === 'document_generator') {
+      setSelectedTemplateId(null);
+    }
     setActiveTab(id);
     if (onClose) onClose();
   };
@@ -164,6 +173,20 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
             </div>
           );
         })}
+        {isBoss && (
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('template_studio');
+              window.dispatchEvent(new Event('lexdraft:open-manual-docx'));
+              if (onClose) onClose();
+            }}
+            className="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium text-left text-[#404040] dark:text-slate-300 hover:bg-[#f5f5f5] dark:hover:bg-slate-900 hover:text-[#171717] dark:hover:text-slate-100 transition-colors"
+          >
+            <MousePointer2 className="w-4 h-4 shrink-0 text-[#737373] dark:text-slate-400 group-hover:text-[#404040] dark:group-hover:text-slate-200" />
+            <span className="leading-tight">Manual DOCX selection</span>
+          </button>
+        )}
       </nav>
 
       {/* Bottom User Card */}

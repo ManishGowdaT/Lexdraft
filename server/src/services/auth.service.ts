@@ -7,7 +7,8 @@ import {
   createRefreshToken,
   findRefreshToken,
   deleteRefreshToken,
-  findUsersByOrganization
+  findUsersByOrganization,
+  updateUserActionPermissions as repoUpdateUserActionPermissions
 } from '../repositories/auth.repository';
 import {
   signAccessToken,
@@ -62,7 +63,9 @@ export const loginUser = async (
       title: user.title,
       avatarUrl: user.avatarUrl,
       status: user.status,
-      organizationId: user.organizationId
+      organizationId: user.organizationId,
+      canInviteClients: user.canInviteClients,
+      canDownloadDocuments: user.canDownloadDocuments
     }
   };
 };
@@ -155,12 +158,26 @@ export const getCurrentUser = async (userId: string): Promise<Record<string, unk
     avatarUrl: user.avatarUrl,
     status: user.status,
     organizationId: user.organizationId,
+    canInviteClients: user.canInviteClients,
+    canDownloadDocuments: user.canDownloadDocuments,
     organization: {
       id: org.id,
       name: org.name,
       plan: org.plan,
-      totalMembers: actualMemberCount
+      totalMembers: actualMemberCount,
+      lawyerLimit: org.lawyerLimit
     }
+  };
+};
+
+export const updateOrganizationLawyerLimit = async (organizationId: string, lawyerLimit: number): Promise<Record<string, unknown>> => {
+  const organization = await prisma.organization.update({ where: { id: organizationId }, data: { lawyerLimit } });
+  return {
+    id: organization.id,
+    name: organization.name,
+    plan: organization.plan,
+    totalMembers: await prisma.user.count({ where: { organizationId } }),
+    lawyerLimit: organization.lawyerLimit
   };
 };
 
@@ -176,6 +193,23 @@ export const listOrganizationUsers = async (organizationId: string): Promise<Rec
     role: user.role,
     title: user.title,
     avatarUrl: user.avatarUrl,
-    status: user.status
+    status: user.status,
+    canInviteClients: user.canInviteClients,
+    canDownloadDocuments: user.canDownloadDocuments
   }));
+};
+
+export const updateUserActionPermissions = async (
+  targetUserId: string,
+  organizationId: string,
+  data: { canInviteClients: boolean; canDownloadDocuments: boolean }
+): Promise<Record<string, unknown>> => {
+  const user = await repoUpdateUserActionPermissions(targetUserId, organizationId, data);
+  if (!user) throw new AppError('Lawyer not found in this organization.', 404);
+  return {
+    id: user.id, name: user.name, email: user.email, role: user.role,
+    title: user.title, avatarUrl: user.avatarUrl, status: user.status,
+    canInviteClients: user.canInviteClients,
+    canDownloadDocuments: user.canDownloadDocuments
+  };
 };

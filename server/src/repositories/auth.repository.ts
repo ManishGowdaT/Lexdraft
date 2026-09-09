@@ -75,3 +75,16 @@ export const findUsersByOrganization = async (organizationId: string): Promise<U
     where: { organizationId }
   });
 };
+
+export const updateUserActionPermissions = async (
+  userId: string,
+  organizationId: string,
+  data: { canInviteClients: boolean; canDownloadDocuments: boolean }
+): Promise<User | null> => {
+  const result = await prisma.user.updateMany({
+    where: { id: userId, organizationId, role: 'EMPLOYEE' },
+    data
+  });
+  if (result.count !== 1) return null;
+  return prisma.user.findFirst({ where: { id: userId, organizationId } });
+};

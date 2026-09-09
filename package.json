@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:server": "npm --prefix server install && npm --prefix server run build",
+    "start:server": "npm --prefix server start",
     "lint": "oxlint",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
@@ -23,7 +25,9 @@
     "dompurify": "^3.4.14",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
     "lucide-react": "^1.28.0",
+    "pdfjs-dist": "^6.3.289",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "tailwind-merge": "^3.6.0"

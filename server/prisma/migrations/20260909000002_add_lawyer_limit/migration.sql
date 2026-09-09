@@ -1,0 +1,2 @@
+ALTER TABLE "Organization"
+  ADD COLUMN "lawyerLimit" INTEGER NOT NULL DEFAULT 10;

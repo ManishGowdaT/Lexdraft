@@ -131,12 +131,14 @@ export const EmployeeDashboard: React.FC = () => {
           value={myTasks.length}
           subtitle={isBoss ? 'Firm-wide active tasks' : 'Pending partner review'}
           icon={Clock}
+          onClick={() => setActiveTab('workflow')}
         />
         <StatCard
           title="Active Drafts"
           value={myDraftDocs.length}
           subtitle={isBoss ? 'All drafts in progress' : 'Auto-saved versions'}
           icon={FileText}
+          onClick={() => setActiveTab('documents')}
         />
         <StatCard
           title="Under Review"
@@ -145,6 +147,7 @@ export const EmployeeDashboard: React.FC = () => {
           icon={AlertCircle}
           attentionNeeded={myUnderReviewDocs.length > 0}
           iconColor="text-rose-500"
+          onClick={() => setActiveTab('workflow')}
         />
         <StatCard
           title="Approved & Sealed"
@@ -152,6 +155,7 @@ export const EmployeeDashboard: React.FC = () => {
           subtitle={isBoss ? 'Approved documents' : 'Ready for delivery'}
           icon={CheckCircle2}
           iconColor="text-emerald-500"
+          onClick={() => setActiveTab('documents')}
         />
       </div>
 
@@ -272,7 +276,10 @@ export const EmployeeDashboard: React.FC = () => {
                 </p>
                 {activeKpi === 'draft' && (
                   <button
-                    onClick={() => setActiveTab('document_generator')}
+                    onClick={() => {
+                      setSelectedTemplateId(null);
+                      setActiveTab('document_generator');
+                    }}
                     className="mt-3 btn-filled text-xs"
                   >
                     Generate Document

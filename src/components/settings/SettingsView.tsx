@@ -1,13 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
-import { Settings, Shield, Users, Building, Plus, Briefcase, Mail, Phone, CheckCircle2, UserX, Clock, Check, RefreshCw, UserPlus } from 'lucide-react';
+import { Settings, Shield, Users, Building, Plus, Briefcase, Mail, Phone, CheckCircle2, UserX, Clock, Check, RefreshCw, UserPlus, Edit3 } from 'lucide-react';
 import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/validation';
 import { PageHeader } from '../common/PageHeader';
 
 export const SettingsView: React.FC = () => {
-  const { organization, showToast, theme, clients, matters, createClient, createMatter, users } = useApp();
+  const { organization, showToast, theme, clients, matters, createClient, updateClient, createMatter, users, currentUser, updateUserActionPermissions, updateLawyerLimit } = useApp();
   const isDark = theme === 'dark';
+  const [lawyerLimit, setLawyerLimit] = useState(String(organization.lawyerLimit ?? 10));
+  const [isSavingLawyerLimit, setIsSavingLawyerLimit] = useState(false);
+
+  useEffect(() => {
+    setLawyerLimit(String(organization.lawyerLimit ?? 10));
+  }, [organization.lawyerLimit]);
+
+  const saveLawyerLimit = async (event?: React.FormEvent) => {
+    event?.preventDefault();
+    const limit = Number(lawyerLimit);
+    if (!Number.isInteger(limit) || limit < 0) {
+      showToast('Lawyer limit must be a whole number of 0 or more.', 'warning');
+      return;
+    }
+    setIsSavingLawyerLimit(true);
+    await updateLawyerLimit(limit);
+    setIsSavingLawyerLimit(false);
+  };
 
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
@@ -17,6 +35,17 @@ export const SettingsView: React.FC = () => {
   const [invitations, setInvitations] = useState<any[]>([]);
   const [loadingInvites, setLoadingInvites] = useState(false);
 
+  const activeLawyerCount = users.filter((member) => member.role === 'employee').length;
+  const pendingLawyerCount = invitations.filter((invitation) =>
+    String(invitation.role).toUpperCase() === 'EMPLOYEE' &&
+    !invitation.acceptedAt &&
+    !invitation.revokedAt &&
+    (!invitation.expiresAt || new Date(invitation.expiresAt).getTime() > Date.now())
+  ).length;
+  const lawyerLimitReached = Number.isInteger(Number(lawyerLimit)) &&
+    Number(lawyerLimit) >= 0 &&
+    activeLawyerCount + pendingLawyerCount >= Number(lawyerLimit);
+
   // Client addition modal / form
   const [showAddClient, setShowAddClient] = useState(false);
   const [clientName, setClientName] = useState('');
@@ -25,9 +54,50 @@ export const SettingsView: React.FC = () => {
   const [initialMatter, setInitialMatter] = useState('');
   const [isSubmittingClient, setIsSubmittingClient] = useState(false);
 
+  const setLawyerPermission = async (member: any, key: 'canInviteClients' | 'canDownloadDocuments') => {
+    await updateUserActionPermissions(member.id, {
+      canInviteClients: member.canInviteClients !== false,
+      canDownloadDocuments: member.canDownloadDocuments !== false,
+      [key]: !(member[key] !== false)
+    });
+  };
+
+  // Client edit modal state
+  const [editingClient, setEditingClient] = useState<any | null>(null);
+  const [editClientName, setEditClientName] = useState('');
+  const [editClientEmail, setEditClientEmail] = useState('');
+  const [editClientPhone, setEditClientPhone] = useState('');
+  const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
+
   // Validation errors
   const [clientNameError, setClientNameError] = useState('');
   const [clientEmailError, setClientEmailError] = useState('');
+
+  const handleSaveClientEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingClient) return;
+    if (!editClientName.trim() || !editClientEmail.trim() || !editClientPhone.trim()) {
+      showToast('All client fields are required.', 'error');
+      return;
+    }
+    if (!validateEmailSyntax(editClientEmail.trim())) {
+      showToast('Please enter a valid email address.', 'error');
+      return;
+    }
+    setIsSubmittingEdit(true);
+    try {
+      const res = await updateClient(editingClient.id, {
+        name: editClientName.trim(),
+        contactEmail: editClientEmail.trim(),
+        contactPhone: editClientPhone.trim()
+      });
+      if (res) {
+        setEditingClient(null);
+      }
+    } finally {
+      setIsSubmittingEdit(false);
+    }
+  };
   const [clientPhoneError, setClientPhoneError] = useState('');
 
   const fetchInvitations = async () => {
@@ -103,6 +173,10 @@ export const SettingsView: React.FC = () => {
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (String(inviteRole).toUpperCase() === 'EMPLOYEE' && lawyerLimitReached) {
+      showToast(`Lawyer invitation limit reached (${lawyerLimit}).`, 'warning');
+      return;
+    }
     if (!inviteEmail || !inviteName) return;
 
     const trimmedEmail = inviteEmail.trim();
@@ -172,6 +246,13 @@ export const SettingsView: React.FC = () => {
                 <p className="font-semibold text-ink-black dark:text-white mt-0.5">{organization.totalMembers} Members</p>
               </div>
               <div className="space-y-1">
+                <span className="text-slate-400 font-light">Lawyer Limit:</span>
+                <form onSubmit={saveLawyerLimit} className="flex items-center gap-2 mt-0.5">
+                  <input type="number" min="0" step="1" value={lawyerLimit} onChange={(event) => setLawyerLimit(event.target.value)} onBlur={() => void saveLawyerLimit()} className="input-composer w-20 py-1 px-2 text-xs" aria-label="Lawyer invitation limit" />
+                  <button type="submit" disabled={isSavingLawyerLimit} className="px-2.5 py-1 rounded-full bg-ink-black text-white text-[10px] font-semibold disabled:opacity-50">{isSavingLawyerLimit ? 'Saving…' : 'Save'}</button>
+                </form>
+              </div>
+              <div className="space-y-1">
                 <span className="text-slate-400 font-light">Sandbox Status:</span>
                 <p className="font-semibold text-emerald-600 dark:text-emerald-450 mt-0.5">Active Isolation Sandbox</p>
               </div>
@@ -224,8 +305,9 @@ export const SettingsView: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={isInviting}
-                className="flex items-center gap-2 px-5 py-2.5 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition-all disabled:opacity-60 cursor-pointer shadow-xs"
+                disabled={isInviting || (String(inviteRole).toUpperCase() === 'EMPLOYEE' && lawyerLimitReached)}
+                title={String(inviteRole).toUpperCase() === 'EMPLOYEE' && lawyerLimitReached ? `Lawyer invitation limit reached (${lawyerLimit})` : undefined}
+                className="flex items-center gap-2 px-5 py-2.5 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer shadow-xs"
               >
                 <UserPlus className="w-4 h-4" />
                 <span>{isInviting ? 'Sending Invitation...' : 'Send Invitation'}</span>
@@ -256,13 +338,29 @@ export const SettingsView: React.FC = () => {
                           <div className="text-xs text-slate-400 font-light font-mono">{member.email}</div>
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="flex items-center gap-4">
+                        {member.role === 'employee' && currentUser.role === 'boss' && (
+                          <div className="flex items-center gap-3 text-[10px] text-slate-500">
+                            {(['canInviteClients', 'canDownloadDocuments'] as const).map((permission) => {
+                              const enabled = member[permission] !== false;
+                              const label = permission === 'canInviteClients' ? 'Allow Client Invitation' : 'Allow Agreement Download';
+                              return <label key={permission} className="flex items-center gap-1.5 whitespace-nowrap cursor-pointer" title={label}>
+                                <span>{label}</span>
+                                <button type="button" role="switch" aria-checked={enabled} aria-label={`${label} for ${member.name}`} onClick={() => void setLawyerPermission(member, permission)} className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${enabled ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'}`}>
+                                  <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${enabled ? 'translate-x-4' : 'translate-x-1'}`} />
+                                </button>
+                              </label>;
+                            })}
+                          </div>
+                        )}
+                        <div className="text-right">
                         <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold uppercase ${
                           member.role === 'boss' ? 'bg-[#F3D6C4] text-sienna-brown' : 'bg-[#EEF4FA] text-[#6F8FB8]'
                         }`}>
                           {member.role === 'boss' ? 'Partner' : 'Lawyer'}
                         </span>
-                        <div className="text-xs text-slate-405 mt-0.5">{member.title || 'Legal Professional'}</div>
+                          <div className="text-xs text-slate-405 mt-0.5">{member.title || 'Legal Professional'}</div>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -378,18 +476,118 @@ export const SettingsView: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="text-right text-[11px] text-slate-400 font-light">
-                      {clientMatters.map(m => (
-                        <div key={m.id} className="text-slate-600 dark:text-slate-300 font-medium">
-                          {m.title} <span className="font-mono text-[10px] text-slate-400">({m.matterCode})</span>
-                        </div>
-                      ))}
+                    <div className="flex items-center gap-3">
+                      <div className="text-right text-[11px] text-slate-400 font-light">
+                        {clientMatters.map(m => (
+                          <div key={m.id} className="text-slate-600 dark:text-slate-300 font-medium">
+                            {m.title} <span className="font-mono text-[10px] text-slate-400">({m.matterCode})</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          setEditingClient(c);
+                          setEditClientName(c.name);
+                          setEditClientEmail(c.contactEmail);
+                          setEditClientPhone(c.contactPhone);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer flex items-center space-x-1.5 text-xs font-semibold shrink-0 shadow-2xs"
+                        title="Edit Client Email & Details"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>Edit Email</span>
+                      </button>
                     </div>
                   </div>
                 );
               })}
             </div>
           </div>
+
+          {/* Edit Client Modal */}
+          {editingClient && (
+            <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+              <div className="w-full max-w-md border border-slate-150 dark:border-slate-850 rounded-[24px] bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-5">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                  <div className="flex items-center space-x-2">
+                    <Mail className="w-4 h-4 text-blue-600" />
+                    <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
+                      Edit Client Email & Details
+                    </h3>
+                  </div>
+                  <button
+                    onClick={() => setEditingClient(null)}
+                    className="text-slate-400 hover:text-ink-black dark:hover:text-white p-1 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <form onSubmit={handleSaveClientEdit} className="space-y-4">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Client Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editClientName}
+                      onChange={(e) => setEditClientName(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Contact Email (All Reviews & Agreements sent here) *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={editClientEmail}
+                      onChange={(e) => setEditClientEmail(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
+                      placeholder="client@company.com"
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Updating this email will ensure all future client review links, signature dispatches, and PDF emails go to this updated address.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Contact Phone *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editClientPhone}
+                      onChange={(e) => setEditClientPhone(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setEditingClient(null)}
+                      className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmittingEdit}
+                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-md disabled:opacity-50 flex items-center space-x-1.5"
+                    >
+                      {isSubmittingEdit ? <span>Saving...</span> : <span>Save Changes</span>}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
 
           {/* Add Client Modal */}
           {showAddClient && (

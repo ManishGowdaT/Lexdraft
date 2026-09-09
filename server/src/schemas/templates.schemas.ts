@@ -148,3 +148,43 @@ export const rejectCustomizationRequestSchema = z.object({
 });
 
 export type RejectCustomizationRequestInput = z.infer<typeof rejectCustomizationRequestSchema>;
+
+export const reviewVariableUpdateSchema = z.object({
+  key: templateVariableSchema.shape.key,
+  label: templateVariableSchema.shape.label,
+  type: templateVariableSchema.shape.type,
+  required: z.boolean(),
+  section: z.string().min(1).max(120),
+  stepOrder: z.number().int().min(0).max(100),
+});
+
+export const reviewOccurrenceUpdateSchema = z.object({
+  page: z.number().int().min(1),
+  x: z.number().finite().min(0),
+  y: z.number().finite().min(0),
+  width: z.number().finite().positive(),
+  height: z.number().finite().positive(),
+  sourceText: z.string().min(1),
+  reviewedByPartner: z.boolean(),
+  safeReplacementConfirmed: z.boolean(),
+});
+
+export const reviewMergeSchema = z.object({
+  variableIds: z.array(z.string().min(1)).min(2).max(50),
+  key: reviewVariableUpdateSchema.shape.key,
+  label: reviewVariableUpdateSchema.shape.label,
+  type: reviewVariableUpdateSchema.shape.type,
+  required: z.boolean(),
+  section: reviewVariableUpdateSchema.shape.section,
+  stepOrder: reviewVariableUpdateSchema.shape.stepOrder,
+});
+
+export const reviewSplitSchema = z.object({
+  splits: z.array(reviewVariableUpdateSchema.merge(reviewOccurrenceUpdateSchema.omit({ reviewedByPartner: true, safeReplacementConfirmed: true }))).min(2).max(50),
+});
+
+export const reviewManualMapSchema = reviewVariableUpdateSchema;
+
+export const reviewProgressSchema = z.object({
+  variables: z.array(reviewVariableUpdateSchema.extend({ id: z.string().uuid() })).max(100),
+});

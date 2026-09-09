@@ -35,7 +35,7 @@ export const CommandPalette: React.FC = () => {
 
   if (!isCommandPaletteOpen) return null;
 
-  const filteredTemplates = templates.filter(t => t.name.toLowerCase().includes(query.toLowerCase()) || t.category.toLowerCase().includes(query.toLowerCase()));
+  const filteredTemplates = templates.filter(t => t.status !== 'inactive' && (t.name.toLowerCase().includes(query.toLowerCase()) || t.category.toLowerCase().includes(query.toLowerCase())));
   const filteredDocuments = documents.filter(d => {
     const clientName = clients.find(c => c.id === d.clientId)?.name || '';
     return d.title.toLowerCase().includes(query.toLowerCase()) || clientName.toLowerCase().includes(query.toLowerCase());
@@ -74,6 +74,7 @@ export const CommandPalette: React.FC = () => {
               <div className="space-y-1">
                 <button
                   onClick={() => {
+                    setSelectedTemplateId(null);
                     setActiveTab('document_generator');
                     setIsCommandPaletteOpen(false);
                   }}

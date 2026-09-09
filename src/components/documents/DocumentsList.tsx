@@ -208,7 +208,7 @@ export const DocumentsList: React.FC = () => {
                         className="px-3.5 py-1 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-xs font-semibold transition-transform active:scale-95 inline-flex items-center space-x-1 cursor-pointer"
                       >
                         <Edit3 className="w-3 h-3" />
-                        <span>Edit</span>
+                        <span>{doc.status === 'under_review' ? 'Review' : 'Edit'}</span>
                       </button>
 
                       {doc.status === 'approved' && currentUser.role === 'boss' && (

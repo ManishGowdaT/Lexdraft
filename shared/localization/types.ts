@@ -13,10 +13,12 @@
 // --- Supported Language Registry ---
 
 /** Production-supported document language codes (ISO 639-1). */
-export enum DocumentLanguage {
-  EN = 'en',
-  KN = 'kn'
-}
+export const DocumentLanguage = {
+  EN: 'en',
+  KN: 'kn',
+} as const;
+
+export type DocumentLanguage = (typeof DocumentLanguage)[keyof typeof DocumentLanguage];
 
 /** Human-readable display labels for each language. */
 export const LANGUAGE_LABELS: Record<DocumentLanguage, string> = {

@@ -1,5 +1,22 @@
 import { Request, Response, NextFunction } from 'express';
-import { listClients, createClient } from '../services/clients.service';
+import { listClients, createClient, updateClient } from '../services/clients.service';
+
+/**
+ * PATCH /api/clients/:id
+ * Updates an existing client. Requires BOSS role.
+ */
+export const patchClient = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const client = await updateClient(req.params.id, req.body, req.user!.organizationId);
+    res.status(200).json({ status: 'success', data: { client } });
+  } catch (err) {
+    next(err);
+  }
+};
 import { listMatters, createMatter } from '../services/clients.service';
 
 // ─── Clients ──────────────────────────────────────────────────────────────────
@@ -23,7 +40,7 @@ export const getClients = async (
 
 /**
  * POST /api/clients
- * Creates a new client. Requires BOSS role.
+ * Creates a new client. Lawyer access is controlled by the action permission service.
  */
 export const postClient = async (
   req: Request,
@@ -31,7 +48,7 @@ export const postClient = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const client = await createClient(req.body, req.user!.organizationId);
+    const client = await createClient(req.body, req.user!.organizationId, req.user);
     res.status(201).json({ status: 'success', data: { client } });
   } catch (err) {
     next(err);
@@ -68,7 +85,7 @@ export const postMatter = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const matter = await createMatter(req.body, req.user!.organizationId);
+    const matter = await createMatter(req.body, req.user!.organizationId, req.user);
     res.status(201).json({ status: 'success', data: { matter } });
   } catch (err) {
     next(err);

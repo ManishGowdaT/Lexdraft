@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { DocumentStatus } from '@prisma/client';
 import path from 'path';
+import { assertActionPermission } from '../services/actionPermissions.service';
 import fs from 'fs';
 import { sanitizeHtml } from '../utils/sanitize';
 import {
@@ -14,6 +15,7 @@ import { AppError } from '../middlewares/errorHandler';
 import { prisma } from '../lib/prisma';
 import { generatePdfFromHtml } from '../services/pdf.service';
 import { injectSignaturesIntoHtml } from '../services/signature.service';
+import { storage } from '../services/storage.service';
 
 /**
  * GET /api/documents
@@ -163,12 +165,16 @@ export const getDocumentPdf = async (
   try {
     const documentId = req.params.id;
     const { organizationId, userId, role } = req.user!;
+    if (req.query.download === 'true' || req.query.download === '1') {
+      await assertActionPermission(req.user!, 'download_documents');
+    }
 
     // 1. Fetch document and check access bounds
     const doc = await prisma.legalDocument.findFirst({
       where: { id: documentId, organizationId },
       include: {
-        versions: { orderBy: { versionNumber: 'desc' }, take: 1 }
+        versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+        template: { select: { masterPdfUrl: true, documentType: true } }
       }
     });
 
@@ -178,6 +184,29 @@ export const getDocumentPdf = async (
 
     if (role === 'EMPLOYEE' && doc.authorId !== userId) {
       throw new AppError('Access denied. You can only view documents you authored.', 403);
+    }
+
+    // Manual DOCX documents also persist a canonical generated PDF asset. Serve
+    // that asset directly instead of rendering the lifecycle marker stored in
+    // the editable HTML content.
+    if (doc.template.masterPdfUrl || doc.template.documentType === 'manual_docx') {
+      if (doc.pdfExportUrl?.startsWith('/api/documents/')) {
+        const asset = await prisma.documentAsset.findFirst({ where: { documentId: doc.id }, orderBy: { createdAt: 'desc' } });
+        if (!asset) throw new AppError('Generated PDF is not available.', 404);
+        res.setHeader('Content-Type', asset.contentType);
+        res.setHeader('Content-Disposition', `inline; filename="${asset.filename}"`);
+        res.status(200).send(Buffer.from(asset.data));
+      } else if (doc.pdfExportUrl?.startsWith('/exports/')) {
+        const filename = doc.pdfExportUrl.replace(/^\/exports\//, '');
+        if (!/^[a-zA-Z0-9_.-]+\.pdf$/.test(filename)) throw new AppError('Invalid generated PDF reference.', 400);
+        const output = await storage.getFile(filename);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+        res.status(200).send(output);
+      } else {
+        throw new AppError('Generated PDF is not available.', 404);
+      }
+      return;
     }
 
     // 2. Select HTML content (latest version content if available, fallback to current content)
@@ -215,6 +244,25 @@ export const getDocumentPdf = async (
   } catch (err) {
     next(err);
   }
+};
+
+/** Authenticated viewer endpoint for database-backed generated PDF assets. */
+export const getDocumentPdfAsset = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { organizationId, userId, role } = req.user!;
+    const document = await prisma.legalDocument.findFirst({ where: { id: req.params.id, organizationId }, select: { id: true, authorId: true } });
+    if (!document) throw new AppError('Document not found.', 404);
+    if (role === 'EMPLOYEE' && document.authorId !== userId) throw new AppError('Access denied.', 403);
+    const asset = await prisma.documentAsset.findFirst({ where: { documentId: document.id }, orderBy: { createdAt: 'desc' } });
+    if (!asset) throw new AppError('Generated PDF is not available.', 404);
+    res.setHeader('Content-Type', asset.contentType);
+    res.setHeader('Content-Disposition', `inline; filename="${asset.filename}"`);
+    res.status(200).send(Buffer.from(asset.data));
+  } catch (err) { next(err); }
 };
 
 /**
@@ -356,6 +404,11 @@ export const getDocumentSealedPdf = async (
   try {
     const { id } = req.params;
     const { organizationId, userId, role } = req.user!;
+    // The editor uses this same stream to display an approved document. Keep
+    // preview loading available; explicit download requests remain protected.
+    if (req.query.preview !== 'true') {
+      await assertActionPermission(req.user!, 'download_documents');
+    }
 
     // 1. Fetch document — WHERE clause enforces tenant boundary
     const doc = await prisma.legalDocument.findFirst({

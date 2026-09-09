@@ -8,9 +8,92 @@ import {
   sendClientApprovalNotification,
   sendClientRejectionNotification
 } from './email.service';
+import { storage } from './storage.service';
+import { env } from '../config/env';
+import { normalizePhone } from '../utils/validation';
 
 const APP_BASE_URL = (process.env.APP_BASE_URL || 'http://localhost:5000').replace(/\/+$/, '');
 const TOKEN_EXPIRY_DAYS = parseInt(process.env.CLIENT_APPROVAL_TOKEN_EXPIRY_DAYS || '7', 10);
+const REVIEW_VERIFICATION_TTL_SECONDS = 15 * 60;
+
+function hashReviewSecurityCode(phone: string): string {
+  return crypto.createHmac('sha256', env.JWT_ACCESS_SECRET).update(normalizePhone(phone)).digest('hex');
+}
+
+function createReviewVerification(rawToken: string): string {
+  const expiresAt = Math.floor(Date.now() / 1000) + REVIEW_VERIFICATION_TTL_SECONDS;
+  const payload = `${rawToken}.${expiresAt}`;
+  const signature = crypto.createHmac('sha256', env.JWT_ACCESS_SECRET).update(payload).digest('hex');
+  return `${payload}.${signature}`;
+}
+
+export function isReviewVerificationValid(rawToken: string, verification: string | undefined): boolean {
+  if (!verification) return false;
+  const parts = verification.split('.');
+  if (parts.length !== 3) return false;
+  const [token, expiryText, signature] = parts;
+  const expiresAt = Number(expiryText);
+  if (token !== rawToken || !Number.isSafeInteger(expiresAt) || expiresAt < Math.floor(Date.now() / 1000)) return false;
+  const expected = crypto.createHmac('sha256', env.JWT_ACCESS_SECRET).update(`${token}.${expiryText}`).digest('hex');
+  const actualBuffer = Buffer.from(signature, 'hex');
+  const expectedBuffer = Buffer.from(expected, 'hex');
+  return actualBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
+}
+
+export async function verifyReviewSecurityCode(rawToken: string, securityCode: string) {
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const approval = await prisma.clientAgreementApproval.findUnique({
+    where: { tokenHash },
+    select: { status: true, expiresAt: true, securityCodeHash: true }
+  });
+  if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt || !approval.securityCodeHash) {
+    return { valid: false as const, verification: undefined };
+  }
+  const expectedBuffer = Buffer.from(approval.securityCodeHash, 'hex');
+  const actualBuffer = Buffer.from(hashReviewSecurityCode(securityCode), 'hex');
+  const valid = expectedBuffer.length === actualBuffer.length && crypto.timingSafeEqual(expectedBuffer, actualBuffer);
+  return { valid, verification: valid ? createReviewVerification(rawToken) : undefined };
+}
+
+export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const approval = await prisma.clientAgreementApproval.findUnique({
+    where: { tokenHash },
+    select: {
+      status: true,
+      expiresAt: true,
+      documentId: true,
+      document: { select: { pdfExportUrl: true } }
+    }
+  });
+  if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt) {
+    throw new AppError('This review link is invalid or has expired.', 404);
+  }
+  const storedUrl = approval.document.pdfExportUrl;
+  if (!storedUrl) throw new AppError('The review document is unavailable.', 404);
+
+  if (storedUrl.startsWith('/api/documents/')) {
+    const asset = await prisma.documentAsset.findFirst({
+      where: { documentId: approval.documentId },
+      orderBy: { createdAt: 'desc' },
+      select: { data: true }
+    });
+    if (!asset) throw new AppError('The review document is unavailable.', 404);
+    return Buffer.from(asset.data);
+  }
+
+  if (storedUrl.startsWith('/exports/')) {
+    const filename = storedUrl.replace(/^\/exports\//, '');
+    if (!/^[a-zA-Z0-9_.-]+\.pdf$/.test(filename)) throw new AppError('The review document is unavailable.', 404);
+    try {
+      return await storage.getFile(filename);
+    } catch {
+      throw new AppError('The review document is unavailable.', 404);
+    }
+  }
+
+  throw new AppError('The review document is unavailable.', 404);
+}
 
 /**
  * Initiates agreement review delivery to the client.
@@ -56,7 +139,8 @@ export async function sendAgreementToClient(params: {
   const doc = await prisma.legalDocument.findFirst({
     where: { id: docId, organizationId },
     include: {
-      versions: { orderBy: { versionNumber: 'desc' }, take: 1 }
+      versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+      template: { select: { documentType: true } }
     }
   });
 
@@ -109,6 +193,7 @@ export async function sendAgreementToClient(params: {
       recipientEmail: task.client.contactEmail,
       status: ClientApprovalStatus.PENDING,
       tokenHash,
+      securityCodeHash: hashReviewSecurityCode(task.client.contactPhone),
       expiresAt
     }
   });
@@ -129,16 +214,39 @@ export async function sendAgreementToClient(params: {
     });
   }
 
-  // 8. Generate PDF Buffer from exact DocumentVersion
+  // 8. Generate the attachment from the same canonical source used by the
+  // Manual DOCX preview. Manual DOCX lifecycle content intentionally contains
+  // only an internal marker, so rendering latestVersion.content would email a
+  // one-page marker PDF instead of the generated document asset.
   let pdfBuffer: Buffer;
-  try {
-    pdfBuffer = await buildPdfBufferFromVersion(
-      latestVersion.content,
-      doc.title
-    );
-  } catch (pdfErr) {
-    console.error('PDF Generation failed, fallback to plain text PDF buffer:', pdfErr);
-    pdfBuffer = await buildPdfBufferFromVersion(doc.content, doc.title);
+  if (doc.template?.documentType === 'manual_docx' && doc.pdfExportUrl) {
+    try {
+      if (doc.pdfExportUrl.startsWith('/api/documents/')) {
+        const asset = await prisma.documentAsset.findFirst({
+          where: { documentId: doc.id },
+          orderBy: { createdAt: 'desc' },
+          select: { data: true }
+        });
+        if (!asset) throw new Error('Generated Manual DOCX PDF asset not found.');
+        pdfBuffer = Buffer.from(asset.data);
+      } else if (doc.pdfExportUrl.startsWith('/exports/')) {
+        const filename = doc.pdfExportUrl.replace(/^\/exports\//, '');
+        if (!/^[a-zA-Z0-9_.-]+\.pdf$/.test(filename)) throw new Error('Invalid generated PDF reference.');
+        pdfBuffer = await storage.getFile(filename);
+      } else {
+        throw new Error('Unsupported generated PDF reference.');
+      }
+    } catch (pdfErr) {
+      console.error('Manual DOCX PDF asset could not be loaded:', pdfErr);
+      throw new AppError('Generated Manual DOCX PDF is not available for client review.', 422);
+    }
+  } else {
+    try {
+      pdfBuffer = await buildPdfBufferFromVersion(latestVersion.content, doc.title);
+    } catch (pdfErr) {
+      console.error('PDF Generation failed, fallback to plain text PDF buffer:', pdfErr);
+      pdfBuffer = await buildPdfBufferFromVersion(doc.content, doc.title);
+    }
   }
 
   // 9. Build Scanner-Safe Review URLs

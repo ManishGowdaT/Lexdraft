@@ -37,6 +37,23 @@ export const createClient = async (
 };
 
 /**
+ * Updates an existing client in the organization.
+ */
+export const updateClient = async (
+  id: string,
+  organizationId: string,
+  data: Partial<CreateClientInput>
+): Promise<Client | null> => {
+  const existing = await findClientById(id, organizationId);
+  if (!existing) return null;
+
+  return prisma.client.update({
+    where: { id },
+    data
+  });
+};
+
+/**
  * Returns all matters for the given organization.
  * Optionally filtered by clientId.
  */

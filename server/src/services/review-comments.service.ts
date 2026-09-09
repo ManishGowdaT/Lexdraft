@@ -56,6 +56,36 @@ export const submitForReview = async (
     );
   }
 
+  // Older generation paths could create the document successfully but omit
+  // the workflow task link. Repair that one-way association only when the
+  // document identifies exactly one unlinked task for the same assignment.
+  // This keeps the existing task/document lifecycle intact without guessing
+  // when a client has multiple active assignments.
+  const linkedTaskCount = await prisma.workflowTask.count({
+    where: { documentId: doc.id }
+  });
+  if (linkedTaskCount === 0) {
+    const candidates = await prisma.workflowTask.findMany({
+      where: {
+        organizationId,
+        documentId: null,
+        templateId: doc.templateId,
+        clientId: doc.clientId,
+        matterId: doc.matterId,
+        assigneeId: doc.authorId,
+        status: { in: ['assigned', 'in_progress', 'draft_ready'] }
+      },
+      select: { id: true },
+      take: 2
+    });
+    if (candidates.length === 1) {
+      await prisma.workflowTask.update({
+        where: { id: candidates[0].id },
+        data: { documentId: doc.id }
+      });
+    }
+  }
+
   return submitReviewTx(doc.id, organizationId, userId, userName, doc.title);
 };
 

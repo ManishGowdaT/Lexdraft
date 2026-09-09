@@ -38,13 +38,21 @@ export const submitReviewTx = async (
   documentTitle: string
 ) => {
   return prisma.$transaction(async (tx) => {
-    // 1. Transition document to under_review
+    // 1. Fetch existing doc info to determine if this is a resubmission
+    const existingDoc = await tx.legalDocument.findUnique({
+      where: { id: documentId },
+      select: { currentVersion: true, status: true }
+    });
+
+    const isResubmission = existingDoc ? (existingDoc.currentVersion > 1 || existingDoc.status === DocumentStatus.under_review) : false;
+
+    // 2. Transition document to under_review
     const updatedDoc = await tx.legalDocument.update({
       where: { id: documentId },
       data: { status: DocumentStatus.under_review }
     });
 
-    // 2. Transition any linked tasks in assigned/in_progress/draft_ready to under_review
+    // 3. Transition any linked tasks in assigned/in_progress/draft_ready to under_review
     await tx.workflowTask.updateMany({
       where: {
         documentId,
@@ -53,34 +61,38 @@ export const submitReviewTx = async (
       data: { status: TaskStatus.under_review }
     });
 
-    // 3. Find all firm partners in the organization
+    // 4. Find all firm partners in the organization
     const partners = await tx.user.findMany({
       where: { organizationId, role: 'BOSS' },
       select: { id: true }
     });
 
-    // 4. Dispatch notification to all partners
+    // 5. Dispatch notification to all partners
     if (partners.length > 0) {
       await tx.notification.createMany({
         data: partners.map((p) => ({
           userId: p.id,
-          title: 'Document Submitted For Partner Review',
-          message: `${authorName} submitted "${documentTitle}" for your review and approval.`,
+          title: isResubmission ? `Updated ${Math.max(1, updatedDoc.currentVersion - 1)}` : 'Document Submitted For Partner Review',
+          message: isResubmission
+            ? `${authorName} updated and resubmitted "${documentTitle}" (Updated ${Math.max(1, updatedDoc.currentVersion - 1)}) for your review.`
+            : `${authorName} submitted "${documentTitle}" for your review and approval.`,
           type: NotificationType.review,
           linkId: documentId
         }))
       });
     }
 
-    // 5. Activity Log
+    // 6. Activity Log
     await tx.activityLog.create({
       data: {
         userId: authorId,
-        action: 'Submitted Document For Review',
+        action: isResubmission ? 'Resubmitted Document For Review' : 'Submitted Document For Review',
         entityType: EntityType.document,
         entityId: documentId,
         entityName: documentTitle,
-        details: `Submitted draft v${updatedDoc.currentVersion} for senior partner sign-off.`,
+        details: isResubmission
+          ? `Resubmitted updated draft v${updatedDoc.currentVersion} for senior partner sign-off.`
+          : `Submitted draft v${updatedDoc.currentVersion} for senior partner sign-off.`,
         organizationId
       }
     });

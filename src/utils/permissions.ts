@@ -1,6 +1,8 @@
 import { User, UserRole, WorkflowTask } from '../types';
 
 export type PermissionAction =
+  | 'invite_clients'
+  | 'download_documents'
   | 'assign_task'
   | 'approve_seal'
   | 'reject_document'
@@ -22,6 +24,10 @@ export const checkPermission = (user: User, action: PermissionAction): boolean =
   const isEmployee = user.role === 'employee';
 
   switch (action) {
+    case 'invite_clients':
+      return isBoss || (isEmployee && user.canInviteClients !== false);
+    case 'download_documents':
+      return isBoss || (isEmployee && user.canDownloadDocuments !== false);
     case 'assign_task':
     case 'approve_seal':
     case 'reject_document':
@@ -47,6 +53,9 @@ export const checkPermission = (user: User, action: PermissionAction): boolean =
       return false;
   }
 };
+
+export const canInviteClients = (user: User): boolean => checkPermission(user, 'invite_clients');
+export const canDownloadDocuments = (user: User): boolean => checkPermission(user, 'download_documents');
 
 export const canUpdateTask = (user: User, task: WorkflowTask): boolean => {
   if (user.role === 'boss') return true;

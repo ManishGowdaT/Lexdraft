@@ -128,6 +128,7 @@ model Organization {
   name         String
   plan         String          // 'Enterprise' | 'Pro' | 'Starter'
   totalMembers Int             @default(1)
+  lawyerLimit  Int             @default(10)
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
   users        User[]
@@ -148,6 +149,8 @@ model User {
   role                  UserRole
   avatarUrl             String?
   status                String                 @default("online") // "online" | "offline"
+  canInviteClients      Boolean                @default(true)
+  canDownloadDocuments  Boolean                @default(true)
   organizationId        String
   organization          Organization           @relation(fields: [organizationId], references: [id])
   refreshTokens         RefreshToken[]
@@ -224,6 +227,8 @@ model LegalTemplate {
   organizationId        String
   organization          Organization           @relation(fields: [organizationId], references: [id])
   variables             TemplateVariable[]
+  candidates            TemplateCandidate[]
+  assets                TemplateAsset[]
   versions              TemplateVersion[]
   customizationRequests CustomizationRequest[]
   documents             LegalDocument[]
@@ -231,6 +236,12 @@ model LegalTemplate {
   documentType          String?
   sections              Json?
   wizardSteps           Json?
+  // PDF-template lifecycle/storage fields. Legacy HTML templates continue to use status.
+  processingStatus      String?
+  processingError       String?
+  masterPdfUrl          String?
+  maskedPdfUrl          String?
+  extractionCompletedAt DateTime?
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
 }
@@ -240,18 +251,106 @@ model TemplateVariable {
   templateId        String
   template          LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
   key               String
+  candidateId       String?
   label             String
   type              VariableType
-  required          Boolean
+  required          Boolean       @default(true)
+  section           String        @default("General")
+  stepOrder         Int           @default(0)
+  detectionMethod   String        @default("pattern")
+  confidence        Float         @default(0)
   defaultValue      String?
   options           String[]      // For select type variables
   clause            String?
   insertionStrategy String?
   insertionTarget   String?
+  occurrences       TemplateVariableOccurrence[]
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
   @@unique([templateId, key])
+  @@index([templateId, candidateId])
+}
+
+model TemplateCandidate {
+  id                  String       @id @default(uuid())
+  templateId          String
+  template            LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  candidateId         String
+  page                Int
+  x                   Float
+  y                   Float
+  width               Float
+  height              Float
+  sourceText          String
+  signalType          String
+  confidence          Float
+  surroundingContext  String?
+  fillColor           String?
+  fontName            String?
+  fontFamily          String?
+  fontWeight          Int?
+  fontStyle           String?
+  fontSize            Float?
+  baselineY           Float?
+  lineHeight          Float?
+  lineMetrics         Json?
+  flowMetrics         Json?
+  classified          Boolean      @default(false)
+  requiresManualMapping Boolean    @default(false)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  @@unique([templateId, candidateId])
+  @@index([templateId])
+  @@index([page])
+}
+
+model TemplateAsset {
+  id          String       @id @default(uuid())
+  templateId  String
+  template    LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  filename    String
+  contentType String
+  data        Bytes
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([templateId, filename])
+  @@index([templateId])
+}
+
+model TemplateVariableOccurrence {
+  id                String          @id @default(uuid())
+  templateVariableId String
+  templateVariable  TemplateVariable @relation(fields: [templateVariableId], references: [id], onDelete: Cascade)
+  page              Int
+  x                 Float
+  y                 Float
+  width             Float
+  height            Float
+  sourceText        String
+  fillColor         String?
+  fontName          String?
+  fontFamily        String?
+  fontWeight        Int?
+  fontStyle         String?
+  fontSize          Float?
+  baselineY         Float?
+  lineHeight        Float?
+  lineMetrics       Json?
+  flowMetrics       Json?
+  riskType          String?
+  requiresManualReview Boolean @default(false)
+  reviewedByPartner Boolean @default(false)
+  safeReplacementConfirmed Boolean @default(false)
+  hasNonWhiteBackground Boolean @default(false)
+  isComplexBackground Boolean @default(false)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([templateVariableId])
+  @@index([page])
 }
 
 model TemplateVersion {
@@ -312,6 +411,7 @@ model LegalDocument {
   tasks                       WorkflowTask[]
   clientApprovals             ClientAgreementApproval[]
   signatureRequests           SignatureRequest[]
+  assets                      DocumentAsset[]
   aiReviews                   DocumentReview[]
   createdAt                   DateTime                  @default(now())
   updatedAt                   DateTime                  @updatedAt
@@ -322,6 +422,20 @@ model LegalDocument {
   @@index([matterId])
   @@index([templateId])
   @@index([status])
+}
+
+model DocumentAsset {
+  id          String        @id @default(uuid())
+  documentId  String
+  document    LegalDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  filename    String
+  contentType String
+  data        Bytes
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([documentId, filename])
+  @@index([documentId])
 }
 
 model DocumentVersion {
@@ -411,6 +525,7 @@ model ClientAgreementApproval {
   recipientEmail     String
   status             ClientApprovalStatus @default(PENDING)
   tokenHash          String               @unique
+  securityCodeHash   String?
   expiresAt          DateTime
   usedAt             DateTime?
   approvedAt         DateTime?

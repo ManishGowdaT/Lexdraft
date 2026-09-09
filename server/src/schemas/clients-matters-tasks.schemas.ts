@@ -28,6 +28,33 @@ export const createClientSchema = z.object({
 
 export type CreateClientInput = z.infer<typeof createClientSchema>;
 
+export const updateClientSchema = z.object({
+  name: z
+    .string()
+    .min(2, 'Client name must be at least 2 characters.')
+    .max(100, 'Client name must be at most 100 characters.')
+    .trim()
+    .optional(),
+  contactEmail: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine(val => validateEmailSyntax(val), {
+      message: 'Invalid email address format.'
+    })
+    .optional(),
+  contactPhone: z
+    .string()
+    .trim()
+    .transform(val => val.replace(/[\s\-()]/g, ''))
+    .refine(val => /^\+?[0-9]{7,15}$/.test(val), {
+      message: 'Invalid phone number format. Must contain 7 to 15 digits.'
+    })
+    .optional()
+});
+
+export type UpdateClientInput = z.infer<typeof updateClientSchema>;
+
 // ─── Matter Schemas ───────────────────────────────────────────────────────────
 
 export const createMatterSchema = z.object({

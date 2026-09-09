@@ -2,20 +2,42 @@ import { Router } from 'express';
 import {
   getTemplates,
   getTemplateById,
+  getTemplateMasterPdf,
+  getTemplatePdfAsset,
   postTemplate,
   patchTemplate,
   getVersionHistory,
   deleteTemplateById,
-  uploadAndExtractTemplate
+  uploadAndExtractTemplate,
+  generateManualDocx,
+  saveManualDocxTemplate,
+  generateSavedManualDocx,
+  getManualDocxSource,
+  uploadPdfTemplate,
+  getTemplateReview,
+  patchReviewVariable,
+  saveReviewProgressController,
+  patchReviewOccurrence,
+  manualMapReviewCandidate,
+  mergeReview,
+  splitReview,
+  activateTemplate
 } from '../controllers/templates.controller';
 import { authenticate } from '../middlewares/authenticate';
 import { authorize } from '../middlewares/authorize';
 import { validate } from '../middlewares/validate';
 import {
   createTemplateSchema,
-  updateTemplateSchema
+  updateTemplateSchema,
+  reviewVariableUpdateSchema,
+  reviewOccurrenceUpdateSchema,
+  reviewMergeSchema,
+  reviewSplitSchema,
+  reviewManualMapSchema,
+  reviewProgressSchema
 } from '../schemas/templates.schemas';
 import multer from 'multer';
+import path from 'path';
 
 /**
  * Allowed MIME types for template uploads.
@@ -66,6 +88,18 @@ const upload = multer({
   }
 });
 
+const pdfUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = '.' + (file.originalname.split('.').pop()?.toLowerCase() ?? '');
+    if (file.mimetype !== 'application/pdf' || ext !== '.pdf') {
+      return cb(new Error('Only valid .pdf files are accepted for asynchronous PDF template processing.'));
+    }
+    cb(null, true);
+  },
+});
+
 /**
  * Middleware that validates the uploaded file buffer after multer has stored it in memory.
  * Checks for empty files and validates magic bytes against the declared MIME type.
@@ -93,6 +127,38 @@ export function validateUploadedFile(
   next();
 }
 
+export function validatePdfUpload(
+  req: import('express').Request,
+  res: import('express').Response,
+  next: import('express').NextFunction,
+): void {
+  if (!req.file || req.file.size === 0) {
+    res.status(400).json({ status: 'fail', message: 'A non-empty PDF file is required.' });
+    return;
+  }
+  if (req.file.buffer.slice(0, 4).toString('binary') !== '%PDF') {
+    res.status(400).json({ status: 'fail', message: 'File content is not a valid PDF.' });
+    return;
+  }
+  next();
+}
+
+export function validateDocxUpload(
+  req: import('express').Request,
+  res: import('express').Response,
+  next: import('express').NextFunction,
+): void {
+  if (!req.file || req.file.mimetype !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || path.extname(req.file.originalname).toLowerCase() !== '.docx') {
+    res.status(400).json({ status: 'fail', message: 'A valid .docx file is required.' });
+    return;
+  }
+  if (!hasMagicBytes(req.file.buffer, req.file.mimetype)) {
+    res.status(400).json({ status: 'fail', message: 'File content is not a valid DOCX package.' });
+    return;
+  }
+  next();
+}
+
 
 
 const router = Router();
@@ -108,6 +174,10 @@ router.use(authenticate);
  * BOSS may pass ?status=all or ?status=inactive.
  */
 router.get('/', getTemplates);
+
+router.get('/:id/master-pdf', getTemplateMasterPdf);
+router.get('/:id/pdf-asset', getTemplatePdfAsset);
+router.get('/:id/review', getTemplateReview);
 
 /**
  * GET /api/templates/:id
@@ -127,6 +197,26 @@ router.post('/', authorize('BOSS'), validate(createTemplateSchema), postTemplate
  * Validation chain: multer (size + MIME + extension) → validateUploadedFile (empty + magic bytes) → controller.
  */
 router.post('/upload-extract', authorize('BOSS'), upload.single('file'), validateUploadedFile, uploadAndExtractTemplate);
+
+/** In-memory manual DOCX generation; does not persist a template or source file. */
+router.post('/manual-docx/generate', authorize('BOSS'), upload.single('file'), validateUploadedFile, validateDocxUpload, generateManualDocx);
+router.post('/manual-docx/save', authorize('BOSS'), upload.single('file'), validateUploadedFile, validateDocxUpload, saveManualDocxTemplate);
+router.post('/:id/manual-docx/generate', authorize('BOSS'), generateSavedManualDocx);
+router.get('/:id/manual-docx-source', getManualDocxSource);
+
+/**
+ * POST /api/templates/upload-pdf
+ * BOSS only. Persists the immutable master PDF and enqueues asynchronous processing.
+ */
+router.post('/upload-pdf', authorize('BOSS'), pdfUpload.single('file'), validatePdfUpload, uploadPdfTemplate);
+
+router.patch('/:id/review/variables/:variableId', authorize('BOSS'), validate(reviewVariableUpdateSchema), patchReviewVariable);
+router.patch('/:id/review/save-progress', authorize('BOSS'), validate(reviewProgressSchema), saveReviewProgressController);
+router.patch('/:id/review/occurrences/:occurrenceId', authorize('BOSS'), validate(reviewOccurrenceUpdateSchema), patchReviewOccurrence);
+router.post('/:id/review/candidates/:candidateId/map', authorize('BOSS'), validate(reviewManualMapSchema), manualMapReviewCandidate);
+router.post('/:id/review/merge', authorize('BOSS'), validate(reviewMergeSchema), mergeReview);
+router.post('/:id/review/variables/:variableId/split', authorize('BOSS'), validate(reviewSplitSchema), splitReview);
+router.post('/:id/activate', authorize('BOSS'), activateTemplate);
 
 /**
  * PATCH /api/templates/:id

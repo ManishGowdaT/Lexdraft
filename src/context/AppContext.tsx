@@ -28,6 +28,7 @@ export type NavTab =
   | 'template_studio'
   | 'document_generator'
   | 'house_rental_wizard'
+  | 'template_partner_review'
   | 'documents'
   | 'document_editor'
   | 'workflow'
@@ -40,7 +41,9 @@ interface AppContextType {
   isAuthenticated: boolean;
   currentUser: User;
   users: User[];
+  updateUserActionPermissions: (userId: string, permissions: { canInviteClients: boolean; canDownloadDocuments: boolean }) => Promise<User | null>;
   organization: Organization;
+  updateLawyerLimit: (lawyerLimit: number) => Promise<Organization | null>;
   theme: 'light' | 'dark';
   toggleTheme: () => void;
   isCommandPaletteOpen: boolean;
@@ -71,12 +74,14 @@ interface AppContextType {
 
   // Client & Matter Actions
   createClient: (name: string, email: string, phone: string) => Promise<Client | null>;
+  updateClient: (id: string, updates: Partial<{ name: string; contactEmail: string; contactPhone: string }>) => Promise<Client | null>;
   createMatter: (clientId: string, title: string, matterCode: string) => Promise<Matter | null>;
 
   // Template Actions & Customizations
   createTemplate: (template: Omit<LegalTemplate, 'id' | 'createdAt' | 'updatedAt' | 'usageCount' | 'versionHistory' | 'status'>) => Promise<LegalTemplate | null>;
   updateTemplate: (id: string, updates: Partial<LegalTemplate>) => Promise<void>;
   deleteTemplate: (id: string) => Promise<void>;
+  refreshTemplates: (status?: 'all' | 'active' | 'inactive') => Promise<void>;
   requestTemplateCustomization: (templateId: string, customVariables: any[], reason: string) => Promise<void>;
   approveTemplateCustomization: (customizationId: string) => Promise<void>;
   rejectTemplateCustomization: (customizationId: string) => Promise<void>;
@@ -129,6 +134,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' | 'warning' | 'error' } | null>(null);
 
+  // Feature navigation is session-local. Never restore a page or template
+  // selection from a previous authenticated session.
   const [activeTab, setActiveTab] = useState<NavTab>('employee_dashboard');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
@@ -171,8 +178,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           role: user.role.toLowerCase() === 'boss' ? 'boss' : 'employee',
           title: user.title || 'Legal Professional',
           avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
-          status: 'online'
+          status: 'online',
+          canInviteClients: user.canInviteClients !== false,
+          canDownloadDocuments: user.canDownloadDocuments !== false
         });
+        setSelectedTemplateId(null);
+        setActiveTab(user.role.toLowerCase() === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
         setIsAuthenticated(true);
       } catch (err) {
         setIsAuthenticated(false);
@@ -202,7 +213,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           dataRepository.getOrganization(),
           dataRepository.getClients(),
           dataRepository.getMatters(),
-          dataRepository.getTemplates(),
+          // Use the existing complete-list contract on initial hydration.
+          // The API still applies role authorization (employees receive only
+          // active templates; Partners may receive all statuses), keeping the
+          // initial set consistent with post-create Template Studio refreshes.
+          dataRepository.getTemplates('all'),
           dataRepository.getDocuments(),
           dataRepository.getTasks(),
           dataRepository.getActivityLogs(),
@@ -219,8 +234,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActivityLogs(fetchedLogs);
         setNotifications(fetchedNotifications);
 
-        // Adjust tab for dashboard mapping
-        setActiveTab(currentUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
       } catch (err) {
         console.error('Failed to load operational data from backend API:', err);
       }
@@ -275,10 +288,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         role: user.role.toLowerCase() === 'boss' ? 'boss' : 'employee',
         title: user.title || 'Legal Professional',
         avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
-        status: 'online'
+        status: 'online',
+        canInviteClients: user.canInviteClients !== false,
+        canDownloadDocuments: user.canDownloadDocuments !== false
       };
 
       setCurrentUser(mappedUser);
+      setActiveTab(mappedUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
       setIsAuthenticated(true);
       showToast(`Welcome back, ${mappedUser.name}!`, 'success');
     } catch (err: any) {
@@ -295,6 +311,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAccessToken(null);
       setIsAuthenticated(false);
       setCurrentUser(initialUsers[0]);
+      setActiveTab('employee_dashboard');
+      setSelectedTemplateId(null);
+      localStorage.removeItem('lexdraft_active_tab');
+      localStorage.removeItem('lexdraft_selected_template_id');
       showToast('Signed out successfully.', 'info');
     }
   };
@@ -312,7 +332,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         role: user.role.toLowerCase() === 'boss' ? 'boss' : 'employee',
         title: user.title || 'Legal Professional',
         avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
-        status: 'online'
+        status: 'online',
+        canInviteClients: user.canInviteClients !== false,
+        canDownloadDocuments: user.canDownloadDocuments !== false
       };
 
       // Clear selection states to prevent stale selected data rendering
@@ -330,6 +352,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setNotifications([]);
 
       setCurrentUser(mappedUser);
+      setActiveTab(mappedUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
       setIsAuthenticated(true);
 
       showToast(`Switched account to ${mappedUser.name}!`, 'success');
@@ -363,6 +386,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return newClient;
     } catch (err: any) {
       showToast(err.message || 'Failed to create client.', 'error');
+      return null;
+    }
+  };
+
+  const updateUserActionPermissions = async (
+    userId: string,
+    permissions: { canInviteClients: boolean; canDownloadDocuments: boolean }
+  ): Promise<User | null> => {
+    try {
+      const updated = await dataRepository.updateUserActionPermissions(userId, permissions);
+      setUsers(previous => previous.map(user => user.id === updated.id ? updated : user));
+      return updated;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update lawyer permissions.', 'error');
+      return null;
+    }
+  };
+
+  const updateLawyerLimit = async (lawyerLimit: number): Promise<Organization | null> => {
+    try {
+      const updated = await dataRepository.updateLawyerLimit(lawyerLimit);
+      setOrganization(updated);
+      return updated;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update lawyer limit.', 'error');
+      return null;
+    }
+  };
+
+  const updateClient = async (id: string, updates: Partial<{ name: string; contactEmail: string; contactPhone: string }>): Promise<Client | null> => {
+    try {
+      const updated = await dataRepository.updateClient(id, updates);
+      setClients(prev => prev.map(c => c.id === id ? updated : c));
+      showToast(`Client details updated successfully.`, 'success');
+
+      const fetchedLogs = await dataRepository.getActivityLogs();
+      setActivityLogs(fetchedLogs);
+
+      return updated;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update client details.', 'error');
       return null;
     }
   };
@@ -438,6 +502,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Template deleted successfully.', 'info');
     } catch (err: any) {
       showToast(err.message || 'Failed to delete template.', 'error');
+    }
+  };
+
+  /**
+   * Re-fetches the templates list from the server and updates global state.
+   * Call this after activation so DocumentGenerator sees the activated record
+   * before navigation occurs, preventing the blank-page race condition.
+   */
+  const refreshTemplates = async (status?: 'all' | 'active' | 'inactive') => {
+    try {
+      const fresh = await dataRepository.getTemplates(status);
+      setTemplates(fresh);
+    } catch (err) {
+      console.error('refreshTemplates: failed to reload templates', err);
     }
   };
 
@@ -831,7 +909,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isAuthenticated,
       currentUser,
       users,
+      updateUserActionPermissions,
       organization,
+      updateLawyerLimit,
       theme,
       toggleTheme,
       isCommandPaletteOpen,
@@ -858,10 +938,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       selectedTaskId,
       setSelectedTaskId,
       createClient,
+      updateClient,
       createMatter,
       createTemplate,
       updateTemplate,
       deleteTemplate,
+      refreshTemplates,
       requestTemplateCustomization,
       approveTemplateCustomization,
       rejectTemplateCustomization,

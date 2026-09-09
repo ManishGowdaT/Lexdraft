@@ -1,14 +1,17 @@
 import { AppError } from '../middlewares/errorHandler';
+import { assertActionPermission } from './actionPermissions.service';
 import {
   findAllClients,
   findClientById,
   createClient as repoCreateClient,
+  updateClient as repoUpdateClient,
   findAllMatters,
   matterCodeExistsForClient,
   createMatter as repoCreateMatter
 } from '../repositories/clients.repository';
 import {
   CreateClientInput,
+  UpdateClientInput,
   CreateMatterInput
 } from '../schemas/clients-matters-tasks.schemas';
 
@@ -27,9 +30,26 @@ export const listClients = async (organizationId: string) => {
  */
 export const createClient = async (
   data: CreateClientInput,
+  organizationId: string,
+  actor?: { userId: string; role: string }
+) => {
+  if (actor) await assertActionPermission(actor, 'invite_clients');
+  return repoCreateClient(data, organizationId);
+};
+
+/**
+ * Updates an existing client in the organization.
+ */
+export const updateClient = async (
+  id: string,
+  data: UpdateClientInput,
   organizationId: string
 ) => {
-  return repoCreateClient(data, organizationId);
+  const existing = await findClientById(id, organizationId);
+  if (!existing) {
+    throw new AppError('Client not found.', 404);
+  }
+  return repoUpdateClient(id, organizationId, data);
 };
 
 // ─── Matter Service ───────────────────────────────────────────────────────────
@@ -60,8 +80,10 @@ export const listMatters = async (
  */
 export const createMatter = async (
   data: CreateMatterInput,
-  organizationId: string
+  organizationId: string,
+  actor?: { userId: string; role: string }
 ) => {
+  if (actor) await assertActionPermission(actor, 'invite_clients');
   // 1. Verify client belongs to this organization
   const client = await findClientById(data.clientId, organizationId);
   if (!client) {

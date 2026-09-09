@@ -1,13 +1,18 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   Wand2,
   FileText,
   Sparkles,
   ArrowRight,
-  Edit3
+  Edit3,
+  Save,
+  Home,
+  ChevronRight,
+  Eye,
+  X
 } from 'lucide-react';
-import { TaskPriority } from '../../types';
+import { LegalTemplate, TaskPriority } from '../../types';
 import { compileHouseAgreement, insertClause, formatAsNumberedClause, renumberClauses } from '../../utils/HouseAgreementCompiler';
 import { DEFAULT_HOUSE_WIZARD_STATE } from '../../types/houseWizardTypes';
 import { DocumentLanguage } from '../../../shared/localization/types';
@@ -17,6 +22,10 @@ import { CreateClientModal } from '../common/CreateClientModal';
 import { NumericInput } from '../common/NumericInput';
 import { useTranslatedDocumentValues } from '../../hooks/useTranslatedDocumentValues';
 import { PageHeader } from '../common/PageHeader';
+import { canInviteClients } from '../../utils/permissions';
+import { dataRepository } from '../../services/dataRepository';
+import { PdfTemplateGenerator } from './PdfTemplateGenerator';
+import { renderDocxHtml } from '../templates/ManualDocxTemplateCreator';
 
 export const DocumentGenerator: React.FC = () => {
   const {
@@ -32,12 +41,13 @@ export const DocumentGenerator: React.FC = () => {
     tasks,
     selectedTaskId,
     setSelectedTaskId,
-    showToast
+    showToast,
+    currentUser
   } = useApp();
 
   const isDark = theme === 'dark';
   const [step, setStep] = useState<1 | 2 | 3>(selectedTemplateId ? 2 : 1);
-  const [activeTemplateId, setActiveTemplateId] = useState<string>(selectedTemplateId || (templates[0]?.id || ''));
+  const [activeTemplateId, setActiveTemplateId] = useState<string>(selectedTemplateId || '');
   const [selectedVersion, setSelectedVersion] = useState<string>('latest');
   const [language, setLanguage] = useState<DocumentLanguage>(DocumentLanguage.EN);
   const [clientId, setClientId] = useState<string>('');
@@ -45,9 +55,62 @@ export const DocumentGenerator: React.FC = () => {
   const [priority, setPriority] = useState<TaskPriority>('high');
   const [dueDate, setDueDate] = useState<string>(new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
   const [formValues, setFormValues] = useState<Record<string, any>>({});
+  // Keep track of values changed locally so a delayed template/draft
+  // hydration can update untouched fields without overwriting active edits.
+  const dirtyFieldKeysRef = useRef<Set<string>>(new Set());
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [loadedTemplate, setLoadedTemplate] = useState<LegalTemplate | null>(null);
+  const [manualSectionIndex, setManualSectionIndex] = useState(0);
 
-  const selectedTemplate = templates.find(t => t.id === activeTemplateId) || templates[0];
+  useEffect(() => {
+    if (selectedTemplateId) {
+      setActiveTemplateId(selectedTemplateId);
+      setStep(2);
+    } else {
+      setActiveTemplateId('');
+      setStep(1);
+    }
+  }, [selectedTemplateId]);
+
+  const listedTemplate = templates.find(t => t.id === activeTemplateId);
+  // After activation the app-level template list can still contain the
+  // pre-activation snapshot. Prefer the freshly fetched record for an
+  // explicitly selected template so the generator never renders stale state.
+  const selectedTemplate = selectedTemplateId
+    ? (loadedTemplate || listedTemplate)
+    : (step >= 2 ? listedTemplate : null);
+  const isManualDocxTemplate = selectedTemplate?.documentType === 'manual_docx';
+  const isPartner = currentUser.role === 'boss';
+  const isGeneratorTemplate = (template: LegalTemplate) =>
+    template.status === 'active' || (isPartner && template.documentType === 'manual_docx' && template.status !== 'inactive');
+
+  const listedTemplateIsReady = !listedTemplate?.masterPdfUrl ||
+    (listedTemplate.status === 'active' && listedTemplate.processingStatus === 'active');
+  const awaitingFreshSelectedTemplate = Boolean(selectedTemplateId && listedTemplate && !listedTemplateIsReady && !loadedTemplate);
+  const selectedPdfIsReady = !selectedTemplate?.masterPdfUrl ||
+    (selectedTemplate.status === 'active' && selectedTemplate.processingStatus === 'active');
+
+  useEffect(() => {
+    if (awaitingFreshSelectedTemplate || !selectedTemplate?.masterPdfUrl || selectedPdfIsReady) return;
+    showToast('This PDF template is not active yet. Complete Partner Review and Confirm & Activate before generating.', 'warning');
+    setSelectedTemplateId(null);
+    setActiveTab('template_studio');
+  }, [awaitingFreshSelectedTemplate, selectedTemplate, selectedPdfIsReady, setSelectedTemplateId, setActiveTab, showToast]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const listed = templates.find((template) => template.id === selectedTemplateId);
+    const listedIsReady = !listed?.masterPdfUrl || (listed.status === 'active' && listed.processingStatus === 'active');
+    const manualModelMissing = listed?.documentType === 'manual_docx' && !listed.manualDocxModel?.blocks?.length;
+    if (!selectedTemplateId || (listed && listedIsReady && !manualModelMissing)) {
+      setLoadedTemplate(null);
+      return;
+    }
+    void dataRepository.getTemplateById(selectedTemplateId)
+      .then((template) => { if (!cancelled) setLoadedTemplate(template); })
+      .catch(() => { if (!cancelled) showToast('The activated template could not be loaded. Refresh and try again.', 'error'); });
+    return () => { cancelled = true; };
+  }, [selectedTemplateId, templates, showToast]);
 
   // ── Translation pipeline (for tpl_house_rental) ──────────────────────────
   // Input fields always remain in English; translated values used in compilation only.
@@ -118,19 +181,32 @@ export const DocumentGenerator: React.FC = () => {
   // Reset version selection when template selection changes
   useEffect(() => {
     setSelectedVersion('latest');
+    setManualSectionIndex(0);
   }, [activeTemplateId]);
 
   useEffect(() => {
     if (selectedTemplate) {
       const initial: Record<string, any> = {};
       variablesToRender.forEach((v: any) => {
-        initial[v.key] = v.defaultValue || '';
+        initial[v.key] = (isManualDocxTemplate
+          ? selectedTemplate.manualDocxModel?.currentValues?.[v.key]
+          : undefined) ?? v.defaultValue ?? '';
       });
-      setFormValues(initial);
+      setFormValues((previous) => {
+        const next = { ...initial };
+        const templatePrefix = `${selectedTemplate.id}:`;
+        Object.keys(previous).forEach((key) => {
+          if (dirtyFieldKeysRef.current.has(`${templatePrefix}${key}`)) {
+            next[key] = previous[key];
+          }
+        });
+        return next;
+      });
     }
-  }, [selectedTemplate, variablesToRender]);
+  }, [selectedTemplate, variablesToRender, isManualDocxTemplate]);
 
   const handleInputChange = (key: string, value: any) => {
+    if (activeTemplateId) dirtyFieldKeysRef.current.add(`${activeTemplateId}:${key}`);
     setFormValues(prev => ({ ...prev, [key]: value }));
   };
 
@@ -250,20 +326,37 @@ export const DocumentGenerator: React.FC = () => {
       ]);
 
       const customVars = variablesToRender.filter((v: any) => !STANDARD_KEYS.has(v.key));
-      try {
-        customVars.forEach((v: any) => {
-          if (v.clause && v.insertionStrategy) {
-            const userVal = finalValues[v.key] ?? v.defaultValue ?? '';
-            // For final document compilation, use bold format directly (no edit spans needed)
-            const wrappedVal = `<strong>${userVal || `[${v.label}]`}</strong>`;
-            const resolvedClause = v.clause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
-            const formattedClause = formatAsNumberedClause(resolvedClause);
-            html = insertClause(html, formattedClause, v.insertionStrategy, v.insertionTarget);
+      customVars.forEach((v: any) => {
+        try {
+          const userVal = finalValues[v.key] ?? v.defaultValue ?? '';
+          const wrappedVal = `<strong>${userVal || `[${v.label}]`}</strong>`;
+          let rawClause = v.clause;
+          if (!rawClause || rawClause.trim() === '') {
+            rawClause = `<p>${v.label}: <strong>{{${v.key}}}</strong></p>`;
           }
-        });
-      } catch (e) {
-        console.warn('Clause insertion generator warning:', e);
-      }
+          const resolvedClause = rawClause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
+          const formattedClause = formatAsNumberedClause(resolvedClause);
+
+          const strategy = v.insertionStrategy || 'SECTION_ANCHOR';
+          const target = v.insertionTarget || 'Rent';
+
+          try {
+            html = insertClause(html, formattedClause, strategy, target);
+          } catch (err1) {
+            try {
+              html = insertClause(html, formattedClause, 'SECTION_ANCHOR', 'Rent');
+            } catch (err2) {
+              try {
+                html = insertClause(html, formattedClause, 'SECTION_ANCHOR', 'Term');
+              } catch (err3) {
+                html = insertClause(html, formattedClause, 'END_OF_DOCUMENT');
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('Clause insertion generator warning for variable:', v.key, e);
+        }
+      });
 
       finalValues.__content__ = renumberClauses(html);
     }
@@ -287,6 +380,114 @@ export const DocumentGenerator: React.FC = () => {
     }
   };
 
+  if (selectedTemplateId && !selectedTemplate) {
+    return <div className="h-full flex items-center justify-center text-sm text-slate-500">Loading activated template…</div>;
+  }
+
+  if (step >= 2 && selectedTemplate?.masterPdfUrl && selectedPdfIsReady) {
+    return <PdfTemplateGenerator
+      template={selectedTemplate}
+      clients={clients}
+      matters={matters}
+      priority={priority}
+      dueDate={dueDate}
+      generateDocument={generateDocument}
+      setActiveTab={setActiveTab}
+      setSelectedDocumentId={setSelectedDocumentId}
+      showToast={showToast}
+      initialClientId={clientId}
+      initialMatterId={matterId}
+      lockClientMatter={Boolean(selectedTaskId)}
+      taskId={selectedTaskId || undefined}
+      onBack={() => {
+        setSelectedTemplateId(null);
+        setStep(1);
+      }}
+    />;
+  }
+
+  const manualSections = isManualDocxTemplate
+    ? Array.from(new Set(variablesToRender.map((variable: any) => variable.section || 'General')))
+    : [];
+  const manualActiveSection = manualSections[manualSectionIndex] || manualSections[0] || 'General';
+  const manualVisibleVariables = variablesToRender.filter((variable: any) => (variable.section || 'General') === manualActiveSection);
+
+  if (step === 2 && isManualDocxTemplate && selectedTemplate?.manualDocxModel?.blocks?.length) {
+    const previewConfig = selectedTemplate.manualDocxModel.previewConfig || {};
+    return (
+      <div className={`h-full max-h-full flex flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+        <div className="bg-[#F7F5F2] dark:bg-slate-950 text-slate-900 dark:text-slate-100 border-b border-[#e5e5e5] dark:border-slate-800 shrink-0 shadow-2xs">
+          <div className="px-6 py-3 flex items-center justify-between border-b border-[#e5e5e5] dark:border-slate-800">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2 text-[#2563eb] dark:text-blue-400">
+                <Home size={16} />
+                <span className="text-xs font-semibold uppercase tracking-widest">Document</span>
+              </div>
+              <ChevronRight size={14} className="text-[#a3a3a3] dark:text-slate-600 shrink-0" />
+              <span className="text-sm font-semibold text-[#171717] dark:text-slate-100 truncate">{selectedTemplate.name}</span>
+              <span className="text-[#a3a3a3] dark:text-slate-700 text-xs mx-1">•</span>
+              <span className="text-[11px] text-[#737373] dark:text-slate-400 font-medium uppercase tracking-wider">Version:</span>
+              <select value={selectedVersion} onChange={(event) => setSelectedVersion(event.target.value)} className="bg-white dark:bg-slate-900 border border-[#e5e5e5] dark:border-slate-800 text-[11px] font-medium rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#2563eb] cursor-pointer">
+                <option value="latest">v{selectedTemplate.version} (Latest)</option>
+                {selectedTemplate.versionHistory?.filter((entry) => entry.version !== selectedTemplate.version).map((entry) => <option key={entry.version} value={entry.version}>v{entry.version}</option>)}
+              </select>
+              <span className="text-[#a3a3a3] dark:text-slate-700 text-xs mx-1">•</span>
+              <span className="text-[11px] text-[#737373] dark:text-slate-400 font-medium uppercase tracking-wider">Language:</span>
+              <select value={language} onChange={(event) => setLanguage(event.target.value as DocumentLanguage)} className="bg-white dark:bg-slate-900 border border-[#e5e5e5] dark:border-slate-800 text-[11px] font-medium rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#2563eb] cursor-pointer">
+                <option value="en">English</option>
+                <option value="kn">ಕನ್ನಡ (Kannada)</option>
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-white dark:bg-slate-900 text-[#404040] dark:text-slate-300 border border-[#e5e5e5] dark:border-slate-800 text-xs font-medium shadow-2xs cursor-pointer"><Eye size={13} /> Hide Preview</button>
+              <button type="button" onClick={() => { setSelectedTemplateId(null); setActiveTab('document_generator'); }} className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-white dark:bg-slate-900 text-[#404040] dark:text-slate-300 border border-[#e5e5e5] dark:border-slate-800 text-xs font-medium shadow-2xs cursor-pointer"><X size={13} /> Exit Wizard</button>
+            </div>
+          </div>
+          <div className="px-6 py-0 flex items-stretch overflow-x-auto scrollbar-none">
+            {manualSections.map((section, index) => <button type="button" key={section} onClick={() => setManualSectionIndex(index)} className={`px-5 py-3 text-sm font-semibold border-b-2 whitespace-nowrap transition-all cursor-pointer ${index === manualSectionIndex ? 'border-[#2563eb] text-[#2563eb] bg-white/80 dark:border-blue-400 dark:text-blue-400 dark:bg-blue-950/20' : 'border-transparent text-[#737373] hover:text-[#171717] dark:text-slate-400 dark:hover:text-slate-200'}`}>{section}</button>)}
+            <button type="button" onClick={() => setManualSectionIndex(manualSections.length)} className={`px-5 py-3 text-sm font-semibold border-b-2 whitespace-nowrap transition-all cursor-pointer ${manualSectionIndex === manualSections.length ? 'border-[#2563eb] text-[#2563eb] bg-white/80 dark:border-blue-400 dark:text-blue-400 dark:bg-blue-950/20' : 'border-transparent text-[#737373] hover:text-[#171717] dark:text-slate-400 dark:hover:text-slate-200'}`}>Final Details</button>
+          </div>
+          <div className="h-1 bg-[#e5e5e5] dark:bg-slate-900"><div className="h-full bg-[#2563eb] dark:bg-blue-500 transition-all" style={{ width: `${Math.round(((Math.min(manualSectionIndex, manualSections.length) + 1) / (manualSections.length + 1)) * 100)}%` }} /></div>
+        </div>
+
+        <div className="flex-1 flex overflow-hidden w-full">
+          <div className="w-[480px] lg:w-[540px] xl:w-[580px] flex-shrink-0 overflow-y-auto">
+            <div className="px-8 py-8">
+              <div className="mb-6">
+                <div className="flex items-center justify-between mb-2"><span className="text-xs font-semibold uppercase tracking-wider text-[#2563eb] dark:text-blue-400">Step {Math.min(manualSectionIndex + 1, manualSections.length + 1)} of {manualSections.length + 1}</span><span className="text-xs font-medium text-[#737373] dark:text-slate-400">{Math.round(((Math.min(manualSectionIndex, manualSections.length) + 1) / (manualSections.length + 1)) * 100)}% Complete</span></div>
+                <div className="grid gap-1.5 mb-3" style={{ gridTemplateColumns: `repeat(${Math.max(1, manualSections.length + 1)}, minmax(0, 1fr))` }}>{Array.from({ length: Math.max(1, manualSections.length + 1) }).map((_, index) => <div key={index} className={`h-1.5 rounded-full ${index < manualSectionIndex ? 'bg-emerald-500' : index === manualSectionIndex ? 'bg-[#2563eb]' : 'bg-[#e5e5e5] dark:bg-slate-800'}`} />)}</div>
+                <h2 className="text-xl font-bold text-[#171717] dark:text-white">{manualSectionIndex < manualSections.length ? manualActiveSection : 'Final Details'}</h2>
+              </div>
+
+              {manualSectionIndex < manualSections.length ? (
+                <div className="mb-8">
+                  <div className="flex items-center justify-between mb-4"><h3 className="text-base font-bold text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-800 pb-2 flex-1">{manualActiveSection}</h3></div>
+                  {manualVisibleVariables.map((variable: any) => <div key={variable.id || variable.key} className="mb-5">
+                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{variable.label}{variable.required && <span className="text-rose-500 ml-1">*</span>}</label>
+                    {variable.type === 'multiline' || variable.type === 'address' ? <textarea rows={4} value={formValues[variable.key] || ''} onChange={(event) => handleInputChange(variable.key, event.target.value)} className="w-full input-composer text-sm resize-y" /> : variable.type === 'select' ? <select value={formValues[variable.key] || ''} onChange={(event) => handleInputChange(variable.key, event.target.value)} className="w-full input-composer text-sm">{variable.options?.map((option: string) => <option key={option} value={option}>{option}</option>)}</select> : variable.type === 'number' || variable.type === 'currency' ? <NumericInput value={formValues[variable.key] ?? ''} onChange={(value) => handleInputChange(variable.key, value)} placeholder={variable.label} className="w-full input-composer text-sm" /> : <input type={variable.type === 'date' ? 'date' : 'text'} value={formValues[variable.key] || ''} onChange={(event) => handleInputChange(variable.key, event.target.value)} placeholder={variable.label} className="w-full input-composer text-sm" />}
+                  </div>)}
+                </div>
+              ) : (
+                <div className="mt-8 p-6 border-2 border-blue-200 dark:border-blue-900/50 bg-blue-50/70 dark:bg-slate-900/80 rounded-2xl">
+                  <h3 className="text-base font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2"><FileText size={16} className="text-blue-600 dark:text-blue-400" />Save to Document Vault</h3>
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Client</label>
+                  <select value={clientId} onChange={(event) => { setClientId(event.target.value); setMatterId(matters.find((matter) => matter.clientId === event.target.value && matter.status === 'active')?.id || ''); }} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 rounded-lg text-sm bg-white dark:bg-slate-900 mb-4">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select>
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Matter</label>
+                  <select value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 rounded-lg text-sm bg-white dark:bg-slate-900">{matters.filter((matter) => matter.clientId === clientId && matter.status === 'active').map((matter) => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between mt-8 pt-6 border-t border-[#e5e5e5] dark:border-slate-800"><button type="button" onClick={() => setManualSectionIndex(Math.max(0, manualSectionIndex - 1))} disabled={manualSectionIndex === 0} className="px-5 py-2.5 rounded-lg border border-[#e5e5e5] text-sm font-semibold disabled:opacity-40 cursor-pointer">Back</button>{manualSectionIndex < manualSections.length ? <button type="button" onClick={() => setManualSectionIndex(manualSectionIndex + 1)} className="px-5 py-2.5 rounded-lg bg-[#2563eb] text-white text-sm font-semibold cursor-pointer">Next <ArrowRight size={16} className="inline ml-1" /></button> : <button type="button" onClick={handleGenerate} disabled={docGenIsBlocking} className="px-5 py-2.5 rounded-lg bg-[#171717] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"><Save size={14} className="inline mr-1" />Save Draft to Vault</button>}</div>
+            </div>
+          </div>
+
+          <div className="flex-1 min-w-0 flex flex-col bg-[#e7e5e2] dark:bg-slate-800 border-l border-[#e5e5e5] dark:border-slate-700"><div className="px-5 py-4 bg-white dark:bg-slate-950 border-b border-[#e5e5e5] dark:border-slate-800 flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wider text-slate-500">Live Agreement Preview</span><span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-semibold">● Real-time</span></div><div className="flex-1 overflow-auto p-8"><div className="mx-auto legal-document-paper shadow-2xl text-sm leading-relaxed text-slate-900 dark:text-slate-100 [&_p]:my-3 [&_span]:whitespace-pre-wrap" style={{ width: `${Number(previewConfig.width) || 793.7}px`, minHeight: `${Number(previewConfig.height) || 1122.5}px`, padding: `${Number(previewConfig.top) || 96}px ${Number(previewConfig.right) || 96}px ${Number(previewConfig.bottom) || 96}px ${Number(previewConfig.left) || 96}px`, boxSizing: 'border-box' }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(selectedTemplate.manualDocxModel.blocks.map((block) => renderDocxHtml(block.html, variablesToRender as any, formValues)).join('')) }} /></div></div>
+        </div>
+        <CreateClientModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setClientId(client.id); setMatterId(matter.id); }} />
+      </div>
+    );
+  }
+
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       {/* Top Banner */}
@@ -303,7 +504,7 @@ export const DocumentGenerator: React.FC = () => {
               Select Legal Template
             </h2>
             <span className="text-xs text-slate-400 font-normal">
-              {templates.filter(t => t.status === 'active').length + 1} templates available
+              {templates.filter(t => isGeneratorTemplate(t) && t.id !== 'tpl_house_rental').length + 1} templates available
             </span>
           </div>
 
@@ -335,7 +536,7 @@ export const DocumentGenerator: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {templates.filter(t => t.status === 'active').map((tpl) => (
+            {templates.filter(t => isGeneratorTemplate(t) && t.id !== 'tpl_house_rental').map((tpl) => (
               <div
                 key={tpl.id}
                 onClick={() => {
@@ -436,7 +637,8 @@ export const DocumentGenerator: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIsCreateModalOpen(true)}
-                      className="text-[10px] font-bold text-blue-500 hover:text-blue-700 cursor-pointer"
+                      disabled={!canInviteClients(currentUser)}
+                      className="text-[10px] font-bold text-blue-500 hover:text-blue-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       + Create
                     </button>
@@ -511,7 +713,7 @@ export const DocumentGenerator: React.FC = () => {
                       </span>
                     </label>
 
-                    {v.type === 'multiline' ? (
+                    {v.type === 'multiline' || (isManualDocxTemplate && v.type === 'address') ? (
                       <textarea
                         rows={3}
                         value={formValues[v.key] || ''}
@@ -551,7 +753,10 @@ export const DocumentGenerator: React.FC = () => {
 
             <div className="flex justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
               <button
-                onClick={() => setStep(1)}
+                onClick={() => {
+                  setSelectedTemplateId(null);
+                  setStep(1);
+                }}
                 className="btn-ghost text-xs rounded-full cursor-pointer"
               >
                 Change Template
@@ -567,31 +772,54 @@ export const DocumentGenerator: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Summary column */}
-          <div className="card-neutral h-fit space-y-4">
-            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Document Config</h3>
-
-            <div className="space-y-3.5 text-xs">
-              <div className="flex justify-between border-b border-slate-150 dark:border-slate-800 pb-2">
-                <span className="text-slate-400 font-light">Template:</span>
-                <span className="font-semibold text-ink-black dark:text-white">{selectedTemplate.name}</span>
-              </div>
-              <div className="flex justify-between border-b border-slate-150 dark:border-slate-800 pb-2">
-                <span className="text-slate-400 font-light">Target Client:</span>
-                <span className="font-semibold text-ink-black dark:text-white">{clients.find(c => c.id === clientId)?.name || 'Not set'}</span>
-              </div>
-              <div className="flex justify-between border-b border-slate-150 dark:border-slate-800 pb-2">
-                <span className="text-slate-400 font-light">Case Urgency:</span>
-                <span className="font-semibold text-ink-black dark:text-white capitalize">{priority}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400 font-light">Variables:</span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {Object.keys(formValues).length} of {selectedTemplate.extractedVariables.length} set
-                </span>
+          {/* Existing right-side area: Manual DOCX uses the exact persisted
+              Template Studio model/renderer; other templates keep the summary. */}
+          {isManualDocxTemplate && selectedTemplate.manualDocxModel?.blocks?.length ? (
+            <div className="card-neutral h-fit space-y-4 overflow-auto">
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Live Document Preview</h3>
+              <div className="overflow-auto rounded-xl bg-[var(--color-paper-mist)] dark:bg-slate-950 p-3">
+                <div
+                  className="legal-document-paper shadow-xl text-sm leading-relaxed text-slate-900 dark:text-slate-100 [&_p]:my-3 [&_span]:whitespace-pre-wrap"
+                  style={{
+                    width: `${selectedTemplate.manualDocxModel.previewConfig?.width || 793.7}px`,
+                    minHeight: `${selectedTemplate.manualDocxModel.previewConfig?.height || 1122.5}px`,
+                    padding: `${selectedTemplate.manualDocxModel.previewConfig?.top || 96}px ${selectedTemplate.manualDocxModel.previewConfig?.right || 96}px ${selectedTemplate.manualDocxModel.previewConfig?.bottom || 96}px ${selectedTemplate.manualDocxModel.previewConfig?.left || 96}px`,
+                    boxSizing: 'border-box',
+                  }}
+                  dangerouslySetInnerHTML={{
+                    __html: sanitizeHtml(selectedTemplate.manualDocxModel.blocks
+                      .map((block) => renderDocxHtml(block.html, variablesToRender as any, formValues))
+                      .join(''))
+                  }}
+                />
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="card-neutral h-fit space-y-4">
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Document Config</h3>
+
+              <div className="space-y-3.5 text-xs">
+                <div className="flex justify-between border-b border-slate-150 dark:border-slate-800 pb-2">
+                  <span className="text-slate-400 font-light">Template:</span>
+                  <span className="font-semibold text-ink-black dark:text-white">{selectedTemplate.name}</span>
+                </div>
+                <div className="flex justify-between border-b border-slate-150 dark:border-slate-800 pb-2">
+                  <span className="text-slate-400 font-light">Target Client:</span>
+                  <span className="font-semibold text-ink-black dark:text-white">{clients.find(c => c.id === clientId)?.name || 'Not set'}</span>
+                </div>
+                <div className="flex justify-between border-b border-slate-150 dark:border-slate-800 pb-2">
+                  <span className="text-slate-400 font-light">Case Urgency:</span>
+                  <span className="font-semibold text-ink-black dark:text-white capitalize">{priority}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400 font-light">Variables:</span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    {Object.keys(formValues).length} of {selectedTemplate.extractedVariables.length} set
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -619,8 +847,8 @@ export const DocumentGenerator: React.FC = () => {
                 title={docGenIsBlocking ? docGenTranslationMessage : undefined}
                 className="btn-filled text-[11px] rounded-full flex items-center space-x-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Generate Draft</span>
+                {isManualDocxTemplate ? <Save className="w-3.5 h-3.5" /> : <Edit3 className="w-3.5 h-3.5" />}
+                <span>{isManualDocxTemplate ? 'Save Draft to Vault' : 'Generate Draft'}</span>
               </button>
             </div>
           </div>
@@ -628,9 +856,13 @@ export const DocumentGenerator: React.FC = () => {
           <div className="legal-document-paper max-w-3xl mx-auto shadow-2xl space-y-4">
             <div
               dangerouslySetInnerHTML={{
-                __html: sanitizeHtml(Object.entries(formValues).reduce((acc, [k, v]) => {
-                  return acc.replace(new RegExp(`{{\\s*${k}\\s*}}`, 'g'), `<strong>${v || `[${k}]`}</strong>`);
-                }, contentTemplateToRender))
+                __html: sanitizeHtml(isManualDocxTemplate && selectedTemplate.manualDocxModel?.blocks
+                  ? selectedTemplate.manualDocxModel.blocks
+                    .map((block) => renderDocxHtml(block.html, variablesToRender as any, formValues))
+                    .join('')
+                  : Object.entries(formValues).reduce((acc, [k, v]) => {
+                    return acc.replace(new RegExp(`{{\\s*${k}\\s*}}`, 'g'), `<strong>${v || `[${k}]`}</strong>`);
+                  }, contentTemplateToRender))
               }}
             />
           </div>

@@ -17,6 +17,7 @@ import { ActivityLogView } from './components/activity/ActivityLogView';
 import { AnalyticsView } from './components/analytics/AnalyticsView';
 import { SettingsView } from './components/settings/SettingsView';
 import { HouseRentalWizard } from './components/agreements/HouseRentalWizard';
+import { TemplatePartnerReview } from './components/templates/TemplatePartnerReview';
 
 const MainContent: React.FC = () => {
   const { activeTab, theme, currentUser } = useApp();
@@ -38,6 +39,8 @@ const MainContent: React.FC = () => {
         return <DocumentGenerator />;
       case 'house_rental_wizard':
         return <HouseRentalWizard />;
+      case 'template_partner_review':
+        return <TemplatePartnerReview />;
       case 'documents':
         return <DocumentsList />;
       case 'document_editor':
@@ -71,7 +74,7 @@ const MainContent: React.FC = () => {
     }
   };
 
-  const isSelfScrolling = ['house_rental_wizard', 'document_editor'].includes(activeTab);
+  const isSelfScrolling = ['house_rental_wizard', 'template_partner_review', 'document_editor'].includes(activeTab);
 
   return (
     <div className={`flex-1 ${isSelfScrolling ? 'overflow-hidden flex flex-col h-full' : 'overflow-y-auto'} transition-colors ${

@@ -11,15 +11,20 @@ export const validateDocumentTransition = (
   // Approved / Sealed documents cannot undergo state transitions
   if (from === DocumentStatus.approved) return false;
 
-  // No-op transition is invalid for review workflow operations
-  if (from === to) return false;
+  // No-op transition is invalid except for under_review resubmission of updated versions
+  if (from === to && from !== DocumentStatus.under_review) return false;
 
   switch (from) {
     case DocumentStatus.draft:
       return to === DocumentStatus.under_review;
 
     case DocumentStatus.under_review:
-      return to === DocumentStatus.approved || to === DocumentStatus.rejected;
+      return (
+        to === DocumentStatus.approved ||
+        to === DocumentStatus.rejected ||
+        to === DocumentStatus.draft ||
+        to === DocumentStatus.under_review
+      );
 
     case DocumentStatus.rejected:
       return to === DocumentStatus.under_review || to === DocumentStatus.draft;

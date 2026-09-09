@@ -22,7 +22,9 @@ const mapUser = (u: any): User => ({
   role: mapUserRole(u.role),
   title: u.title || 'Legal Professional',
   avatar: u.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name)}&background=0F172A&color=fff`,
-  status: (u.status || 'online') as 'online' | 'offline'
+  status: (u.status || 'online') as 'online' | 'offline',
+  canInviteClients: u.canInviteClients !== false,
+  canDownloadDocuments: u.canDownloadDocuments !== false
 });
 
 const mapTemplate = (t: any): LegalTemplate => ({
@@ -50,6 +52,13 @@ const mapTemplate = (t: any): LegalTemplate => ({
   version: t.version || '1.0',
   usageCount: t.usageCount ?? 0,
   status: (t.status || 'ACTIVE').toLowerCase() as 'active' | 'inactive',
+  documentType: t.documentType || null,
+  manualDocxModel: t.documentType === 'manual_docx' && t.wizardSteps?.documentModel
+    ? t.wizardSteps.documentModel
+    : null,
+  processingStatus: t.processingStatus || null,
+  masterPdfUrl: t.masterPdfUrl || null,
+  maskedPdfUrl: t.maskedPdfUrl || null,
   versionHistory: (t.versions || []).map((v: any, idx: number) => ({
     version: v.version ? `${v.version}` : (v.versionNumber ? `${v.versionNumber}` : `${t.version || '1.0'}`),
     editedBy: v.editedBy?.name || 'Senior Partner',
@@ -187,6 +196,16 @@ export const dataRepository = {
     const res = await api.get('/auth/users');
     return (res.data.users || []).map(mapUser);
   },
+  updateUserActionPermissions: async (userId: string, permissions: { canInviteClients: boolean; canDownloadDocuments: boolean }): Promise<User> => {
+    const res = await api.patch(`/auth/users/${userId}/action-permissions`, permissions);
+    return mapUser(res.data.user);
+  },
+
+  updateLawyerLimit: async (lawyerLimit: number): Promise<Organization> => {
+    const res = await api.patch('/auth/organization/lawyer-limit', { lawyerLimit });
+    const organization = res.data.organization;
+    return { id: organization.id, name: organization.name, plan: organization.plan, totalMembers: organization.totalMembers, lawyerLimit: organization.lawyerLimit };
+  },
 
   getOrganization: async (): Promise<Organization> => {
     const res = await api.get('/auth/me');
@@ -196,7 +215,8 @@ export const dataRepository = {
         id: u.organization.id,
         name: u.organization.name,
         plan: u.organization.plan,
-        totalMembers: u.organization.totalMembers
+        totalMembers: u.organization.totalMembers,
+        lawyerLimit: u.organization.lawyerLimit
       };
     }
     throw new Error('Organization profile details are unavailable.');
@@ -209,6 +229,10 @@ export const dataRepository = {
   },
   addClient: async (client: Omit<Client, 'id' | 'createdAt'>): Promise<Client> => {
     const res = await api.post('/clients', client);
+    return res.data.client;
+  },
+  updateClient: async (id: string, updates: Partial<Omit<Client, 'id' | 'createdAt'>>): Promise<Client> => {
+    const res = await api.patch(`/clients/${id}`, updates);
     return res.data.client;
   },
 
@@ -227,9 +251,13 @@ export const dataRepository = {
   },
 
   // Templates
-  getTemplates: async (): Promise<LegalTemplate[]> => {
-    const res = await api.get('/templates');
+  getTemplates: async (status?: 'all' | 'active' | 'inactive'): Promise<LegalTemplate[]> => {
+    const res = await api.get(status ? `/templates?status=${status}` : '/templates');
     return (res.data.templates || []).map(mapTemplate);
+  },
+  getTemplateById: async (id: string): Promise<LegalTemplate> => {
+    const res = await api.get(`/templates/${id}`);
+    return mapTemplate(res.data?.template || res.data?.data?.template);
   },
   addTemplate: async (template: LegalTemplate): Promise<LegalTemplate> => {
     const res = await api.post('/templates', template);

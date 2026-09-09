@@ -31,6 +31,7 @@ import {
 import { TemplateVariable } from '../../types';
 import { validateTabFields } from '../../utils/wizardValidation';
 import { CreateClientModal } from '../common/CreateClientModal';
+import { canInviteClients } from '../../utils/permissions';
 import { NumericInput } from '../common/NumericInput';
 import {
   compileHouseAgreementWithCustomVariables,
@@ -473,9 +474,11 @@ export const HouseRentalWizard: React.FC = () => {
     setSelectedTaskId,
     setActiveTab,
     setSelectedDocumentId,
+    setSelectedTemplateId,
     theme,
     showToast,
-    templates
+    templates,
+    currentUser
   } = useApp();
 
   const isDark = theme === 'dark';
@@ -907,7 +910,10 @@ export const HouseRentalWizard: React.FC = () => {
               <Eye size={13} /> {showPreview ? 'Hide' : 'Show'} Preview
             </button>
             <button
-              onClick={() => setActiveTab('document_generator')}
+              onClick={() => {
+                setSelectedTemplateId(null);
+                setActiveTab('document_generator');
+              }}
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-white dark:bg-slate-900 text-[#404040] dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border border-[#e5e5e5] dark:border-slate-800 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
             >
               <X size={13} /> Exit Wizard
@@ -1074,7 +1080,8 @@ export const HouseRentalWizard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIsCreateModalOpen(true)}
-                      className="text-xs font-bold text-blue-500 hover:text-blue-700 cursor-pointer"
+                      disabled={!canInviteClients(currentUser)}
+                      className="text-xs font-bold text-blue-500 hover:text-blue-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       + Create New Client
                     </button>
