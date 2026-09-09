@@ -334,8 +334,10 @@ export const saveManualDocxTemplate = async (
     let fields: unknown;
     let blocks: unknown;
     let previewConfig: unknown;
-    try { fields = JSON.parse(String(req.body.fields || '[]')); blocks = JSON.parse(String(req.body.blocks || '[]')); previewConfig = req.body.previewConfig ? JSON.parse(String(req.body.previewConfig)) : undefined; } catch { throw new AppError('Manual DOCX model is invalid.', 400); }
-    const model = normalizeManualDocxModel(fields, blocks, previewConfig);
+    let originalBlocks: unknown;
+    let values: unknown;
+    try { fields = JSON.parse(String(req.body.fields || '[]')); blocks = JSON.parse(String(req.body.blocks || '[]')); previewConfig = req.body.previewConfig ? JSON.parse(String(req.body.previewConfig)) : undefined; originalBlocks = req.body.originalBlocks ? JSON.parse(String(req.body.originalBlocks)) : undefined; values = req.body.values ? JSON.parse(String(req.body.values)) : undefined; } catch { throw new AppError('Manual DOCX model is invalid.', 400); }
+    const model = normalizeManualDocxModel(fields, blocks, previewConfig, originalBlocks, values);
     const sourceHash = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
     const template = await prisma.$transaction(async (tx) => {
       const created = await tx.legalTemplate.create({

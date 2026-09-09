@@ -50,6 +50,7 @@ const mapTemplate = (t: any): LegalTemplate => ({
   version: t.version || '1.0',
   usageCount: t.usageCount ?? 0,
   status: (t.status || 'ACTIVE').toLowerCase() as 'active' | 'inactive',
+  documentType: t.documentType || null,
   processingStatus: t.processingStatus || null,
   masterPdfUrl: t.masterPdfUrl || null,
   maskedPdfUrl: t.maskedPdfUrl || null,
@@ -234,8 +235,8 @@ export const dataRepository = {
   },
 
   // Templates
-  getTemplates: async (): Promise<LegalTemplate[]> => {
-    const res = await api.get('/templates');
+  getTemplates: async (status?: 'all' | 'active' | 'inactive'): Promise<LegalTemplate[]> => {
+    const res = await api.get(status ? `/templates?status=${status}` : '/templates');
     return (res.data.templates || []).map(mapTemplate);
   },
   getTemplateById: async (id: string): Promise<LegalTemplate> => {

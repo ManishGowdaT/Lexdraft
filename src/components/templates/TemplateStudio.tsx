@@ -123,10 +123,11 @@ export const TemplateStudio: React.FC = () => {
   const [contentTemplate, setContentTemplate] = useState('');
   const [isExtracting, setIsExtracting] = useState(false);
   const [showManualPdfCreator, setShowManualPdfCreator] = useState(false);
+  const [savedManualDocxId, setSavedManualDocxId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isBoss) return;
-    const openManualDocx = () => setShowManualPdfCreator(true);
+    const openManualDocx = () => { setSavedManualDocxId(null); setShowManualPdfCreator(true); };
     window.addEventListener('lexdraft:open-manual-docx', openManualDocx);
     return () => window.removeEventListener('lexdraft:open-manual-docx', openManualDocx);
   }, [isBoss]);
@@ -245,7 +246,7 @@ export const TemplateStudio: React.FC = () => {
     c.requestedByLawyerId === currentUser.id || c.requestedByLawyerName === currentUser.name
   );
 
-  const filteredTemplates = templates.filter(t => t.status === 'active').filter(t => {
+  const filteredTemplates = templates.filter(t => t.status === 'active' || (isBoss && t.documentType === 'manual_docx')).filter(t => {
     const matchesCategory = selectedCategory === 'All' || t.category === selectedCategory;
     const matchesSearch =
       t.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
@@ -334,6 +335,11 @@ export const TemplateStudio: React.FC = () => {
   };
 
   const handleDraftFromTemplate = (tpl: LegalTemplate) => {
+    if (tpl.documentType === 'manual_docx') {
+      setSavedManualDocxId(tpl.id);
+      setShowManualPdfCreator(true);
+      return;
+    }
     // If Residential House Rental Agreement, route directly to the rich HouseRentalWizard
     if (tpl.name.toLowerCase().includes('rental') || tpl.name.toLowerCase().includes('house') || tpl.id === 'tpl_house_rental') {
       setActiveTab('house_rental_wizard');
@@ -348,9 +354,12 @@ export const TemplateStudio: React.FC = () => {
     return `${major || 1}.${(minor ?? 0) + 1}`;
   };
 
-  const handleManualDocxSaved = async () => {
-    await refreshTemplates();
+  const handleManualDocxSaved = async (templateId: string) => {
+    await refreshTemplates('all');
     setShowManualPdfCreator(false);
+    setSavedManualDocxId(null);
+    setSelectedTemplateId(templateId);
+    setActiveTab('template_studio');
     setActiveSubTab('library');
   };
 
@@ -360,6 +369,7 @@ export const TemplateStudio: React.FC = () => {
         <ManualDocxTemplateCreator
           onCancel={() => setShowManualPdfCreator(false)}
           onSaved={handleManualDocxSaved}
+          savedTemplateId={savedManualDocxId}
         />,
         document.body,
       )}

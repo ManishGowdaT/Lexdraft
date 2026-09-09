@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validateManualDocxPackage } from '../../shared/manualDocx';
-import { mappedSelectionText, renderDocxHtml, type ManualDocxSourceMapping } from '../../src/components/templates/ManualDocxTemplateCreator';
+import { hydrateManualDocxValues, mappedSelectionText, normalizeManualDocxFieldType, renderDocxHtml, type ManualDocxSourceMapping } from '../../src/components/templates/ManualDocxTemplateCreator';
 
 const fields = [{
   id: 'field-1', key: 'party_address', label: 'Party address', type: 'multiline' as const,
@@ -25,6 +25,30 @@ describe('manual DOCX package validation', () => {
   it('preserves multiline values while escaping HTML-sensitive input', () => {
     expect(renderDocxHtml('<p>{{party_address}}</p>', fields, { party_address: 'Line one\nLine <two>' }))
       .toBe('<p>Line one\nLine &lt;two&gt;</p>');
+  });
+
+  it('rebinds saved values to the hydrated field keys for live repeated replacement', () => {
+    const hydrated = hydrateManualDocxValues([{ ...fields[0], key: 'saved_address' }], { saved_address: 'New address', stale_key: 'must not render' });
+    expect(renderDocxHtml('<p>{{saved_address}} / {{saved_address}}</p>', [{ ...fields[0], key: 'saved_address' }], hydrated)).toBe('<p>New address / New address</p>');
+    expect(hydrated).toEqual({ saved_address: 'New address' });
+  });
+
+  it('updates legacy persisted placeholder spans through the shared live preview path', () => {
+    const field = { ...fields[0], key: 'date', label: 'Date', type: 'date' as const };
+    expect(renderDocxHtml('<p><span class="text-slate-400 italic">[Date]</span></p>', [field], { date: '20 Jan' }))
+      .toBe('<p>20 Jan</p>');
+  });
+
+  it('updates legacy persisted placeholder spans through the shared live preview path', () => {
+    const field = { ...fields[0], key: 'date', label: 'Date', type: 'date' as const };
+    expect(renderDocxHtml('<p><span class="text-slate-400 italic">[Date]</span></p>', [field], { date: '20 Jan' }))
+      .toBe('<p>20 Jan</p>');
+  });
+
+  it('normalizes persisted field types so every supported type uses the shared binding path', () => {
+    expect(['TEXT', 'MULTILINE', 'DATE', 'NUMBER', 'CURRENCY', 'SELECT', 'ADDRESS'].map(normalizeManualDocxFieldType))
+      .toEqual(['text', 'multiline', 'date', 'number', 'currency', 'select', 'address']);
+    expect(normalizeManualDocxFieldType('unknown')).toBe('text');
   });
 
   it('keeps the complete final word and punctuation across multiple runs', () => {

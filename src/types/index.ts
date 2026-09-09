@@ -90,6 +90,7 @@ export interface LegalTemplate {
   version: string;
   usageCount: number;
   status: 'active' | 'inactive';
+  documentType?: string | null;
   processingStatus?: string | null;
   masterPdfUrl?: string | null;
   maskedPdfUrl?: string | null;

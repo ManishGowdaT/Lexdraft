@@ -79,7 +79,7 @@ interface AppContextType {
   createTemplate: (template: Omit<LegalTemplate, 'id' | 'createdAt' | 'updatedAt' | 'usageCount' | 'versionHistory' | 'status'>) => Promise<LegalTemplate | null>;
   updateTemplate: (id: string, updates: Partial<LegalTemplate>) => Promise<void>;
   deleteTemplate: (id: string) => Promise<void>;
-  refreshTemplates: () => Promise<void>;
+  refreshTemplates: (status?: 'all' | 'active' | 'inactive') => Promise<void>;
   requestTemplateCustomization: (templateId: string, customVariables: any[], reason: string) => Promise<void>;
   approveTemplateCustomization: (customizationId: string) => Promise<void>;
   rejectTemplateCustomization: (customizationId: string) => Promise<void>;
@@ -493,9 +493,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
    * Call this after activation so DocumentGenerator sees the activated record
    * before navigation occurs, preventing the blank-page race condition.
    */
-  const refreshTemplates = async () => {
+  const refreshTemplates = async (status?: 'all' | 'active' | 'inactive') => {
     try {
-      const fresh = await dataRepository.getTemplates();
+      const fresh = await dataRepository.getTemplates(status);
       setTemplates(fresh);
     } catch (err) {
       console.error('refreshTemplates: failed to reload templates', err);
