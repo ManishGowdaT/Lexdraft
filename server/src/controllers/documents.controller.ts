@@ -16,6 +16,7 @@ import { prisma } from '../lib/prisma';
 import { generatePdfFromHtml } from '../services/pdf.service';
 import { injectSignaturesIntoHtml } from '../services/signature.service';
 import { storage } from '../services/storage.service';
+import { generateManualDocxPdfForDocument } from '../services/manualDocxLifecycle.service';
 
 /**
  * GET /api/documents
@@ -186,10 +187,17 @@ export const getDocumentPdf = async (
       throw new AppError('Access denied. You can only view documents you authored.', 403);
     }
 
-    // Manual DOCX documents also persist a canonical generated PDF asset. Serve
-    // that asset directly instead of rendering the lifecycle marker stored in
-    // the editable HTML content.
-    if (doc.template.masterPdfUrl || doc.template.documentType === 'manual_docx') {
+    // Manual DOCX documents remain editable in the vault. Convert the immutable
+    // source only when a final PDF is explicitly requested.
+    if (doc.template.documentType === 'manual_docx') {
+      const pdf = await generateManualDocxPdfForDocument(doc.id, organizationId);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="${doc.title.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf"`);
+      res.status(200).send(pdf);
+      return;
+    }
+
+    if (doc.template.masterPdfUrl) {
       if (doc.pdfExportUrl?.startsWith('/api/documents/')) {
         const asset = await prisma.documentAsset.findFirst({ where: { documentId: doc.id }, orderBy: { createdAt: 'desc' } });
         if (!asset) throw new AppError('Generated PDF is not available.', 404);

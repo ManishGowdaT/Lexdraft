@@ -11,6 +11,7 @@ import {
 import { storage } from './storage.service';
 import { env } from '../config/env';
 import { normalizePhone } from '../utils/validation';
+import { generateManualDocxPdfForDocument } from './manualDocxLifecycle.service';
 
 const APP_BASE_URL = (process.env.APP_BASE_URL || 'http://localhost:5000').replace(/\/+$/, '');
 const TOKEN_EXPIRY_DAYS = parseInt(process.env.CLIENT_APPROVAL_TOKEN_EXPIRY_DAYS || '7', 10);
@@ -63,12 +64,16 @@ export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
       status: true,
       expiresAt: true,
       documentId: true,
-      document: { select: { pdfExportUrl: true } }
+      document: { select: { organizationId: true, pdfExportUrl: true, template: { select: { documentType: true } } } }
     }
   });
   if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt) {
     throw new AppError('This review link is invalid or has expired.', 404);
   }
+  if (approval.document.template.documentType === 'manual_docx') {
+    return generateManualDocxPdfForDocument(approval.documentId, approval.document.organizationId);
+  }
+
   const storedUrl = approval.document.pdfExportUrl;
   if (!storedUrl) throw new AppError('The review document is unavailable.', 404);
 
@@ -214,30 +219,14 @@ export async function sendAgreementToClient(params: {
     });
   }
 
-  // 8. Generate the attachment from the same canonical source used by the
-  // Manual DOCX preview. Manual DOCX lifecycle content intentionally contains
-  // only an internal marker, so rendering latestVersion.content would email a
-  // one-page marker PDF instead of the generated document asset.
+  // 8. Generate the attachment from the immutable Manual DOCX source only at
+  // this final client-review stage.
   let pdfBuffer: Buffer;
-  if (doc.template?.documentType === 'manual_docx' && doc.pdfExportUrl) {
+  if (doc.template?.documentType === 'manual_docx') {
     try {
-      if (doc.pdfExportUrl.startsWith('/api/documents/')) {
-        const asset = await prisma.documentAsset.findFirst({
-          where: { documentId: doc.id },
-          orderBy: { createdAt: 'desc' },
-          select: { data: true }
-        });
-        if (!asset) throw new Error('Generated Manual DOCX PDF asset not found.');
-        pdfBuffer = Buffer.from(asset.data);
-      } else if (doc.pdfExportUrl.startsWith('/exports/')) {
-        const filename = doc.pdfExportUrl.replace(/^\/exports\//, '');
-        if (!/^[a-zA-Z0-9_.-]+\.pdf$/.test(filename)) throw new Error('Invalid generated PDF reference.');
-        pdfBuffer = await storage.getFile(filename);
-      } else {
-        throw new Error('Unsupported generated PDF reference.');
-      }
+      pdfBuffer = await generateManualDocxPdfForDocument(doc.id, organizationId);
     } catch (pdfErr) {
-      console.error('Manual DOCX PDF asset could not be loaded:', pdfErr);
+      console.error('Manual DOCX PDF could not be generated for client review:', pdfErr);
       throw new AppError('Generated Manual DOCX PDF is not available for client review.', 422);
     }
   } else {

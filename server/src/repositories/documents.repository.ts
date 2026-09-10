@@ -82,7 +82,9 @@ const documentDetailInclude = {
       name: true,
       category: true,
       version: true,
-      description: true
+      description: true,
+      documentType: true,
+      wizardSteps: true
     }
   },
   versions: {

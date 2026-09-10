@@ -1,7 +1,6 @@
 import { DocumentStatus, TaskPriority } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { generateManualDocxPdf, ManualDocxGenerationError } from './manualDocxGeneration.service';
-import { normalizeManualDocxModel } from './manualDocxPersistence.service';
+import { normalizeManualDocxModel, renderManualDocxHtml } from './manualDocxPersistence.service';
 import { AppError } from '../middlewares/errorHandler';
 import { getExpiryStatus } from '../utils/expiry';
 import { sanitizeHtml } from '../utils/sanitize';
@@ -68,6 +67,23 @@ export const getDocument = async (
 
   if (role === 'EMPLOYEE' && doc.authorId !== userId) {
     throw new AppError('Access denied. You can only view documents you authored.', 403);
+  }
+
+  // Hydrate documents created by the former Manual DOCX marker-based path so
+  // existing drafts also reopen in the editable document experience.
+  if (doc.template.documentType === 'manual_docx' && doc.content === '[MANUAL_DOCX_GENERATED_DOCUMENT]') {
+    const steps = doc.template.wizardSteps && typeof doc.template.wizardSteps === 'object'
+      ? doc.template.wizardSteps as Record<string, unknown> : {};
+    const model = steps.documentModel && typeof steps.documentModel === 'object'
+      ? steps.documentModel as Record<string, unknown> : null;
+    if (model) {
+      const normalized = normalizeManualDocxModel(model.fields, model.blocks, model.previewConfig, model.originalBlocks, model.currentValues);
+      return {
+        ...doc,
+        content: renderManualDocxHtml(normalized.blocks, normalized.fields, (doc.variables || {}) as Record<string, unknown>),
+        pdfExportUrl: null,
+      };
+    }
   }
 
   return doc;
@@ -232,7 +248,6 @@ export const generateDocument = async (
     });
     if (!sourceAsset) throw new AppError('Manual DOCX source document is unavailable.', 409);
 
-    let finalPdf: Buffer;
     try {
       const model = normalizeManualDocxModel(
         documentModel.fields,
@@ -241,34 +256,28 @@ export const generateDocument = async (
         documentModel.originalBlocks,
         documentModel.currentValues,
       );
-      finalPdf = await generateManualDocxPdf(sourceAsset.data, model.fields as any[], resolvedVariables);
+      const editableContent = renderManualDocxHtml(model.blocks, model.fields, resolvedVariables);
+      return generateDocumentTx({
+        templateId: template.id,
+        templateVersion: data.templateVersion || template.version,
+        templateName: template.name,
+        title: data.title && data.title.trim() ? data.title.trim() : `${template.name.split(' ')[0]} - ${client.name}`,
+        clientId: client.id,
+        clientName: client.name,
+        matterId: matter.id,
+        authorId: userId,
+        priority: (data.priority as TaskPriority) || TaskPriority.medium,
+        dueDate: data.dueDate ? new Date(data.dueDate) : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+        content: editableContent,
+        variables: resolvedVariables,
+        taskId: data.taskId || undefined,
+        organizationId,
+        language: langKey,
+      });
     } catch (error) {
-      if (error instanceof ManualDocxGenerationError) {
-        throw new AppError(error.message, error.code === 'INVALID_DOCX' ? 400 : 422);
-      }
-      throw error;
+      if (error instanceof AppError) throw error;
+      throw new AppError('Manual DOCX document model could not be prepared.', 422);
     }
-
-    const title = data.title && data.title.trim() ? data.title.trim() : `${template.name.split(' ')[0]} - ${client.name}`;
-    const dueDate = data.dueDate ? new Date(data.dueDate) : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
-    return generateDocumentTx({
-      templateId: template.id,
-      templateVersion: data.templateVersion || template.version,
-      templateName: template.name,
-      title,
-      clientId: client.id,
-      clientName: client.name,
-      matterId: matter.id,
-      authorId: userId,
-      priority: (data.priority as TaskPriority) || TaskPriority.medium,
-      dueDate,
-      content: '[MANUAL_DOCX_GENERATED_DOCUMENT]',
-      variables: resolvedVariables,
-      taskId: data.taskId || undefined,
-      organizationId,
-      language: langKey,
-      pdfBuffer: finalPdf,
-    });
   }
 
   // PDF templates use the immutable master and persisted partner-confirmed

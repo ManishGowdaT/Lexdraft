@@ -8,6 +8,21 @@ export type ManualDocxBlock = { html: string; text: string; sourcePart: string }
 const FIELD_TYPES = new Set(['text', 'multiline', 'date', 'number', 'currency', 'select', 'address']);
 const MAX_STRING = 200_000;
 
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Builds the editable document representation from the persisted source model. */
+export function renderManualDocxHtml(blocks: ManualDocxBlock[], fields: ManualDocxPersistedField[], values: Record<string, unknown>): string {
+  return blocks.map((block) => fields.reduce((html, field) => {
+    const value = values[field.key] == null ? '' : String(values[field.key]);
+    const replacement = value ? escapeHtml(value) : `<span class="text-slate-400 italic">[${escapeHtml(field.label)}]</span>`;
+    const escapedKey = field.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedLabel = field.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return html.replace(new RegExp(`\\{\\{${escapedKey}\\}\\}|<span\\b[^>]*>\\[${escapedLabel}\\]<\\/span>`, 'gi'), replacement);
+  }, block.html)).join('');
+}
+
 function boundedString(value: unknown, field: string, max = MAX_STRING): string {
   if (typeof value !== 'string' || value.length > max) throw new AppError(`Manual DOCX ${field} is invalid.`, 400);
   return value;
