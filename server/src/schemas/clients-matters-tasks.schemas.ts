@@ -82,6 +82,7 @@ export const createTaskSchema = z.object({
   templateId: z
     .string({ required_error: 'Template ID is required.' })
     .min(1),
+  documentId: z.string().uuid().nullable().optional(),
   title: z
     .string({ required_error: 'Task title is required.' })
     .min(2, 'Title must be at least 2 characters.')

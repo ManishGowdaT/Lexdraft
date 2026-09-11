@@ -396,6 +396,7 @@ model LegalDocument {
   content                     String
   language                    String                    @default("en") // ISO 639-1 code e.g. "en", "kn"
   variables                   Json                      // Record<string, string>
+  pageSetup                   Json?
   currentVersion              Int                       @default(1)
   versions                    DocumentVersion[]
   comments                    InlineComment[]
@@ -445,6 +446,7 @@ model DocumentVersion {
   versionNumber     Int
   content           String
   variablesState    Json                      // Record<string, string>
+  pageSetup         Json?
   changeDescription String
   authorId          String
   clientApprovals   ClientAgreementApproval[]

@@ -40,6 +40,7 @@ import {
   CheckCircle2,
   Filter,
   Plus
+  ,Ruler
 } from 'lucide-react';
 import { canDownloadDocuments } from '../../utils/permissions';
 import { VersionHistoryModal } from './VersionHistoryModal';
@@ -53,6 +54,7 @@ import { dataRepository } from '../../services/dataRepository';
 import { aiService, DocumentReviewResult, AIFinding, FindingCategory, FindingLocation, RewriteAction, RewriteResult } from '../../services/ai';
 import { getAccessToken } from '../../services/api';
 import { sanitizeHtml } from '../../utils/sanitize';
+import { normalizePageSetup, pageSetupDimensions, PageSize } from '../../../shared/pageSetup';
 
 // Helper to extract editable body HTML from full HTML documents
 function extractEditableHtml(rawHtml?: string): string {
@@ -99,7 +101,12 @@ export const LegalDocumentEditor: React.FC = () => {
   const [isResubmitting, setIsResubmitting] = useState(false);
   const [sigReq, setSigReq] = useState<any>(null);
 
-  const doc = documents.find(d => d.id === selectedDocumentId) || documents[0];
+  // Never substitute another document when an explicit task/document selection
+  // is missing; that can open an unrelated document (for example the default
+  // Residential template) for a lawyer's assigned request.
+  const doc = selectedDocumentId
+    ? documents.find(d => d.id === selectedDocumentId)
+    : documents[0];
   const linkedTask = tasks.find(t => t.documentId === doc?.id);
   const isDelivered = linkedTask ? linkedTask.status === 'completed' : false;
   const isApproved = doc?.status === 'approved';
@@ -107,6 +114,7 @@ export const LegalDocumentEditor: React.FC = () => {
   const isReadOnly = isApproved || isLockedForReview;
   const template = templates.find(t => t.id === doc?.templateId);
   const isStale = template ? doc?.templateVersionAtGeneration !== template.version : false;
+  const [pageSetup, setPageSetup] = useState(() => normalizePageSetup(doc?.pageSetup));
 
   useEffect(() => {
     setIsEditingUnderReview(false);
@@ -410,6 +418,10 @@ export const LegalDocumentEditor: React.FC = () => {
     }
   }, [doc?.id, doc?.content, doc?.variables, resolveDocContent, renumberClauses]);
 
+  useEffect(() => {
+    setPageSetup(normalizePageSetup(doc?.pageSetup));
+  }, [doc?.id, doc?.pageSetup]);
+
   // Compute word and character count
   const updateStats = (html: string) => {
     const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -473,7 +485,7 @@ export const LegalDocumentEditor: React.FC = () => {
       return;
     }
     const finalHtml = editorRef.current?.innerHTML || contentHtml;
-    saveDocumentDraft(doc.id, finalHtml, doc.variables || {}, changeNoteInput);
+    saveDocumentDraft(doc.id, finalHtml, doc.variables || {}, changeNoteInput, pageSetup);
     setShowSaveModal(false);
   };
 
@@ -1323,6 +1335,17 @@ export const LegalDocumentEditor: React.FC = () => {
       } ${
         isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'
       }`}>
+        <label className="ml-auto flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-blue-700 shadow-sm dark:border-blue-900/70 dark:bg-blue-950/40 dark:text-blue-300 whitespace-nowrap" title="Choose the document page size">
+          <Ruler className="h-3.5 w-3.5" />
+          <span>Page Setup</span>
+          <select
+            value={pageSetup.size}
+            onChange={(event) => setPageSetup(normalizePageSetup({ size: event.target.value as PageSize, marginsPx: pageSetup.marginsPx }))}
+            className="rounded-md border border-blue-300 bg-white px-2 py-1 text-[11px] font-semibold normal-case tracking-normal text-slate-800 shadow-sm outline-none transition-colors hover:border-blue-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-blue-800 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900"
+          >
+            {(['A4', 'LEGAL', 'LETTER', 'A3', 'A5'] as PageSize[]).map((size) => <option key={size} value={size}>{size === 'LEGAL' ? 'Legal' : size[0] + size.slice(1).toLowerCase()}</option>)}
+          </select>
+        </label>
         {/* Undo / Redo */}
         <div className="flex items-center space-x-0.5">
           <button
@@ -1570,15 +1593,15 @@ export const LegalDocumentEditor: React.FC = () => {
               display: 'flex',
               justifyContent: 'center',
               // Make container tall enough so scrollbar accounts for scaled height
-              minHeight: `${Math.round(1056 * (zoomLevel / 100) + 64)}px`,
+              minHeight: `${Math.round(pageSetupDimensions(pageSetup).heightPx * (zoomLevel / 100) + 64)}px`,
             }}
           >
             {/* Paper with CSS transform zoom — origin top-center so it anchors correctly */}
             {doc.pdfExportUrl ? (
               <div
                 style={{
-                  width: '820px',
-                  height: '1056px',
+                  width: `${pageSetupDimensions(pageSetup).widthPx}px`,
+                  height: `${pageSetupDimensions(pageSetup).heightPx}px`,
                   margin: '0 auto',
                   background: '#fff',
                   boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
@@ -1616,7 +1639,7 @@ export const LegalDocumentEditor: React.FC = () => {
                   transformOrigin: 'top center',
                   transform: `scale(${zoomLevel / 100})`,
                   // Width stays A4 page width; scale handles the rest
-                  width: '820px',
+                  width: `${pageSetupDimensions(pageSetup).widthPx}px`,
                   flexShrink: 0,
                   alignSelf: 'flex-start',
                 }}
@@ -1631,9 +1654,12 @@ export const LegalDocumentEditor: React.FC = () => {
                   className="legal-document-paper focus:outline-none focus:ring-2 focus:ring-blue-400/30 transition-shadow"
                   style={{
                     cursor: isReadOnly ? 'default' : 'text',
-                    width: '820px',
-                    minHeight: '1056px',
+                    width: `${pageSetupDimensions(pageSetup).widthPx}px`,
+                    minHeight: `${pageSetupDimensions(pageSetup).heightPx}px`,
                     margin: '0 auto',
+                    ['--document-page-width' as string]: `${pageSetupDimensions(pageSetup).widthPx}px`,
+                    ['--document-page-height' as string]: `${pageSetupDimensions(pageSetup).heightPx}px`,
+                    ['--document-page-padding' as string]: `${pageSetup.marginsPx.top}px ${pageSetup.marginsPx.right}px ${pageSetup.marginsPx.bottom}px ${pageSetup.marginsPx.left}px`,
                   }}
                 />
               </div>

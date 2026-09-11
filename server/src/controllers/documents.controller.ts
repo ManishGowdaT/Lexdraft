@@ -17,6 +17,7 @@ import { generatePdfFromHtml } from '../services/pdf.service';
 import { injectSignaturesIntoHtml } from '../services/signature.service';
 import { storage } from '../services/storage.service';
 import { generateManualDocxPdfForDocument } from '../services/manualDocxLifecycle.service';
+import { normalizePageSetup } from '../../../shared/pageSetup';
 
 /**
  * GET /api/documents
@@ -239,7 +240,7 @@ export const getDocumentPdf = async (
     }
 
     // 3. Generate PDF buffer using Puppeteer shared service
-    const pdfBuffer = await generatePdfFromHtml(htmlContent, doc.language);
+    const pdfBuffer = await generatePdfFromHtml(htmlContent, doc.language, normalizePageSetup(doc.pageSetup));
 
     // 4. Return as A4 PDF attachment download
     const cleanTitle = doc.title.replace(/[^a-zA-Z0-9_-]/g, '_');

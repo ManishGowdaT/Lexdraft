@@ -16,4 +16,4 @@ COPY shared/ /app/shared/
 RUN npx prisma generate && npm run build
 
 EXPOSE 10000
-CMD ["sh", "-c", "npx prisma migrate deploy && npm start"]
+CMD ["npm", "start"]

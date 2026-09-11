@@ -1,10 +1,14 @@
 import puppeteerCore from 'puppeteer-core';
 import chromium from '@sparticuz/chromium';
+import { DEFAULT_PAGE_SETUP, PageSetup, normalizePageSetup, pageSetupDimensions } from '../../../shared/pageSetup';
 
 /**
  * Wraps raw document body content in the exact HTML/CSS template compiler used by the frontend.
  */
-export function wrapDocument(body: string, language?: string): string {
+export function wrapDocument(body: string, language?: string, rawPageSetup?: PageSetup): string {
+  const pageSetup = normalizePageSetup(rawPageSetup);
+  const dimensions = pageSetupDimensions(pageSetup);
+  const margins = pageSetup.marginsPx;
   const isKn = language === 'kn';
   return `<!DOCTYPE html>
 <html lang="${isKn ? 'kn' : 'en'}">
@@ -33,11 +37,11 @@ body { background: transparent; margin: 0; padding: 0; }
    width 100%.
    Balanced professional legal document margins: 20mm (~48px) top/bottom, 22mm (~54px) left/right. */
 .page {
-  max-width: 816px;
+  max-width: ${dimensions.widthPx}px;
   width: 100%;
-  min-height: 1056px;
+  min-height: ${dimensions.heightPx}px;
   margin: 0 auto;
-  padding: 48px 54px;
+  padding: ${margins.top}px ${margins.right}px ${margins.bottom}px ${margins.left}px;
   background: #ffffff;
   color: #000000;
   font-family: 'Times New Roman', Times, serif;
@@ -282,7 +286,7 @@ body { background: transparent; margin: 0; padding: 0; }
     width: 100% !important;
     min-height: auto !important;
     margin: 0 !important;
-    padding: 48px 54px !important;
+    padding: ${margins.top}px ${margins.right}px ${margins.bottom}px ${margins.left}px !important;
     box-shadow: none !important;
     background: #ffffff !important;
   }
@@ -293,7 +297,7 @@ body { background: transparent; margin: 0; padding: 0; }
   }
   /* Page X of Y via @page counter (supported in Chrome/Edge print-to-PDF) */
   @page {
-    size: A4 portrait;
+    size: ${pageSetup.widthMm}mm ${pageSetup.heightMm}mm;
     margin: 0;
     @bottom-right {
       content: 'Page ' counter(page) ' of ' counter(pages);
@@ -315,12 +319,12 @@ ${body}
 </html>`;
 }
 
-export function compileHtml(content: string, language?: string): string {
+export function compileHtml(content: string, language?: string, pageSetup?: PageSetup): string {
   const trimmed = content.trim();
   if (trimmed.startsWith('<!DOCTYPE html>') || trimmed.startsWith('<html')) {
     return trimmed;
   }
-  return wrapDocument(content, language);
+  return wrapDocument(content, language, pageSetup);
 }
 
 async function getExecutablePath(): Promise<string | undefined> {
@@ -349,7 +353,9 @@ async function getExecutablePath(): Promise<string | undefined> {
  * Compiles document content to PDF using headless Chrome/Chromium printing.
  * Uses @sparticuz/chromium on Render Linux and auto-discovers local Chrome/Edge on Windows dev.
  */
-export async function generatePdfFromHtml(htmlContent: string, language?: string): Promise<Buffer> {
+export async function generatePdfFromHtml(htmlContent: string, language?: string, rawPageSetup?: PageSetup): Promise<Buffer> {
+  const pageSetup = normalizePageSetup(rawPageSetup || DEFAULT_PAGE_SETUP);
+  const dimensions = pageSetupDimensions(pageSetup);
   const execPath = await getExecutablePath();
   const browser = await puppeteerCore.launch({
     args: process.platform === 'win32'
@@ -362,10 +368,10 @@ export async function generatePdfFromHtml(htmlContent: string, language?: string
     const page = await browser.newPage();
 
     // Set viewport A4 ratio to prevent layout stretching
-    await page.setViewport({ width: 816, height: 1056 });
+    await page.setViewport({ width: Math.ceil(dimensions.widthPx), height: Math.ceil(dimensions.heightPx) });
 
     // Set A4 HTML content
-    const compiledHtml = compileHtml(htmlContent, language);
+    const compiledHtml = compileHtml(htmlContent, language, pageSetup);
     let finalHtml = compiledHtml;
     const docLang = language || (htmlContent.includes('lang="kn"') || htmlContent.includes('lang=\'kn\'') ? 'kn' : 'en');
     if (docLang === 'kn') {
@@ -414,7 +420,8 @@ html, body, .page, p, span, div, h1, h2, h3, h4, h5, h6, table, tr, td, th {
 
     // Export to A4 PDF matching browser print settings
     const pdfBuffer = await page.pdf({
-      format: 'A4',
+      width: `${pageSetup.widthMm}mm`,
+      height: `${pageSetup.heightMm}mm`,
       printBackground: true,
       preferCSSPageSize: true,
       margin: {

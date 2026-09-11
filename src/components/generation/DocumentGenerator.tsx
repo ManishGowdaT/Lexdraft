@@ -79,15 +79,18 @@ export const DocumentGenerator: React.FC = () => {
   const selectedTemplate = selectedTemplateId
     ? (loadedTemplate || listedTemplate)
     : (step >= 2 ? listedTemplate : null);
-  const isManualDocxTemplate = selectedTemplate?.documentType === 'manual_docx';
+  const isManualDocxTemplate = selectedTemplate?.documentType === 'manual_docx'
+    || Boolean(selectedTemplate?.manualDocxModel?.blocks?.length);
   const isPartner = currentUser.role === 'boss';
   const isGeneratorTemplate = (template: LegalTemplate) =>
     template.status === 'active' || (isPartner && template.documentType === 'manual_docx' && template.status !== 'inactive');
 
-  const listedTemplateIsReady = !listedTemplate?.masterPdfUrl ||
+  const listedTemplateIsPdf = Boolean(listedTemplate?.masterPdfUrl) && listedTemplate?.documentType !== 'manual_docx';
+  const listedTemplateIsReady = !listedTemplateIsPdf ||
     (listedTemplate.status === 'active' && listedTemplate.processingStatus === 'active');
   const awaitingFreshSelectedTemplate = Boolean(selectedTemplateId && listedTemplate && !listedTemplateIsReady && !loadedTemplate);
-  const selectedPdfIsReady = !selectedTemplate?.masterPdfUrl ||
+  const selectedTemplateIsPdf = Boolean(selectedTemplate?.masterPdfUrl) && !isManualDocxTemplate;
+  const selectedPdfIsReady = !selectedTemplateIsPdf ||
     (selectedTemplate.status === 'active' && selectedTemplate.processingStatus === 'active');
 
   useEffect(() => {
@@ -100,8 +103,10 @@ export const DocumentGenerator: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
     const listed = templates.find((template) => template.id === selectedTemplateId);
-    const listedIsReady = !listed?.masterPdfUrl || (listed.status === 'active' && listed.processingStatus === 'active');
-    const manualModelMissing = listed?.documentType === 'manual_docx' && !listed.manualDocxModel?.blocks?.length;
+    const listedIsManualDocx = listed?.documentType === 'manual_docx';
+    const listedIsPdf = Boolean(listed?.masterPdfUrl) && !listedIsManualDocx;
+    const listedIsReady = !listedIsPdf || (listed.status === 'active' && listed.processingStatus === 'active');
+    const manualModelMissing = listedIsManualDocx && !listed.manualDocxModel?.blocks?.length;
     if (!selectedTemplateId || (listed && listedIsReady && !manualModelMissing)) {
       setLoadedTemplate(null);
       return;
@@ -384,7 +389,7 @@ export const DocumentGenerator: React.FC = () => {
     return <div className="h-full flex items-center justify-center text-sm text-slate-500">Loading activated template…</div>;
   }
 
-  if (step >= 2 && selectedTemplate?.masterPdfUrl && selectedPdfIsReady) {
+  if (step >= 2 && selectedTemplateIsPdf && selectedPdfIsReady) {
     return <PdfTemplateGenerator
       template={selectedTemplate}
       clients={clients}

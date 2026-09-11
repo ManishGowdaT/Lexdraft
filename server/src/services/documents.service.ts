@@ -30,6 +30,7 @@ import { hashRawValues } from './translation/translation.service';
 import { storage } from './storage.service';
 import { fillMasterPdf } from './pdfTemplateFill.service';
 import path from 'path';
+import { pageSetupFromPreviewConfig } from '../../../shared/pageSetup';
 
 // ─── Document Service ─────────────────────────────────────────────────────────
 
@@ -66,7 +67,13 @@ export const getDocument = async (
   }
 
   if (role === 'EMPLOYEE' && doc.authorId !== userId) {
-    throw new AppError('Access denied. You can only view documents you authored.', 403);
+    const assignedTask = await prisma.workflowTask.findFirst({
+      where: { documentId, assigneeId: userId, organizationId },
+      select: { id: true }
+    });
+    if (!assignedTask) {
+      throw new AppError('Access denied. You can only view documents you authored or were assigned.', 403);
+    }
   }
 
   // Hydrate documents created by the former Manual DOCX marker-based path so
@@ -257,6 +264,7 @@ export const generateDocument = async (
         documentModel.currentValues,
       );
       const editableContent = renderManualDocxHtml(model.blocks, model.fields, resolvedVariables);
+      const pageSetup = pageSetupFromPreviewConfig(model.previewConfig);
       return generateDocumentTx({
         templateId: template.id,
         templateVersion: data.templateVersion || template.version,
@@ -273,6 +281,7 @@ export const generateDocument = async (
         taskId: data.taskId || undefined,
         organizationId,
         language: langKey,
+        pageSetup: pageSetup as any,
       });
     } catch (error) {
       if (error instanceof AppError) throw error;
@@ -479,7 +488,8 @@ export const saveDraft = async (
     changeDescription: data.changeDescription || 'Saved draft version checkpoint.',
     authorId: userId,
     documentTitle: doc.title,
-    organizationId
+    organizationId,
+    pageSetup: data.pageSetup
   });
 };
 
@@ -528,7 +538,8 @@ export const restoreVersion = async (
     targetVersion: {
       versionNumber: targetVersion.versionNumber,
       content: targetVersion.content,
-      variablesState: targetVersion.variablesState
+      variablesState: targetVersion.variablesState,
+      pageSetup: targetVersion.pageSetup
     },
     authorId: userId,
     documentTitle: doc.title,

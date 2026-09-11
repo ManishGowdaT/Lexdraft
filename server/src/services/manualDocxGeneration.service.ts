@@ -7,6 +7,7 @@ import { pathToFileURL } from 'url';
 import JSZip from 'jszip';
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { validateManualDocxPackage } from '../../../shared/manualDocx';
+import { PageSetup } from '../../../shared/pageSetup';
 
 export type ManualDocxMapping = {
   sourcePart: string;
@@ -81,6 +82,13 @@ function setRunText(run: any, value: string, document: any): void {
     if (line.startsWith(' ') || line.endsWith(' ')) text.setAttribute('xml:space', 'preserve');
     run.appendChild(text);
   });
+}
+
+function applyPageSetupToDocumentXml(xml: string, pageSetup?: PageSetup): string {
+  if (!pageSetup) return xml;
+  const twips = (mm: number) => Math.round(mm / 25.4 * 1440);
+  const replacement = `<w:pgSz w:w="${twips(pageSetup.widthMm)}" w:h="${twips(pageSetup.heightMm)}"/>`;
+  return xml.replace(/<w:pgSz\b[^>]*(?:\/?>[\s\S]*?<\/w:pgSz>|\/)>/i, replacement);
 }
 
 function resolveParagraphIndex(id: string): number | null {
@@ -184,7 +192,7 @@ async function convertWithLibreOffice(inputPath: string, outputDirectory: string
   });
 }
 
-export async function generateManualDocxPdf(sourceBuffer: Buffer, fields: ManualDocxGenerationField[], values: Record<string, unknown>): Promise<Buffer> {
+export async function generateManualDocxPdf(sourceBuffer: Buffer, fields: ManualDocxGenerationField[], values: Record<string, unknown>, pageSetup?: PageSetup): Promise<Buffer> {
   const zip = await JSZip.loadAsync(sourceBuffer, { checkCRC32: true }).catch(() => { throw new ManualDocxGenerationError('INVALID_DOCX', 'The uploaded DOCX package is invalid or corrupted.'); });
   const entries = Object.values(zip.files).filter((entry) => !entry.dir).map((entry) => entry.name);
   let uncompressedSize = 0;
@@ -216,6 +224,10 @@ export async function generateManualDocxPdf(sourceBuffer: Buffer, fields: Manual
     parts.set(part, replaceMappedTexts(await entry.async('text'), replacements));
   }
   for (const [part, xml] of parts) zip.file(part, xml);
+  if (pageSetup) {
+    const documentXml = zip.file('word/document.xml');
+    if (documentXml) zip.file('word/document.xml', applyPageSetupToDocumentXml(await documentXml.async('text'), pageSetup));
+  }
 
   const workingDirectory = await fs.mkdtemp(path.join(os.tmpdir(), `lexdraft-docx-${crypto.randomUUID()}-`));
   try {

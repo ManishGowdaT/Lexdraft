@@ -88,7 +88,7 @@ interface AppContextType {
 
   // Document Actions
   generateDocument: (templateId: string, clientId: string, matterId: string, variables: Record<string, string>, priority?: TaskPriority, dueDate?: string, taskId?: string, templateVersion?: string, language?: string, translationSnapshot?: any) => Promise<LegalDocument | null>;
-  saveDocumentDraft: (id: string, content: string, variables: Record<string, string>, changeDescription?: string) => Promise<void>;
+  saveDocumentDraft: (id: string, content: string, variables: Record<string, string>, changeDescription?: string, pageSetup?: import('../../shared/pageSetup').PageSetup) => Promise<void>;
   restoreDocumentVersion: (documentId: string, versionNumber: number) => Promise<void>;
   submitDocumentForReview: (id: string) => Promise<void>;
   approveDocument: (id: string, reviewNotes?: string) => Promise<void>;
@@ -615,12 +615,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const saveDocumentDraft = async (id: string, content: string, variables: Record<string, string>, changeDescription = 'Saved draft version checkpoint.') => {
+  const saveDocumentDraft = async (id: string, content: string, variables: Record<string, string>, changeDescription = 'Saved draft version checkpoint.', pageSetup?: import('../../shared/pageSetup').PageSetup) => {
     try {
       await api.post(`/documents/${id}/save-draft`, {
         content,
         variables,
-        changeDescription
+        changeDescription,
+        pageSetup
       });
 
       const fetchedDocs = await dataRepository.getDocuments();

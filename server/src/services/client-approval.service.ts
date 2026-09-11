@@ -231,10 +231,10 @@ export async function sendAgreementToClient(params: {
     }
   } else {
     try {
-      pdfBuffer = await buildPdfBufferFromVersion(latestVersion.content, doc.title);
+      pdfBuffer = await buildPdfBufferFromVersion(latestVersion.content, doc.title, doc.pageSetup as any);
     } catch (pdfErr) {
       console.error('PDF Generation failed, fallback to plain text PDF buffer:', pdfErr);
-      pdfBuffer = await buildPdfBufferFromVersion(doc.content, doc.title);
+      pdfBuffer = await buildPdfBufferFromVersion(doc.content, doc.title, doc.pageSetup as any);
     }
   }
 

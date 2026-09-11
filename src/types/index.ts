@@ -6,6 +6,7 @@ export type DocumentStatus = 'draft' | 'under_review' | 'approved' | 'rejected';
 export type TaskStatus = 'assigned' | 'in_progress' | 'draft_ready' | 'under_review' | 'approved' | 'completed';
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 export type VariableType = 'text' | 'currency' | 'date' | 'number' | 'multiline' | 'address' | 'select';
+export type { PageSetup, PageSize } from '../../shared/pageSetup';
 
 export interface User {
   id: string;
@@ -147,6 +148,7 @@ export interface LegalDocument {
   templateId: string;
   templateVersionAtGeneration: string;
   title: string;
+  pageSetup?: import('../../shared/pageSetup').PageSetup | null;
   clientId: string;
   matterId: string;
   category: string;

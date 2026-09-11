@@ -49,6 +49,7 @@ const resendClient = RESEND_API_KEY && RESEND_API_KEY !== 're_123456789_placehol
   : null;
 
 import { generatePdfFromHtml } from './pdf.service';
+import { PageSetup } from '../../../shared/pageSetup';
 
 /**
  * Builds a professionally formatted A4 legal agreement PDF Buffer directly from the persisted DocumentVersion content.
@@ -56,9 +57,10 @@ import { generatePdfFromHtml } from './pdf.service';
  */
 export async function buildPdfBufferFromVersion(
   versionContent: string,
-  _title: string
+  _title: string,
+  pageSetup?: PageSetup
 ): Promise<Buffer> {
-  return generatePdfFromHtml(versionContent);
+  return generatePdfFromHtml(versionContent, undefined, pageSetup);
 }
 
 /**
