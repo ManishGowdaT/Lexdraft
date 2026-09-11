@@ -89,6 +89,24 @@ export const createTask = async (
     throw new AppError('Template not found.', 404);
   }
 
+  // When an existing agreement is assigned, keep the task tied to that
+  // exact document. Never infer a document from its name or latest record.
+  if (data.documentId) {
+    const document = await prisma.legalDocument.findFirst({
+      where: {
+        id: data.documentId,
+        organizationId,
+        templateId: data.templateId,
+        clientId: data.clientId,
+        matterId: data.matterId
+      },
+      select: { id: true }
+    });
+    if (!document) {
+      throw new AppError('The selected document does not match the assigned template, client, or matter.', 422);
+    }
+  }
+
   // Verify matter belongs to the specified client
   const matter = await prisma.matter.findFirst({
     where: { id: data.matterId, clientId: data.clientId }

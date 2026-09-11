@@ -1,0 +1,29 @@
+import { prisma } from '../lib/prisma';
+import { AppError } from '../middlewares/errorHandler';
+import { generateManualDocxPdf } from './manualDocxGeneration.service';
+import { normalizeManualDocxModel } from './manualDocxPersistence.service';
+import { normalizePageSetup } from '../../../shared/pageSetup';
+
+/** Generates a final PDF from the immutable Manual DOCX source and current values. */
+export async function generateManualDocxPdfForDocument(documentId: string, organizationId: string): Promise<Buffer> {
+  const document = await prisma.legalDocument.findFirst({
+    where: { id: documentId, organizationId },
+    select: { variables: true, pageSetup: true, templateId: true, template: { select: { documentType: true, wizardSteps: true } } },
+  });
+  if (!document || document.template.documentType !== 'manual_docx') throw new AppError('Manual DOCX document not found.', 404);
+
+  const steps = document.template.wizardSteps && typeof document.template.wizardSteps === 'object'
+    ? document.template.wizardSteps as Record<string, unknown> : {};
+  const model = steps.documentModel && typeof steps.documentModel === 'object'
+    ? steps.documentModel as Record<string, unknown> : null;
+  if (!model) throw new AppError('Manual DOCX document model is unavailable.', 409);
+
+  const source = await prisma.templateAsset.findFirst({
+    where: { templateId: document.templateId, filename: 'source.docx' },
+    select: { data: true },
+  });
+  if (!source) throw new AppError('Manual DOCX source document is unavailable.', 409);
+
+  const normalized = normalizeManualDocxModel(model.fields, model.blocks, model.previewConfig, model.originalBlocks, model.currentValues);
+  return generateManualDocxPdf(source.data, normalized.fields, (document.variables || {}) as Record<string, unknown>, normalizePageSetup(document.pageSetup));
+}

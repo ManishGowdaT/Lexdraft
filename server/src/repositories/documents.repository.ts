@@ -82,7 +82,9 @@ const documentDetailInclude = {
       name: true,
       category: true,
       version: true,
-      description: true
+      description: true,
+      documentType: true,
+      wizardSteps: true
     }
   },
   versions: {
@@ -161,7 +163,12 @@ export const findAllDocuments = async (
   return prisma.legalDocument.findMany({
     where: {
       organizationId,
-      ...(authorId ? { authorId } : {}),
+      ...(authorId ? {
+        OR: [
+          { authorId },
+          { tasks: { some: { assigneeId: authorId } } }
+        ]
+      } : {}),
       ...(filters?.clientId ? { clientId: filters.clientId } : {}),
       ...(filters?.matterId ? { matterId: filters.matterId } : {}),
       ...(filters?.status ? { status: filters.status } : {}),
@@ -204,6 +211,7 @@ export interface GenerateDocumentTxData {
   organizationId: string;
   language?: string;
   pdfBuffer?: Buffer;
+  pageSetup?: any;
 }
 
 /**
@@ -228,7 +236,8 @@ export const generateDocumentTx = async (data: GenerateDocumentTxData) => {
         variables: data.variables,
         currentVersion: 1,
         organizationId: data.organizationId,
-        language: data.language
+        language: data.language,
+        pageSetup: data.pageSetup
       }
     });
 
@@ -253,7 +262,8 @@ export const generateDocumentTx = async (data: GenerateDocumentTxData) => {
         content: data.content,
         variablesState: data.variables,
         changeDescription: 'Initial draft compiled from template.',
-        authorId: data.authorId
+        authorId: data.authorId,
+        pageSetup: data.pageSetup
       }
     });
 
@@ -310,6 +320,7 @@ export interface SaveDraftTxData {
   authorId: string;
   documentTitle: string;
   organizationId: string;
+  pageSetup?: any;
 }
 
 /**
@@ -331,7 +342,8 @@ export const saveDraftTx = async (data: SaveDraftTxData) => {
       data: {
         content: data.content,
         variables: data.variables,
-        currentVersion: nextVersionNumber
+        currentVersion: nextVersionNumber,
+        pageSetup: data.pageSetup
       }
     });
 
@@ -343,7 +355,8 @@ export const saveDraftTx = async (data: SaveDraftTxData) => {
         content: data.content,
         variablesState: data.variables,
         changeDescription: data.changeDescription,
-        authorId: data.authorId
+        authorId: data.authorId,
+        pageSetup: data.pageSetup
       }
     });
 
@@ -374,6 +387,7 @@ export interface RestoreVersionTxData {
     versionNumber: number;
     content: string;
     variablesState: any;
+    pageSetup?: any;
   };
   authorId: string;
   documentTitle: string;
@@ -398,6 +412,7 @@ export const restoreVersionTx = async (data: RestoreVersionTxData) => {
       data: {
         content: data.targetVersion.content,
         variables: data.targetVersion.variablesState,
+        pageSetup: data.targetVersion.pageSetup,
         currentVersion: nextVersionNumber
       }
     });
@@ -409,6 +424,7 @@ export const restoreVersionTx = async (data: RestoreVersionTxData) => {
         versionNumber: nextVersionNumber,
         content: data.targetVersion.content,
         variablesState: data.targetVersion.variablesState,
+        pageSetup: data.targetVersion.pageSetup,
         changeDescription: `Restored historic version checkpoint v${data.targetVersion.versionNumber}.`,
         authorId: data.authorId
       }

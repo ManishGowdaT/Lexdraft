@@ -69,6 +69,7 @@ export const WorkflowKanban: React.FC = () => {
   const [statusModalRequest, setStatusModalRequest] = useState<SignatureRequest | null>(null);
 
   const [templateId, setTemplateId] = useState(templates[0]?.id || '');
+  const [selectedDocumentId, setSelectedDocumentId] = useState('');
   const [clientId, setClientId] = useState('');
   const [matterId, setMatterId] = useState('');
   const [assigneeId, setAssigneeId] = useState(users.find(u => u.role === 'employee')?.id || '');
@@ -205,11 +206,12 @@ export const WorkflowKanban: React.FC = () => {
       priority,
       dueDate: new Date(dueDate).toISOString(),
       notes,
-      documentId: null
+      documentId: selectedDocumentId || null
     });
     setShowAssignModal(false);
     setTaskTitle('');
     setNotes('');
+    setSelectedDocumentId('');
   };
 
 
@@ -509,7 +511,10 @@ export const WorkflowKanban: React.FC = () => {
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Legal Template</label>
                 <select
                   value={templateId}
-                  onChange={(e) => setTemplateId(e.target.value)}
+                  onChange={(e) => {
+                    setTemplateId(e.target.value);
+                    setSelectedDocumentId('');
+                  }}
                   className="w-full input-composer text-xs py-2"
                 >
                   {templates.filter(t =>
@@ -613,6 +618,7 @@ export const WorkflowKanban: React.FC = () => {
                     onChange={(e) => {
                       const cId = e.target.value;
                       setClientId(cId);
+                      setSelectedDocumentId('');
                       const matching = matters.filter(m => m.clientId === cId && m.status === 'active');
                       setMatterId(matching[0]?.id || '');
                     }}
@@ -631,7 +637,10 @@ export const WorkflowKanban: React.FC = () => {
                   <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Select Matter</label>
                   <select
                     value={matterId}
-                    onChange={(e) => setMatterId(e.target.value)}
+                    onChange={(e) => {
+                      setMatterId(e.target.value);
+                      setSelectedDocumentId('');
+                    }}
                     className="w-full input-composer text-sm py-2"
                   >
                     <option value="">-- Choose Matter --</option>
@@ -641,6 +650,20 @@ export const WorkflowKanban: React.FC = () => {
                   </select>
                 </div>
               )}
+
+              <div>
+                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Existing Document (Optional)</label>
+                <select
+                  value={selectedDocumentId}
+                  onChange={(e) => setSelectedDocumentId(e.target.value)}
+                  className="w-full input-composer text-sm py-2"
+                >
+                  <option value="">Create from selected template</option>
+                  {documents
+                    .filter(d => d.templateId === templateId && d.clientId === clientId && d.matterId === matterId)
+                    .map(d => <option key={d.id} value={d.id}>{d.title} (v{d.currentVersion})</option>)}
+                </select>
+              </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>

@@ -95,6 +95,7 @@ const mapDocument = (d: any): LegalDocument => ({
   priority: (d.priority || 'medium').toLowerCase() as any,
   dueDate: d.dueDate || '',
   content: d.content || '',
+  pageSetup: d.pageSetup || null,
   variables: d.variables || {},
   currentVersion: d.currentVersion || 1,
   versions: (d.versions || []).map((v: any) => ({

@@ -22,6 +22,7 @@ export const EmployeeDashboard: React.FC = () => {
     tasks,
     setActiveTab,
     setSelectedDocumentId,
+    selectDocument,
     submitDocumentForReview,
     approveDocument,
     rejectDocument,
@@ -215,7 +216,7 @@ export const EmployeeDashboard: React.FC = () => {
                     <button
                       onClick={() => {
                         if (t.documentId) {
-                          setSelectedDocumentId(t.documentId);
+                          void selectDocument(t.documentId);
                           setActiveTab('documents');
                         } else {
                           setSelectedTaskId(t.id);

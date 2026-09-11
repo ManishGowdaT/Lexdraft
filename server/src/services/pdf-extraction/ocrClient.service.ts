@@ -14,7 +14,12 @@ export class OCRClientService {
     try {
       const form = new FormData();
       form.append('page', String(page));
-      form.append('file', new Blob([image], { type: 'image/png' }), `page-${page}.png`);
+      // Node 20's Buffer may be backed by SharedArrayBuffer, which is not a
+      // valid DOM BlobPart in the TypeScript definitions. Copy into a regular
+      // Uint8Array before constructing the multipart Blob.
+      const imageBytes = new Uint8Array(image.byteLength);
+      imageBytes.set(image);
+      form.append('file', new Blob([imageBytes], { type: 'image/png' }), `page-${page}.png`);
       const response = await fetch(`${this.baseUrl()}/ocr`, {
         method: 'POST',
         body: form,

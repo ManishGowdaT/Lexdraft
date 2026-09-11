@@ -2,10 +2,9 @@ services:
   # ── 1. Backend Express API Web Service ──
   - type: web
     name: lexdraft-backend
-    env: node
-    rootDir: server
-    buildCommand: npm install && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && npm start
+    runtime: docker
+    rootDir: .
+    dockerfilePath: ./server/Dockerfile
     envVars:
       - key: NODE_ENV
         value: production
@@ -72,7 +71,7 @@ services:
   # ── OCR sidecar: scanned pages only ──
   - type: web
     name: lexdraft-ocr
-    env: docker
+    runtime: docker
     rootDir: services/ocr-service
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
@@ -90,7 +89,7 @@ services:
   # ── 2. Frontend React SPA Static Site ──
   - type: web
     name: lexdraft-frontend
-    env: static
+    runtime: static
     rootDir: .
     buildCommand: npm install && npm run build
     staticPublishPath: ./dist

@@ -84,6 +84,7 @@ export const createTask = async (
   return prisma.workflowTask.create({
     data: {
       templateId: data.templateId,
+      documentId: data.documentId || null,
       title: data.title,
       clientId: data.clientId,
       matterId: data.matterId,

@@ -135,7 +135,7 @@ export const submitReviewDecision = async (
   if (data.decision === 'approved') {
     const htmlContent = doc.versions[0]?.content ?? doc.content;
     try {
-      const pdfBuffer = await buildPdfBufferFromVersion(htmlContent, doc.title);
+      const pdfBuffer = await buildPdfBufferFromVersion(htmlContent, doc.title, doc.pageSetup as any);
       const exportsDir = path.join(__dirname, '..', '..', 'exports');
       if (!fs.existsSync(exportsDir)) {
         fs.mkdirSync(exportsDir, { recursive: true });

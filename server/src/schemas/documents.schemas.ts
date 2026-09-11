@@ -64,6 +64,13 @@ export const saveDraftSchema = z.object({
     .max(500, 'Change description cannot exceed 500 characters.')
     .optional()
     .default('Saved draft version checkpoint.')
+  ,pageSetup: z.object({
+    size: z.enum(['A4', 'LEGAL', 'LETTER', 'A3', 'A5']),
+    orientation: z.literal('portrait').optional(),
+    widthMm: z.number().positive(),
+    heightMm: z.number().positive(),
+    marginsPx: z.object({ top: z.number().nonnegative(), right: z.number().nonnegative(), bottom: z.number().nonnegative(), left: z.number().nonnegative() })
+  }).optional()
 });
 
 export type SaveDraftInput = z.infer<typeof saveDraftSchema>;

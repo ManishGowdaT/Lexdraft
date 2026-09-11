@@ -612,7 +612,7 @@ async function completeSignatureRequest(
 
   let pdfBuffer: Buffer;
   try {
-    pdfBuffer = await buildPdfBufferFromVersion(finalHtml, doc.title);
+    pdfBuffer = await buildPdfBufferFromVersion(finalHtml, doc.title, doc.pageSetup as any);
   } catch (e) {
     console.error('Failed to build signed PDF:', e);
     throw new AppError('Failed to generate final signed PDF document.', 500);

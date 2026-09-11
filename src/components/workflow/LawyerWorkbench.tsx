@@ -21,7 +21,7 @@ export const LawyerWorkbench: React.FC = () => {
     users,
     clients,
     deleteTask,
-    setSelectedDocumentId,
+    selectDocument,
     setSelectedTaskId,
     setSelectedTemplateId,
     setActiveTab
@@ -206,12 +206,12 @@ export const LawyerWorkbench: React.FC = () => {
                             <button
                               onClick={() => {
                                 if (task.documentId) {
-                                  setSelectedDocumentId(task.documentId);
+                                  void selectDocument(task.documentId);
                                   setActiveTab('documents');
                                 } else {
                                   setSelectedTaskId(task.id);
                                   setSelectedTemplateId(task.templateId);
-                                  setActiveTab('workflow');
+                                  setActiveTab('document_generator');
                                 }
                               }}
                               className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-ink-black dark:hover:text-white transition-colors"
