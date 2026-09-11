@@ -3,7 +3,6 @@ import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
 import { TaskStatus, DocumentStatus, ClientApprovalStatus, EntityType } from '@prisma/client';
 import {
-  buildPdfBufferFromVersion,
   sendAgreementForReviewEmail,
   sendClientApprovalNotification,
   sendClientRejectionNotification
@@ -45,7 +44,14 @@ export async function verifyReviewSecurityCode(rawToken: string, securityCode: s
   const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
   const approval = await prisma.clientAgreementApproval.findUnique({
     where: { tokenHash },
-    select: { status: true, expiresAt: true, securityCodeHash: true }
+    select: {
+      status: true,
+      expiresAt: true,
+      securityCodeHash: true,
+      documentId: true,
+      document: { select: { title: true, organizationId: true } },
+      task: { select: { assigneeId: true } }
+    }
   });
   if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt || !approval.securityCodeHash) {
     return { valid: false as const, verification: undefined };
@@ -53,6 +59,19 @@ export async function verifyReviewSecurityCode(rawToken: string, securityCode: s
   const expectedBuffer = Buffer.from(approval.securityCodeHash, 'hex');
   const actualBuffer = Buffer.from(hashReviewSecurityCode(securityCode), 'hex');
   const valid = expectedBuffer.length === actualBuffer.length && crypto.timingSafeEqual(expectedBuffer, actualBuffer);
+  if (valid) {
+    await prisma.activityLog.create({
+      data: {
+        userId: approval.task.assigneeId,
+        action: 'CLIENT_REVIEW_AUTHENTICATED',
+        entityType: EntityType.document,
+        entityId: approval.documentId,
+        entityName: approval.document.title,
+        details: 'Client review security verification succeeded.',
+        organizationId: approval.document.organizationId
+      }
+    });
+  }
   return { valid, verification: valid ? createReviewVerification(rawToken) : undefined };
 }
 
@@ -219,45 +238,23 @@ export async function sendAgreementToClient(params: {
     });
   }
 
-  // 8. Generate the attachment from the immutable Manual DOCX source only at
-  // this final client-review stage.
-  let pdfBuffer: Buffer;
-  if (doc.template?.documentType === 'manual_docx') {
-    try {
-      pdfBuffer = await generateManualDocxPdfForDocument(doc.id, organizationId);
-    } catch (pdfErr) {
-      console.error('Manual DOCX PDF could not be generated for client review:', pdfErr);
-      throw new AppError('Generated Manual DOCX PDF is not available for client review.', 422);
-    }
-  } else {
-    try {
-      pdfBuffer = await buildPdfBufferFromVersion(latestVersion.content, doc.title, doc.pageSetup as any);
-    } catch (pdfErr) {
-      console.error('PDF Generation failed, fallback to plain text PDF buffer:', pdfErr);
-      pdfBuffer = await buildPdfBufferFromVersion(doc.content, doc.title, doc.pageSetup as any);
-    }
-  }
-
-  // 9. Build Scanner-Safe Review URLs
+  // 8. Build one review URL. The document is fetched only after server-side
+  // verification; it is intentionally not attached to the email.
   const reviewBaseUrl = `${APP_BASE_URL}/api/client-actions/review/${rawToken}`;
-  const approveUrl = `${reviewBaseUrl}?action=approve`;
-  const rejectUrl = `${reviewBaseUrl}?action=reject`;
 
-  // 10. Dispatch Transactional Email via Resend
+  // 9. Dispatch Transactional Email via Resend
   const emailResult = await sendAgreementForReviewEmail({
     recipientEmail: task.client.contactEmail,
     clientName: task.client.name,
     matterTitle: doc.title,
     lawyerName: task.assignee.name,
     versionNumber: latestVersion.versionNumber,
-    pdfBuffer,
-    approveUrl,
-    rejectUrl,
+    reviewUrl: reviewBaseUrl,
     taskId: task.id,
     documentId: doc.id
   });
 
-  // 11. Create Audit Log
+  // 10. Create Audit Log
   await prisma.activityLog.create({
     data: {
       userId: requestingUserId,
@@ -336,6 +333,9 @@ export async function processClientAction(params: {
   action: 'approve' | 'reject';
   rejectionReason?: string;
 }) {
+  if (params.action === 'reject' && !params.rejectionReason?.trim()) {
+    return { success: false, code: 'REJECTION_REASON_REQUIRED', message: 'A reason for rejection is required.' };
+  }
   const tokenHash = crypto.createHash('sha256').update(params.rawToken).digest('hex');
   const now = new Date();
 
@@ -388,6 +388,13 @@ export async function processClientAction(params: {
 
     if (updatedApproval.count === 0) {
       throw new Error('ALREADY_USED');
+    }
+
+    if (params.action === 'reject') {
+      await tx.legalDocument.updateMany({
+        where: { id: approval.documentId, status: { not: DocumentStatus.approved } },
+        data: { status: DocumentStatus.rejected }
+      });
     }
 
     // Record audit log

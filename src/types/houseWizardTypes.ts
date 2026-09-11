@@ -9,6 +9,12 @@ export type YesNoDns = 'yes' | 'no' | 'dns';
 export type LeaseTermType = 'fixedTerm' | 'automaticRenewal';
 export type LandlordType = 'individual' | 'company';
 export type FurnishedLevel = 'fully' | 'semi' | 'unfurnished';
+export type PropertyType = 'apartment' | 'independentHouse' | 'shop' | 'office' | 'godown' | 'landBuildingShed';
+export type BhkType = '1RK' | '1BHK' | '2BHK' | '3BHK' | '4BHK' | 'other';
+export type FurnishingItemKey =
+  | 'beds' | 'fans' | 'tubes' | 'sofas' | 'acs' | 'electricGeysers' | 'gasGeysers'
+  | 'chairs' | 'tables' | 'washingMachines' | 'curtains' | 'bulbs';
+export type FurnishingDetails = Partial<Record<FurnishingItemKey, number>>;
 export type PetsPolicy = 'withconsent' | 'yes' | 'no';
 export type RentPeriod = 'monthly' | 'weekly' | 'daily';
 export type NoticePeriodUnit = 'days' | 'weeks' | 'months';
@@ -39,12 +45,15 @@ export interface HouseWizardState {
 
   // ── TAB 2: Property ──────────────────────────────────────────────────────
   propertyAddress: string;
+  propertyType: PropertyType | '';
+  bhkType: BhkType | '';
   propertyPhoto: YesNo;
   furtherDescribe: YesNo;
   describeProperty: string;
   furnished: FurnishedLevel;
   furnishedList: string;             // listed inventory, shown if furnishedList toggle = yes
   showFurnishedList: YesNo;         // toggle to reveal furnishedList textarea
+  furnishingDetails: FurnishingDetails;
 
   // ── TAB 3: Parties ───────────────────────────────────────────────────────
   // Landlord
@@ -155,7 +164,8 @@ export interface WizardQuestion {
     | 'repeater'
     | 'utility_grid'
     | 'readonly'
-    | 'select';
+    | 'select'
+    | 'furnishing_grid';
   options?: { value: string; label: string }[];
   required?: boolean;
   placeholder?: string;
@@ -198,12 +208,15 @@ export const DEFAULT_HOUSE_WIZARD_STATE: HouseWizardState = {
   renewalTermOther: '',
 
   propertyAddress: '',
+  propertyType: '',
+  bhkType: '',
   propertyPhoto: 'no',
   furtherDescribe: 'no',
   describeProperty: '',
   furnished: 'unfurnished',
   furnishedList: '',
   showFurnishedList: 'no',
+  furnishingDetails: {},
 
   landlordType: 'individual',
   landlords: [''],

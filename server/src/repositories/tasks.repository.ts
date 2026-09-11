@@ -31,6 +31,7 @@ export const findAllTasks = async (
           documentVersion: true,
           approvedAt: true,
           rejectedAt: true,
+          rejectionReason: true,
           recipientEmail: true,
           createdAt: true
         }
@@ -65,6 +66,7 @@ export const findTaskById = async (
           documentVersion: true,
           approvedAt: true,
           rejectedAt: true,
+          rejectionReason: true,
           recipientEmail: true,
           createdAt: true
         }

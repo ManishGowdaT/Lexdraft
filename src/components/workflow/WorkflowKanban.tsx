@@ -19,7 +19,7 @@ import {
   Clock,
   Trash2
 } from 'lucide-react';
-import { TaskStatus, TaskPriority } from '../../types';
+import { TaskStatus, TaskPriority, WorkflowTask } from '../../types';
 
 export const WorkflowKanban: React.FC = () => {
   const {
@@ -67,6 +67,7 @@ export const WorkflowKanban: React.FC = () => {
   // signatureMap: taskId -> SignatureRequest
   const [signatureMap, setSignatureMap] = useState<Record<string, SignatureRequest | null>>({});
   const [statusModalRequest, setStatusModalRequest] = useState<SignatureRequest | null>(null);
+  const [reasonTask, setReasonTask] = useState<WorkflowTask | null>(null);
 
   const [templateId, setTemplateId] = useState(templates[0]?.id || '');
   const [selectedDocumentId, setSelectedDocumentId] = useState('');
@@ -104,11 +105,12 @@ export const WorkflowKanban: React.FC = () => {
   const [newClientEmailError, setNewClientEmailError] = useState('');
   const [newClientPhoneError, setNewClientPhoneError] = useState('');
 
-  const columns: { id: TaskStatus; label: string; color: string }[] = [
+  const columns: { id: TaskStatus | 'rejected'; label: string; color: string }[] = [
     { id: 'assigned', label: 'Assigned', color: isDark ? 'bg-slate-900 border-slate-800' : 'bg-[#EEF1F4] border-[#E2E7ED]' },
     { id: 'in_progress', label: 'In Progress', color: isDark ? 'bg-slate-900 border-slate-800' : 'bg-[#EEF1F4] border-[#E2E7ED]' },
     { id: 'draft_ready', label: 'Draft Ready', color: isDark ? 'bg-slate-900 border-slate-800' : 'bg-[#EEF1F4] border-[#E2E7ED]' },
     { id: 'under_review', label: 'Under Review', color: isDark ? 'bg-slate-900 border-slate-800' : 'bg-[#EEF1F4] border-[#E2E7ED]' },
+    { id: 'rejected', label: 'Rejected', color: isDark ? 'bg-slate-900 border-slate-800' : 'bg-[#EEF1F4] border-[#E2E7ED]' },
     { id: 'approved', label: 'Approved', color: isDark ? 'bg-slate-900 border-slate-800' : 'bg-[#EEF1F4] border-[#E2E7ED]' },
     { id: 'completed', label: 'Completed', color: isDark ? 'bg-slate-900 border-slate-800' : 'bg-[#EEF1F4] border-[#E2E7ED]' }
   ];
@@ -243,7 +245,12 @@ export const WorkflowKanban: React.FC = () => {
       {/* Kanban Grid */}
       <div className="flex gap-4 overflow-x-auto pb-6 items-start min-w-full">
         {columns.map((col) => {
-          const columnTasks = tasks.filter(t => t.status === col.id);
+          const columnTasks = tasks.filter(t => {
+            const clientRejected = t.latestClientApproval?.status === 'REJECTED';
+            return col.id === 'rejected'
+              ? clientRejected
+              : !clientRejected && t.status === col.id;
+          });
           return (
             <div
               key={col.id}
@@ -339,6 +346,15 @@ export const WorkflowKanban: React.FC = () => {
                             {t.latestClientApproval.status}
                           </span>
                         </div>
+                      )}
+
+                      {t.latestClientApproval?.status === 'REJECTED' && (
+                        <button
+                          onClick={() => setReasonTask(t)}
+                          className="w-full py-1.5 px-3 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-xl text-[11px] font-semibold cursor-pointer hover:bg-rose-100 dark:hover:bg-rose-900/40"
+                        >
+                          View Reason
+                        </button>
                       )}
 
                       {/* Send to Client for Review Button (When Draft Ready) */}
@@ -454,6 +470,20 @@ export const WorkflowKanban: React.FC = () => {
           );
         })}
       </div>
+
+      {/* Signature Config Modal */}
+      {reasonTask && (
+        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">Client Rejection Reason</h3>
+              <button onClick={() => setReasonTask(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+            <p className="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap">{reasonTask.latestClientApproval?.rejectionReason || 'No reason provided.'}</p>
+            <button onClick={() => setReasonTask(null)} className="w-full rounded-lg bg-slate-900 dark:bg-blue-600 text-white py-2 text-sm font-semibold cursor-pointer">Close</button>
+          </div>
+        </div>
+      )}
 
       {/* Signature Config Modal */}
       {signingTaskId && signingDocumentId && (

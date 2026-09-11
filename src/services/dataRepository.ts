@@ -160,6 +160,7 @@ const mapTask = (t: any): WorkflowTask => {
       documentVersion: latestApproval.documentVersion,
       approvedAt: latestApproval.approvedAt,
       rejectedAt: latestApproval.rejectedAt,
+      rejectionReason: latestApproval.rejectionReason,
       recipientEmail: latestApproval.recipientEmail,
       createdAt: latestApproval.createdAt
     } : undefined,

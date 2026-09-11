@@ -143,6 +143,14 @@ export const LegalDocumentEditor: React.FC = () => {
       if (variables?.Property_Address || variables?.propertyAddress) {
         state.propertyAddress = variables.Property_Address || variables.propertyAddress;
       }
+      if (variables?.propertyType) state.propertyType = variables.propertyType;
+      if (variables?.bhkType) state.bhkType = variables.bhkType;
+      if (variables?.furnishingDetails) {
+        try {
+          const parsed = typeof variables.furnishingDetails === 'string' ? JSON.parse(variables.furnishingDetails) : variables.furnishingDetails;
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) state.furnishingDetails = parsed;
+        } catch { /* Legacy documents may contain no furnishing payload. */ }
+      }
       if (variables?.Monthly_Rent || variables?.monthlyRent || variables?.rent) {
         state.rent = Number(variables.Monthly_Rent || variables.monthlyRent || variables.rent) || 45000;
       }

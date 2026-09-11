@@ -83,6 +83,25 @@ function v(field: string, content: string): string {
   return `<span data-field="${field}" class="draft-var">${content}</span>`;
 }
 
+const PROPERTY_TYPE_LABELS: Record<string, string> = {
+  apartment: 'Apartment / Flat', independentHouse: 'Independent House', shop: 'Shop', office: 'Office',
+  godown: 'Godown', landBuildingShed: 'Land / Building / Shed',
+};
+const BHK_TYPE_LABELS: Record<string, string> = {
+  '1RK': '1 RK', '1BHK': '1 BHK', '2BHK': '2 BHK', '3BHK': '3 BHK', '4BHK': '4 BHK', other: 'Other',
+};
+const FURNISHING_LABELS: Record<string, string> = {
+  beds: 'Beds', fans: 'Fans', tubes: 'Tubes', sofas: 'Sofas', acs: 'ACs', electricGeysers: 'Electric Geysers',
+  gasGeysers: 'Gas Geysers', chairs: 'Chairs', tables: 'Tables', washingMachines: 'Washing Machines', curtains: 'Curtains', bulbs: 'Bulbs',
+};
+
+function formatFurnishingDetails(details: HouseWizardState['furnishingDetails']): string {
+  return Object.entries(details || {})
+    .filter(([, quantity]) => Number(quantity) > 0)
+    .map(([key, quantity]) => `${FURNISHING_LABELS[key] || key} (${Number(quantity)})`)
+    .join(', ');
+}
+
 // ─── Continuous numbering generators ─────────────────────────────────────────
 
 /** Auto-incrementing clause number: 1., 2., 3., … */
@@ -217,6 +236,12 @@ export function compileHouseAgreement(
   html.push(clause(n(),
     `${t.clausePropertyDescription.replace('{address}', v('propertyAddress', `<strong>${tval('propertyAddress', safe(state.propertyAddress))}</strong>` ))}`
   ));
+  if (state.propertyType || state.bhkType) {
+    const type = PROPERTY_TYPE_LABELS[state.propertyType] || state.propertyType;
+    const bhk = BHK_TYPE_LABELS[state.bhkType] || state.bhkType;
+    const details = [type && `Property Type: <strong>${type}</strong>`, bhk && `BHK Type: <strong>${bhk}</strong>`].filter(Boolean).join('; ');
+    html.push(clause(n(), v('propertyType', details)));
+  }
 
   if (state.propertyPhoto === 'yes') {
     html.push(clause(n(),
@@ -279,7 +304,8 @@ export function compileHouseAgreement(
     const rawList  = (state.showFurnishedList === 'yes' && state.furnishedList.trim())
       ? state.furnishedList.trim()
       : '(as agreed between the Parties prior to possession)';
-    const displayList = tval('furnishedList', rawList);
+    const quantityList = formatFurnishingDetails(state.furnishingDetails);
+    const displayList = tval('furnishedList', quantityList || rawList);
     html.push(clause(n(),
       `${v('furnished', t.clauseFurnished.replace('{level}', level).replace('{list}', ''))} ${v('furnishedList', `<strong>${displayList}</strong>`)}.`
     ));
@@ -1298,6 +1324,8 @@ export function wizardStateToVariables(state: HouseWizardState): Record<string, 
       vars[key] = JSON.stringify(value);
     } else if (typeof value === 'boolean') {
       vars[key] = value ? 'true' : 'false';
+    } else if (value && typeof value === 'object') {
+      vars[key] = JSON.stringify(value);
     } else {
       vars[key] = String(value ?? '');
     }

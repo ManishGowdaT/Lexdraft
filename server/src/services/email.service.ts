@@ -424,7 +424,7 @@ Legal Workflow System`;
   });
 }
 
-// ─── 3. Final Agreement Email with PDF Attachment ─────────────────────────────
+// ─── 3. Secure Agreement Review Email ─────────────────────────────────────────
 
 export async function sendAgreementForReviewEmail(params: {
   recipientEmail: string;
@@ -432,9 +432,7 @@ export async function sendAgreementForReviewEmail(params: {
   matterTitle: string;
   lawyerName: string;
   versionNumber: number;
-  pdfBuffer: Buffer;
-  approveUrl: string;
-  rejectUrl: string;
+  reviewUrl: string;
   taskId: string;
   documentId: string;
 }) {
@@ -452,11 +450,8 @@ ${params.lawyerName}
 
 Open the secure review link below. You will need the phone number registered with LexDraft for this client before the agreement is shown.
 
-To Approve:
-${params.approveUrl}
-
-To Reject:
-${params.rejectUrl}
+View Document:
+${params.reviewUrl}
 
 Regards,
 LexDraft
@@ -498,7 +493,7 @@ Phone verification is required before the agreement is displayed.`;
         <div style="font-size: 13px; color: #334155; line-height: 1.4;">v${params.versionNumber}</div>
       </div>
       <div>
-        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; font-weight: 700; margin-bottom: 2px;">Attachment</div>
+        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; font-weight: 700; margin-bottom: 2px;">Access</div>
         <div style="font-size: 13px; color: #059669; font-weight: 600; line-height: 1.4; word-break: break-word;">Secure review link</div>
       </div>
     </div>
@@ -507,18 +502,10 @@ Phone verification is required before the agreement is displayed.`;
       Open the secure review link below to view the complete agreement. Phone verification is required before the document or decision controls are shown:
     </p>
 
-    <!-- Action Buttons (Scanner-Safe Review Links) -->
-    <div style="margin: 20px 0; text-align: center; font-size: 0;">
-      <div style="display: inline-block; margin: 6px; vertical-align: middle;">
-        <a href="${params.approveUrl}" style="display: inline-block; padding: 12px 28px; background-color: #059669; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); min-width: 160px; text-align: center; box-sizing: border-box;">
-          Approve Agreement
-        </a>
-      </div>
-      <div style="display: inline-block; margin: 6px; vertical-align: middle;">
-        <a href="${params.rejectUrl}" style="display: inline-block; padding: 12px 28px; background-color: #dc2626; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); min-width: 160px; text-align: center; box-sizing: border-box;">
-          Reject Agreement
-        </a>
-      </div>
+    <div style="margin: 24px 0; text-align: center;">
+      <a href="${params.reviewUrl}" style="display: inline-block; padding: 13px 32px; background-color: #2563eb; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); min-width: 160px; text-align: center; box-sizing: border-box;">
+        View Document
+      </a>
     </div>
 
     <p style="font-size: 11px; line-height: 1.5; color: #94a3b8; text-align: center; margin-top: 20px;">
