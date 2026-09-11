@@ -97,6 +97,9 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     .btn-approve:hover { background: #047857; }
     .btn-reject { background: #dc2626; }
     .btn-reject:hover { background: #b91c1c; }
+    .reject-panel summary { list-style: none; }
+    .reject-panel summary::-webkit-details-marker { display: none; }
+    .reject-panel[open] summary { display: none; }
     .reason-box { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; margin-bottom: 16px; box-sizing: border-box; font-family: inherit; resize: vertical; }
     .footer { font-size: 12px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding-top: 16px; margin-top: 24px; text-align: center; }
   </style>
@@ -123,15 +126,16 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       <button type="submit" name="action" value="approve" class="btn btn-approve">Approve Agreement</button>
       <div style="height:12px"></div>
       </form>
-      <button type="button" id="show-reject" class="btn btn-reject">Reject Agreement</button>
-      <form method="POST" action="/api/client-actions/submit" id="reject-form" style="display:none;margin-top:12px">
-        <input type="hidden" name="token" value="${token}"/>
-        <input type="hidden" name="action" value="reject"/>
-        <label for="rejection-reason" class="instruction" style="display:block;margin-bottom:8px">Reason for rejection <strong>*</strong></label>
-        <textarea id="rejection-reason" name="rejectionReason" class="reason-box" rows="3" placeholder="Enter reason for rejection..." required></textarea>
-        <button type="submit" class="btn btn-reject">Reject Document</button>
-      </form>
-      <script>document.getElementById('show-reject').addEventListener('click',function(){this.style.display='none';document.getElementById('reject-form').style.display='block';document.getElementById('rejection-reason').focus();});</script>
+      <details class="reject-panel" style="margin-top:12px">
+        <summary class="btn btn-reject">Reject Agreement</summary>
+        <form method="POST" action="/api/client-actions/submit" style="margin-top:12px">
+          <input type="hidden" name="token" value="${token}"/>
+          <input type="hidden" name="action" value="reject"/>
+          <label for="rejection-reason" class="instruction" style="display:block;margin-bottom:8px">Reason for rejection <strong>*</strong></label>
+          <textarea id="rejection-reason" name="rejectionReason" class="reason-box" rows="3" placeholder="Enter reason for rejection..." required></textarea>
+          <button type="submit" class="btn btn-reject">Reject Document</button>
+        </form>
+      </details>
 
     <div class="footer">Zero-Login Secure Agreement Action • Single-Use Link</div>
   </div>
