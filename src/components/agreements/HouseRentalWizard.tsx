@@ -22,6 +22,7 @@ import {
   YesNo,
   YesNoDns
 } from '../../types/houseWizardTypes';
+import { FurnishingItemKey } from '../../types/houseWizardTypes';
 import { DocumentLanguage } from '../../../shared/localization/types';
 import {
   HOUSE_WIZARD_TABS,
@@ -64,6 +65,39 @@ const YesNoToggle: React.FC<{
         {opt === 'yes' ? 'Yes' : 'No'}
       </button>
     ))}
+  </div>
+);
+
+const FURNISHING_ITEMS: { key: FurnishingItemKey; label: string }[] = [
+  { key: 'beds', label: 'Beds' }, { key: 'fans', label: 'Fans' }, { key: 'tubes', label: 'Tubes' },
+  { key: 'sofas', label: 'Sofas' }, { key: 'acs', label: 'ACs' }, { key: 'electricGeysers', label: 'Electric Geysers' },
+  { key: 'gasGeysers', label: 'Gas Geysers' }, { key: 'chairs', label: 'Chairs' }, { key: 'tables', label: 'Tables' },
+  { key: 'washingMachines', label: 'Washing Machines' }, { key: 'curtains', label: 'Curtains' }, { key: 'bulbs', label: 'Bulbs' },
+];
+
+const FurnishingGrid: React.FC<{
+  value: HouseWizardState['furnishingDetails'];
+  onChange: (value: HouseWizardState['furnishingDetails']) => void;
+}> = ({ value, onChange }) => (
+  <div className="space-y-2 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+    <p className="text-xs text-slate-500 dark:text-slate-400">Select included items and set their quantities.</p>
+    {FURNISHING_ITEMS.map(item => {
+      const quantity = Number(value?.[item.key] || 0);
+      return (
+        <div key={item.key} className="flex items-center justify-between gap-3 py-1">
+          <span className="text-sm text-slate-700 dark:text-slate-300">{item.label}</span>
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label={`Decrease ${item.label}`} disabled={quantity === 0}
+              onClick={() => onChange({ ...value, [item.key]: Math.max(0, quantity - 1) })}
+              className="h-7 w-7 rounded-md border border-slate-300 dark:border-slate-700 disabled:opacity-40">−</button>
+            <span className="w-5 text-center text-sm font-semibold">{quantity}</span>
+            <button type="button" aria-label={`Increase ${item.label}`}
+              onClick={() => onChange({ ...value, [item.key]: quantity + 1 })}
+              className="h-7 w-7 rounded-md border border-blue-300 text-blue-600">+</button>
+          </div>
+        </div>
+      );
+    })}
   </div>
 );
 
@@ -455,6 +489,9 @@ const QuestionRenderer: React.FC<{
     case 'utility_grid':
       return null;
 
+    case 'furnishing_grid':
+      return <FurnishingGrid value={state.furnishingDetails} onChange={value => onUpdate({ furnishingDetails: value })} />;
+
     default:
       return null;
   }
@@ -519,7 +556,7 @@ export const HouseRentalWizard: React.FC = () => {
 
   const STANDARD_KEYS = useMemo(() => new Set([
     'governingLaw', 'leaseTermType', 'leaseStartDate', 'fixedEndDateEnd', 'possessionDate', 
-    'renewalTermType', 'propertyAddress', 'furnished', 'landlordName', 'landlordType', 
+    'renewalTermType', 'propertyAddress', 'propertyType', 'bhkType', 'furnishingDetails', 'furnished', 'landlordName', 'landlordType',
     'landlordAddress', 'tenantName', 'tenantCurrentAddress', 'rent', 'rentPaymentPeriod', 
     'securityDeposit', 'securityDepositAmount', 'pets', 'smoking', 'subletting', 
     'terminationNotice', 'guarantorRequired', 'inspectionReport', 'signingCity', 'longformDate'

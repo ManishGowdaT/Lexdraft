@@ -197,6 +197,7 @@ export interface WorkflowTask {
     documentVersion: number;
     approvedAt?: string | null;
     rejectedAt?: string | null;
+    rejectionReason?: string | null;
     recipientEmail: string;
     createdAt: string;
   };

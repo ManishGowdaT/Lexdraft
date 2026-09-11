@@ -16,18 +16,21 @@ function readCookie(req: Request, name: string): string | undefined {
   return entry ? decodeURIComponent(entry.slice(name.length + 1)) : undefined;
 }
 
-function securityCodePage(token: string, action: string): string {
+function securityCodePage(token: string): string {
   return `
 <!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><title>LexDraft — Security Verification</title>
 <style>
 body{margin:0;padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#1e293b;display:flex;justify-content:center;align-items:center;min-height:80vh}.card{background:#fff;border:1px solid #e2e8f0;border-radius:8px;max-width:420px;width:100%;padding:32px;box-shadow:0 4px 6px -1px rgba(0,0,0,.05)}.header{font-size:14px;font-weight:700;color:#0f172a;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:20px}.title{font-size:18px;font-weight:600;margin-bottom:10px}.instruction{font-size:14px;line-height:1.5;color:#475569;margin-bottom:20px}.code{width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd5e1;border-radius:6px;font-size:16px;letter-spacing:.08em;margin-bottom:16px}.btn{display:block;width:100%;padding:13px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-size:14px;font-weight:600;cursor:pointer}.footer{font-size:12px;color:#94a3b8;border-top:1px solid #f1f5f9;padding-top:12px;margin-top:24px;text-align:center}
-</style></head><body><div class="card"><div class="header">LEXDRAFT LEGAL WORKFLOW</div><div class="title">Security verification required</div><div class="instruction">Enter the phone number registered for this client to access the document review.</div><form method="POST" action="/api/client-actions/verify"><input type="hidden" name="token" value="${token}"/><input type="hidden" name="action" value="${action}"/><input class="code" name="securityCode" type="tel" inputmode="tel" autocomplete="off" required aria-label="Security code"/><button class="btn" type="submit">Continue to review</button></form><div class="footer">Your security code is verified privately and is never displayed.</div></div></body></html>`;
+</style></head><body><div class="card"><div class="header">LEXDRAFT LEGAL WORKFLOW</div><div class="title">Security verification required</div><div class="instruction">Enter the phone number registered for this client to access the document review.</div><form method="POST" action="/api/client-actions/verify"><input type="hidden" name="token" value="${token}"/><input class="code" name="securityCode" type="tel" inputmode="tel" autocomplete="off" required aria-label="Security code"/><button class="btn" type="submit">View Document</button></form><div class="footer">Your security code is verified privately and is never displayed.</div></div></body></html>`;
 }
 
-function verificationErrorPage(message: string): string {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><title>LexDraft — Verification Failed</title></head><body style="font-family:sans-serif;background:#f8fafc;color:#334155;padding:40px;text-align:center"><div style="max-width:420px;margin:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:32px"><h2>Unable to verify</h2><p>${message}</p></div></body></html>`;
+function verificationErrorPage(message: string, token?: string): string {
+  const retry = token
+    ? `<form method="GET" action="/api/client-actions/review/${encodeURIComponent(token)}"><button type="submit" style="padding:12px 24px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer">Retry Password</button></form>`
+    : '';
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><title>LexDraft — Verification Failed</title></head><body style="font-family:sans-serif;background:#f8fafc;color:#334155;padding:40px;text-align:center"><div style="max-width:420px;margin:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:32px"><h2>Incorrect password</h2><p>${message}</p>${retry}</div></body></html>`;
 }
 
 /**
@@ -38,8 +41,6 @@ function verificationErrorPage(message: string): string {
 export async function getReviewPage(req: Request, res: Response, next: NextFunction) {
   try {
     const token = req.params.token;
-    const action = req.query.action === 'reject' ? 'reject' : 'approve';
-
     const details = await getApprovalReviewDetails(token);
 
     if (!details.valid) {
@@ -70,10 +71,8 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     }
 
     if (!isReviewVerificationValid(token, readCookie(req, REVIEW_VERIFICATION_COOKIE))) {
-      return res.status(200).send(securityCodePage(token, action));
+      return res.status(200).send(securityCodePage(token));
     }
-
-    const isApprove = action === 'approve';
 
     return res.status(200).send(`
 <!DOCTYPE html>
@@ -81,7 +80,7 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>LexDraft — ${isApprove ? 'Approve' : 'Reject'} Agreement</title>
+  <title>LexDraft — Agreement Review</title>
   <style>
     body { margin: 0; padding: 40px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; color: #1e293b; display: flex; justify-content: center; align-items: center; min-height: 80vh; }
     .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; max-width: 500px; width: 100%; padding: 32px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
@@ -105,7 +104,7 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
 <body>
   <div class="card">
     <div class="header">LEXDRAFT LEGAL WORKFLOW</div>
-    <div class="title">Confirm ${isApprove ? 'Agreement Approval' : 'Agreement Rejection'}</div>
+    <div class="title">Review Agreement</div>
     
     <div class="meta">
       <div class="meta-row"><span class="label">Client:</span><span class="val">${details.clientName}</span></div>
@@ -118,20 +117,21 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       <iframe title="Agreement PDF" src="/api/client-actions/review/${encodeURIComponent(token)}/pdf" style="display:block;width:100%;height:560px;border:0;background:#fff;"></iframe>
     </div>
 
-    <form method="POST" action="/api/client-actions/submit">
-      <input type="hidden" name="token" value="${token}"/>
-      <input type="hidden" name="action" value="${action}"/>
-
-      ${isApprove
-        ? `<p class="instruction">By clicking below, you confirm that you have reviewed the attached PDF agreement and approve it for final firm review.</p>`
-        : `<p class="instruction">Please state any reason for rejection below (optional), then confirm rejection:</p>
-           <textarea name="rejectionReason" class="reason-box" rows="3" placeholder="Reason for rejection (optional)..."></textarea>`
-      }
-
-      <button type="submit" class="btn ${isApprove ? 'btn-approve' : 'btn-reject'}">
-        ${isApprove ? 'Confirm Approval' : 'Confirm Rejection'}
-      </button>
-    </form>
+      <form method="POST" action="/api/client-actions/submit">
+        <input type="hidden" name="token" value="${token}"/>
+      <p class="instruction">After reviewing the agreement, choose Approve or Reject. A rejection reason is required.</p>
+      <button type="submit" name="action" value="approve" class="btn btn-approve">Approve Agreement</button>
+      <div style="height:12px"></div>
+      </form>
+      <button type="button" id="show-reject" class="btn btn-reject">Reject Agreement</button>
+      <form method="POST" action="/api/client-actions/submit" id="reject-form" style="display:none;margin-top:12px">
+        <input type="hidden" name="token" value="${token}"/>
+        <input type="hidden" name="action" value="reject"/>
+        <label for="rejection-reason" class="instruction" style="display:block;margin-bottom:8px">Reason for rejection <strong>*</strong></label>
+        <textarea id="rejection-reason" name="rejectionReason" class="reason-box" rows="3" placeholder="Enter reason for rejection..." required></textarea>
+        <button type="submit" class="btn btn-reject">Reject Document</button>
+      </form>
+      <script>document.getElementById('show-reject').addEventListener('click',function(){this.style.display='none';document.getElementById('reject-form').style.display='block';document.getElementById('rejection-reason').focus();});</script>
 
     <div class="footer">Zero-Login Secure Agreement Action • Single-Use Link</div>
   </div>
@@ -166,12 +166,11 @@ export async function postReviewSecurityVerification(req: Request, res: Response
   try {
     const token = typeof req.body.token === 'string' ? req.body.token : '';
     const securityCode = typeof req.body.securityCode === 'string' ? req.body.securityCode : '';
-    const action = req.body.action === 'reject' ? 'reject' : 'approve';
     if (!token || !securityCode) return res.status(400).send(verificationErrorPage('Enter the registered client phone number.'));
     const result = await verifyReviewSecurityCode(token, securityCode);
-    if (!result.valid || !result.verification) return res.status(401).send(verificationErrorPage('The security code is incorrect or the review link is no longer valid.'));
+    if (!result.valid || !result.verification) return res.status(401).send(verificationErrorPage('The security code is incorrect or the review link is no longer valid.', token));
     res.setHeader('Set-Cookie', `${REVIEW_VERIFICATION_COOKIE}=${encodeURIComponent(result.verification)}; Max-Age=900; HttpOnly; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}; Path=/api/client-actions`);
-    return res.redirect(303, `/api/client-actions/review/${encodeURIComponent(token)}?action=${action}`);
+    return res.redirect(303, `/api/client-actions/review/${encodeURIComponent(token)}`);
   } catch (err) {
     next(err);
   }
@@ -211,7 +210,7 @@ export async function postClientAction(req: Request, res: Response, next: NextFu
       return res.status(result.success ? 200 : 400).json(result);
     }
 
-    return res.status(200).send(`
+    return res.status(result.success ? 200 : 400).send(`
 <!DOCTYPE html>
 <html lang="en">
 <head>

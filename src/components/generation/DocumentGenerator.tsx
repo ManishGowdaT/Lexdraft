@@ -312,6 +312,16 @@ export const DocumentGenerator: React.FC = () => {
       if (finalValues.Property_Address || finalValues.propertyAddress) {
         state.propertyAddress = finalValues.Property_Address || finalValues.propertyAddress;
       }
+      if (finalValues.propertyType) state.propertyType = finalValues.propertyType;
+      if (finalValues.bhkType) state.bhkType = finalValues.bhkType;
+      if (finalValues.furnishingDetails) {
+        try {
+          const parsed = typeof finalValues.furnishingDetails === 'string'
+            ? JSON.parse(finalValues.furnishingDetails)
+            : finalValues.furnishingDetails;
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) state.furnishingDetails = parsed;
+        } catch { /* Legacy documents may contain no furnishing payload. */ }
+      }
       if (finalValues.Monthly_Rent || finalValues.monthlyRent || finalValues.rent) {
         state.rent = Number(finalValues.Monthly_Rent || finalValues.monthlyRent || finalValues.rent) || 45000;
       }
@@ -324,7 +334,7 @@ export const DocumentGenerator: React.FC = () => {
       // Process custom variable clause insertions
       const STANDARD_KEYS = new Set([
         'governingLaw', 'leaseTermType', 'leaseStartDate', 'fixedEndDateEnd', 'possessionDate', 
-        'renewalTermType', 'propertyAddress', 'furnished', 'landlordName', 'landlordType', 
+        'renewalTermType', 'propertyAddress', 'propertyType', 'bhkType', 'furnishingDetails', 'furnished', 'landlordName', 'landlordType',
         'landlordAddress', 'tenantName', 'tenantCurrentAddress', 'rent', 'rentPaymentPeriod', 
         'securityDeposit', 'securityDepositAmount', 'pets', 'smoking', 'subletting', 
         'terminationNotice', 'guarantorRequired', 'inspectionReport', 'signingCity', 'longformDate'
