@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import {
   sendAgreementToClient,
   getApprovalReviewDetails,
@@ -41,6 +42,11 @@ function verificationErrorPage(message: string, token?: string): string {
 export async function getReviewPage(req: Request, res: Response, next: NextFunction) {
   try {
     const token = req.params.token;
+    const scriptNonce = crypto.randomBytes(18).toString('base64');
+    res.setHeader(
+      'Content-Security-Policy',
+      `default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; frame-src 'self'; img-src 'self' data:; object-src 'none'; script-src 'self' 'nonce-${scriptNonce}'; style-src 'self' 'unsafe-inline'`
+    );
     const details = await getApprovalReviewDetails(token);
 
     if (!details.valid) {
@@ -102,6 +108,16 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     .reject-panel[open] summary { display: none; }
     .reason-box { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; margin-bottom: 16px; box-sizing: border-box; font-family: inherit; resize: vertical; }
     .footer { font-size: 12px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding-top: 16px; margin-top: 24px; text-align: center; }
+    .document-viewer { border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; margin-bottom: 20px; background: #f8fafc; min-height: 560px; position: relative; }
+    .document-loader { align-items: center; color: #475569; display: flex; flex-direction: column; font-size: 13px; gap: 10px; justify-content: center; min-height: 560px; padding: 24px; text-align: center; box-sizing: border-box; }
+    .document-loader.hidden { display: none; }
+    .spinner { width: 26px; height: 26px; border: 3px solid #dbeafe; border-top-color: #2563eb; border-radius: 50%; animation: spin .8s linear infinite; }
+    .document-fallback { display: none; padding: 0 16px 16px; text-align: center; font-size: 13px; color: #475569; }
+    .document-fallback.visible { display: block; }
+    .document-link { display: inline-block; margin-top: 10px; padding: 12px 18px; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; text-decoration: none; }
+    .mobile-document { display: none; min-height: 260px; align-items: center; justify-content: center; padding: 24px; text-align: center; box-sizing: border-box; color: #475569; font-size: 14px; line-height: 1.5; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 767px) { body { padding: 20px 12px; align-items: flex-start; } .card { padding: 20px; } .document-viewer { min-height: 260px; } .mobile-document { display: flex; } .document-loader, .desktop-document { display: none; } }
   </style>
 </head>
 <body>
@@ -116,8 +132,11 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       <div class="meta-row"><span class="label">Agreement Version:</span><span class="val">v${details.versionNumber}</span></div>
     </div>
 
-    <div style="border:1px solid #e2e8f0;border-radius:6px;overflow:hidden;margin-bottom:20px;background:#f8fafc;">
-      <iframe title="Agreement PDF" src="/api/client-actions/review/${encodeURIComponent(token)}/pdf" style="display:block;width:100%;height:560px;border:0;background:#fff;"></iframe>
+    <div class="document-viewer" id="agreement-viewer" data-pdf-url="/api/client-actions/review/${encodeURIComponent(token)}/pdf">
+      <div class="document-loader" id="document-loader" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span>Loading your secure agreement…</span></div>
+      <div class="desktop-document" id="desktop-document"></div>
+      <div class="mobile-document"><div><strong>Your agreement is ready to view.</strong><br/>For the most reliable mobile experience, it will open in your browser's document viewer.<br/><a class="document-link" href="/api/client-actions/review/${encodeURIComponent(token)}/pdf" target="_blank" rel="noopener">Open Agreement</a></div></div>
+      <div class="document-fallback" id="document-fallback">The embedded viewer is taking longer than expected.<br/><a class="document-link" href="/api/client-actions/review/${encodeURIComponent(token)}/pdf" target="_blank" rel="noopener">Open Agreement</a></div>
     </div>
 
       <form method="POST" action="/api/client-actions/submit">
@@ -139,6 +158,24 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
 
     <div class="footer">Zero-Login Secure Agreement Action • Single-Use Link</div>
   </div>
+  <script nonce="${scriptNonce}">
+    (function () {
+      var viewer = document.getElementById('agreement-viewer');
+      var loader = document.getElementById('document-loader');
+      var fallback = document.getElementById('document-fallback');
+      var desktopDocument = document.getElementById('desktop-document');
+      if (!viewer || !loader || !fallback || !desktopDocument || window.matchMedia('(max-width: 767px)').matches) return;
+
+      var iframe = document.createElement('iframe');
+      iframe.title = 'Agreement PDF';
+      iframe.style.cssText = 'display:block;width:100%;height:560px;border:0;background:#fff;';
+      iframe.addEventListener('load', function () { loader.classList.add('hidden'); fallback.classList.add('visible'); });
+      iframe.addEventListener('error', function () { fallback.classList.add('visible'); });
+      desktopDocument.appendChild(iframe);
+      iframe.src = viewer.getAttribute('data-pdf-url');
+      window.setTimeout(function () { if (!loader.classList.contains('hidden')) fallback.classList.add('visible'); }, 12000);
+    }());
+  </script>
 </body>
 </html>
     `);
