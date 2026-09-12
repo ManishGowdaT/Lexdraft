@@ -90,8 +90,35 @@ function setRunText(run: any, value: string, document: any): void {
 function applyPageSetupToDocumentXml(xml: string, pageSetup?: PageSetup): string {
   if (!pageSetup) return xml;
   const twips = (mm: number) => Math.round(mm / 25.4 * 1440);
-  const replacement = `<w:pgSz w:w="${twips(pageSetup.widthMm)}" w:h="${twips(pageSetup.heightMm)}"/>`;
-  return xml.replace(/<w:pgSz\b[^>]*(?:\/?>[\s\S]*?<\/w:pgSz>|\/)>/i, replacement);
+  const pxToTwips = (px: number) => Math.round(px / 96 * 1440);
+  const width = twips(pageSetup.widthMm);
+  const height = twips(pageSetup.heightMm);
+  const margins = pageSetup.marginsPx;
+  const replaceOrInsert = (source: string, tag: string, attributes: Record<string, number>): string => {
+    const pattern = new RegExp(`<w:${tag}\\b([^>]*?)(\\/?)>`, 'gi');
+    const setAttribute = (existing: string, name: string, value: number): string => {
+      const attributePattern = new RegExp(`\\s${name}="[^"]*"`, 'i');
+      return attributePattern.test(existing)
+        ? existing.replace(attributePattern, ` ${name}="${value}"`)
+        : `${existing} ${name}="${value}"`;
+    };
+    let found = false;
+    const updated = source.replace(pattern, (_match, existingAttributes: string, slash: string) => {
+      found = true;
+      let nextAttributes = existingAttributes;
+      for (const [name, value] of Object.entries(attributes)) nextAttributes = setAttribute(nextAttributes, name, value);
+      return `<w:${tag}${nextAttributes}${slash}>`;
+    });
+    if (found) return updated;
+    const inserted = `<w:${tag}${Object.entries(attributes).map(([name, value]) => ` ${name}="${value}"`).join('')}/>`;
+    return source.replace(/<\/w:sectPr>/i, `${inserted}</w:sectPr>`);
+  };
+  let updated = replaceOrInsert(xml, 'pgSz', { 'w:w': width, 'w:h': height });
+  updated = replaceOrInsert(updated, 'pgMar', {
+    'w:top': pxToTwips(margins.top), 'w:right': pxToTwips(margins.right),
+    'w:bottom': pxToTwips(margins.bottom), 'w:left': pxToTwips(margins.left),
+  });
+  return updated;
 }
 
 function resolveParagraphIndex(id: string): number | null {
