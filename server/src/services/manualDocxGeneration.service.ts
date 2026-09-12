@@ -15,6 +15,8 @@ export type ManualDocxMapping = {
   runId: string;
   startOffset: number;
   endOffset: number;
+  /** One field may appear in multiple independent source ranges. */
+  occurrenceId?: string;
 };
 
 export type ManualDocxGenerationField = {
@@ -135,18 +137,24 @@ export function replaceMappedTexts(xml: string, replacements: MappedReplacement[
         item.paragraphIndex !== null && item.runIndex !== null && Boolean(item.run));
     if (!mapped.length) return;
 
-    // A field is one selected range, even when it crosses paragraphs.  Insert
-    // its value only at the first mapped run; all remaining mapped text is
-    // removed without inserting another copy.
-    const first = [...mapped].sort((a, b) =>
+    // A field occurrence may cross paragraphs. Insert the canonical value at
+    // the first run of each occurrence and remove the rest of that occurrence.
+    // Older saved templates did not have occurrence IDs, so their complete
+    // mapping set remains one backward-compatible occurrence.
+    const firstByOccurrence = new Map<string, typeof mapped[number]>();
+    for (const item of [...mapped].sort((a, b) =>
       a.paragraphIndex - b.paragraphIndex || a.runIndex - b.runIndex || a.mapping.startOffset - b.mapping.startOffset
-    )[0];
+    )) {
+      const occurrenceId = item.mapping.occurrenceId || '__legacy_single_occurrence__';
+      if (!firstByOccurrence.has(occurrenceId)) firstByOccurrence.set(occurrenceId, item);
+    }
     for (const item of mapped) {
       const textLength = runText(item.run).length;
       const start = Math.max(0, Math.min(item.mapping.startOffset, textLength));
       const end = Math.max(start, Math.min(item.mapping.endOffset, textLength));
       const edits = editsByRun.get(item.run) || [];
-      edits.push({ start, end, value: item === first ? replacement.value : undefined, order: replacementOrder });
+      const occurrenceId = item.mapping.occurrenceId || '__legacy_single_occurrence__';
+      edits.push({ start, end, value: item === firstByOccurrence.get(occurrenceId) ? replacement.value : undefined, order: replacementOrder });
       editsByRun.set(item.run, edits);
     }
   });

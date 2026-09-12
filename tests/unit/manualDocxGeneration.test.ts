@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replaceMappedText } from '../../server/src/services/manualDocxGeneration.service';
+import { replaceMappedText, replaceMappedTexts } from '../../server/src/services/manualDocxGeneration.service';
 
 const xml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Agreement date</w:t></w:r><w:r><w:t> by and between</w:t></w:r></w:p></w:body></w:document>';
 
@@ -18,5 +18,20 @@ describe('manual DOCX OOXML generation', () => {
     expect(result).toContain('Line two');
     expect(result).toContain('<w:br/>');
     expect(result).not.toContain('Agreement date');
+  });
+
+  it('writes one canonical field value into every independently linked occurrence', () => {
+    const repeatedXml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Old Name</w:t></w:r><w:r><w:t> and </w:t></w:r><w:r><w:t>Old Name</w:t></w:r></w:p></w:body></w:document>';
+    const result = replaceMappedTexts(repeatedXml, [{
+      fieldKey: 'old_name',
+      value: 'New Name',
+      mappings: [
+        { sourcePart: 'word/document.xml', paragraphId: 'p-0', runId: 'r-0-0', startOffset: 0, endOffset: 8, occurrenceId: 'old-name-1' },
+        { sourcePart: 'word/document.xml', paragraphId: 'p-0', runId: 'r-0-2', startOffset: 0, endOffset: 8, occurrenceId: 'old-name-2' },
+      ],
+    }]);
+    expect((result.match(/New Name/g) || []).length).toBe(2);
+    expect(result).toContain(' and ');
+    expect(result).not.toContain('Old Name');
   });
 });
