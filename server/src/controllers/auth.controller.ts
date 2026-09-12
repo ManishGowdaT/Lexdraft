@@ -6,7 +6,8 @@ import {
   getCurrentUser,
   listOrganizationUsers,
   updateUserActionPermissions,
-  updateOrganizationLawyerLimit
+  updateOrganizationLawyerLimit,
+  removeOrganizationLawyer
 } from '../services/auth.service';
 import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
@@ -196,5 +197,17 @@ export const patchOrganizationLawyerLimit = async (
     }
     const organization = await updateOrganizationLawyerLimit(req.user!.organizationId, lawyerLimit);
     res.status(200).json({ status: 'success', data: { organization } });
+  } catch (err) { next(err); }
+};
+
+/** DELETE /api/auth/users/:id — safely removes a lawyer from the workspace. */
+export const deleteOrganizationLawyer = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const user = await removeOrganizationLawyer(req.params.id, req.user!.userId, req.user!.organizationId);
+    res.status(200).json({ status: 'success', message: 'Lawyer removed from the workspace.', data: { user } });
   } catch (err) { next(err); }
 };

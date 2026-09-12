@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyAccessToken, AccessTokenPayload } from '../utils/tokens';
 import { AppError } from './errorHandler';
+import { prisma } from '../lib/prisma';
 
 // Extend Express Request to carry the authenticated user payload
 declare global {
@@ -16,11 +17,11 @@ declare global {
  * Attaches the decoded payload to req.user.
  * Returns 401 if the token is missing, malformed, or expired.
  */
-export const authenticate = (
+export const authenticate = async (
   req: Request,
   _res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -31,6 +32,10 @@ export const authenticate = (
 
   try {
     const payload = verifyAccessToken(token);
+    const user = await prisma.user.findUnique({ where: { id: payload.userId }, select: { organizationId: true, accountStatus: true } });
+    if (!user || user.organizationId !== payload.organizationId || user.accountStatus !== 'active') {
+      return next(new AppError('This workspace account is no longer active. Please contact your firm administrator.', 401));
+    }
     req.user = payload;
     next();
   } catch (err) {

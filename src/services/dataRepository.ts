@@ -203,6 +203,10 @@ export const dataRepository = {
     return mapUser(res.data.user);
   },
 
+  removeOrganizationLawyer: async (userId: string): Promise<void> => {
+    await api.delete(`/auth/users/${userId}`);
+  },
+
   updateLawyerLimit: async (lawyerLimit: number): Promise<Organization> => {
     const res = await api.patch('/auth/organization/lawyer-limit', { lawyerLimit });
     const organization = res.data.organization;

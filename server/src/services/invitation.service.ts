@@ -24,7 +24,7 @@ export async function createAndSendInvitation(
   if (role === UserRole.EMPLOYEE) {
     const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { lawyerLimit: true } });
     const [lawyerCount, pendingLawyerCount] = await Promise.all([
-      prisma.user.count({ where: { organizationId, role: UserRole.EMPLOYEE } }),
+      prisma.user.count({ where: { organizationId, role: UserRole.EMPLOYEE, accountStatus: 'active' } }),
       prisma.workspaceInvitation.count({ where: { organizationId, role: UserRole.EMPLOYEE, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } } })
     ]);
     if (organization && lawyerCount + pendingLawyerCount >= organization.lawyerLimit) {

@@ -42,6 +42,7 @@ interface AppContextType {
   currentUser: User;
   users: User[];
   updateUserActionPermissions: (userId: string, permissions: { canInviteClients: boolean; canDownloadDocuments: boolean }) => Promise<User | null>;
+  removeOrganizationLawyer: (userId: string) => Promise<boolean>;
   organization: Organization;
   updateLawyerLimit: (lawyerLimit: number) => Promise<Organization | null>;
   theme: 'light' | 'dark';
@@ -401,6 +402,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (err: any) {
       showToast(err.message || 'Failed to update lawyer permissions.', 'error');
       return null;
+    }
+  };
+
+  const removeOrganizationLawyer = async (userId: string): Promise<boolean> => {
+    try {
+      await dataRepository.removeOrganizationLawyer(userId);
+      setUsers(previous => previous.filter(user => user.id !== userId));
+      setOrganization(previous => ({ ...previous, totalMembers: Math.max(0, previous.totalMembers - 1) }));
+      showToast('Lawyer removed from the workspace.', 'success');
+      return true;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to remove lawyer.', 'error');
+      return false;
     }
   };
 
@@ -911,6 +925,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       currentUser,
       users,
       updateUserActionPermissions,
+      removeOrganizationLawyer,
       organization,
       updateLawyerLimit,
       theme,
