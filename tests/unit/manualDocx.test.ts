@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validateManualDocxPackage } from '../../shared/manualDocx';
-import { hydrateManualDocxValues, mappedSelectionText, normalizeManualDocxFieldType, renderDocxHtml, type ManualDocxSourceMapping } from '../../src/components/templates/ManualDocxTemplateCreator';
+import { elementsByLocalName, hydrateManualDocxValues, mappedSelectionText, normalizeManualDocxFieldType, renderDocxHtml, type ManualDocxSourceMapping } from '../../src/components/templates/ManualDocxTemplateCreator';
 import { replaceMappedTexts } from '../../server/src/services/manualDocxGeneration.service';
 
 const fields = [{
@@ -16,6 +16,11 @@ describe('manual DOCX package validation', () => {
     expect(validateManualDocxPackage('agreement.docx', '', 100, ['word/document.xml'], 1000)).toContain('missing');
     expect(validateManualDocxPackage('agreement.docx', '', 100, [...entries, '../secret'], 1000)).toContain('unsafe');
     expect(validateManualDocxPackage('agreement.docx', '', 100, entries, 101 * 1024 * 1024)).toContain('large');
+  });
+
+  it('uses empty formatting collections when optional Word XML nodes are absent', () => {
+    expect(elementsByLocalName(undefined, ['pPr', 'pStyle', 'rPr', 'spacing', 'ind', 'jc', 'numPr', 'tabs'])).toEqual([]);
+    expect(mappedSelectionText(undefined, [])).toBe('');
   });
 
   it('replaces every token in-flow and shows an empty placeholder before entry', () => {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import JSZip from 'jszip';
 import { ArrowLeft, Check, FileText, Loader2, MousePointer2, X, Plus, Trash2 } from 'lucide-react';
 import { DOCX_REQUIRED_ENTRIES, DOCX_MAX_UNCOMPRESSED_BYTES, validateManualDocxPackage } from '../../../shared/manualDocx';
@@ -32,7 +32,13 @@ export function normalizeManualDocxFieldType(value: unknown): ManualDocxField['t
   return MANUAL_DOCX_FIELD_TYPES.includes(normalized as ManualDocxField['type']) ? normalized as ManualDocxField['type'] : 'text';
 }
 
-function elementsByLocalName(root: ParentNode, names: string[]): Element[] {
+/**
+ * WordprocessingML formatting nodes are optional.  Word, Google Docs,
+ * LibreOffice and other producers may legitimately omit them, so every XML
+ * traversal must tolerate a missing parent and use the document defaults.
+ */
+export function elementsByLocalName(root: ParentNode | null | undefined, names: string[]): Element[] {
+  if (!root) return [];
   return Array.from(root.querySelectorAll('*')).filter((element) => names.includes(element.localName || element.tagName.split(':').pop() || ''));
 }
 
@@ -177,7 +183,8 @@ export function selectionMapping(range: Range, node: HTMLElement): { startOffset
   return { startOffset: Math.max(0, Math.min(startOffset, textLength)), endOffset: Math.max(0, Math.min(endOffset, textLength)) };
 }
 
-export function mappedSelectionText(root: ParentNode, mappings: ManualDocxSourceMapping[]): string {
+export function mappedSelectionText(root: ParentNode | null | undefined, mappings: ManualDocxSourceMapping[]): string {
+  if (!root) return '';
   return mappings.map((mapping, index) => {
     const node = Array.from(root.querySelectorAll<HTMLElement>('[data-run-id]')).find((candidate) => candidate.dataset.sourcePart === mapping.sourcePart && candidate.dataset.paragraphId === mapping.paragraphId && candidate.dataset.runId === mapping.runId);
     if (!node) return '';
@@ -253,10 +260,82 @@ export const ManualDocxTemplateCreator: React.FC<ManualDocxTemplateCreatorProps>
   const rangeRef = useRef<Range | null>(null);
   const originalBlocksRef = useRef<DocxBlock[]>([]);
   const previewRef = useRef<HTMLDivElement>(null);
+  const selectionOverlayRef = useRef<HTMLDivElement | null>(null);
   const inputRefs = useRef<Record<string, HTMLInputElement | HTMLTextAreaElement | null>>({});
 
-  const clearSelection = useCallback(() => { window.getSelection()?.removeAllRanges(); setPending(null); }, []);
+  const clearSelection = useCallback(() => { rangeRef.current = null; window.getSelection()?.removeAllRanges(); setPending(null); }, []);
   useEffect(() => () => clearSelection(), [clearSelection]);
+
+  const restoreCapturedSelection = useCallback(() => {
+    if (!rangeRef.current) return;
+    const selection = window.getSelection();
+    if (!selection) return;
+    selection.removeAllRanges();
+    selection.addRange(rangeRef.current);
+  }, []);
+
+  // React renders the floating action after mouse-up. Restore the captured range
+  // immediately so the native selection remains active while that action is shown.
+  useLayoutEffect(() => {
+    if (pending) restoreCapturedSelection();
+  }, [pending, restoreCapturedSelection]);
+
+  // Browser selection painting is allowed to disappear when focus moves to a
+  // floating control. Keep a visual representation of the same native Range
+  // until the user creates or cancels the field. This does not alter the DOCX
+  // preview DOM or the source mappings used for field creation.
+  useLayoutEffect(() => {
+    const preview = previewRef.current;
+    const range = rangeRef.current;
+    if (!pending || !preview || !range) return;
+
+    const overlay = document.createElement('div');
+    overlay.dataset.manualDocxSelectionOverlay = 'true';
+    overlay.setAttribute('aria-hidden', 'true');
+    Object.assign(overlay.style, {
+      position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '55',
+    });
+    preview.appendChild(overlay);
+    selectionOverlayRef.current = overlay;
+
+    const draw = () => {
+      overlay.replaceChildren();
+      for (const rect of Array.from(range.getClientRects())) {
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        const highlight = document.createElement('div');
+        Object.assign(highlight.style, {
+          position: 'fixed', left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`,
+          background: 'rgba(37, 99, 235, 0.32)', borderRadius: '2px',
+        });
+        overlay.appendChild(highlight);
+      }
+    };
+    const refresh = () => requestAnimationFrame(draw);
+    draw();
+    window.addEventListener('resize', refresh);
+    document.addEventListener('scroll', refresh, true);
+    return () => {
+      window.removeEventListener('resize', refresh);
+      document.removeEventListener('scroll', refresh, true);
+      overlay.remove();
+      if (selectionOverlayRef.current === overlay) selectionOverlayRef.current = null;
+    };
+  }, [pending]);
+
+  // A click on the floating action would normally collapse the browser range on
+  // mousedown, before its click handler can create the field. Keep that range
+  // alive until the user either creates the field or explicitly cancels it.
+  useEffect(() => {
+    if (!pending || showFieldDialog) return;
+    const preserveSelectionDuringAction = (event: MouseEvent) => {
+      const preview = previewRef.current;
+      if (!preview || !(event.target instanceof Node) || preview.contains(event.target)) return;
+      event.preventDefault();
+      restoreCapturedSelection();
+    };
+    document.addEventListener('mousedown', preserveSelectionDuringAction, true);
+    return () => document.removeEventListener('mousedown', preserveSelectionDuringAction, true);
+  }, [pending, restoreCapturedSelection, showFieldDialog]);
 
   useEffect(() => {
     if (!savedTemplateId) return;
