@@ -551,7 +551,7 @@ export const HouseRentalWizard: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [currentTabIndex, setCurrentTabIndex] = useState(0);
   const [activeFaqKey, setActiveFaqKey] = useState<string | null>(null);
-  const [showPreview, setShowPreview] = useState(false);
+  const [showPreview, setShowPreview] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const STANDARD_KEYS = useMemo(() => new Set([
