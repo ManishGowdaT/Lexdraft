@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { validateManualDocxPackage } from '../../shared/manualDocx';
 import { elementsByLocalName, hydrateManualDocxValues, mappedSelectionText, normalizeManualDocxFieldType, renderDocxHtml, type ManualDocxSourceMapping } from '../../src/components/templates/ManualDocxTemplateCreator';
 import { replaceMappedTexts } from '../../server/src/services/manualDocxGeneration.service';
+import { normalizeManualDocxModel } from '../../server/src/services/manualDocxPersistence.service';
 
 const fields = [{
   id: 'field-1', key: 'party_address', label: 'Party address', type: 'multiline' as const,
@@ -43,6 +44,13 @@ describe('manual DOCX package validation', () => {
     const field = { ...fields[0], key: 'date', label: 'Date', type: 'date' as const };
     expect(renderDocxHtml('<p><span class="text-slate-400 italic">[Date]</span></p>', [field], { date: '20 Jan' }))
       .toBe('<p>20 Jan</p>');
+  });
+
+  it('preserves occurrence IDs when normalizing a saved Manual DOCX model', () => {
+    const model = normalizeManualDocxModel([
+      { ...fields[0], sourceMappings: [{ sourcePart: 'word/document.xml', paragraphId: 'p-0', runId: 'r-0-0', startOffset: 0, endOffset: 4, occurrenceId: 'occurrence-1' }] },
+    ], [{ html: '<p>{{saved_address}}</p>', text: 'saved_address', sourcePart: 'word/document.xml' }], undefined);
+    expect(model.fields[0].sourceMappings[0].occurrenceId).toBe('occurrence-1');
   });
 
   it('updates legacy persisted placeholder spans through the shared live preview path', () => {

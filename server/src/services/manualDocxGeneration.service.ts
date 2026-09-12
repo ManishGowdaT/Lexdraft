@@ -21,6 +21,7 @@ export type ManualDocxMapping = {
 
 export type ManualDocxGenerationField = {
   key: string;
+  sourceText?: string;
   sourceMappings: ManualDocxMapping[];
 };
 
@@ -107,7 +108,39 @@ export function replaceMappedText(xml: string, mappings: ManualDocxMapping[], va
   return replaceMappedTexts(xml, [{ mappings, value }]);
 }
 
-type MappedReplacement = { fieldKey?: string; mappings: ManualDocxMapping[]; value: string };
+export type MappedReplacement = { fieldKey?: string; sourceText?: string; mappings: ManualDocxMapping[]; value: string };
+
+function normalizedMappingText(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Reconstruct occurrence groups for templates saved before occurrenceId was
+ * persisted. Each selection is represented by a sequence of mapped run
+ * fragments; sourceText lets us distinguish repeated one-run selections from
+ * a single selection that spans multiple runs or paragraphs.
+ */
+function legacyOccurrenceIds(mapped: Array<{ mapping: ManualDocxMapping; run: any }>, sourceText?: string): Map<ManualDocxMapping, string> {
+  const result = new Map<ManualDocxMapping, string>();
+  if (!mapped.length || !sourceText) return result;
+  const expected = normalizedMappingText(sourceText);
+  if (!expected) return result;
+  let group = 0;
+  let accumulated = '';
+  for (const item of mapped) {
+    const length = runText(item.run).length;
+    const start = Math.max(0, Math.min(item.mapping.startOffset, length));
+    const end = Math.max(start, Math.min(item.mapping.endOffset, length));
+    const fragment = normalizedMappingText(runText(item.run).slice(start, end));
+    accumulated = normalizedMappingText(`${accumulated} ${fragment}`);
+    result.set(item.mapping, `legacy-occurrence-${group}`);
+    if (accumulated === expected || accumulated.endsWith(expected)) {
+      group += 1;
+      accumulated = '';
+    }
+  }
+  return result;
+}
 
 /**
  * Apply all replacements to a source XML part in one pass.
@@ -141,11 +174,12 @@ export function replaceMappedTexts(xml: string, replacements: MappedReplacement[
     // the first run of each occurrence and remove the rest of that occurrence.
     // Older saved templates did not have occurrence IDs, so their complete
     // mapping set remains one backward-compatible occurrence.
+    const legacyIds = legacyOccurrenceIds(mapped, replacement.sourceText);
     const firstByOccurrence = new Map<string, typeof mapped[number]>();
     for (const item of [...mapped].sort((a, b) =>
       a.paragraphIndex - b.paragraphIndex || a.runIndex - b.runIndex || a.mapping.startOffset - b.mapping.startOffset
     )) {
-      const occurrenceId = item.mapping.occurrenceId || '__legacy_single_occurrence__';
+      const occurrenceId = item.mapping.occurrenceId || legacyIds.get(item.mapping) || '__legacy_single_occurrence__';
       if (!firstByOccurrence.has(occurrenceId)) firstByOccurrence.set(occurrenceId, item);
     }
     for (const item of mapped) {
@@ -153,7 +187,7 @@ export function replaceMappedTexts(xml: string, replacements: MappedReplacement[
       const start = Math.max(0, Math.min(item.mapping.startOffset, textLength));
       const end = Math.max(start, Math.min(item.mapping.endOffset, textLength));
       const edits = editsByRun.get(item.run) || [];
-      const occurrenceId = item.mapping.occurrenceId || '__legacy_single_occurrence__';
+      const occurrenceId = item.mapping.occurrenceId || legacyIds.get(item.mapping) || '__legacy_single_occurrence__';
       edits.push({ start, end, value: item === firstByOccurrence.get(occurrenceId) ? replacement.value : undefined, order: replacementOrder });
       editsByRun.set(item.run, edits);
     }
@@ -218,7 +252,7 @@ export async function generateManualDocxPdf(sourceBuffer: Buffer, fields: Manual
       const replacements = replacementsByPart.get(mapping.sourcePart) || [];
       let replacement = replacements.find((item) => item.fieldKey === field.key);
       if (!replacement) {
-        replacement = { fieldKey: field.key, mappings: [], value: values[field.key] == null ? '' : String(values[field.key]) };
+        replacement = { fieldKey: field.key, sourceText: field.sourceText, mappings: [], value: values[field.key] == null ? '' : String(values[field.key]) };
         replacements.push(replacement);
       }
       replacement.mappings.push(mapping);
