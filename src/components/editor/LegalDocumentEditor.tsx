@@ -47,7 +47,7 @@ import { VersionHistoryModal } from './VersionHistoryModal';
 import { FloatingAiToolbar } from './FloatingAiToolbar';
 import { RewritePreviewModal } from './RewritePreviewModal';
 import { InsertClauseModal } from './InsertClauseModal';
-import { compileHouseAgreement, wrapDocument } from '../../utils/HouseAgreementCompiler';
+import { compileHouseAgreement } from '../../utils/HouseAgreementCompiler';
 import { DEFAULT_HOUSE_WIZARD_STATE } from '../../types/houseWizardTypes';
 import { DocumentLanguage } from '../../../shared/localization/types';
 import { dataRepository } from '../../services/dataRepository';
@@ -277,9 +277,11 @@ export const LegalDocumentEditor: React.FC = () => {
         URL.revokeObjectURL(objectUrl);
       }
     };
-  // Re-fetch if the document or its pdfExportUrl changes
+  // Re-fetch when the persisted page setup changes. The PDF endpoint is the
+  // canonical renderer for the Vault preview, so a saved Page Setup change
+  // must invalidate the old blob even when pdfExportUrl is unchanged.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc?.id, doc?.pdfExportUrl]);
+  }, [doc?.id, doc?.pdfExportUrl, doc?.pageSetup]);
 
 
   // ── Custom Undo / Redo History Stack (past[], present, future[]) ──────────────
@@ -505,45 +507,38 @@ export const LegalDocumentEditor: React.FC = () => {
     setShowCommentsDrawer(true);
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     if (!canDownload) {
       showToast('Agreement download is disabled for your account.', 'warning');
       return;
     }
-    const currentContent = editorRef.current?.innerHTML || contentHtml || '';
-    const fullHtml = wrapDocument(currentContent);
+    if (!doc?.id) return;
 
-    // Create a dedicated, isolated print iframe to print ONLY the legal agreement
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.style.visibility = 'hidden';
-    document.body.appendChild(iframe);
+    try {
+      const token = getAccessToken();
+      const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+      const endpoint = doc.status === 'approved' || Boolean(doc.lockedAt)
+        ? `/documents/${doc.id}/download-sealed?preview=true`
+        : `/documents/${doc.id}/pdf?download=true`;
+      const response = await fetch(`${apiBase}${endpoint}`, {
+        method: 'GET',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error(`PDF download failed (${response.status})`);
 
-    const docWriter = iframe.contentWindow?.document;
-    if (docWriter) {
-      docWriter.open();
-      docWriter.write(fullHtml);
-      docWriter.close();
-
-      setTimeout(() => {
-        try {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-        } catch (e) {
-          console.error('Print iframe error:', e);
-        } finally {
-          setTimeout(() => {
-            if (document.body.contains(iframe)) {
-              document.body.removeChild(iframe);
-            }
-          }, 1000);
-        }
-      }, 300);
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = `${doc.title.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (error: any) {
+      console.error('PDF download error:', error);
+      showToast(error?.message || 'Unable to download the PDF.', 'error');
     }
   };
 

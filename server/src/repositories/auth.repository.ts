@@ -72,8 +72,31 @@ export const purgeExpiredTokens = async (): Promise<void> => {
  */
 export const findUsersByOrganization = async (organizationId: string): Promise<User[]> => {
   return prisma.user.findMany({
-    where: { organizationId }
+    where: { organizationId, accountStatus: 'active' }
   });
+};
+
+/**
+ * Removes a lawyer's workspace access without deleting the legal records they
+ * authored or were assigned. Only employee accounts may be suspended here.
+ */
+export const suspendOrganizationLawyer = async (
+  userId: string,
+  organizationId: string
+): Promise<User | null> => {
+  const result = await prisma.user.updateMany({
+    where: { id: userId, organizationId, role: 'EMPLOYEE', accountStatus: 'active' },
+    data: {
+      accountStatus: 'suspended',
+      status: 'offline',
+      canInviteClients: false,
+      canDownloadDocuments: false
+    }
+  });
+  if (result.count !== 1) return null;
+
+  await prisma.refreshToken.deleteMany({ where: { userId } });
+  return prisma.user.findFirst({ where: { id: userId, organizationId } });
 };
 
 export const updateUserActionPermissions = async (

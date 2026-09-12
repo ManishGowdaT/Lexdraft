@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { login, refresh, logout, me, getUsers, patchUserActionPermissions, patchOrganizationLawyerLimit } from '../controllers/auth.controller';
+import { login, refresh, logout, me, getUsers, patchUserActionPermissions, patchOrganizationLawyerLimit, deleteOrganizationLawyer } from '../controllers/auth.controller';
 import { forgotPassword, validateResetTokenHandler, resetPasswordHandler } from '../controllers/password-reset.controller';
 import { authenticate } from '../middlewares/authenticate';
 import { validate } from '../middlewares/validate';
@@ -39,6 +39,7 @@ router.get('/me', authenticate, me);
  */
 router.get('/users', authenticate, getUsers);
 router.patch('/users/:id/action-permissions', authenticate, authorize('BOSS'), patchUserActionPermissions);
+router.delete('/users/:id', authenticate, authorize('BOSS'), deleteOrganizationLawyer);
 router.patch('/organization/lawyer-limit', authenticate, authorize('BOSS'), patchOrganizationLawyerLimit);
 
 /**

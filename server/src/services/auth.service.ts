@@ -7,8 +7,10 @@ import {
   createRefreshToken,
   findRefreshToken,
   deleteRefreshToken,
+  deleteAllRefreshTokensForUser,
   findUsersByOrganization,
-  updateUserActionPermissions as repoUpdateUserActionPermissions
+  updateUserActionPermissions as repoUpdateUserActionPermissions,
+  suspendOrganizationLawyer
 } from '../repositories/auth.repository';
 import {
   signAccessToken,
@@ -30,6 +32,10 @@ export const loginUser = async (
   const user = await findUserByEmail(email.toLowerCase().trim());
   if (!user) {
     throw new AppError('Invalid email or password.', 401);
+  }
+
+  if (user.accountStatus !== 'active') {
+    throw new AppError('This workspace account has been removed. Please contact your firm administrator.', 403);
   }
 
   const passwordMatch = await bcrypt.compare(password, user.passwordHash);
@@ -100,6 +106,11 @@ export const refreshUserSession = async (
 
   const user = record.user;
 
+  if (user.accountStatus !== 'active') {
+    await deleteAllRefreshTokensForUser(user.id);
+    throw new AppError('This workspace account has been removed. Please contact your firm administrator.', 403);
+  }
+
   const payload: AccessTokenPayload = {
     userId: user.id,
     email: user.email,
@@ -136,6 +147,9 @@ export const getCurrentUser = async (userId: string): Promise<Record<string, unk
   if (!user) {
     throw new AppError('User not found.', 404);
   }
+  if (user.accountStatus !== 'active') {
+    throw new AppError('This workspace account has been removed. Please contact your firm administrator.', 403);
+  }
 
   const org = await prisma.organization.findUnique({
     where: { id: user.organizationId }
@@ -146,7 +160,7 @@ export const getCurrentUser = async (userId: string): Promise<Record<string, unk
   }
 
   const actualMemberCount = await prisma.user.count({
-    where: { organizationId: user.organizationId }
+    where: { organizationId: user.organizationId, accountStatus: 'active' }
   });
 
   return {
@@ -176,7 +190,7 @@ export const updateOrganizationLawyerLimit = async (organizationId: string, lawy
     id: organization.id,
     name: organization.name,
     plan: organization.plan,
-    totalMembers: await prisma.user.count({ where: { organizationId } }),
+    totalMembers: await prisma.user.count({ where: { organizationId, accountStatus: 'active' } }),
     lawyerLimit: organization.lawyerLimit
   };
 };
@@ -212,4 +226,34 @@ export const updateUserActionPermissions = async (
     canInviteClients: user.canInviteClients,
     canDownloadDocuments: user.canDownloadDocuments
   };
+};
+
+/** Suspends a lawyer and revokes sessions while preserving their legal history. */
+export const removeOrganizationLawyer = async (
+  targetUserId: string,
+  requestingUserId: string,
+  organizationId: string
+): Promise<Record<string, unknown>> => {
+  if (targetUserId === requestingUserId) {
+    throw new AppError('You cannot remove your own account.', 422);
+  }
+
+  const user = await suspendOrganizationLawyer(targetUserId, organizationId);
+  if (!user) {
+    throw new AppError('Active lawyer not found in this organization. Partner accounts cannot be removed here.', 404);
+  }
+
+  await prisma.activityLog.create({
+    data: {
+      userId: requestingUserId,
+      action: 'LAWYER_REMOVED_FROM_WORKSPACE',
+      entityType: 'user',
+      entityId: user.id,
+      entityName: user.name,
+      details: `Lawyer ${user.name} was removed from the workspace. Their existing documents, tasks, and audit records were retained.`,
+      organizationId
+    }
+  });
+
+  return { id: user.id, name: user.name, email: user.email };
 };

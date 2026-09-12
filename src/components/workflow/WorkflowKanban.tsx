@@ -70,7 +70,6 @@ export const WorkflowKanban: React.FC = () => {
   const [reasonTask, setReasonTask] = useState<WorkflowTask | null>(null);
 
   const [templateId, setTemplateId] = useState(templates[0]?.id || '');
-  const [selectedDocumentId, setSelectedDocumentId] = useState('');
   const [clientId, setClientId] = useState('');
   const [matterId, setMatterId] = useState('');
   const [assigneeId, setAssigneeId] = useState(users.find(u => u.role === 'employee')?.id || '');
@@ -208,12 +207,19 @@ export const WorkflowKanban: React.FC = () => {
       priority,
       dueDate: new Date(dueDate).toISOString(),
       notes,
-      documentId: selectedDocumentId || null
+      documentId: null
     });
     setShowAssignModal(false);
     setTaskTitle('');
     setNotes('');
-    setSelectedDocumentId('');
+  };
+
+  const openAssignTaskModal = () => {
+    const initialClientId = clientId || clients[0]?.id || '';
+    const activeMatters = matters.filter((matter) => matter.clientId === initialClientId && matter.status === 'active');
+    setClientId(initialClientId);
+    setMatterId((current) => activeMatters.some((matter) => matter.id === current) ? current : activeMatters[0]?.id || '');
+    setShowAssignModal(true);
   };
 
 
@@ -227,7 +233,7 @@ export const WorkflowKanban: React.FC = () => {
         actions={
           isBoss ? (
             <button
-              onClick={() => setShowAssignModal(true)}
+              onClick={openAssignTaskModal}
               className="flex items-center gap-2 px-4 py-2 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -543,7 +549,6 @@ export const WorkflowKanban: React.FC = () => {
                   value={templateId}
                   onChange={(e) => {
                     setTemplateId(e.target.value);
-                    setSelectedDocumentId('');
                   }}
                   className="w-full input-composer text-xs py-2"
                 >
@@ -648,7 +653,6 @@ export const WorkflowKanban: React.FC = () => {
                     onChange={(e) => {
                       const cId = e.target.value;
                       setClientId(cId);
-                      setSelectedDocumentId('');
                       const matching = matters.filter(m => m.clientId === cId && m.status === 'active');
                       setMatterId(matching[0]?.id || '');
                     }}
@@ -660,39 +664,6 @@ export const WorkflowKanban: React.FC = () => {
                     ))}
                   </select>
                 )}
-              </div>
-
-              {!showNewClientForm && (
-                <div>
-                  <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Select Matter</label>
-                  <select
-                    value={matterId}
-                    onChange={(e) => {
-                      setMatterId(e.target.value);
-                      setSelectedDocumentId('');
-                    }}
-                    className="w-full input-composer text-sm py-2"
-                  >
-                    <option value="">-- Choose Matter --</option>
-                    {matters.filter(m => m.clientId === clientId && m.status === 'active').map(m => (
-                      <option key={m.id} value={m.id}>{m.title} ({m.matterCode})</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div>
-                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Existing Document (Optional)</label>
-                <select
-                  value={selectedDocumentId}
-                  onChange={(e) => setSelectedDocumentId(e.target.value)}
-                  className="w-full input-composer text-sm py-2"
-                >
-                  <option value="">Create from selected template</option>
-                  {documents
-                    .filter(d => d.templateId === templateId && d.clientId === clientId && d.matterId === matterId)
-                    .map(d => <option key={d.id} value={d.id}>{d.title} (v{d.currentVersion})</option>)}
-                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-4">

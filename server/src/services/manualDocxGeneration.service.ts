@@ -15,10 +15,13 @@ export type ManualDocxMapping = {
   runId: string;
   startOffset: number;
   endOffset: number;
+  /** One field may appear in multiple independent source ranges. */
+  occurrenceId?: string;
 };
 
 export type ManualDocxGenerationField = {
   key: string;
+  sourceText?: string;
   sourceMappings: ManualDocxMapping[];
 };
 
@@ -87,8 +90,35 @@ function setRunText(run: any, value: string, document: any): void {
 function applyPageSetupToDocumentXml(xml: string, pageSetup?: PageSetup): string {
   if (!pageSetup) return xml;
   const twips = (mm: number) => Math.round(mm / 25.4 * 1440);
-  const replacement = `<w:pgSz w:w="${twips(pageSetup.widthMm)}" w:h="${twips(pageSetup.heightMm)}"/>`;
-  return xml.replace(/<w:pgSz\b[^>]*(?:\/?>[\s\S]*?<\/w:pgSz>|\/)>/i, replacement);
+  const pxToTwips = (px: number) => Math.round(px / 96 * 1440);
+  const width = twips(pageSetup.widthMm);
+  const height = twips(pageSetup.heightMm);
+  const margins = pageSetup.marginsPx;
+  const replaceOrInsert = (source: string, tag: string, attributes: Record<string, number>): string => {
+    const pattern = new RegExp(`<w:${tag}\\b([^>]*?)(\\/?)>`, 'gi');
+    const setAttribute = (existing: string, name: string, value: number): string => {
+      const attributePattern = new RegExp(`\\s${name}="[^"]*"`, 'i');
+      return attributePattern.test(existing)
+        ? existing.replace(attributePattern, ` ${name}="${value}"`)
+        : `${existing} ${name}="${value}"`;
+    };
+    let found = false;
+    const updated = source.replace(pattern, (_match, existingAttributes: string, slash: string) => {
+      found = true;
+      let nextAttributes = existingAttributes;
+      for (const [name, value] of Object.entries(attributes)) nextAttributes = setAttribute(nextAttributes, name, value);
+      return `<w:${tag}${nextAttributes}${slash}>`;
+    });
+    if (found) return updated;
+    const inserted = `<w:${tag}${Object.entries(attributes).map(([name, value]) => ` ${name}="${value}"`).join('')}/>`;
+    return source.replace(/<\/w:sectPr>/i, `${inserted}</w:sectPr>`);
+  };
+  let updated = replaceOrInsert(xml, 'pgSz', { 'w:w': width, 'w:h': height });
+  updated = replaceOrInsert(updated, 'pgMar', {
+    'w:top': pxToTwips(margins.top), 'w:right': pxToTwips(margins.right),
+    'w:bottom': pxToTwips(margins.bottom), 'w:left': pxToTwips(margins.left),
+  });
+  return updated;
 }
 
 function resolveParagraphIndex(id: string): number | null {
@@ -105,7 +135,39 @@ export function replaceMappedText(xml: string, mappings: ManualDocxMapping[], va
   return replaceMappedTexts(xml, [{ mappings, value }]);
 }
 
-type MappedReplacement = { fieldKey?: string; mappings: ManualDocxMapping[]; value: string };
+export type MappedReplacement = { fieldKey?: string; sourceText?: string; mappings: ManualDocxMapping[]; value: string };
+
+function normalizedMappingText(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Reconstruct occurrence groups for templates saved before occurrenceId was
+ * persisted. Each selection is represented by a sequence of mapped run
+ * fragments; sourceText lets us distinguish repeated one-run selections from
+ * a single selection that spans multiple runs or paragraphs.
+ */
+function legacyOccurrenceIds(mapped: Array<{ mapping: ManualDocxMapping; run: any }>, sourceText?: string): Map<ManualDocxMapping, string> {
+  const result = new Map<ManualDocxMapping, string>();
+  if (!mapped.length || !sourceText) return result;
+  const expected = normalizedMappingText(sourceText);
+  if (!expected) return result;
+  let group = 0;
+  let accumulated = '';
+  for (const item of mapped) {
+    const length = runText(item.run).length;
+    const start = Math.max(0, Math.min(item.mapping.startOffset, length));
+    const end = Math.max(start, Math.min(item.mapping.endOffset, length));
+    const fragment = normalizedMappingText(runText(item.run).slice(start, end));
+    accumulated = normalizedMappingText(`${accumulated} ${fragment}`);
+    result.set(item.mapping, `legacy-occurrence-${group}`);
+    if (accumulated === expected || accumulated.endsWith(expected)) {
+      group += 1;
+      accumulated = '';
+    }
+  }
+  return result;
+}
 
 /**
  * Apply all replacements to a source XML part in one pass.
@@ -135,18 +197,25 @@ export function replaceMappedTexts(xml: string, replacements: MappedReplacement[
         item.paragraphIndex !== null && item.runIndex !== null && Boolean(item.run));
     if (!mapped.length) return;
 
-    // A field is one selected range, even when it crosses paragraphs.  Insert
-    // its value only at the first mapped run; all remaining mapped text is
-    // removed without inserting another copy.
-    const first = [...mapped].sort((a, b) =>
+    // A field occurrence may cross paragraphs. Insert the canonical value at
+    // the first run of each occurrence and remove the rest of that occurrence.
+    // Older saved templates did not have occurrence IDs, so their complete
+    // mapping set remains one backward-compatible occurrence.
+    const legacyIds = legacyOccurrenceIds(mapped, replacement.sourceText);
+    const firstByOccurrence = new Map<string, typeof mapped[number]>();
+    for (const item of [...mapped].sort((a, b) =>
       a.paragraphIndex - b.paragraphIndex || a.runIndex - b.runIndex || a.mapping.startOffset - b.mapping.startOffset
-    )[0];
+    )) {
+      const occurrenceId = item.mapping.occurrenceId || legacyIds.get(item.mapping) || '__legacy_single_occurrence__';
+      if (!firstByOccurrence.has(occurrenceId)) firstByOccurrence.set(occurrenceId, item);
+    }
     for (const item of mapped) {
       const textLength = runText(item.run).length;
       const start = Math.max(0, Math.min(item.mapping.startOffset, textLength));
       const end = Math.max(start, Math.min(item.mapping.endOffset, textLength));
       const edits = editsByRun.get(item.run) || [];
-      edits.push({ start, end, value: item === first ? replacement.value : undefined, order: replacementOrder });
+      const occurrenceId = item.mapping.occurrenceId || legacyIds.get(item.mapping) || '__legacy_single_occurrence__';
+      edits.push({ start, end, value: item === firstByOccurrence.get(occurrenceId) ? replacement.value : undefined, order: replacementOrder });
       editsByRun.set(item.run, edits);
     }
   });
@@ -210,7 +279,7 @@ export async function generateManualDocxPdf(sourceBuffer: Buffer, fields: Manual
       const replacements = replacementsByPart.get(mapping.sourcePart) || [];
       let replacement = replacements.find((item) => item.fieldKey === field.key);
       if (!replacement) {
-        replacement = { fieldKey: field.key, mappings: [], value: values[field.key] == null ? '' : String(values[field.key]) };
+        replacement = { fieldKey: field.key, sourceText: field.sourceText, mappings: [], value: values[field.key] == null ? '' : String(values[field.key]) };
         replacements.push(replacement);
       }
       replacement.mappings.push(mapping);

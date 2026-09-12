@@ -21,6 +21,7 @@ import { enqueueTemplateProcessing } from '../services/templateProcessing.queue'
 import { AppError } from '../middlewares/errorHandler';
 import { generateManualDocxPdf, ManualDocxGenerationError } from '../services/manualDocxGeneration.service';
 import { normalizeManualDocxModel } from '../services/manualDocxPersistence.service';
+import { pageSetupFromPreviewConfig } from '../../../shared/pageSetup';
 import {
   activateReviewedTemplate,
   getReviewTemplate,
@@ -306,7 +307,8 @@ export const generateManualDocx = async (
       throw new AppError('Manual DOCX field data is invalid.', 400);
     }
     if (!Array.isArray(fields) || !values || typeof values !== 'object') throw new AppError('Manual DOCX field data is invalid.', 400);
-    const pdf = await generateManualDocxPdf(req.file.buffer, fields as any[], values as Record<string, unknown>);
+    const previewConfig = req.body.previewConfig ? JSON.parse(String(req.body.previewConfig)) : undefined;
+    const pdf = await generateManualDocxPdf(req.file.buffer, fields as any[], values as Record<string, unknown>, pageSetupFromPreviewConfig(previewConfig));
     res.status(200).type('application/pdf').set('Content-Disposition', 'attachment; filename="generated-document.pdf"').send(pdf);
   } catch (error) {
     if (error instanceof ManualDocxGenerationError) {
@@ -388,7 +390,7 @@ export const generateSavedManualDocx = async (req: Request, res: Response, next:
     try { values = req.body?.values; } catch { values = undefined; }
     if (!values || typeof values !== 'object' || Array.isArray(values)) throw new AppError('Manual DOCX values are invalid.', 400);
     const model = normalizeManualDocxModel(documentModel.fields, documentModel.blocks, documentModel.previewConfig);
-    const pdf = await generateManualDocxPdf(asset.data, model.fields as any[], values as Record<string, unknown>);
+    const pdf = await generateManualDocxPdf(asset.data, model.fields as any[], values as Record<string, unknown>, pageSetupFromPreviewConfig(model.previewConfig));
     res.status(200).type('application/pdf').set('Content-Disposition', 'attachment; filename="generated-document.pdf"').send(pdf);
   } catch (error) {
     if (error instanceof ManualDocxGenerationError) {

@@ -492,7 +492,7 @@ export const getDocumentSealedPdf = async (
 
       // Render to PDF via Puppeteer and cache to disk for this server session
       try {
-        const pdfBuffer = await generatePdfFromHtml(htmlContent, fullDoc.language);
+        const pdfBuffer = await generatePdfFromHtml(htmlContent, fullDoc.language, normalizePageSetup(fullDoc.pageSetup));
         const exportsDir = path.join(__dirname, '..', '..', 'exports');
         if (!fs.existsSync(exportsDir)) {
           fs.mkdirSync(exportsDir, { recursive: true });

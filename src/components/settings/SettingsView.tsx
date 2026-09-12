@@ -6,7 +6,7 @@ import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/
 import { PageHeader } from '../common/PageHeader';
 
 export const SettingsView: React.FC = () => {
-  const { organization, showToast, theme, clients, matters, createClient, updateClient, createMatter, users, currentUser, updateUserActionPermissions, updateLawyerLimit } = useApp();
+  const { organization, showToast, theme, clients, matters, createClient, updateClient, createMatter, users, currentUser, updateUserActionPermissions, removeOrganizationLawyer, updateLawyerLimit } = useApp();
   const isDark = theme === 'dark';
   const [lawyerLimit, setLawyerLimit] = useState(String(organization.lawyerLimit ?? 10));
   const [isSavingLawyerLimit, setIsSavingLawyerLimit] = useState(false);
@@ -60,6 +60,14 @@ export const SettingsView: React.FC = () => {
       canDownloadDocuments: member.canDownloadDocuments !== false,
       [key]: !(member[key] !== false)
     });
+  };
+
+  const handleRemoveLawyer = async (member: any) => {
+    const confirmed = confirm(
+      `Remove ${member.name} from this workspace? They will lose access immediately. Existing documents, workflow tasks, and audit records will be retained.`
+    );
+    if (!confirmed) return;
+    await removeOrganizationLawyer(member.id);
   };
 
   // Client edit modal state
@@ -351,6 +359,16 @@ export const SettingsView: React.FC = () => {
                                 </button>
                               </label>;
                             })}
+                            <button
+                              type="button"
+                              onClick={() => void handleRemoveLawyer(member)}
+                              className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-white px-2 py-1 text-[10px] font-semibold text-rose-700 transition-colors hover:bg-rose-50 dark:border-rose-900/70 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/30"
+                              aria-label={`Remove ${member.name} from workspace`}
+                              title="Remove lawyer from workspace"
+                            >
+                              <UserX className="h-3.5 w-3.5" />
+                              Remove
+                            </button>
                           </div>
                         )}
                         <div className="text-right">

@@ -1,6 +1,6 @@
 import { AppError } from '../middlewares/errorHandler';
 
-export type ManualDocxSourceMapping = { sourcePart: string; paragraphId: string; runId: string; startOffset: number; endOffset: number };
+export type ManualDocxSourceMapping = { sourcePart: string; paragraphId: string; runId: string; startOffset: number; endOffset: number; occurrenceId?: string };
 export type ManualDocxPreviewConfig = { width: number; height: number; top: number; right: number; bottom: number; left: number };
 export type ManualDocxPersistedField = { id: string; key: string; label: string; type: string; required: boolean; sourceText: string; sourceMappings: ManualDocxSourceMapping[]; section: string; description: string; options: string[]; stepOrder: number };
 export type ManualDocxBlock = { html: string; text: string; sourcePart: string };
@@ -51,7 +51,8 @@ export function normalizeManualDocxModel(fieldsInput: unknown, blocksInput: unkn
       const startOffset = mapping.startOffset;
       const endOffset = mapping.endOffset;
       if (!Number.isInteger(startOffset) || !Number.isInteger(endOffset) || (startOffset as number) < 0 || (endOffset as number) <= (startOffset as number) || (endOffset as number) > MAX_STRING) throw new AppError('Manual DOCX field mapping offsets are invalid.', 400);
-      return { sourcePart: boundedString(mapping.sourcePart, 'source part', 300), paragraphId: boundedString(mapping.paragraphId, 'paragraph id', 150), runId: boundedString(mapping.runId, 'run id', 150), startOffset: startOffset as number, endOffset: endOffset as number };
+      const occurrenceId = mapping.occurrenceId === undefined ? undefined : boundedString(mapping.occurrenceId, 'occurrence id', 150);
+      return { sourcePart: boundedString(mapping.sourcePart, 'source part', 300), paragraphId: boundedString(mapping.paragraphId, 'paragraph id', 150), runId: boundedString(mapping.runId, 'run id', 150), startOffset: startOffset as number, endOffset: endOffset as number, ...(occurrenceId ? { occurrenceId } : {}) };
     });
     const options = Array.isArray(field.options) ? field.options.map((option) => boundedString(option, 'option', 500)) : [];
     if (options.length > 50) throw new AppError('Manual DOCX field options are invalid.', 400);
