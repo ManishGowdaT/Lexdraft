@@ -256,8 +256,9 @@ export const rejectRequest = async (
 };
 
 /**
- * Deletes a template from the database (or marks as inactive if used).
- * Enforces organization validation and checks usage count.
+ * Deletes a template from the database only when it has no retained history.
+ * Templates referenced by documents or workflow tasks are kept inactive so that
+ * historic workflow records remain valid and auditable.
  */
 export const removeTemplate = async (
   templateId: string,
@@ -267,7 +268,7 @@ export const removeTemplate = async (
   const template = await prisma.legalTemplate.findFirst({
     where: { id: templateId, organizationId },
     include: {
-      _count: { select: { documents: true } }
+      _count: { select: { documents: true, tasks: true } }
     }
   });
 
@@ -276,9 +277,10 @@ export const removeTemplate = async (
   }
 
   const documentCount = template._count.documents;
+  const taskCount = template._count.tasks;
 
-  if (documentCount === 0) {
-    // Unused template: perform a hard delete
+  if (documentCount === 0 && taskCount === 0) {
+    // Truly unused template: perform a hard delete.
     await prisma.legalTemplate.delete({
       where: { id: templateId }
     });
@@ -298,7 +300,9 @@ export const removeTemplate = async (
 
     return { success: true, mode: 'hard' };
   } else {
-    // Used template: perform a soft delete by marking status as inactive
+    // Keep templates with document or task history so their foreign-key records
+    // and audit trail remain intact. Inactive templates are not available for
+    // new work, but existing agreements continue to open correctly.
     await prisma.legalTemplate.update({
       where: { id: templateId },
       data: { status: 'inactive' }
@@ -312,7 +316,7 @@ export const removeTemplate = async (
         entityType: 'template',
         entityId: templateId,
         entityName: template.name,
-        details: `Master template "${template.name}" was marked inactive (soft deleted) as it is referenced by ${documentCount} documents.`,
+        details: `Master template "${template.name}" was marked inactive (soft deleted) because it is referenced by ${documentCount} document(s) and ${taskCount} workflow task(s).`,
         organizationId
       }
     });

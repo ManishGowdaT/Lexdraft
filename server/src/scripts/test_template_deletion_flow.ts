@@ -59,6 +59,7 @@ async function main() {
   // Store lists of generated ID keys to ensure precise cleanup
   const createdTemplateIds: string[] = [];
   const createdDocumentIds: string[] = [];
+  const createdTaskIds: string[] = [];
 
   try {
     // ─── TEST 1: Creation of a Temporary Unused Template ─────────────────────
@@ -283,8 +284,57 @@ async function main() {
     console.log('✅ DB verification: Historical document remains fully intact');
 
 
-    // ─── TEST 7: ActivityLog verification ─────────────────────────────────────
-    console.log('\n[Test 7] Verifying ActivityLog database logging...');
+    // ─── TEST 7: Soft deletion for a task-only template ────────────────────────
+    // A task may exist before any document is generated. This is the case that
+    // must never attempt a hard delete, because WorkflowTask.templateId protects
+    // the audit trail with a restrictive foreign key.
+    console.log('\n[Test 7] Testing soft-deletion for templates referenced only by workflow tasks...');
+    const taskOnlyTplName = `LexDraft DELETE TEST - Task Only - ${timestamp}`;
+    const createRes4 = await fetch(`${BASE_URL}/templates`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${partnerToken}` },
+      body: JSON.stringify({
+        name: taskOnlyTplName,
+        category: 'General',
+        description: 'Temporary template used by a workflow task without a document.',
+        originalFileName: 'audit_test_task_only.docx',
+        contentTemplate: '<p>Temporary task-only template.</p>',
+        variables: []
+      })
+    });
+    if (createRes4.status !== 201) throw new Error(`Failed to create task-only template: Status ${createRes4.status}`);
+    const taskOnlyTplId = (await createRes4.json() as any).data.template.id;
+    createdTemplateIds.push(taskOnlyTplId);
+
+    const taskOnly = await prisma.workflowTask.create({
+      data: {
+        templateId: taskOnlyTplId,
+        title: `Audit Deletion Task Without Document - ${timestamp}`,
+        clientId: client.id,
+        matterId: matter.id,
+        assigneeId: partnerUserId,
+        assignedById: partnerUserId,
+        dueDate: new Date(),
+        organizationId: partnerOrgId
+      }
+    });
+    createdTaskIds.push(taskOnly.id);
+
+    const deleteResTaskOnly = await fetch(`${BASE_URL}/templates/${taskOnlyTplId}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${partnerToken}` }
+    });
+    if (deleteResTaskOnly.status !== 200) throw new Error(`Task-only template delete failed: Status ${deleteResTaskOnly.status}`);
+    const taskOnlyResult = await deleteResTaskOnly.json() as any;
+    if (taskOnlyResult.data.mode !== 'soft') throw new Error(`Expected task-only template soft-delete, got: ${taskOnlyResult.data.mode}`);
+    const dbTaskOnlyTpl = await prisma.legalTemplate.findUnique({ where: { id: taskOnlyTplId } });
+    if (!dbTaskOnlyTpl || dbTaskOnlyTpl.status !== 'inactive') throw new Error('Task-only template was not retained as inactive.');
+    const dbTaskOnly = await prisma.workflowTask.findUnique({ where: { id: taskOnly.id } });
+    if (!dbTaskOnly) throw new Error('Workflow task was deleted or orphaned during template deletion.');
+    console.log('✅ Template with workflow-task history was retained as inactive; task remains intact');
+
+    // ─── TEST 8: ActivityLog verification ─────────────────────────────────────
+    console.log('\n[Test 8] Verifying ActivityLog database logging...');
     const recentLogs = await prisma.activityLog.findMany({
       where: {
         userId: partnerUserId,
@@ -306,6 +356,9 @@ async function main() {
     console.log('   Cleaning up temporary test records...');
     console.log('════════════════════════════════════════════════════════');
 
+    for (const taskId of createdTaskIds) {
+      await prisma.workflowTask.deleteMany({ where: { id: taskId } });
+    }
     for (const docId of createdDocumentIds) {
       await prisma.legalDocument.deleteMany({ where: { id: docId } });
     }
