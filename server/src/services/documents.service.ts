@@ -324,7 +324,7 @@ export const generateDocument = async (
   let compiledHtml = data.variables.__content__ || contentTemplate;
   if (!data.variables.__content__) {
     // If it contains the wizard placeholder, compile the base wizard document first
-    if (compiledHtml.trim() === '{{__content__}}' || compiledHtml.trim() === '{{ __content__ }}' || compiledHtml.trim().startsWith('<!-- WIZARD_GENERATED') || template.id === 'tpl_house_rental' || compiledHtml.includes('{{__content__}}') || compiledHtml.includes('{{ __content__ }}')) {
+    if (compiledHtml.trim() === '{{__content__}}' || compiledHtml.trim() === '{{ __content__ }}' || compiledHtml.trim().startsWith('<!-- WIZARD_GENERATED') || template.id === 'tpl_house_rental' || template.id === 'tpl_agreement_of_sale' || compiledHtml.includes('{{__content__}}') || compiledHtml.includes('{{ __content__ }}')) {
       const landlord = resolvedVariables.landlordName || resolvedVariables.Landlord_Name || 'Adv. Suresh Oberoi';
       const tenant = resolvedVariables.tenantName || resolvedVariables.Tenant_Name || client.name;
       const address = resolvedVariables.propertyAddress || resolvedVariables.Property_Address || 'Flat 402, Lotus Towers, MG Road, Bengaluru';
@@ -357,7 +357,7 @@ export const generateDocument = async (
 <h2>3. JURISDICTION</h2>
 <p>This agreement shall be governed by the laws of India and courts in <strong>${city}</strong> shall have jurisdiction.</p>`;
 
-      if (compiledHtml.trim() === '{{__content__}}' || compiledHtml.trim() === '{{ __content__ }}' || compiledHtml.trim().startsWith('<!-- WIZARD_GENERATED') || template.id === 'tpl_house_rental') {
+      if (compiledHtml.trim() === '{{__content__}}' || compiledHtml.trim() === '{{ __content__ }}' || compiledHtml.trim().startsWith('<!-- WIZARD_GENERATED') || template.id === 'tpl_house_rental' || template.id === 'tpl_agreement_of_sale') {
         compiledHtml = baseWizardHtml;
       } else {
         compiledHtml = compiledHtml.replace(/{{\s*__content__\s*}}/g, baseWizardHtml);

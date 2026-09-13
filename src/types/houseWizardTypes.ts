@@ -148,8 +148,8 @@ export interface HouseWizardState {
 // ─── Configuration interfaces ─────────────────────────────────────────────────
 // These are consumed by houseRentalConfig.ts to build the engine's schema.
 
-export interface WizardQuestion {
-  id: keyof HouseWizardState | string; // maps to a HouseWizardState key
+export interface WizardQuestion<TState = HouseWizardState> {
+  id: keyof TState | string; // maps to a wizard state key
   label: string;
   type:
     | 'text'
@@ -169,29 +169,29 @@ export interface WizardQuestion {
   options?: { value: string; label: string }[];
   required?: boolean;
   placeholder?: string;
-  showIf?: (state: HouseWizardState) => boolean;
+  showIf?: (state: TState) => boolean;
   helpText?: string;
 }
 
-export interface WizardGroup {
+export interface WizardGroup<TState = HouseWizardState> {
   id: string;
   title: string;
   faqKey?: string;
-  questions: WizardQuestion[];
+  questions: WizardQuestion<TState>[];
 }
 
-export interface WizardTab {
-  id: HouseTabId;
+export interface WizardTab<TState = HouseWizardState, TTabId extends string = HouseTabId> {
+  id: TTabId;
   label: string;
-  groups: WizardGroup[];
+  groups: WizardGroup<TState>[];
 }
 
-export interface DocumentClause {
+export interface DocumentClause<TState = HouseWizardState> {
   id: string;
   sectionNumber?: number;           // undefined for preamble / parties / execution
   heading?: string;                 // e.g. '1. PROPERTY'
-  showIf?: (state: HouseWizardState) => boolean;
-  compile: (state: HouseWizardState) => string; // returns formatted HTML
+  showIf?: (state: TState) => boolean;
+  compile: (state: TState) => string; // returns formatted HTML
 }
 
 // ─── Default wizard state ─────────────────────────────────────────────────────

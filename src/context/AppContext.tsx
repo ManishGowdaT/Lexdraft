@@ -28,6 +28,7 @@ export type NavTab =
   | 'template_studio'
   | 'document_generator'
   | 'house_rental_wizard'
+  | 'agreement_of_sale_wizard'
   | 'template_partner_review'
   | 'documents'
   | 'document_editor'
