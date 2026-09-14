@@ -69,3 +69,25 @@ export const sanitizeAgreementOfSaleHtml = (html: string): string => {
     ? sanitized.replace('</head>', `${styleTag}</head>`)
     : sanitized.replace(/<body\b/i, `${styleTag}<body`);
 };
+
+/** Preserve the complete Release Deed document shell and stylesheet. */
+export const sanitizeReleaseDeedHtml = (html: string): string => {
+  if (!html) return '';
+  const styleMatch = html.match(/<style\b[^>]*>([\s\S]*?)<\/style>/i);
+  const stylesheet = styleMatch?.[1]?.replace(/<\/?(?:style|script)\b[^>]*>/gi, '') || '';
+  const sanitized = DOMPurify.sanitize(html, {
+    WHOLE_DOCUMENT: true,
+    ALLOW_DATA_ATTR: true,
+    ALLOWED_TAGS: [
+      'html', 'head', 'meta', 'title', 'body', 'main',
+      'p', 'strong', 'em', 'u', 's', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
+      'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'br', 'span', 'div'
+    ],
+    ALLOWED_ATTR: ['class', 'style', 'data-release-deed-template', 'data-section', 'data-field']
+  }) as string;
+  if (!stylesheet) return sanitized;
+  const styleTag = `<style>${stylesheet}</style>`;
+  return sanitized.includes('</head>')
+    ? sanitized.replace('</head>', `${styleTag}</head>`)
+    : sanitized.replace(/<body\b/i, `${styleTag}<body`);
+};

@@ -346,6 +346,8 @@ export const TemplateStudio: React.FC = () => {
       setActiveTab('house_rental_wizard');
     } else if (tpl.id === 'tpl_agreement_of_sale') {
       setActiveTab('agreement_of_sale_wizard');
+    } else if (tpl.id === 'tpl_release_deed') {
+      setActiveTab('release_deed_wizard');
     } else {
       setSelectedTemplateId(tpl.id);
       setActiveTab('document_generator');
@@ -478,6 +480,7 @@ export const TemplateStudio: React.FC = () => {
             {filteredTemplates.map((tpl) => {
               const isHouseRental = tpl.name.toLowerCase().includes('rental') || tpl.name.toLowerCase().includes('house') || tpl.id === 'tpl_house_rental';
               const isAgreementOfSale = tpl.id === 'tpl_agreement_of_sale';
+              const isReleaseDeed = tpl.id === 'tpl_release_deed';
               return (
                 <div
                   key={tpl.id}
@@ -489,7 +492,7 @@ export const TemplateStudio: React.FC = () => {
                         <span className="text-[10px] tracking-wider text-slate-400 uppercase font-semibold">
                           {tpl.category}
                         </span>
-                        {(isHouseRental || isAgreementOfSale) && (
+                        {(isHouseRental || isAgreementOfSale || isReleaseDeed) && (
                           <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                             Guided Wizard
                           </span>

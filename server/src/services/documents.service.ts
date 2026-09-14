@@ -3,7 +3,7 @@ import { prisma } from '../lib/prisma';
 import { normalizeManualDocxModel, renderManualDocxHtml } from './manualDocxPersistence.service';
 import { AppError } from '../middlewares/errorHandler';
 import { getExpiryStatus } from '../utils/expiry';
-import { sanitizeAgreementOfSaleHtml, sanitizeHtml } from '../utils/sanitize';
+import { sanitizeAgreementOfSaleHtml, sanitizeReleaseDeedHtml, sanitizeHtml } from '../utils/sanitize';
 import { DocumentLanguage } from '../../../shared/localization/types';
 import { TEMPLATE_VERSION_TRANSLATIONS } from '../../../shared/localization/templates';
 import {
@@ -35,11 +35,56 @@ import { pageSetupFromPreviewConfig } from '../../../shared/pageSetup';
 // ─── Document Service ─────────────────────────────────────────────────────────
 
 const AGREEMENT_OF_SALE_TEMPLATE_ID = 'tpl_agreement_of_sale';
+const RELEASE_DEED_TEMPLATE_ID = 'tpl_release_deed';
 
 function isCanonicalAgreementOfSaleHtml(html: unknown): html is string {
   return typeof html === 'string' &&
     html.includes('data-agreement-template="agreement-of-sale"') &&
     /<style[\s>]/i.test(html);
+}
+
+function isCanonicalReleaseDeedHtml(html: unknown): html is string {
+  return typeof html === 'string' &&
+    html.includes('data-release-deed-template="release-deed"') &&
+    /<style[\s>]/i.test(html);
+}
+
+/**
+ * Release Deed wizard template on-demand registration.
+ * Mirrors ensureAgreementOfSaleTemplate so the wizard is always available
+ * even on installations that pre-date the seed entry.
+ */
+async function ensureReleaseDeedTemplate(organizationId: string): Promise<void> {
+  const existing = await prisma.legalTemplate.findFirst({
+    where: { id: RELEASE_DEED_TEMPLATE_ID, organizationId },
+    select: { id: true },
+  });
+  if (existing) return;
+
+  try {
+    await prisma.legalTemplate.create({
+      data: {
+        id: RELEASE_DEED_TEMPLATE_ID,
+        name: 'Release Deed',
+        category: 'Real Estate',
+        description:
+          'A guided wizard for Indian Release Deeds with party details, title history, consideration, schedule property, witnesses, and live preview.',
+        originalFileName: 'RELEASE DEED.docx',
+        contentTemplate: '{{__content__}}',
+        version: '1.0',
+        usageCount: 0,
+        status: 'active',
+        organizationId,
+      },
+    });
+  } catch (error: any) {
+    if (error?.code !== 'P2002') throw error;
+    const concurrent = await prisma.legalTemplate.findFirst({
+      where: { id: RELEASE_DEED_TEMPLATE_ID, organizationId },
+      select: { id: true },
+    });
+    if (!concurrent) throw error;
+  }
 }
 
 /**
@@ -159,6 +204,20 @@ export const getDocument = async (
     }
   }
 
+  if (
+    (doc.template.id === RELEASE_DEED_TEMPLATE_ID || doc.template.name.trim().toLowerCase() === 'release deed') &&
+    !isCanonicalReleaseDeedHtml(doc.content)
+  ) {
+    const savedContent = (doc.variables as Record<string, unknown> | null | undefined)?.__content__;
+    if (isCanonicalReleaseDeedHtml(savedContent)) {
+      return {
+        ...doc,
+        content: sanitizeReleaseDeedHtml(savedContent),
+        pdfExportUrl: null,
+      };
+    }
+  }
+
   return doc;
 };
 
@@ -180,6 +239,9 @@ export const generateDocument = async (
   // 1. Verify template exists, belongs to org, and is active
   if (data.templateId === AGREEMENT_OF_SALE_TEMPLATE_ID) {
     await ensureAgreementOfSaleTemplate(organizationId);
+  }
+  if (data.templateId === RELEASE_DEED_TEMPLATE_ID) {
+    await ensureReleaseDeedTemplate(organizationId);
   }
   const template = await prisma.legalTemplate.findFirst({
     where: { id: data.templateId, organizationId },
@@ -394,12 +456,12 @@ export const generateDocument = async (
   // Agreement of Sale is a guided wizard whose compiled HTML is the legal
   // source for generation. Never allow the generic lease fallback to produce
   // a document under the wrong template when the wizard payload is missing.
-  if (template.id === 'tpl_agreement_of_sale' && !data.variables.__content__) {
-    throw new AppError('Agreement of Sale generation requires the guided wizard content payload.', 422);
+  if ((template.id === AGREEMENT_OF_SALE_TEMPLATE_ID || template.id === RELEASE_DEED_TEMPLATE_ID) && !data.variables.__content__) {
+    throw new AppError(`${template.name} generation requires the guided wizard content payload.`, 422);
   }
   if (!data.variables.__content__) {
     // If it contains the wizard placeholder, compile the base wizard document first
-    if (compiledHtml.trim() === '{{__content__}}' || compiledHtml.trim() === '{{ __content__ }}' || compiledHtml.trim().startsWith('<!-- WIZARD_GENERATED') || template.id === 'tpl_house_rental' || template.id === 'tpl_agreement_of_sale' || compiledHtml.includes('{{__content__}}') || compiledHtml.includes('{{ __content__ }}')) {
+    if (compiledHtml.trim() === '{{__content__}}' || compiledHtml.trim() === '{{ __content__ }}' || compiledHtml.trim().startsWith('<!-- WIZARD_GENERATED') || template.id === 'tpl_house_rental' || template.id === AGREEMENT_OF_SALE_TEMPLATE_ID || template.id === RELEASE_DEED_TEMPLATE_ID || compiledHtml.includes('{{__content__}}') || compiledHtml.includes('{{ __content__ }}')) {
       const landlord = resolvedVariables.landlordName || resolvedVariables.Landlord_Name || 'Adv. Suresh Oberoi';
       const tenant = resolvedVariables.tenantName || resolvedVariables.Tenant_Name || client.name;
       const address = resolvedVariables.propertyAddress || resolvedVariables.Property_Address || 'Flat 402, Lotus Towers, MG Road, Bengaluru';
@@ -432,7 +494,7 @@ export const generateDocument = async (
 <h2>3. JURISDICTION</h2>
 <p>This agreement shall be governed by the laws of India and courts in <strong>${city}</strong> shall have jurisdiction.</p>`;
 
-      if (compiledHtml.trim() === '{{__content__}}' || compiledHtml.trim() === '{{ __content__ }}' || compiledHtml.trim().startsWith('<!-- WIZARD_GENERATED') || template.id === 'tpl_house_rental' || template.id === 'tpl_agreement_of_sale') {
+      if (compiledHtml.trim() === '{{__content__}}' || compiledHtml.trim() === '{{ __content__ }}' || compiledHtml.trim().startsWith('<!-- WIZARD_GENERATED') || template.id === 'tpl_house_rental' || template.id === AGREEMENT_OF_SALE_TEMPLATE_ID || template.id === RELEASE_DEED_TEMPLATE_ID) {
         compiledHtml = baseWizardHtml;
       } else {
         compiledHtml = compiledHtml.replace(/{{\s*__content__\s*}}/g, baseWizardHtml);
@@ -522,7 +584,9 @@ export const generateDocument = async (
     // preview == persisted draft == reopened Vault == PDF.
     content: template.id === AGREEMENT_OF_SALE_TEMPLATE_ID
       ? sanitizeAgreementOfSaleHtml(compiledHtml)
-      : sanitizeHtml(compiledHtml),
+      : template.id === RELEASE_DEED_TEMPLATE_ID
+        ? sanitizeReleaseDeedHtml(compiledHtml)
+        : sanitizeHtml(compiledHtml),
     variables: data.variables,
     taskId: data.taskId || undefined,
     organizationId,

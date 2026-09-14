@@ -213,6 +213,8 @@ export const LawyerWorkbench: React.FC = () => {
                                   setSelectedTemplateId(task.templateId);
                                   if (task.templateId === 'tpl_agreement_of_sale') {
                                     setActiveTab('agreement_of_sale_wizard');
+                                  } else if (task.templateId === 'tpl_release_deed') {
+                                    setActiveTab('release_deed_wizard');
                                   } else if (task.templateId === 'tpl_house_rental' || task.templateId === 'tpl_rental') {
                                     setActiveTab('house_rental_wizard');
                                   } else {

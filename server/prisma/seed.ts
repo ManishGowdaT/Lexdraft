@@ -207,6 +207,28 @@ async function main() {
     }
   });
 
+  // Release Deed Wizard — guarded registration for re-runnable seeds.
+  // The wizard owns its structured state and compiler; this seed entry only
+  // registers the template identity used by the application.
+  const existingReleaseDeed = await prisma.legalTemplate.findUnique({
+    where: { id: 'tpl_release_deed' }
+  });
+  const releaseDeedWasCreated = !existingReleaseDeed;
+  const templateReleaseDeed = existingReleaseDeed || await prisma.legalTemplate.create({
+    data: {
+      id: 'tpl_release_deed',
+      name: 'Release Deed',
+      category: 'Real Estate',
+      description: 'A guided wizard for Indian Release Deeds with party details, title history, consideration, schedule property, witnesses, and live preview.',
+      originalFileName: 'RELEASE DEED.docx',
+      contentTemplate: '{{__content__}}',
+      version: '1.0',
+      usageCount: 0,
+      status: 'active',
+      organizationId: org.id
+    }
+  });
+
   const agreementOfSaleVars = [
     ['executionDate', 'Execution Date', VariableType.date, true, '2026-09-13', 'Parties', 1],
     ['executionCity', 'Execution City', VariableType.text, true, 'Bangalore', 'Parties', 2],
@@ -376,7 +398,8 @@ async function main() {
         { key: 'Commercial_Usage_Prohibition', label: 'Commercial & Subletting Restrictions', type: 'text', required: false, defaultValue: 'Strictly prohibited without prior written consent', clause: '<p>Commercial usage and subletting are <strong>{{Commercial_Usage_Prohibition}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: 'Term' },
         { key: 'Painting_Deduction_Cap', label: 'Painting Cost Deduction Cap (₹)', type: 'currency', required: false, defaultValue: '10000', clause: '<p>Any painting cost deduction at the end of the tenancy shall be capped at <strong>₹{{Painting_Deduction_Cap}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: '2. TERM AND RENT' }
       ] as any, versionText: '{{__content__}}', changeSummary: 'Customization approved: merged 1 variable(s). Reason: Standardized wear-and-tear painting deduction at tenancy conclusion.', editedById: partner.id },
-      ...(agreementOfSaleWasCreated ? [{ templateId: templateAgreementOfSale.id, version: '1.0', variablesSnapshot: agreementOfSaleVars as any, versionText: '{{__content__}}', changeSummary: 'Initial Agreement of Sale Wizard v1.0.', editedById: partner.id }] : [])
+      ...(agreementOfSaleWasCreated ? [{ templateId: templateAgreementOfSale.id, version: '1.0', variablesSnapshot: agreementOfSaleVars as any, versionText: '{{__content__}}', changeSummary: 'Initial Agreement of Sale Wizard v1.0.', editedById: partner.id }] : []),
+      ...(releaseDeedWasCreated ? [{ templateId: templateReleaseDeed.id, version: '1.0', variablesSnapshot: [], versionText: '{{__content__}}', changeSummary: 'Initial Release Deed Wizard v1.0.', editedById: partner.id }] : [])
     ]
   });
 

@@ -26,6 +26,7 @@ import { canInviteClients } from '../../utils/permissions';
 import { dataRepository } from '../../services/dataRepository';
 import { PdfTemplateGenerator } from './PdfTemplateGenerator';
 import { renderDocxHtml } from '../templates/ManualDocxTemplateCreator';
+import { RELEASE_DEED_TEMPLATE_ID } from '../../config/agreements/releaseDeedConfig';
 
 export const DocumentGenerator: React.FC = () => {
   const {
@@ -84,7 +85,7 @@ export const DocumentGenerator: React.FC = () => {
   const isPartner = currentUser.role === 'boss';
   const isGeneratorTemplate = (template: LegalTemplate) =>
     template.status === 'active' || (isPartner && template.documentType === 'manual_docx' && template.status !== 'inactive');
-  const guidedWizardTemplateIds = ['tpl_house_rental', 'tpl_agreement_of_sale'];
+  const guidedWizardTemplateIds = ['tpl_house_rental', 'tpl_agreement_of_sale', RELEASE_DEED_TEMPLATE_ID];
   const isGuidedWizardTemplate = (template: LegalTemplate) => guidedWizardTemplateIds.includes(template.id);
 
   const listedTemplateIsPdf = Boolean(listedTemplate?.masterPdfUrl) && listedTemplate?.documentType !== 'manual_docx';
@@ -574,6 +575,33 @@ export const DocumentGenerator: React.FC = () => {
             </div>
             <div className="flex-shrink-0">
               <div className="flex items-center gap-1.5 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-md">
+                <Wand2 size={13} /> Start Guided Wizard
+              </div>
+            </div>
+          </div>
+
+          {/* ── Release Deed Wizard Card (Featured Guided Wizard) ── */}
+          <div
+            onClick={() => setActiveTab('release_deed_wizard')}
+            className={`flex items-center gap-6 p-6 rounded-2xl border-2 border-violet-500/40 cursor-pointer transition-all hover:border-violet-500 hover:shadow-lg hover:shadow-violet-500/10 ${
+              isDark ? 'bg-violet-500/10' : 'bg-gradient-to-r from-violet-50 via-purple-50/50 to-violet-50/30'
+            }`}
+          >
+            <div className="text-4xl flex-shrink-0">📄</div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-[10px] tracking-wider text-violet-700 dark:text-violet-400 uppercase font-bold px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950/80">
+                  Guided Wizard · Interactive
+                </span>
+                <span className="px-2 py-0.5 bg-violet-700 text-white text-[10px] font-bold rounded-full">NEW</span>
+              </div>
+              <h3 className="text-base font-bold text-[#171717] dark:text-paper-white">Release Deed (Guided Wizard)</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                Step-by-step Release Deed wizard with party details, title history, consideration, schedule property, and live preview.
+              </p>
+            </div>
+            <div className="flex-shrink-0">
+              <div className="flex items-center gap-1.5 px-4 py-2.5 bg-violet-700 hover:bg-violet-800 dark:bg-violet-600 dark:hover:bg-violet-500 text-white rounded-xl text-xs font-bold transition-all shadow-md">
                 <Wand2 size={13} /> Start Guided Wizard
               </div>
             </div>

@@ -18,6 +18,7 @@ import { AnalyticsView } from './components/analytics/AnalyticsView';
 import { SettingsView } from './components/settings/SettingsView';
 import { HouseRentalWizard } from './components/agreements/HouseRentalWizard';
 import { AgreementOfSaleWizard } from './components/agreements/AgreementOfSaleWizard';
+import { ReleaseDeedWizard } from './components/agreements/ReleaseDeedWizard';
 import { TemplatePartnerReview } from './components/templates/TemplatePartnerReview';
 
 const MainContent: React.FC = () => {
@@ -42,6 +43,8 @@ const MainContent: React.FC = () => {
         return <HouseRentalWizard />;
       case 'agreement_of_sale_wizard':
         return <AgreementOfSaleWizard />;
+      case 'release_deed_wizard':
+        return <ReleaseDeedWizard />;
       case 'template_partner_review':
         return <TemplatePartnerReview />;
       case 'documents':
@@ -77,7 +80,7 @@ const MainContent: React.FC = () => {
     }
   };
 
-  const isSelfScrolling = ['house_rental_wizard', 'agreement_of_sale_wizard', 'template_partner_review', 'document_editor'].includes(activeTab);
+  const isSelfScrolling = ['house_rental_wizard', 'agreement_of_sale_wizard', 'release_deed_wizard', 'template_partner_review', 'document_editor'].includes(activeTab);
 
   return (
     <div className={`flex-1 ${isSelfScrolling ? 'overflow-hidden flex flex-col h-full' : 'overflow-y-auto'} transition-colors ${

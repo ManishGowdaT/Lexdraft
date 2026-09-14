@@ -57,11 +57,20 @@ import { sanitizeHtml } from '../../utils/sanitize';
 import { normalizePageSetup, pageSetupDimensions, PageSize } from '../../../shared/pageSetup';
 
 const AGREEMENT_OF_SALE_TEMPLATE_ID = 'tpl_agreement_of_sale';
+const RELEASE_DEED_TEMPLATE_ID = 'tpl_release_deed';
 
 function isCanonicalAgreementOfSaleHtml(html?: string): boolean {
   return Boolean(
     html &&
     html.includes('data-agreement-template="agreement-of-sale"') &&
+    /<style[\s>]/i.test(html)
+  );
+}
+
+function isCanonicalReleaseDeedHtml(html?: string): boolean {
+  return Boolean(
+    html &&
+    html.includes('data-release-deed-template="release-deed"') &&
     /<style[\s>]/i.test(html)
   );
 }
@@ -134,10 +143,21 @@ export const LegalDocumentEditor: React.FC = () => {
       isCanonicalAgreementOfSaleHtml(doc.variables?.__content__)
     )
   );
-  const canonicalAgreementContent = isAgreementOfSale
-    ? (isCanonicalAgreementOfSaleHtml(doc?.content)
+  const isReleaseDeed = Boolean(
+    doc && (
+      doc.templateId === RELEASE_DEED_TEMPLATE_ID ||
+      template?.name?.trim().toLowerCase() === 'release deed' ||
+      isCanonicalReleaseDeedHtml(doc.content) ||
+      isCanonicalReleaseDeedHtml(doc.variables?.__content__)
+    )
+  );
+  const isCanonicalGuidedDocument = isAgreementOfSale || isReleaseDeed;
+  const canonicalAgreementContent = isCanonicalGuidedDocument
+    ? (isAgreementOfSale && isCanonicalAgreementOfSaleHtml(doc?.content)
       ? doc?.content
-      : (typeof doc?.variables?.__content__ === 'string' && isCanonicalAgreementOfSaleHtml(doc.variables.__content__)
+      : isReleaseDeed && isCanonicalReleaseDeedHtml(doc?.content)
+        ? doc?.content
+        : (typeof doc?.variables?.__content__ === 'string' && (isCanonicalAgreementOfSaleHtml(doc.variables.__content__) || isCanonicalReleaseDeedHtml(doc.variables.__content__))
         ? doc.variables.__content__
         : doc?.content || '')) || ''
     : '';
@@ -149,7 +169,7 @@ export const LegalDocumentEditor: React.FC = () => {
   // Page setup changes are a presentation-scale choice for the canonical A4
   // Agreement. Keep the iframe at source dimensions so its DOCX-derived CSS
   // never reflows into a narrow column (especially on A5).
-  const agreementScale = isAgreementOfSale
+  const agreementScale = isCanonicalGuidedDocument
     ? Math.min(
       agreementTargetDimensions.widthPx / agreementSourceDimensions.widthPx,
       agreementTargetDimensions.heightPx / agreementSourceDimensions.heightPx,
@@ -453,7 +473,7 @@ export const LegalDocumentEditor: React.FC = () => {
       // Agreement of Sale is already a complete canonical HTML document. Do
       // not extract/sanitize it into the generic fragment editor: that would
       // discard the DOCX-derived <style>, page shell, and layout rules.
-      if (isAgreementOfSale) {
+      if (isCanonicalGuidedDocument) {
         const canonicalHtml = canonicalAgreementContent;
         setContentHtml(canonicalHtml);
         lastHtmlRef.current = canonicalHtml;
@@ -479,15 +499,15 @@ export const LegalDocumentEditor: React.FC = () => {
         updateStats(renumberedHtml);
       }
     }
-  }, [doc?.id, doc?.content, doc?.variables, doc?.templateId, isAgreementOfSale, canonicalAgreementContent, resolveDocContent, renumberClauses]);
+  }, [doc?.id, doc?.content, doc?.variables, doc?.templateId, isCanonicalGuidedDocument, canonicalAgreementContent, resolveDocContent, renumberClauses]);
 
   useEffect(() => {
     setPageSetup(normalizePageSetup(doc?.pageSetup));
-    if (isAgreementOfSale) {
+    if (isCanonicalGuidedDocument) {
       setCurrentFont('Cambria');
       setCurrentFontSize('14pt');
     }
-  }, [doc?.id, doc?.pageSetup, isAgreementOfSale]);
+  }, [doc?.id, doc?.pageSetup, isCanonicalGuidedDocument]);
 
   // Compute word and character count
   const updateStats = (html: string) => {
@@ -516,10 +536,10 @@ export const LegalDocumentEditor: React.FC = () => {
 
   // Execute rich text command on the contentEditable surface
   const exec = (command: string, value: string | undefined = undefined) => {
-    const targetDocument = isAgreementOfSale
+    const targetDocument = isCanonicalGuidedDocument
       ? agreementOfSaleIframeRef.current?.contentDocument
       : document;
-    const targetEditor = isAgreementOfSale ? targetDocument?.body : editorRef.current;
+    const targetEditor = isCanonicalGuidedDocument ? targetDocument?.body : editorRef.current;
     if (!targetDocument || !targetEditor) return;
     targetEditor.focus();
 
@@ -533,14 +553,14 @@ export const LegalDocumentEditor: React.FC = () => {
     }
 
     // Record state snapshot before applying formatting action
-    pushSnapshot(isAgreementOfSale ? targetDocument.documentElement.outerHTML : targetEditor.innerHTML, false);
+    pushSnapshot(isCanonicalGuidedDocument ? targetDocument.documentElement.outerHTML : targetEditor.innerHTML, false);
     targetDocument.execCommand(command, false, value);
     handleEditorInput(false);
     handleSelection();
   };
 
   const handleEditorInput = (isTyping = true) => {
-    if (isAgreementOfSale) {
+    if (isCanonicalGuidedDocument) {
       const frameDocument = agreementOfSaleIframeRef.current?.contentDocument;
       if (!frameDocument?.body) return;
       const newHtml = frameDocument.documentElement.outerHTML;
@@ -564,7 +584,7 @@ export const LegalDocumentEditor: React.FC = () => {
       showToast('This document is approved and locked. Modifications are not allowed.', 'warning');
       return;
     }
-    const finalHtml = isAgreementOfSale
+    const finalHtml = isCanonicalGuidedDocument
       ? agreementOfSaleIframeRef.current?.contentDocument?.documentElement?.outerHTML || doc.content || contentHtml
       : editorRef.current?.innerHTML || contentHtml;
     saveDocumentDraft(doc.id, finalHtml, doc.variables || {}, changeNoteInput, pageSetup);
@@ -1709,7 +1729,7 @@ export const LegalDocumentEditor: React.FC = () => {
                   />
                 )}
               </div>
-            ) : isAgreementOfSale ? (
+            ) : isCanonicalGuidedDocument ? (
               <div
                 style={{
                   width: `${agreementTargetDimensions.widthPx}px`,
