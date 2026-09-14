@@ -38,3 +38,34 @@ export const sanitizeHtml = (html: string): string => {
     ALLOWED_ATTR: ['class', 'style']
   }) as string;
 };
+
+/**
+ * Agreement of Sale is persisted as a complete, self-contained HTML document.
+ * Its DOCX-derived layout lives in the document-level <style> element, so the
+ * generic fragment sanitizer must not be used for this template.  Keep the
+ * same XSS protections while preserving the canonical document shell and CSS.
+ */
+export const sanitizeAgreementOfSaleHtml = (html: string): string => {
+  if (!html) return '';
+  // DOMPurify intentionally drops stylesheet contents in whole-document mode
+  // even when <style> is allow-listed. Extract the known document stylesheet,
+  // sanitize the DOM shell, then put the stylesheet back into the sanitized
+  // <head>. The compiler emits this stylesheet; user values are HTML-escaped.
+  const styleMatch = html.match(/<style\b[^>]*>([\s\S]*?)<\/style>/i);
+  const stylesheet = styleMatch?.[1]?.replace(/<\/?(?:style|script)\b[^>]*>/gi, '') || '';
+  const sanitized = DOMPurify.sanitize(html, {
+    WHOLE_DOCUMENT: true,
+    ALLOW_DATA_ATTR: true,
+    ALLOWED_TAGS: [
+      'html', 'head', 'meta', 'title', 'body', 'main',
+      'p', 'strong', 'em', 'u', 's', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
+      'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'br', 'span', 'div'
+    ],
+    ALLOWED_ATTR: ['class', 'style', 'data-agreement-template', 'data-field']
+  }) as string;
+  if (!stylesheet) return sanitized;
+  const styleTag = `<style>${stylesheet}</style>`;
+  return sanitized.includes('</head>')
+    ? sanitized.replace('</head>', `${styleTag}</head>`)
+    : sanitized.replace(/<body\b/i, `${styleTag}<body`);
+};

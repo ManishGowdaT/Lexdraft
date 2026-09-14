@@ -3,7 +3,7 @@ import { prisma } from '../lib/prisma';
 import { normalizeManualDocxModel, renderManualDocxHtml } from './manualDocxPersistence.service';
 import { AppError } from '../middlewares/errorHandler';
 import { getExpiryStatus } from '../utils/expiry';
-import { sanitizeHtml } from '../utils/sanitize';
+import { sanitizeAgreementOfSaleHtml, sanitizeHtml } from '../utils/sanitize';
 import { DocumentLanguage } from '../../../shared/localization/types';
 import { TEMPLATE_VERSION_TRANSLATIONS } from '../../../shared/localization/templates';
 import {
@@ -33,6 +33,54 @@ import path from 'path';
 import { pageSetupFromPreviewConfig } from '../../../shared/pageSetup';
 
 // ─── Document Service ─────────────────────────────────────────────────────────
+
+const AGREEMENT_OF_SALE_TEMPLATE_ID = 'tpl_agreement_of_sale';
+
+function isCanonicalAgreementOfSaleHtml(html: unknown): html is string {
+  return typeof html === 'string' &&
+    html.includes('data-agreement-template="agreement-of-sale"') &&
+    /<style[\s>]/i.test(html);
+}
+
+/**
+ * Older installations may predate the Agreement of Sale seed entry. The
+ * guided wizard is still available in that situation, so register only this
+ * built-in template on demand for the authenticated organization. The normal
+ * tenant-scoped lookup below remains the source of truth for generation.
+ */
+async function ensureAgreementOfSaleTemplate(organizationId: string): Promise<void> {
+  const existing = await prisma.legalTemplate.findFirst({
+    where: { id: AGREEMENT_OF_SALE_TEMPLATE_ID, organizationId },
+    select: { id: true },
+  });
+  if (existing) return;
+
+  try {
+    await prisma.legalTemplate.create({
+      data: {
+        id: AGREEMENT_OF_SALE_TEMPLATE_ID,
+        name: 'Agreement of Sale',
+        category: 'Real Estate',
+        description: 'A guided wizard for Indian Agreements of Sale with party details, title history, consideration, payment schedule, and schedule property details.',
+        originalFileName: 'Agreement_of_Sale_Wizard_v1.0',
+        contentTemplate: '{{__content__}}',
+        version: '1.0',
+        usageCount: 0,
+        status: 'active',
+        organizationId,
+      },
+    });
+  } catch (error: any) {
+    // A concurrent request may have created the same built-in row. Re-read it
+    // and let the normal scoped lookup decide whether it is usable.
+    if (error?.code !== 'P2002') throw error;
+    const concurrent = await prisma.legalTemplate.findFirst({
+      where: { id: AGREEMENT_OF_SALE_TEMPLATE_ID, organizationId },
+      select: { id: true },
+    });
+    if (!concurrent) throw error;
+  }
+}
 
 /**
  * Returns documents visible to the requesting user:
@@ -93,6 +141,24 @@ export const getDocument = async (
     }
   }
 
+  // Recover older Agreement of Sale drafts whose complete HTML document was
+  // stripped by the generic save path. The wizard state keeps __content__ as
+  // the canonical source, so restore only when it has the expected marker and
+  // stylesheet; unrelated documents remain untouched.
+  if (
+    (doc.template.id === AGREEMENT_OF_SALE_TEMPLATE_ID || doc.template.name.trim().toLowerCase() === 'agreement of sale') &&
+    !isCanonicalAgreementOfSaleHtml(doc.content)
+  ) {
+    const savedContent = (doc.variables as Record<string, unknown> | null | undefined)?.__content__;
+    if (isCanonicalAgreementOfSaleHtml(savedContent)) {
+      return {
+        ...doc,
+        content: sanitizeAgreementOfSaleHtml(savedContent),
+        pdfExportUrl: null,
+      };
+    }
+  }
+
   return doc;
 };
 
@@ -112,6 +178,9 @@ export const generateDocument = async (
   organizationId: string
 ) => {
   // 1. Verify template exists, belongs to org, and is active
+  if (data.templateId === AGREEMENT_OF_SALE_TEMPLATE_ID) {
+    await ensureAgreementOfSaleTemplate(organizationId);
+  }
   const template = await prisma.legalTemplate.findFirst({
     where: { id: data.templateId, organizationId },
     include: { variables: { include: { occurrences: true } } }
@@ -322,6 +391,12 @@ export const generateDocument = async (
 
   // 6. Compile template HTML with resolved variables
   let compiledHtml = data.variables.__content__ || contentTemplate;
+  // Agreement of Sale is a guided wizard whose compiled HTML is the legal
+  // source for generation. Never allow the generic lease fallback to produce
+  // a document under the wrong template when the wizard payload is missing.
+  if (template.id === 'tpl_agreement_of_sale' && !data.variables.__content__) {
+    throw new AppError('Agreement of Sale generation requires the guided wizard content payload.', 422);
+  }
   if (!data.variables.__content__) {
     // If it contains the wizard placeholder, compile the base wizard document first
     if (compiledHtml.trim() === '{{__content__}}' || compiledHtml.trim() === '{{ __content__ }}' || compiledHtml.trim().startsWith('<!-- WIZARD_GENERATED') || template.id === 'tpl_house_rental' || template.id === 'tpl_agreement_of_sale' || compiledHtml.includes('{{__content__}}') || compiledHtml.includes('{{ __content__ }}')) {
@@ -442,7 +517,12 @@ export const generateDocument = async (
     authorId: userId,
     priority: (data.priority as TaskPriority) || TaskPriority.medium,
     dueDate,
-    content: sanitizeHtml(compiledHtml),
+    // This template is a complete canonical HTML document. Keeping its head,
+    // style block, page shell, and run-level markup is required for live
+    // preview == persisted draft == reopened Vault == PDF.
+    content: template.id === AGREEMENT_OF_SALE_TEMPLATE_ID
+      ? sanitizeAgreementOfSaleHtml(compiledHtml)
+      : sanitizeHtml(compiledHtml),
     variables: data.variables,
     taskId: data.taskId || undefined,
     organizationId,

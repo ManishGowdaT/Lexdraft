@@ -340,9 +340,12 @@ export const TemplateStudio: React.FC = () => {
       setShowManualPdfCreator(true);
       return;
     }
-    // If Residential House Rental Agreement, route directly to the rich HouseRentalWizard
+    // Built-in guided templates must open their owning wizard so task/template
+    // selection cannot fall through to the generic variable generator.
     if (tpl.name.toLowerCase().includes('rental') || tpl.name.toLowerCase().includes('house') || tpl.id === 'tpl_house_rental') {
       setActiveTab('house_rental_wizard');
+    } else if (tpl.id === 'tpl_agreement_of_sale') {
+      setActiveTab('agreement_of_sale_wizard');
     } else {
       setSelectedTemplateId(tpl.id);
       setActiveTab('document_generator');
@@ -474,6 +477,7 @@ export const TemplateStudio: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredTemplates.map((tpl) => {
               const isHouseRental = tpl.name.toLowerCase().includes('rental') || tpl.name.toLowerCase().includes('house') || tpl.id === 'tpl_house_rental';
+              const isAgreementOfSale = tpl.id === 'tpl_agreement_of_sale';
               return (
                 <div
                   key={tpl.id}
@@ -485,7 +489,7 @@ export const TemplateStudio: React.FC = () => {
                         <span className="text-[10px] tracking-wider text-slate-400 uppercase font-semibold">
                           {tpl.category}
                         </span>
-                        {isHouseRental && (
+                        {(isHouseRental || isAgreementOfSale) && (
                           <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                             Guided Wizard
                           </span>

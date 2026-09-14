@@ -56,6 +56,16 @@ import { getAccessToken } from '../../services/api';
 import { sanitizeHtml } from '../../utils/sanitize';
 import { normalizePageSetup, pageSetupDimensions, PageSize } from '../../../shared/pageSetup';
 
+const AGREEMENT_OF_SALE_TEMPLATE_ID = 'tpl_agreement_of_sale';
+
+function isCanonicalAgreementOfSaleHtml(html?: string): boolean {
+  return Boolean(
+    html &&
+    html.includes('data-agreement-template="agreement-of-sale"') &&
+    /<style[\s>]/i.test(html)
+  );
+}
+
 // Helper to extract editable body HTML from full HTML documents
 function extractEditableHtml(rawHtml?: string): string {
   if (!rawHtml) return '';
@@ -113,8 +123,38 @@ export const LegalDocumentEditor: React.FC = () => {
   const isLockedForReview = doc?.status === 'under_review' && !isBoss && !isEditingUnderReview;
   const isReadOnly = isApproved || isLockedForReview;
   const template = templates.find(t => t.id === doc?.templateId);
+  // Keep this narrowly scoped to the canonical built-in template, its exact
+  // template name, or the canonical marker. This also recognizes older
+  // tenant records whose template ID was recreated during setup.
+  const isAgreementOfSale = Boolean(
+    doc && (
+      doc.templateId === AGREEMENT_OF_SALE_TEMPLATE_ID ||
+      template?.name?.trim().toLowerCase() === 'agreement of sale' ||
+      isCanonicalAgreementOfSaleHtml(doc.content) ||
+      isCanonicalAgreementOfSaleHtml(doc.variables?.__content__)
+    )
+  );
+  const canonicalAgreementContent = isAgreementOfSale
+    ? (isCanonicalAgreementOfSaleHtml(doc?.content)
+      ? doc?.content
+      : (typeof doc?.variables?.__content__ === 'string' && isCanonicalAgreementOfSaleHtml(doc.variables.__content__)
+        ? doc.variables.__content__
+        : doc?.content || '')) || ''
+    : '';
   const isStale = template ? doc?.templateVersionAtGeneration !== template.version : false;
   const [pageSetup, setPageSetup] = useState(() => normalizePageSetup(doc?.pageSetup));
+  const agreementOfSaleIframeRef = useRef<HTMLIFrameElement>(null);
+  const agreementSourceDimensions = pageSetupDimensions(normalizePageSetup(undefined));
+  const agreementTargetDimensions = pageSetupDimensions(pageSetup);
+  // Page setup changes are a presentation-scale choice for the canonical A4
+  // Agreement. Keep the iframe at source dimensions so its DOCX-derived CSS
+  // never reflows into a narrow column (especially on A5).
+  const agreementScale = isAgreementOfSale
+    ? Math.min(
+      agreementTargetDimensions.widthPx / agreementSourceDimensions.widthPx,
+      agreementTargetDimensions.heightPx / agreementSourceDimensions.heightPx,
+    )
+    : 1;
 
   useEffect(() => {
     setIsEditingUnderReview(false);
@@ -410,6 +450,19 @@ export const LegalDocumentEditor: React.FC = () => {
   // Load document content on select / document change
   useEffect(() => {
     if (doc) {
+      // Agreement of Sale is already a complete canonical HTML document. Do
+      // not extract/sanitize it into the generic fragment editor: that would
+      // discard the DOCX-derived <style>, page shell, and layout rules.
+      if (isAgreementOfSale) {
+        const canonicalHtml = canonicalAgreementContent;
+        setContentHtml(canonicalHtml);
+        lastHtmlRef.current = canonicalHtml;
+        pastRef.current = [];
+        futureRef.current = [];
+        syncUndoRedoButtons();
+        updateStats(canonicalHtml);
+        return;
+      }
       const resolved = resolveDocContent(doc.content, doc.variables);
       const tempDiv = document.createElement('div');
       tempDiv.innerHTML = sanitizeHtml(resolved);
@@ -426,11 +479,15 @@ export const LegalDocumentEditor: React.FC = () => {
         updateStats(renumberedHtml);
       }
     }
-  }, [doc?.id, doc?.content, doc?.variables, resolveDocContent, renumberClauses]);
+  }, [doc?.id, doc?.content, doc?.variables, doc?.templateId, isAgreementOfSale, canonicalAgreementContent, resolveDocContent, renumberClauses]);
 
   useEffect(() => {
     setPageSetup(normalizePageSetup(doc?.pageSetup));
-  }, [doc?.id, doc?.pageSetup]);
+    if (isAgreementOfSale) {
+      setCurrentFont('Cambria');
+      setCurrentFontSize('14pt');
+    }
+  }, [doc?.id, doc?.pageSetup, isAgreementOfSale]);
 
   // Compute word and character count
   const updateStats = (html: string) => {
@@ -459,8 +516,12 @@ export const LegalDocumentEditor: React.FC = () => {
 
   // Execute rich text command on the contentEditable surface
   const exec = (command: string, value: string | undefined = undefined) => {
-    if (!editorRef.current) return;
-    editorRef.current.focus();
+    const targetDocument = isAgreementOfSale
+      ? agreementOfSaleIframeRef.current?.contentDocument
+      : document;
+    const targetEditor = isAgreementOfSale ? targetDocument?.body : editorRef.current;
+    if (!targetDocument || !targetEditor) return;
+    targetEditor.focus();
 
     if (command === 'undo') {
       handleUndo();
@@ -472,13 +533,22 @@ export const LegalDocumentEditor: React.FC = () => {
     }
 
     // Record state snapshot before applying formatting action
-    pushSnapshot(editorRef.current.innerHTML, false);
-    document.execCommand(command, false, value);
+    pushSnapshot(isAgreementOfSale ? targetDocument.documentElement.outerHTML : targetEditor.innerHTML, false);
+    targetDocument.execCommand(command, false, value);
     handleEditorInput(false);
     handleSelection();
   };
 
   const handleEditorInput = (isTyping = true) => {
+    if (isAgreementOfSale) {
+      const frameDocument = agreementOfSaleIframeRef.current?.contentDocument;
+      if (!frameDocument?.body) return;
+      const newHtml = frameDocument.documentElement.outerHTML;
+      setContentHtml(newHtml);
+      updateStats(newHtml);
+      pushSnapshot(newHtml, isTyping);
+      return;
+    }
     if (editorRef.current) {
       renumberClauses(editorRef.current);
       const newHtml = editorRef.current.innerHTML;
@@ -494,7 +564,9 @@ export const LegalDocumentEditor: React.FC = () => {
       showToast('This document is approved and locked. Modifications are not allowed.', 'warning');
       return;
     }
-    const finalHtml = editorRef.current?.innerHTML || contentHtml;
+    const finalHtml = isAgreementOfSale
+      ? agreementOfSaleIframeRef.current?.contentDocument?.documentElement?.outerHTML || doc.content || contentHtml
+      : editorRef.current?.innerHTML || contentHtml;
     saveDocumentDraft(doc.id, finalHtml, doc.variables || {}, changeNoteInput, pageSetup);
     setShowSaveModal(false);
   };
@@ -1389,6 +1461,7 @@ export const LegalDocumentEditor: React.FC = () => {
           className="input-composer text-[11px] py-1 px-2 font-serif"
           title="Font Family"
         >
+          <option value="Cambria">Cambria (Agreement source font)</option>
           <option value="Times New Roman">Times New Roman (Legal Standard)</option>
           <option value="Arial">Arial</option>
           <option value="Georgia">Georgia</option>
@@ -1635,6 +1708,41 @@ export const LegalDocumentEditor: React.FC = () => {
                     title="Canonical Signed PDF Document"
                   />
                 )}
+              </div>
+            ) : isAgreementOfSale ? (
+              <div
+                style={{
+                  width: `${agreementTargetDimensions.widthPx}px`,
+                  height: `${agreementTargetDimensions.heightPx}px`,
+                  position: 'relative',
+                  overflow: 'hidden',
+                  background: '#fff',
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+                }}
+              >
+                <iframe
+                  ref={agreementOfSaleIframeRef}
+                  srcDoc={canonicalAgreementContent}
+                  title="Agreement of Sale canonical document"
+                  className="bg-white"
+                  style={{
+                    width: `${agreementSourceDimensions.widthPx}px`,
+                    height: `${agreementSourceDimensions.heightPx}px`,
+                    border: 'none',
+                    transform: `scale(${agreementScale})`,
+                    transformOrigin: 'top left',
+                  }}
+                  onLoad={() => {
+                    const frameDocument = agreementOfSaleIframeRef.current?.contentDocument;
+                    if (!frameDocument?.body) return;
+                    frameDocument.body.contentEditable = isReadOnly ? 'false' : 'true';
+                    frameDocument.body.addEventListener('input', () => {
+                      const canonicalHtml = frameDocument.documentElement.outerHTML;
+                      setContentHtml(canonicalHtml);
+                      updateStats(canonicalHtml);
+                    });
+                  }}
+                />
               </div>
             ) : (
               <div
