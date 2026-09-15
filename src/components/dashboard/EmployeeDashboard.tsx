@@ -223,6 +223,10 @@ export const EmployeeDashboard: React.FC = () => {
                           setSelectedTemplateId(t.templateId);
                           if (t.templateId === 'tpl_house_rental' || t.templateId === 'tpl_rental') {
                             setActiveTab('house_rental_wizard');
+                          } else if (t.templateId === 'tpl_agreement_of_sale') {
+                            setActiveTab('agreement_of_sale_wizard');
+                          } else if (t.templateId === 'tpl_release_deed') {
+                            setActiveTab('release_deed_wizard');
                           } else {
                             setActiveTab('document_generator');
                           }

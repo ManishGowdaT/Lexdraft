@@ -40,7 +40,7 @@ function ordinal(n: number): string {
 }
 
 /** Formats an ISO date as "11th day of August, 2026" */
-function fmtDateLong(iso: string): string {
+export function fmtDateLong(iso: string): string {
   if (!iso) return '___ day of ___________, ______';
   const d = new Date(iso + 'T00:00:00');
   const months = ['January','February','March','April','May','June',
@@ -58,7 +58,7 @@ function fmtDateShort(iso: string): string {
 }
 
 /** Formats a number as Indian currency: ₹2,00,000.00 */
-function fmtINR(n: number): string {
+export function fmtINR(n: number): string {
   if (!n || isNaN(n)) return '₹0.00';
   return new Intl.NumberFormat('en-IN', {
     style: 'currency', currency: 'INR', minimumFractionDigits: 2
@@ -73,13 +73,13 @@ function payDayOrdinal(dayStr: string): string {
 }
 
 /** Safe string — never prints "undefined" or "null" */
-function safe(s: string | undefined | null, fallback = '___________'): string {
+export function safe(s: string | undefined | null, fallback = '___________'): string {
   if (!s || s === 'undefined' || s === 'null' || !s.trim()) return fallback;
   return s.trim();
 }
 
 /** Wraps dynamic user values in a span for auto-scroll preview highlighting */
-function v(field: string, content: string): string {
+export function v(field: string, content: string): string {
   return `<span data-field="${field}" class="draft-var">${content}</span>`;
 }
 

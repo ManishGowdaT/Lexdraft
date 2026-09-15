@@ -56,6 +56,25 @@ import { getAccessToken } from '../../services/api';
 import { sanitizeHtml } from '../../utils/sanitize';
 import { normalizePageSetup, pageSetupDimensions, PageSize } from '../../../shared/pageSetup';
 
+const AGREEMENT_OF_SALE_TEMPLATE_ID = 'tpl_agreement_of_sale';
+const RELEASE_DEED_TEMPLATE_ID = 'tpl_release_deed';
+
+function isCanonicalAgreementOfSaleHtml(html?: string): boolean {
+  return Boolean(
+    html &&
+    html.includes('data-agreement-template="agreement-of-sale"') &&
+    /<style[\s>]/i.test(html)
+  );
+}
+
+function isCanonicalReleaseDeedHtml(html?: string): boolean {
+  return Boolean(
+    html &&
+    html.includes('data-release-deed-template="release-deed"') &&
+    /<style[\s>]/i.test(html)
+  );
+}
+
 // Helper to extract editable body HTML from full HTML documents
 function extractEditableHtml(rawHtml?: string): string {
   if (!rawHtml) return '';
@@ -113,8 +132,49 @@ export const LegalDocumentEditor: React.FC = () => {
   const isLockedForReview = doc?.status === 'under_review' && !isBoss && !isEditingUnderReview;
   const isReadOnly = isApproved || isLockedForReview;
   const template = templates.find(t => t.id === doc?.templateId);
+  // Keep this narrowly scoped to the canonical built-in template, its exact
+  // template name, or the canonical marker. This also recognizes older
+  // tenant records whose template ID was recreated during setup.
+  const isAgreementOfSale = Boolean(
+    doc && (
+      doc.templateId === AGREEMENT_OF_SALE_TEMPLATE_ID ||
+      template?.name?.trim().toLowerCase() === 'agreement of sale' ||
+      isCanonicalAgreementOfSaleHtml(doc.content) ||
+      isCanonicalAgreementOfSaleHtml(doc.variables?.__content__)
+    )
+  );
+  const isReleaseDeed = Boolean(
+    doc && (
+      doc.templateId === RELEASE_DEED_TEMPLATE_ID ||
+      template?.name?.trim().toLowerCase() === 'release deed' ||
+      isCanonicalReleaseDeedHtml(doc.content) ||
+      isCanonicalReleaseDeedHtml(doc.variables?.__content__)
+    )
+  );
+  const isCanonicalGuidedDocument = isAgreementOfSale || isReleaseDeed;
+  const canonicalAgreementContent = isCanonicalGuidedDocument
+    ? (isAgreementOfSale && isCanonicalAgreementOfSaleHtml(doc?.content)
+      ? doc?.content
+      : isReleaseDeed && isCanonicalReleaseDeedHtml(doc?.content)
+        ? doc?.content
+        : (typeof doc?.variables?.__content__ === 'string' && (isCanonicalAgreementOfSaleHtml(doc.variables.__content__) || isCanonicalReleaseDeedHtml(doc.variables.__content__))
+        ? doc.variables.__content__
+        : doc?.content || '')) || ''
+    : '';
   const isStale = template ? doc?.templateVersionAtGeneration !== template.version : false;
   const [pageSetup, setPageSetup] = useState(() => normalizePageSetup(doc?.pageSetup));
+  const agreementOfSaleIframeRef = useRef<HTMLIFrameElement>(null);
+  const agreementSourceDimensions = pageSetupDimensions(normalizePageSetup(undefined));
+  const agreementTargetDimensions = pageSetupDimensions(pageSetup);
+  // Page setup changes are a presentation-scale choice for the canonical A4
+  // Agreement. Keep the iframe at source dimensions so its DOCX-derived CSS
+  // never reflows into a narrow column (especially on A5).
+  const agreementScale = isCanonicalGuidedDocument
+    ? Math.min(
+      agreementTargetDimensions.widthPx / agreementSourceDimensions.widthPx,
+      agreementTargetDimensions.heightPx / agreementSourceDimensions.heightPx,
+    )
+    : 1;
 
   useEffect(() => {
     setIsEditingUnderReview(false);
@@ -201,6 +261,8 @@ export const LegalDocumentEditor: React.FC = () => {
   const [floatingSelectionRect, setFloatingSelectionRect] = useState<DOMRect | null>(null);
   const [floatingSelectedText, setFloatingSelectedText] = useState('');
   const [savedRange, setSavedRange] = useState<Range | null>(null);
+  const savedSelectionDocumentRef = useRef<Document | null>(null);
+  const savedSelectionRootRef = useRef<HTMLElement | null>(null);
   const [isRewriteLoading, setIsRewriteLoading] = useState(false);
   const [rewriteResult, setRewriteResult] = useState<RewriteResult | null>(null);
   // Clause insertion state
@@ -410,6 +472,19 @@ export const LegalDocumentEditor: React.FC = () => {
   // Load document content on select / document change
   useEffect(() => {
     if (doc) {
+      // Agreement of Sale is already a complete canonical HTML document. Do
+      // not extract/sanitize it into the generic fragment editor: that would
+      // discard the DOCX-derived <style>, page shell, and layout rules.
+      if (isCanonicalGuidedDocument) {
+        const canonicalHtml = canonicalAgreementContent;
+        setContentHtml(canonicalHtml);
+        lastHtmlRef.current = canonicalHtml;
+        pastRef.current = [];
+        futureRef.current = [];
+        syncUndoRedoButtons();
+        updateStats(canonicalHtml);
+        return;
+      }
       const resolved = resolveDocContent(doc.content, doc.variables);
       const tempDiv = document.createElement('div');
       tempDiv.innerHTML = sanitizeHtml(resolved);
@@ -426,11 +501,15 @@ export const LegalDocumentEditor: React.FC = () => {
         updateStats(renumberedHtml);
       }
     }
-  }, [doc?.id, doc?.content, doc?.variables, resolveDocContent, renumberClauses]);
+  }, [doc?.id, doc?.content, doc?.variables, doc?.templateId, isCanonicalGuidedDocument, canonicalAgreementContent, resolveDocContent, renumberClauses]);
 
   useEffect(() => {
     setPageSetup(normalizePageSetup(doc?.pageSetup));
-  }, [doc?.id, doc?.pageSetup]);
+    if (isCanonicalGuidedDocument) {
+      setCurrentFont('Cambria');
+      setCurrentFontSize('14pt');
+    }
+  }, [doc?.id, doc?.pageSetup, isCanonicalGuidedDocument]);
 
   // Compute word and character count
   const updateStats = (html: string) => {
@@ -442,16 +521,20 @@ export const LegalDocumentEditor: React.FC = () => {
 
   // Selection change listener to update active toolbar states
   const handleSelection = () => {
-    const selection = window.getSelection();
+    const targetDocument = isCanonicalGuidedDocument
+      ? agreementOfSaleIframeRef.current?.contentDocument
+      : document;
+    const targetRoot = isCanonicalGuidedDocument ? targetDocument?.body : editorRef.current;
+    const selection = targetDocument?.getSelection();
     if (selection && selection.toString().trim()) {
       setSelectedText(selection.toString().trim());
     }
 
     try {
-      setIsBold(document.queryCommandState('bold'));
-      setIsItalic(document.queryCommandState('italic'));
-      setIsUnderline(document.queryCommandState('underline'));
-      setIsStrike(document.queryCommandState('strikeThrough'));
+      setIsBold(Boolean(targetDocument?.queryCommandState('bold')));
+      setIsItalic(Boolean(targetDocument?.queryCommandState('italic')));
+      setIsUnderline(Boolean(targetDocument?.queryCommandState('underline')));
+      setIsStrike(Boolean(targetDocument?.queryCommandState('strikeThrough')));
     } catch (err) {
       console.warn('Failed to query document command states:', err);
     }
@@ -459,8 +542,12 @@ export const LegalDocumentEditor: React.FC = () => {
 
   // Execute rich text command on the contentEditable surface
   const exec = (command: string, value: string | undefined = undefined) => {
-    if (!editorRef.current) return;
-    editorRef.current.focus();
+    const targetDocument = isCanonicalGuidedDocument
+      ? agreementOfSaleIframeRef.current?.contentDocument
+      : document;
+    const targetEditor = isCanonicalGuidedDocument ? targetDocument?.body : editorRef.current;
+    if (!targetDocument || !targetEditor) return;
+    targetEditor.focus();
 
     if (command === 'undo') {
       handleUndo();
@@ -472,13 +559,22 @@ export const LegalDocumentEditor: React.FC = () => {
     }
 
     // Record state snapshot before applying formatting action
-    pushSnapshot(editorRef.current.innerHTML, false);
-    document.execCommand(command, false, value);
+    pushSnapshot(isCanonicalGuidedDocument ? targetDocument.documentElement.outerHTML : targetEditor.innerHTML, false);
+    targetDocument.execCommand(command, false, value);
     handleEditorInput(false);
     handleSelection();
   };
 
   const handleEditorInput = (isTyping = true) => {
+    if (isCanonicalGuidedDocument) {
+      const frameDocument = agreementOfSaleIframeRef.current?.contentDocument;
+      if (!frameDocument?.body) return;
+      const newHtml = frameDocument.documentElement.outerHTML;
+      setContentHtml(newHtml);
+      updateStats(newHtml);
+      pushSnapshot(newHtml, isTyping);
+      return;
+    }
     if (editorRef.current) {
       renumberClauses(editorRef.current);
       const newHtml = editorRef.current.innerHTML;
@@ -494,7 +590,9 @@ export const LegalDocumentEditor: React.FC = () => {
       showToast('This document is approved and locked. Modifications are not allowed.', 'warning');
       return;
     }
-    const finalHtml = editorRef.current?.innerHTML || contentHtml;
+    const finalHtml = isCanonicalGuidedDocument
+      ? agreementOfSaleIframeRef.current?.contentDocument?.documentElement?.outerHTML || doc.content || contentHtml
+      : editorRef.current?.innerHTML || contentHtml;
     saveDocumentDraft(doc.id, finalHtml, doc.variables || {}, changeNoteInput, pageSetup);
     setShowSaveModal(false);
   };
@@ -843,54 +941,73 @@ export const LegalDocumentEditor: React.FC = () => {
   };
 
   // ── Module E: Floating Toolbar & Rewrite ──────────────────────────────────────
-  // Listen for selection changes inside the editor canvas
-  useEffect(() => {
-    const handleSelectionChange = () => {
-      const sel = window.getSelection();
+  // Canonical guided documents are editable inside an iframe. Selection events
+  // and ranges belong to that iframe's document, not the parent window.
+  const handleSelectionChange = useCallback((selectionDocument: Document, selectionRoot: HTMLElement, frame?: HTMLIFrameElement) => {
+      const sel = selectionDocument.getSelection();
       if (!sel || sel.isCollapsed || !sel.toString().trim()) {
         setFloatingToolbarVisible(false);
         return;
       }
 
       // Only show if selection is inside the editor and document is not locked
-      if (!editorRef.current) return;
+      if (!selectionRoot) return;
       if (isApproved) return; // Suppress rewrite toolbar on approved/locked documents
       const range = sel.getRangeAt(0);
-      const editorNode = editorRef.current;
-      if (!editorNode.contains(range.commonAncestorContainer)) return;
+      if (!selectionRoot.contains(range.commonAncestorContainer)) return;
 
       const text = sel.toString().trim();
       if (text.length < 2) return;
 
-      const rect = range.getBoundingClientRect();
+      const selectionBounds = range.getBoundingClientRect();
+      const frameBounds = frame?.getBoundingClientRect();
+      const rect = frameBounds
+        ? new DOMRect(
+          frameBounds.left + selectionBounds.left,
+          frameBounds.top + selectionBounds.top,
+          selectionBounds.width,
+          selectionBounds.height,
+        )
+        : selectionBounds;
       setFloatingSelectedText(text);
       setFloatingSelectionRect(rect);
       setFloatingToolbarVisible(true);
 
       // Save range so we can restore it before executing rewrite replacement
       setSavedRange(range.cloneRange());
+      savedSelectionDocumentRef.current = selectionDocument;
+      savedSelectionRootRef.current = selectionRoot;
+  }, [isApproved]);
+
+  useEffect(() => {
+    const handleParentSelectionChange = () => {
+      if (!isCanonicalGuidedDocument && editorRef.current) {
+        handleSelectionChange(document, editorRef.current);
+      }
     };
 
     const handleScrollOrResize = () => {
-      const sel = window.getSelection();
+      const selectionDocument = savedSelectionDocumentRef.current || document;
+      const sel = selectionDocument.getSelection();
       if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
         const range = sel.getRangeAt(0);
-        if (editorRef.current && editorRef.current.contains(range.commonAncestorContainer)) {
+        const selectionRoot = savedSelectionRootRef.current || editorRef.current;
+        if (selectionRoot && selectionRoot.contains(range.commonAncestorContainer)) {
           setFloatingSelectionRect(range.getBoundingClientRect());
         }
       }
     };
 
-    document.addEventListener('selectionchange', handleSelectionChange);
+    document.addEventListener('selectionchange', handleParentSelectionChange);
     window.addEventListener('scroll', handleScrollOrResize, true);
     window.addEventListener('resize', handleScrollOrResize);
 
     return () => {
-      document.removeEventListener('selectionchange', handleSelectionChange);
+      document.removeEventListener('selectionchange', handleParentSelectionChange);
       window.removeEventListener('scroll', handleScrollOrResize, true);
       window.removeEventListener('resize', handleScrollOrResize);
     };
-  }, []);
+  }, [handleSelectionChange, isCanonicalGuidedDocument]);
 
   const handleRewriteAction = async (action: RewriteAction) => {
     if (!doc || !floatingSelectedText) return;
@@ -901,7 +1018,10 @@ export const LegalDocumentEditor: React.FC = () => {
       const versionId = doc.versions?.[0]?.id || 'latest';
 
       // Grab ±200 chars of context around the selection from the editor
-      const fullText = editorRef.current?.innerText || '';
+      const activeRoot = savedSelectionRootRef.current || (isCanonicalGuidedDocument
+        ? agreementOfSaleIframeRef.current?.contentDocument?.body
+        : editorRef.current);
+      const fullText = activeRoot?.innerText || '';
       const idx = fullText.indexOf(floatingSelectedText);
       const context = idx >= 0
         ? fullText.slice(Math.max(0, idx - 200), idx + floatingSelectedText.length + 200)
@@ -917,11 +1037,17 @@ export const LegalDocumentEditor: React.FC = () => {
   };
 
   const applyRewrite = (text: string, mode: 'replace' | 'insertBelow') => {
-    if (!editorRef.current) return;
-    editorRef.current.focus();
+    const targetDocument = savedSelectionDocumentRef.current || (isCanonicalGuidedDocument
+      ? agreementOfSaleIframeRef.current?.contentDocument
+      : document);
+    const targetRoot = savedSelectionRootRef.current || (isCanonicalGuidedDocument
+      ? targetDocument?.body
+      : editorRef.current);
+    if (!targetDocument || !targetRoot) return;
+    targetRoot.focus();
 
     // Push snapshot to history stack before applying AI rewrite
-    pushSnapshot(editorRef.current.innerHTML, false);
+    pushSnapshot(isCanonicalGuidedDocument ? targetDocument.documentElement.outerHTML : targetRoot.innerHTML, false);
 
     // Clean and normalize text to single line spaces (preventing multi-div paragraph destruction)
     const cleanText = text
@@ -932,15 +1058,15 @@ export const LegalDocumentEditor: React.FC = () => {
       .replace(/ +/g, ' ');
 
     if (savedRange && mode === 'replace') {
-      const sel = window.getSelection();
+      const sel = targetDocument.getSelection();
       if (sel) {
         sel.removeAllRanges();
         sel.addRange(savedRange);
       }
 
       // Perform direct format-preserving DOM node replacement inside savedRange
-      if (editorRef.current.contains(savedRange.commonAncestorContainer) || editorRef.current === savedRange.commonAncestorContainer) {
-        const textNode = document.createTextNode(cleanText);
+      if (targetRoot.contains(savedRange.commonAncestorContainer) || targetRoot === savedRange.commonAncestorContainer) {
+        const textNode = targetDocument.createTextNode(cleanText);
         savedRange.deleteContents();
         savedRange.insertNode(textNode);
 
@@ -954,16 +1080,16 @@ export const LegalDocumentEditor: React.FC = () => {
         }
       } else {
         // Fallback: search and replace exact selected text in innerHTML
-        const currentHtml = editorRef.current.innerHTML;
+        const currentHtml = targetRoot.innerHTML;
         if (floatingSelectedText && currentHtml.includes(floatingSelectedText)) {
-          editorRef.current.innerHTML = currentHtml.replace(floatingSelectedText, cleanText);
+          targetRoot.innerHTML = currentHtml.replace(floatingSelectedText, cleanText);
         }
       }
     } else if (savedRange && mode === 'insertBelow') {
       // Find nearest block parent (P, DIV, LI, H1, H2, H3, BLOCKQUOTE) to inherit exact formatting
       let blockParent: HTMLElement | null = null;
       let curr: Node | null = savedRange.endContainer;
-      while (curr && curr !== editorRef.current) {
+      while (curr && curr !== targetRoot) {
         if (curr.nodeType === Node.ELEMENT_NODE && ['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'BLOCKQUOTE'].includes((curr as HTMLElement).tagName)) {
           blockParent = curr as HTMLElement;
           break;
@@ -971,7 +1097,7 @@ export const LegalDocumentEditor: React.FC = () => {
         curr = curr.parentNode;
       }
 
-      const newPara = document.createElement('p');
+      const newPara = targetDocument.createElement('p');
       if (blockParent && blockParent.getAttribute('style')) {
         newPara.setAttribute('style', blockParent.getAttribute('style') || '');
       }
@@ -991,6 +1117,8 @@ export const LegalDocumentEditor: React.FC = () => {
     handleEditorInput(false);
     setRewriteResult(null);
     setSavedRange(null);
+    savedSelectionDocumentRef.current = null;
+    savedSelectionRootRef.current = null;
     setFloatingSelectedText('');
 
     // Save version and log acceptance
@@ -999,7 +1127,10 @@ export const LegalDocumentEditor: React.FC = () => {
         showToast('This document is approved and locked. The AI rewrite cannot be saved.', 'warning');
         return;
       }
-      saveDocumentDraft(doc.id, editorRef.current.innerHTML || contentHtml, doc.variables || {}, `AI rewrite applied: ${rewriteResult?.action}`);
+      const rewrittenHtml = isCanonicalGuidedDocument
+        ? targetDocument.documentElement.outerHTML
+        : targetRoot.innerHTML;
+      saveDocumentDraft(doc.id, rewrittenHtml || contentHtml, doc.variables || {}, `AI rewrite applied: ${rewriteResult?.action}`);
       aiService.logRewriteAccepted(doc.id, rewriteResult!.action, doc.title).catch(() => {});
     }
   };
@@ -1389,6 +1520,7 @@ export const LegalDocumentEditor: React.FC = () => {
           className="input-composer text-[11px] py-1 px-2 font-serif"
           title="Font Family"
         >
+          <option value="Cambria">Cambria (Agreement source font)</option>
           <option value="Times New Roman">Times New Roman (Legal Standard)</option>
           <option value="Arial">Arial</option>
           <option value="Georgia">Georgia</option>
@@ -1635,6 +1767,47 @@ export const LegalDocumentEditor: React.FC = () => {
                     title="Canonical Signed PDF Document"
                   />
                 )}
+              </div>
+            ) : isCanonicalGuidedDocument ? (
+              <div
+                style={{
+                  width: `${agreementTargetDimensions.widthPx}px`,
+                  height: `${agreementTargetDimensions.heightPx}px`,
+                  position: 'relative',
+                  overflow: 'hidden',
+                  background: '#fff',
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+                }}
+              >
+                <iframe
+                  ref={agreementOfSaleIframeRef}
+                  srcDoc={canonicalAgreementContent}
+                  title="Agreement of Sale canonical document"
+                  className="bg-white"
+                  style={{
+                    width: `${agreementSourceDimensions.widthPx}px`,
+                    height: `${agreementSourceDimensions.heightPx}px`,
+                    border: 'none',
+                    transform: `scale(${agreementScale})`,
+                    transformOrigin: 'top left',
+                  }}
+                  onLoad={() => {
+                    const frameDocument = agreementOfSaleIframeRef.current?.contentDocument;
+                    if (!frameDocument?.body) return;
+                    frameDocument.body.contentEditable = isReadOnly ? 'false' : 'true';
+                    frameDocument.addEventListener('selectionchange', () => {
+                      const frame = agreementOfSaleIframeRef.current;
+                      if (frame?.contentDocument?.body) {
+                        handleSelectionChange(frame.contentDocument, frame.contentDocument.body, frame);
+                      }
+                    });
+                    frameDocument.body.addEventListener('input', () => {
+                      const canonicalHtml = frameDocument.documentElement.outerHTML;
+                      setContentHtml(canonicalHtml);
+                      updateStats(canonicalHtml);
+                    });
+                  }}
+                />
               </div>
             ) : (
               <div

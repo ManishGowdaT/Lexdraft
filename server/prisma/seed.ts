@@ -187,6 +187,100 @@ async function main() {
     }
   });
 
+  // Agreement of Sale Wizard — guarded registration for re-runnable seeds.
+  const existingAgreementOfSale = await prisma.legalTemplate.findUnique({
+    where: { id: 'tpl_agreement_of_sale' }
+  });
+  const agreementOfSaleWasCreated = !existingAgreementOfSale;
+  const templateAgreementOfSale = existingAgreementOfSale || await prisma.legalTemplate.create({
+    data: {
+      id: 'tpl_agreement_of_sale',
+      name: 'Agreement of Sale',
+      category: 'Real Estate',
+      description: 'A guided wizard for Indian Agreements of Sale with party details, title history, consideration, payment schedule, and schedule property details.',
+      originalFileName: 'Agreement_of_Sale_Wizard_v1.0',
+      contentTemplate: '{{__content__}}',
+      version: '1.0',
+      usageCount: 0,
+      status: 'active',
+      organizationId: org.id
+    }
+  });
+
+  // Release Deed Wizard — guarded registration for re-runnable seeds.
+  // The wizard owns its structured state and compiler; this seed entry only
+  // registers the template identity used by the application.
+  const existingReleaseDeed = await prisma.legalTemplate.findUnique({
+    where: { id: 'tpl_release_deed' }
+  });
+  const releaseDeedWasCreated = !existingReleaseDeed;
+  const templateReleaseDeed = existingReleaseDeed || await prisma.legalTemplate.create({
+    data: {
+      id: 'tpl_release_deed',
+      name: 'Release Deed',
+      category: 'Real Estate',
+      description: 'A guided wizard for Indian Release Deeds with party details, title history, consideration, schedule property, witnesses, and live preview.',
+      originalFileName: 'RELEASE DEED.docx',
+      contentTemplate: '{{__content__}}',
+      version: '1.0',
+      usageCount: 0,
+      status: 'active',
+      organizationId: org.id
+    }
+  });
+
+  const agreementOfSaleVars = [
+    ['executionDate', 'Execution Date', VariableType.date, true, '2026-09-13', 'Parties', 1],
+    ['executionCity', 'Execution City', VariableType.text, true, 'Bangalore', 'Parties', 2],
+    ['vendorSalutation', 'Vendor Salutation', VariableType.text, true, 'Smt.', 'Parties', 3],
+    ['vendorName', 'Vendor Name', VariableType.text, true, '', 'Parties', 4],
+    ['vendorRelationPrefix', 'Vendor Relationship Prefix', VariableType.text, true, 'W/o', 'Parties', 5],
+    ['vendorRelativeName', 'Vendor Relative Name', VariableType.text, true, '', 'Parties', 6],
+    ['vendorAge', 'Vendor Age', VariableType.number, true, '0', 'Parties', 7],
+    ['vendorAddress', 'Vendor Address', VariableType.address, true, '', 'Parties', 8],
+    ['purchaserSalutation', 'Purchaser Salutation', VariableType.text, true, 'Sri', 'Parties', 9],
+    ['purchaserName', 'Purchaser Name', VariableType.text, true, '', 'Parties', 10],
+    ['purchaserRelationPrefix', 'Purchaser Relationship Prefix', VariableType.text, true, 'S/o', 'Parties', 11],
+    ['purchaserRelativeName', 'Purchaser Relative Name', VariableType.text, true, '', 'Parties', 12],
+    ['purchaserAge', 'Purchaser Age', VariableType.number, true, '0', 'Parties', 13],
+    ['purchaserAddress', 'Purchaser Address', VariableType.address, true, '', 'Parties', 14],
+    ['originalOwnerName', 'Original Owner Name', VariableType.text, true, '', 'Title History', 1],
+    ['originalOwnerDeathDate', 'Original Owner Death Date', VariableType.date, false, '', 'Title History', 2],
+    ['titleAcquisitionNarrative', 'Title Acquisition Narrative', VariableType.multiline, true, '', 'Title History', 3],
+    ['priorAgreementNarrative', 'Prior Agreement Narrative', VariableType.multiline, true, '', 'Title History', 4],
+    ['successionNarrative', 'Succession Narrative', VariableType.multiline, true, '', 'Title History', 5],
+    ['totalSaleConsideration', 'Total Sale Consideration', VariableType.currency, true, '0', 'Consideration & Payments', 1],
+    ['advanceReceivedToDate', 'Advance Received to Date', VariableType.currency, true, '0', 'Consideration & Payments', 2],
+    ['paymentInstallments', 'Payment Installments', VariableType.multiline, false, '[]', 'Consideration & Payments', 3],
+    ['surveyNumber', 'Survey Number', VariableType.text, true, '', 'Schedule Property', 1],
+    ['extentDescription', 'Extent Description', VariableType.text, true, '', 'Schedule Property', 2],
+    ['village', 'Village', VariableType.text, true, '', 'Schedule Property', 3],
+    ['hobli', 'Hobli', VariableType.text, true, '', 'Schedule Property', 4],
+    ['taluk', 'Taluk', VariableType.text, true, '', 'Schedule Property', 5],
+    ['district', 'District', VariableType.text, true, '', 'Schedule Property', 6],
+    ['boundaryEast', 'East Boundary', VariableType.text, true, '', 'Schedule Property', 7],
+    ['boundaryWest', 'West Boundary', VariableType.text, true, '', 'Schedule Property', 8],
+    ['boundaryNorth', 'North Boundary', VariableType.text, true, '', 'Schedule Property', 9],
+    ['boundarySouth', 'South Boundary', VariableType.text, true, '', 'Schedule Property', 10],
+    ['witness1Name', 'Witness 1 Name', VariableType.text, false, '', 'Witnesses & Signing', 1],
+    ['witness1Address', 'Witness 1 Address', VariableType.address, false, '', 'Witnesses & Signing', 2],
+    ['witness2Name', 'Witness 2 Name', VariableType.text, false, '', 'Witnesses & Signing', 3],
+    ['witness2Address', 'Witness 2 Address', VariableType.address, false, '', 'Witnesses & Signing', 4],
+  ].map(([key, label, type, required, defaultValue, section, stepOrder]) => ({
+    templateId: templateAgreementOfSale.id,
+    key: key as string,
+    label: label as string,
+    type: type as VariableType,
+    required: required as boolean,
+    defaultValue: defaultValue as string,
+    section: section as string,
+    stepOrder: stepOrder as number,
+  }));
+
+  const releaseDeedVars = [
+    { key: 'originalOwnerName', label: 'Original Owner Name', type: VariableType.text, required: false, defaultValue: '', section: 'Title History', stepOrder: 1 },
+  ];
+
   // 6. Create Template Variables
   await prisma.templateVariable.createMany({
     data: [
@@ -234,8 +328,23 @@ async function main() {
       // Custom variables for tpl_house_rental
       { templateId: templateHouseRental.id, key: 'Commercial_Usage_Prohibition', label: 'Commercial & Subletting Restrictions', type: VariableType.text, required: false, defaultValue: 'Strictly prohibited without prior written consent', clause: '<p>Commercial usage and subletting are <strong>{{Commercial_Usage_Prohibition}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: 'Term' },
       { templateId: templateHouseRental.id, key: 'Painting_Deduction_Cap', label: 'Painting Cost Deduction Cap (₹)', type: VariableType.currency, required: false, defaultValue: '10000', clause: '<p>Any painting cost deduction at the end of the tenancy shall be capped at <strong>₹{{Painting_Deduction_Cap}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: '2. TERM AND RENT' }
+      , ...(agreementOfSaleWasCreated ? agreementOfSaleVars : [])
     ]
   });
+
+  // Existing installations may already contain the guarded template row but
+  // not its Release Deed metadata. Add only the missing Release-specific
+  // variables; never duplicate an existing key.
+  const existingReleaseVariable = await prisma.templateVariable.findFirst({
+    where: { templateId: templateReleaseDeed.id, key: 'originalOwnerName' },
+    select: { id: true },
+  });
+  if (!existingReleaseVariable) {
+    await prisma.templateVariable.createMany({
+      data: releaseDeedVars.map(variable => ({ ...variable, templateId: templateReleaseDeed.id })),
+      skipDuplicates: true,
+    });
+  }
 
   // 7. Create Template Versions
   const rentalVars = [
@@ -307,8 +416,27 @@ async function main() {
         { key: 'Commercial_Usage_Prohibition', label: 'Commercial & Subletting Restrictions', type: 'text', required: false, defaultValue: 'Strictly prohibited without prior written consent', clause: '<p>Commercial usage and subletting are <strong>{{Commercial_Usage_Prohibition}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: 'Term' },
         { key: 'Painting_Deduction_Cap', label: 'Painting Cost Deduction Cap (₹)', type: 'currency', required: false, defaultValue: '10000', clause: '<p>Any painting cost deduction at the end of the tenancy shall be capped at <strong>₹{{Painting_Deduction_Cap}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: '2. TERM AND RENT' }
       ] as any, versionText: '{{__content__}}', changeSummary: 'Customization approved: merged 1 variable(s). Reason: Standardized wear-and-tear painting deduction at tenancy conclusion.', editedById: partner.id },
+      ...(agreementOfSaleWasCreated ? [{ templateId: templateAgreementOfSale.id, version: '1.0', variablesSnapshot: agreementOfSaleVars as any, versionText: '{{__content__}}', changeSummary: 'Initial Agreement of Sale Wizard v1.0.', editedById: partner.id }] : []),
+      ...(releaseDeedWasCreated ? [{ templateId: templateReleaseDeed.id, version: '1.0', variablesSnapshot: [], versionText: '{{__content__}}', changeSummary: 'Initial Release Deed Wizard v1.0.', editedById: partner.id }] : [])
     ]
   });
+
+  const existingReleaseVersion = await prisma.templateVersion.findFirst({
+    where: { templateId: templateReleaseDeed.id, version: '1.0' },
+    select: { id: true },
+  });
+  if (!existingReleaseVersion) {
+    await prisma.templateVersion.create({
+      data: {
+        templateId: templateReleaseDeed.id,
+        version: '1.0',
+        variablesSnapshot: releaseDeedVars as any,
+        versionText: '{{__content__}}',
+        changeSummary: 'Initial Release Deed Wizard v1.0.',
+        editedById: partner.id,
+      },
+    });
+  }
 
 
   // 8. Create Template Customization Request

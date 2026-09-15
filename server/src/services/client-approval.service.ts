@@ -11,6 +11,7 @@ import { storage } from './storage.service';
 import { env } from '../config/env';
 import { normalizePhone } from '../utils/validation';
 import { generateManualDocxPdfForDocument } from './manualDocxLifecycle.service';
+import { generatePdfFromHtml } from './pdf.service';
 
 const APP_BASE_URL = (process.env.APP_BASE_URL || 'http://localhost:5000').replace(/\/+$/, '');
 const TOKEN_EXPIRY_DAYS = parseInt(process.env.CLIENT_APPROVAL_TOKEN_EXPIRY_DAYS || '7', 10);
@@ -83,7 +84,16 @@ export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
       status: true,
       expiresAt: true,
       documentId: true,
-      document: { select: { organizationId: true, pdfExportUrl: true, template: { select: { documentType: true } } } }
+      document: {
+        select: {
+          organizationId: true,
+          pdfExportUrl: true,
+          language: true,
+          pageSetup: true,
+          versions: { orderBy: { versionNumber: 'desc' }, take: 1, select: { content: true } },
+          template: { select: { documentType: true } }
+        }
+      }
     }
   });
   if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt) {
@@ -94,7 +104,15 @@ export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
   }
 
   const storedUrl = approval.document.pdfExportUrl;
-  if (!storedUrl) throw new AppError('The review document is unavailable.', 404);
+  if (!storedUrl) {
+    // HTML-backed agreements, including Agreement of Sale, do not have a
+    // pre-generated asset. Render the exact immutable version selected by the
+    // approval record so the client receives the same document layout as the
+    // lawyer preview and Vault.
+    const versionContent = approval.document.versions[0]?.content;
+    if (!versionContent) throw new AppError('The review document is unavailable.', 404);
+    return generatePdfFromHtml(versionContent, approval.document.language || undefined, approval.document.pageSetup as any);
+  }
 
   if (storedUrl.startsWith('/api/documents/')) {
     const asset = await prisma.documentAsset.findFirst({

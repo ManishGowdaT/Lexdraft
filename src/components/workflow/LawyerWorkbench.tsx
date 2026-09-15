@@ -211,7 +211,15 @@ export const LawyerWorkbench: React.FC = () => {
                                 } else {
                                   setSelectedTaskId(task.id);
                                   setSelectedTemplateId(task.templateId);
-                                  setActiveTab('document_generator');
+                                  if (task.templateId === 'tpl_agreement_of_sale') {
+                                    setActiveTab('agreement_of_sale_wizard');
+                                  } else if (task.templateId === 'tpl_release_deed') {
+                                    setActiveTab('release_deed_wizard');
+                                  } else if (task.templateId === 'tpl_house_rental' || task.templateId === 'tpl_rental') {
+                                    setActiveTab('house_rental_wizard');
+                                  } else {
+                                    setActiveTab('document_generator');
+                                  }
                                 }
                               }}
                               className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-ink-black dark:hover:text-white transition-colors"

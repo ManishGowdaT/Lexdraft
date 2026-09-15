@@ -28,6 +28,8 @@ export type NavTab =
   | 'template_studio'
   | 'document_generator'
   | 'house_rental_wizard'
+  | 'agreement_of_sale_wizard'
+  | 'release_deed_wizard'
   | 'template_partner_review'
   | 'documents'
   | 'document_editor'
@@ -611,9 +613,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const newDoc = res.data.document;
 
-      // Sync state variables
+      // Sync state variables — the list fetch uses documentListInclude which
+      // intentionally omits the `content` field to keep the payload small.
+      // Merge the full canonical content from the POST response back into the
+      // refreshed list so that the editor renders the correct HTML immediately
+      // when the wizard redirects to document_editor without a separate fetch.
       const fetchedDocs = await dataRepository.getDocuments();
-      setDocuments(fetchedDocs);
+      const mergedDocs = fetchedDocs.map(d =>
+        d.id === newDoc?.id
+          ? { ...d, content: newDoc.content ?? d.content }
+          : d
+      );
+      setDocuments(mergedDocs);
 
       const fetchedTasks = await dataRepository.getTasks();
       setTasks(fetchedTasks);

@@ -3,7 +3,7 @@ import { DocumentStatus } from '@prisma/client';
 import path from 'path';
 import { assertActionPermission } from '../services/actionPermissions.service';
 import fs from 'fs';
-import { sanitizeHtml } from '../utils/sanitize';
+import { sanitizeAgreementOfSaleHtml, sanitizeReleaseDeedHtml, sanitizeHtml } from '../utils/sanitize';
 import {
   listDocuments,
   getDocument,
@@ -109,7 +109,13 @@ export const postSaveDraft = async (
 ): Promise<void> => {
   try {
     if (req.body && typeof req.body.content === 'string') {
-      req.body.content = sanitizeHtml(req.body.content);
+      // Agreement of Sale stores its immutable DOCX-derived CSS/layout in the
+      // complete HTML document. Preserve that shell on draft checkpoints.
+      req.body.content = req.body.content.includes('data-agreement-template="agreement-of-sale"')
+        ? sanitizeAgreementOfSaleHtml(req.body.content)
+        : req.body.content.includes('data-release-deed-template="release-deed"')
+          ? sanitizeReleaseDeedHtml(req.body.content)
+          : sanitizeHtml(req.body.content);
     }
 
     const document = await saveDraft(
