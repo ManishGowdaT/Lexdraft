@@ -247,6 +247,9 @@ export interface DocumentSigner {
   signingOrder: number;
   status: SignerStatus;
   signatureType: SignatureType | null;
+  isMock?: boolean;
+  method?: string;
+  mockReference?: string | null;
   signedAt: string | null;
   declinedAt: string | null;
   declineReason: string | null;
@@ -261,6 +264,10 @@ export interface SignatureRequest {
   documentId: string;
   documentVersionId: string;
   status: SignatureRequestStatus;
+  isMock?: boolean;
+  method?: string;
+  mockReference?: string | null;
+  mockVerifiedAt?: string | null;
   createdById: string;
   expiresAt: string;
   signers: DocumentSigner[];

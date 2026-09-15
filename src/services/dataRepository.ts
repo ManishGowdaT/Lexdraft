@@ -339,6 +339,10 @@ export const dataRepository = {
     const res = await api.post('/signatures/request', params);
     return res.data;
   },
+  verifyMockAadhaar: async (params: { taskId: string; documentId: string; signerName: string; signerEmail: string; clientId?: string; aadhaarNumber: string; otp: string }): Promise<any> => {
+    const res = await api.post('/signatures/mock-aadhaar/verify', params);
+    return res.data;
+  },
   getSignatureRequestForDocument: async (documentId: string): Promise<any> => {
     try {
       const res = await api.get(`/signatures/document/${documentId}`);

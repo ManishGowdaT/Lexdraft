@@ -56,6 +56,10 @@ const envSchema = z.object({
   CLASSIFICATION_MODE: z.enum(['live', 'mock']).default('mock'),
   RUN_TEMPLATE_WORKER: z.enum(['true', 'false']).default('false'),
   LIBREOFFICE_PATH: z.string().optional(),
+  RAZORPAY_MODE: z.enum(['test']).default('test'),
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
 });
 
 const parseEnv = () => {

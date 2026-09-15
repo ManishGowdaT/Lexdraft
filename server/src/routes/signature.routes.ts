@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { authenticate } from '../middlewares/authenticate';
 import {
   postCreateSignatureRequest,
+  postMockAadhaarVerification,
   getSigningPage,
   postSubmitSignature,
   postDeclineSignature,
@@ -19,6 +20,7 @@ const router = Router();
 
 /** POST /api/signatures/request — BOSS only. Starts a signing process. */
 router.post('/request', authenticate, postCreateSignatureRequest);
+router.post('/mock-aadhaar/verify', authenticate, postMockAadhaarVerification);
 
 /** GET /api/signatures/document/:documentId — Returns active signature request. */
 router.get('/document/:documentId', authenticate, getDocumentSignatureRequest);

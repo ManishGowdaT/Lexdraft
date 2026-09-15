@@ -206,6 +206,12 @@ export const AGREEMENT_OF_SALE_WIZARD_TABS: WizardTab<AgreementOfSaleWizardState
         textarea('witness1Address', 'Witness 1 \u2014 Full residential address'),
         text('witness2Name', 'Witness 2 \u2014 Full name'),
         textarea('witness2Address', 'Witness 2 \u2014 Full residential address'),
+        {
+          id: 'requiresEsign',
+          label: 'E-Sign Agreement Required',
+          type: 'checkbox',
+          helpText: 'Digitally sign via Aadhaar — no need for parties to meet in person. Valid only for the soft copy. (Demo mode — not a live Aadhaar integration.)',
+        },
       ]),
     ],
   },

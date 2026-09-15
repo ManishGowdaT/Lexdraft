@@ -101,6 +101,8 @@ export interface AgreementOfSaleWizardState {
   witness1Address: string;
   witness2Name: string;
   witness2Address: string;
+  requiresEsign: boolean;
+  esignMethod: 'aadhaar_mock' | 'manual';
 }
 
 export const DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE: AgreementOfSaleWizardState = {
@@ -159,4 +161,6 @@ export const DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE: AgreementOfSaleWizardState 
   witness1Address: '',
   witness2Name: '',
   witness2Address: '',
+  requiresEsign: false,
+  esignMethod: 'manual',
 };

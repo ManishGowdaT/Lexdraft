@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getReviewPage, getReviewPdf, postClientAction, postReviewSecurityVerification } from '../controllers/client-approval.controller';
+import { getReviewPage, getReviewPdf, postClientAction, postReviewSecurityVerification, postDeliveryQuote, postPaymentOrder, postPaymentVerification } from '../controllers/client-approval.controller';
 
 const router = Router();
 
@@ -10,6 +10,9 @@ const router = Router();
 router.get('/review/:token', getReviewPage);
 router.get('/review/:token/pdf', getReviewPdf);
 router.post('/verify', postReviewSecurityVerification);
+router.post('/delivery/quote', postDeliveryQuote);
+router.post('/delivery/payment/order', postPaymentOrder);
+router.post('/delivery/payment/verify', postPaymentVerification);
 router.post('/submit', postClientAction);
 
 // Convenience direct redirects from email links

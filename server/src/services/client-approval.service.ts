@@ -137,6 +137,131 @@ export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
   throw new AppError('The review document is unavailable.', 404);
 }
 
+const DELIVERY_PRICES_PAISE: Record<string, number> = {
+  SAME_DAY: 49900,
+  STANDARD: 14900,
+  NEXT_DAY: 39900
+};
+
+function isSameDayAvailable(now = new Date()): boolean {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(now);
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value || 0);
+  const minute = Number(parts.find((part) => part.type === 'minute')?.value || 0);
+  return hour < 15 || (hour === 15 && minute === 0);
+}
+
+/** Creates the server-authoritative delivery record and quote for a verified client review. */
+export async function createClientDeliveryQuote(params: {
+  rawToken: string;
+  deliveryOption: string;
+  recipientName: string;
+  recipientPhone: string;
+  address: string;
+  instructions?: string;
+}) {
+  const tokenHash = crypto.createHash('sha256').update(params.rawToken).digest('hex');
+  const approval = await prisma.clientAgreementApproval.findUnique({
+    where: { tokenHash },
+    select: {
+      status: true,
+      expiresAt: true,
+      taskId: true,
+      clientId: true,
+      documentId: true,
+      client: { select: { name: true, contactPhone: true } },
+      document: { select: { organizationId: true } }
+    }
+  });
+
+  if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt) {
+    throw new AppError('This review link is invalid or has expired.', 404);
+  }
+
+  const option = params.deliveryOption.trim().toUpperCase();
+  if (!Object.prototype.hasOwnProperty.call(DELIVERY_PRICES_PAISE, option)) throw new AppError('Select a valid delivery option.', 422);
+  if (option === 'SAME_DAY' && !isSameDayAvailable()) {
+    throw new AppError('Same Day Delivery is unavailable after 3:00 PM IST.', 422);
+  }
+
+  const recipientName = params.recipientName.trim();
+  const recipientPhone = params.recipientPhone.trim();
+  const address = params.address.trim();
+  if (recipientName.length < 2 || recipientName.length > 120) throw new AppError('Enter a valid recipient name.', 422);
+  if (!/^[0-9+()\-\s]{7,15}$/.test(recipientPhone)) throw new AppError('Enter a valid mobile number.', 422);
+  if (address.length < 10 || address.length > 1000) throw new AppError('Enter a complete delivery address.', 422);
+  if (params.instructions && params.instructions.trim().length > 500) throw new AppError('Delivery instructions are too long.', 422);
+
+  const pricePaise = DELIVERY_PRICES_PAISE[option];
+  const now = new Date();
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.paymentQuote.findFirst({
+      where: { documentId: approval.documentId },
+      orderBy: { quoteVersion: 'desc' },
+      select: { quoteVersion: true }
+    });
+    const quoteVersion = (existing?.quoteVersion || 0) + 1;
+    const delivery = await tx.documentDelivery.upsert({
+      where: { documentId: approval.documentId },
+      create: {
+        documentId: approval.documentId,
+        taskId: approval.taskId,
+        clientId: approval.clientId,
+        organizationId: approval.document.organizationId,
+        option: option as any,
+        pricePaise,
+        status: 'PAYMENT_PENDING',
+        cutoffEvaluatedAt: now,
+        recipientName,
+        recipientPhone,
+        address: { formatted: address },
+        instructions: params.instructions?.trim() || null
+      },
+      update: {
+        taskId: approval.taskId,
+        option: option as any,
+        pricePaise,
+        status: 'PAYMENT_PENDING',
+        cutoffEvaluatedAt: now,
+        recipientName,
+        recipientPhone,
+        address: { formatted: address },
+        instructions: params.instructions?.trim() || null
+      }
+    });
+    const expiresAt = new Date(now.getTime() + 30 * 60 * 1000);
+    const quote = await tx.paymentQuote.create({
+      data: {
+        documentId: approval.documentId,
+        taskId: approval.taskId,
+        clientId: approval.clientId,
+        organizationId: approval.document.organizationId,
+        quoteVersion,
+        lineItems: [{ code: `DELIVERY_${option}`, label: option === 'STANDARD' ? 'Standard Delivery' : option === 'NEXT_DAY' ? 'Next Day Delivery' : 'Same Day Delivery', amountPaise: pricePaise }],
+        subtotalPaise: pricePaise,
+        totalPaise: pricePaise,
+        expiresAt
+      }
+    });
+    return {
+      deliveryId: delivery.id,
+      quoteId: quote.id,
+      quoteVersion: quote.quoteVersion,
+      currency: quote.currency,
+      lineItems: quote.lineItems,
+      subtotalPaise: quote.subtotalPaise,
+      discountPaise: quote.discountPaise,
+      taxPaise: quote.taxPaise,
+      totalPaise: quote.totalPaise,
+      expiresAt: quote.expiresAt
+    };
+  });
+}
+
 /**
  * Initiates agreement review delivery to the client.
  * Enforces authorization, captures exact immutable DocumentVersion snapshot,

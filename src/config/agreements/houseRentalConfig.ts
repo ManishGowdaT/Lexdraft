@@ -811,6 +811,12 @@ export const HOUSE_WIZARD_TABS: WizardTab[] = [
             placeholder: 'e.g. Bengaluru',
             required: true,
           },
+          {
+            id: 'requiresEsign',
+            label: 'E-Sign Agreement Required',
+            type: 'checkbox',
+            helpText: 'Digitally sign via Aadhaar — no need for parties to meet in person. Valid only for the soft copy. (Demo mode — not a live Aadhaar integration.)',
+          },
         ],
       },
     ],

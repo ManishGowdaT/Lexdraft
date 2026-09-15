@@ -122,54 +122,84 @@ enum SignatureType {
   DIGITAL_CERTIFICATE
 }
 
+// ─── Delivery & Payment Enums ───────────────────────────────────────────────
+
+enum DeliveryOption {
+  SAME_DAY
+  STANDARD
+  NEXT_DAY
+}
+
+enum DeliveryStatus {
+  ADDRESS_REQUIRED
+  PAYMENT_PENDING
+  PAID
+  SCHEDULED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+}
 
 model Organization {
-  id           String          @id @default(uuid())
-  name         String
-  plan         String          // 'Enterprise' | 'Pro' | 'Starter'
-  totalMembers Int             @default(1)
-  lawyerLimit  Int             @default(10)
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
-  users        User[]
-  clients      Client[]
-  templates    LegalTemplate[]
-  documents    LegalDocument[]
-  tasks        WorkflowTask[]
-  activityLogs ActivityLog[]
-  invitations  WorkspaceInvitation[]
+  id                 String                @id @default(uuid())
+  name               String
+  plan               String // 'Enterprise' | 'Pro' | 'Starter'
+  totalMembers       Int                   @default(1)
+  lawyerLimit        Int                   @default(10)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  users              User[]
+  clients            Client[]
+  templates          LegalTemplate[]
+  documents          LegalDocument[]
+  tasks              WorkflowTask[]
+  activityLogs       ActivityLog[]
+  invitations        WorkspaceInvitation[]
+  documentDeliveries DocumentDelivery[]
+  paymentQuotes      PaymentQuote[]
+  paymentOrders      PaymentOrder[]
 }
 
 model User {
-  id                    String                 @id @default(uuid())
-  email                 String                 @unique
-  passwordHash          String
-  name                  String
-  title                 String
-  role                  UserRole
-  avatarUrl             String?
-  status                String                 @default("online") // "online" | "offline"
-  canInviteClients      Boolean                @default(true)
-  canDownloadDocuments  Boolean                @default(true)
-  organizationId        String
-  organization          Organization           @relation(fields: [organizationId], references: [id])
-  refreshTokens         RefreshToken[]
-  authoredDocuments     LegalDocument[]        @relation("DocumentAuthor")
-  assignedTasks         WorkflowTask[]         @relation("TaskAssignee")
-  createdTasks          WorkflowTask[]         @relation("TaskCreator")
-  comments              InlineComment[]
-  reviewCycles          ReviewCycle[]
-  notifications         Notification[]
-  activityLogs          ActivityLog[]
-  templateVersionEdits  TemplateVersion[]
-  customizationRequests CustomizationRequest[]
-  createdSignatureRequests SignatureRequest[]  @relation("CreatedSignatureRequests")
-  documentSigners       DocumentSigner[]
-  documentReviews       DocumentReview[]
-  sentInvitations       WorkspaceInvitation[]  @relation("InvitedBy")
-  accountStatus         String                 @default("active") // "active" | "pending" | "suspended"
-  createdAt             DateTime               @default(now())
-  updatedAt             DateTime               @updatedAt
+  id                       String                 @id @default(uuid())
+  email                    String                 @unique
+  passwordHash             String
+  name                     String
+  title                    String
+  role                     UserRole
+  avatarUrl                String?
+  status                   String                 @default("online") // "online" | "offline"
+  canInviteClients         Boolean                @default(true)
+  canDownloadDocuments     Boolean                @default(true)
+  organizationId           String
+  organization             Organization           @relation(fields: [organizationId], references: [id])
+  refreshTokens            RefreshToken[]
+  authoredDocuments        LegalDocument[]        @relation("DocumentAuthor")
+  assignedTasks            WorkflowTask[]         @relation("TaskAssignee")
+  createdTasks             WorkflowTask[]         @relation("TaskCreator")
+  comments                 InlineComment[]
+  reviewCycles             ReviewCycle[]
+  notifications            Notification[]
+  activityLogs             ActivityLog[]
+  templateVersionEdits     TemplateVersion[]
+  customizationRequests    CustomizationRequest[]
+  createdSignatureRequests SignatureRequest[]     @relation("CreatedSignatureRequests")
+  documentSigners          DocumentSigner[]
+  documentReviews          DocumentReview[]
+  sentInvitations          WorkspaceInvitation[]  @relation("InvitedBy")
+  accountStatus            String                 @default("active") // "active" | "pending" | "suspended"
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @updatedAt
 }
 
 model RefreshToken {
@@ -184,32 +214,34 @@ model RefreshToken {
 }
 
 model Client {
-  id               String                    @id @default(uuid())
-  name             String
-  contactEmail     String
-  contactPhone     String
-  organizationId   String
-  organization     Organization              @relation(fields: [organizationId], references: [id])
-  matters          Matter[]
-  documents        LegalDocument[]
-  tasks            WorkflowTask[]
-  clientApprovals  ClientAgreementApproval[]
-  documentSigners  DocumentSigner[]
-  createdAt        DateTime                  @default(now())
-  updatedAt        DateTime                  @updatedAt
+  id                 String                    @id @default(uuid())
+  name               String
+  contactEmail       String
+  contactPhone       String
+  organizationId     String
+  organization       Organization              @relation(fields: [organizationId], references: [id])
+  matters            Matter[]
+  documents          LegalDocument[]
+  tasks              WorkflowTask[]
+  clientApprovals    ClientAgreementApproval[]
+  documentSigners    DocumentSigner[]
+  documentDeliveries DocumentDelivery[]
+  paymentQuotes      PaymentQuote[]
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
 }
 
 model Matter {
-  id             String          @id @default(uuid())
-  clientId       String
-  client         Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  title          String
-  matterCode     String          // Org-scoped unique code
-  status         MatterStatus    @default(active)
-  documents      LegalDocument[]
-  tasks          WorkflowTask[]
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  id         String          @id @default(uuid())
+  clientId   String
+  client     Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  title      String
+  matterCode String // Org-scoped unique code
+  status     MatterStatus    @default(active)
+  documents  LegalDocument[]
+  tasks      WorkflowTask[]
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
 
   @@unique([matterCode, clientId])
 }
@@ -217,7 +249,7 @@ model Matter {
 model LegalTemplate {
   id                    String                 @id @default(uuid())
   name                  String
-  category              String                 // e.g., 'Real Estate' | 'Corporate' | 'IP & Tech' | 'Employment' | 'Litigation' | 'General'
+  category              String // e.g., 'Real Estate' | 'Corporate' | 'IP & Tech' | 'Employment' | 'Litigation' | 'General'
   description           String
   originalFileName      String
   contentTemplate       String
@@ -247,59 +279,59 @@ model LegalTemplate {
 }
 
 model TemplateVariable {
-  id                String        @id @default(uuid())
+  id                String                       @id @default(uuid())
   templateId        String
-  template          LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  template          LegalTemplate                @relation(fields: [templateId], references: [id], onDelete: Cascade)
   key               String
   candidateId       String?
   label             String
   type              VariableType
-  required          Boolean       @default(true)
-  section           String        @default("General")
-  stepOrder         Int           @default(0)
-  detectionMethod   String        @default("pattern")
-  confidence        Float         @default(0)
+  required          Boolean                      @default(true)
+  section           String                       @default("General")
+  stepOrder         Int                          @default(0)
+  detectionMethod   String                       @default("pattern")
+  confidence        Float                        @default(0)
   defaultValue      String?
-  options           String[]      // For select type variables
+  options           String[] // For select type variables
   clause            String?
   insertionStrategy String?
   insertionTarget   String?
   occurrences       TemplateVariableOccurrence[]
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  createdAt         DateTime                     @default(now())
+  updatedAt         DateTime                     @updatedAt
 
   @@unique([templateId, key])
   @@index([templateId, candidateId])
 }
 
 model TemplateCandidate {
-  id                  String       @id @default(uuid())
-  templateId          String
-  template            LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  candidateId         String
-  page                Int
-  x                   Float
-  y                   Float
-  width               Float
-  height              Float
-  sourceText          String
-  signalType          String
-  confidence          Float
-  surroundingContext  String?
-  fillColor           String?
-  fontName            String?
-  fontFamily          String?
-  fontWeight          Int?
-  fontStyle           String?
-  fontSize            Float?
-  baselineY           Float?
-  lineHeight          Float?
-  lineMetrics         Json?
-  flowMetrics         Json?
-  classified          Boolean      @default(false)
-  requiresManualMapping Boolean    @default(false)
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
+  id                    String        @id @default(uuid())
+  templateId            String
+  template              LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  candidateId           String
+  page                  Int
+  x                     Float
+  y                     Float
+  width                 Float
+  height                Float
+  sourceText            String
+  signalType            String
+  confidence            Float
+  surroundingContext    String?
+  fillColor             String?
+  fontName              String?
+  fontFamily            String?
+  fontWeight            Int?
+  fontStyle             String?
+  fontSize              Float?
+  baselineY             Float?
+  lineHeight            Float?
+  lineMetrics           Json?
+  flowMetrics           Json?
+  classified            Boolean       @default(false)
+  requiresManualMapping Boolean       @default(false)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
   @@unique([templateId, candidateId])
   @@index([templateId])
@@ -307,47 +339,47 @@ model TemplateCandidate {
 }
 
 model TemplateAsset {
-  id          String       @id @default(uuid())
+  id          String        @id @default(uuid())
   templateId  String
   template    LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
   filename    String
   contentType String
   data        Bytes
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
 
   @@unique([templateId, filename])
   @@index([templateId])
 }
 
 model TemplateVariableOccurrence {
-  id                String          @id @default(uuid())
-  templateVariableId String
-  templateVariable  TemplateVariable @relation(fields: [templateVariableId], references: [id], onDelete: Cascade)
-  page              Int
-  x                 Float
-  y                 Float
-  width             Float
-  height            Float
-  sourceText        String
-  fillColor         String?
-  fontName          String?
-  fontFamily        String?
-  fontWeight        Int?
-  fontStyle         String?
-  fontSize          Float?
-  baselineY         Float?
-  lineHeight        Float?
-  lineMetrics       Json?
-  flowMetrics       Json?
-  riskType          String?
-  requiresManualReview Boolean @default(false)
-  reviewedByPartner Boolean @default(false)
-  safeReplacementConfirmed Boolean @default(false)
-  hasNonWhiteBackground Boolean @default(false)
-  isComplexBackground Boolean @default(false)
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  id                       String           @id @default(uuid())
+  templateVariableId       String
+  templateVariable         TemplateVariable @relation(fields: [templateVariableId], references: [id], onDelete: Cascade)
+  page                     Int
+  x                        Float
+  y                        Float
+  width                    Float
+  height                   Float
+  sourceText               String
+  fillColor                String?
+  fontName                 String?
+  fontFamily               String?
+  fontWeight               Int?
+  fontStyle                String?
+  fontSize                 Float?
+  baselineY                Float?
+  lineHeight               Float?
+  lineMetrics              Json?
+  flowMetrics              Json?
+  riskType                 String?
+  requiresManualReview     Boolean          @default(false)
+  reviewedByPartner        Boolean          @default(false)
+  safeReplacementConfirmed Boolean          @default(false)
+  hasNonWhiteBackground    Boolean          @default(false)
+  isComplexBackground      Boolean          @default(false)
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
 
   @@index([templateVariableId])
   @@index([page])
@@ -372,7 +404,7 @@ model CustomizationRequest {
   template        LegalTemplate              @relation(fields: [templateId], references: [id], onDelete: Cascade)
   requestedById   String
   requestedBy     User                       @relation(fields: [requestedById], references: [id], onDelete: Cascade)
-  customVariables Json                       // JSON array of variables
+  customVariables Json // JSON array of variables
   reason          String
   status          CustomizationRequestStatus @default(pending)
   timestamp       DateTime                   @default(now())
@@ -395,7 +427,7 @@ model LegalDocument {
   dueDate                     DateTime
   content                     String
   language                    String                    @default("en") // ISO 639-1 code e.g. "en", "kn"
-  variables                   Json                      // Record<string, string>
+  variables                   Json // Record<string, string>
   pageSetup                   Json?
   currentVersion              Int                       @default(1)
   versions                    DocumentVersion[]
@@ -414,6 +446,8 @@ model LegalDocument {
   signatureRequests           SignatureRequest[]
   assets                      DocumentAsset[]
   aiReviews                   DocumentReview[]
+  delivery                    DocumentDelivery?
+  paymentQuotes               PaymentQuote[]
   createdAt                   DateTime                  @default(now())
   updatedAt                   DateTime                  @updatedAt
 
@@ -445,7 +479,7 @@ model DocumentVersion {
   document          LegalDocument             @relation(fields: [documentId], references: [id], onDelete: Cascade)
   versionNumber     Int
   content           String
-  variablesState    Json                      // Record<string, string>
+  variablesState    Json // Record<string, string>
   pageSetup         Json?
   changeDescription String
   authorId          String
@@ -464,12 +498,12 @@ model DocumentReview {
   documentVersionId String          @unique
   documentVersion   DocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
   riskScore         Int
-  riskLevel         String          // "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"
+  riskLevel         String // "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"
   summary           String
   categoriesJson    Json
   findingsJson      Json
-  provider          String          // "gemini" | "openai" | "rule_based"
-  model             String          // "gemini-1.5-flash" | "gpt-4o-mini" | "heuristic-v1"
+  provider          String // "gemini" | "openai" | "rule_based"
+  model             String // "gemini-1.5-flash" | "gpt-4o-mini" | "heuristic-v1"
   createdById       String
   createdBy         User            @relation(fields: [createdById], references: [id])
   createdAt         DateTime        @default(now())
@@ -479,31 +513,33 @@ model DocumentReview {
 }
 
 model WorkflowTask {
-  id               String                    @id @default(uuid())
-  documentId       String?
-  document         LegalDocument?            @relation(fields: [documentId], references: [id], onDelete: SetNull)
-  templateId       String
-  template         LegalTemplate             @relation(fields: [templateId], references: [id])
-  title            String
-  clientId         String
-  client           Client                    @relation(fields: [clientId], references: [id])
-  matterId         String
-  matter           Matter                    @relation(fields: [matterId], references: [id])
-  assigneeId       String
-  assignee         User                      @relation("TaskAssignee", fields: [assigneeId], references: [id])
-  assignedById     String
-  assignedBy       User                      @relation("TaskCreator", fields: [assignedById], references: [id])
-  status           TaskStatus                @default(assigned)
-  priority         TaskPriority              @default(medium)
-  dueDate          DateTime
-  notes            String?
-  requirements     String?
-  organizationId   String
-  organization     Organization              @relation(fields: [organizationId], references: [id])
-  clientApprovals  ClientAgreementApproval[]
+  id                String                    @id @default(uuid())
+  documentId        String?
+  document          LegalDocument?            @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  templateId        String
+  template          LegalTemplate             @relation(fields: [templateId], references: [id])
+  title             String
+  clientId          String
+  client            Client                    @relation(fields: [clientId], references: [id])
+  matterId          String
+  matter            Matter                    @relation(fields: [matterId], references: [id])
+  assigneeId        String
+  assignee          User                      @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  assignedById      String
+  assignedBy        User                      @relation("TaskCreator", fields: [assignedById], references: [id])
+  status            TaskStatus                @default(assigned)
+  priority          TaskPriority              @default(medium)
+  dueDate           DateTime
+  notes             String?
+  requirements      String?
+  organizationId    String
+  organization      Organization              @relation(fields: [organizationId], references: [id])
+  clientApprovals   ClientAgreementApproval[]
   signatureRequests SignatureRequest[]
-  createdAt        DateTime                  @default(now())
-  updatedAt        DateTime                  @updatedAt
+  deliveryRecords   DocumentDelivery[]
+  paymentQuotes     PaymentQuote[]
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
 
   @@index([organizationId])
   @@index([assigneeId])
@@ -511,6 +547,106 @@ model WorkflowTask {
   @@index([clientId])
   @@index([matterId])
   @@index([status])
+}
+
+// ─── Delivery & Payment Persistence ─────────────────────────────────────────
+
+model DocumentDelivery {
+  id                String         @id @default(uuid())
+  documentId        String         @unique
+  document          LegalDocument  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  taskId            String?
+  task              WorkflowTask?  @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  clientId          String
+  client            Client         @relation(fields: [clientId], references: [id])
+  organizationId    String
+  organization      Organization   @relation(fields: [organizationId], references: [id])
+  option            DeliveryOption
+  pricePaise        Int
+  status            DeliveryStatus @default(ADDRESS_REQUIRED)
+  cutoffTimezone    String         @default("Asia/Kolkata")
+  cutoffEvaluatedAt DateTime?
+  estimatedDate     DateTime?
+  recipientName     String?
+  recipientPhone    String?
+  address           Json?
+  instructions      String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([organizationId])
+  @@index([clientId])
+  @@index([taskId])
+  @@index([status])
+}
+
+model PaymentQuote {
+  id             String         @id @default(uuid())
+  documentId     String
+  document       LegalDocument  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  taskId         String?
+  task           WorkflowTask?  @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  clientId       String
+  client         Client         @relation(fields: [clientId], references: [id])
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  quoteVersion   Int            @default(1)
+  currency       String         @default("INR")
+  lineItems      Json
+  subtotalPaise  Int
+  discountPaise  Int            @default(0)
+  taxPaise       Int            @default(0)
+  totalPaise     Int
+  expiresAt      DateTime
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  orders         PaymentOrder[]
+
+  @@unique([documentId, quoteVersion])
+  @@index([organizationId])
+  @@index([clientId])
+  @@index([taskId])
+  @@index([expiresAt])
+}
+
+model PaymentOrder {
+  id                String         @id @default(uuid())
+  quoteId           String
+  quote             PaymentQuote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  documentId        String
+  taskId            String?
+  organizationId    String
+  organization      Organization   @relation(fields: [organizationId], references: [id])
+  provider          String         @default("razorpay_test")
+  providerOrderId   String         @unique
+  providerPaymentId String?        @unique
+  amountPaise       Int
+  currency          String         @default("INR")
+  status            PaymentStatus  @default(CREATED)
+  idempotencyKey    String         @unique
+  verifiedAt        DateTime?
+  failureReason     String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  events            PaymentEvent[]
+
+  @@index([organizationId])
+  @@index([documentId])
+  @@index([taskId])
+  @@index([quoteId])
+  @@index([status])
+}
+
+model PaymentEvent {
+  id              String       @id @default(uuid())
+  paymentOrderId  String
+  paymentOrder    PaymentOrder @relation(fields: [paymentOrderId], references: [id], onDelete: Cascade)
+  providerEventId String       @unique
+  eventType       String
+  payload         Json
+  processedAt     DateTime     @default(now())
+
+  @@index([paymentOrderId])
 }
 
 model ClientAgreementApproval {
@@ -540,7 +676,7 @@ model ClientAgreementApproval {
 model EmailLog {
   id             String              @id @default(uuid())
   recipientEmail String
-  emailType      String              // TASK_ASSIGNED | TASK_IN_PROGRESS | AGREEMENT_REVIEW | CLIENT_APPROVED | CLIENT_REJECTED
+  emailType      String // TASK_ASSIGNED | TASK_IN_PROGRESS | AGREEMENT_REVIEW | CLIENT_APPROVED | CLIENT_REJECTED
   status         EmailDeliveryStatus @default(PENDING)
   resendId       String?
   errorMessage   String?
@@ -608,7 +744,7 @@ model ReviewCycle {
   reviewer                User          @relation(fields: [reviewerId], references: [id])
   cycleNumber             Int
   documentVersionAtReview Int
-  decision                String        // "approved" | "rejected"
+  decision                String // "approved" | "rejected"
   notes                   String
   createdAt               DateTime      @default(now())
 
@@ -633,15 +769,15 @@ model ActivityLog {
 }
 
 model Notification {
-  id         String           @id @default(uuid())
-  userId     String
-  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title      String
-  message    String
-  type       NotificationType
-  linkId     String
-  read       Boolean          @default(false)
-  createdAt  DateTime         @default(now())
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      NotificationType
+  linkId    String
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
 
   @@index([userId])
   @@index([read])
@@ -658,6 +794,10 @@ model SignatureRequest {
   documentVersionId String
   documentVersion   DocumentVersion        @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
   status            SignatureRequestStatus @default(PENDING)
+  isMock            Boolean                @default(false)
+  method            String                 @default("manual")
+  mockReference     String?
+  mockVerifiedAt    DateTime?
   createdById       String
   createdBy         User                   @relation("CreatedSignatureRequests", fields: [createdById], references: [id])
   expiresAt         DateTime
@@ -673,26 +813,29 @@ model SignatureRequest {
 model DocumentSigner {
   id                 String           @id @default(uuid())
   signatureRequestId String
-  signatureRequest   SignatureRequest  @relation(fields: [signatureRequestId], references: [id], onDelete: Cascade)
+  signatureRequest   SignatureRequest @relation(fields: [signatureRequestId], references: [id], onDelete: Cascade)
   userId             String?
   user               User?            @relation(fields: [userId], references: [id])
   clientId           String?
   client             Client?          @relation(fields: [clientId], references: [id])
   signerName         String
   signerEmail        String
-  signerRole         String           // e.g. 'Lawyer', 'Client', 'Witness', 'Partner'
+  signerRole         String // e.g. 'Lawyer', 'Client', 'Witness', 'Partner'
   signerType         SignerType
   signingOrder       Int              @default(1)
   status             SignerStatus     @default(PENDING)
   signatureType      SignatureType?
-  signatureData      String?          // base64 PNG for DRAWN/UPLOADED; cert reference for DIGITAL_CERTIFICATE
+  signatureData      String? // base64 PNG for DRAWN/UPLOADED; cert reference for DIGITAL_CERTIFICATE
+  isMock             Boolean          @default(false)
+  method             String           @default("manual")
+  mockReference      String?
   signedAt           DateTime?
   declinedAt         DateTime?
   declineReason      String?
   ipAddress          String?
   userAgent          String?
-  deviceInfo         String?          // Browser/OS/device description
-  location           String?          // Only when reliably available; never fabricated
+  deviceInfo         String? // Browser/OS/device description
+  location           String? // Only when reliably available; never fabricated
   tokenHash          String?          @unique
   expiresAt          DateTime?
   createdAt          DateTime         @default(now())
