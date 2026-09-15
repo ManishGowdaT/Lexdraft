@@ -277,6 +277,10 @@ async function main() {
     stepOrder: stepOrder as number,
   }));
 
+  const releaseDeedVars = [
+    { key: 'originalOwnerName', label: 'Original Owner Name', type: VariableType.text, required: false, defaultValue: '', section: 'Title History', stepOrder: 1 },
+  ];
+
   // 6. Create Template Variables
   await prisma.templateVariable.createMany({
     data: [
@@ -327,6 +331,20 @@ async function main() {
       , ...(agreementOfSaleWasCreated ? agreementOfSaleVars : [])
     ]
   });
+
+  // Existing installations may already contain the guarded template row but
+  // not its Release Deed metadata. Add only the missing Release-specific
+  // variables; never duplicate an existing key.
+  const existingReleaseVariable = await prisma.templateVariable.findFirst({
+    where: { templateId: templateReleaseDeed.id, key: 'originalOwnerName' },
+    select: { id: true },
+  });
+  if (!existingReleaseVariable) {
+    await prisma.templateVariable.createMany({
+      data: releaseDeedVars.map(variable => ({ ...variable, templateId: templateReleaseDeed.id })),
+      skipDuplicates: true,
+    });
+  }
 
   // 7. Create Template Versions
   const rentalVars = [
@@ -402,6 +420,23 @@ async function main() {
       ...(releaseDeedWasCreated ? [{ templateId: templateReleaseDeed.id, version: '1.0', variablesSnapshot: [], versionText: '{{__content__}}', changeSummary: 'Initial Release Deed Wizard v1.0.', editedById: partner.id }] : [])
     ]
   });
+
+  const existingReleaseVersion = await prisma.templateVersion.findFirst({
+    where: { templateId: templateReleaseDeed.id, version: '1.0' },
+    select: { id: true },
+  });
+  if (!existingReleaseVersion) {
+    await prisma.templateVersion.create({
+      data: {
+        templateId: templateReleaseDeed.id,
+        version: '1.0',
+        variablesSnapshot: releaseDeedVars as any,
+        versionText: '{{__content__}}',
+        changeSummary: 'Initial Release Deed Wizard v1.0.',
+        editedById: partner.id,
+      },
+    });
+  }
 
 
   // 8. Create Template Customization Request

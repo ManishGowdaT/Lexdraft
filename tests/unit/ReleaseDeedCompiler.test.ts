@@ -48,6 +48,7 @@ const completeState = {
   boundaryNorth: 'Site 62',
   boundarySouth: 'Road',
   familyRelationshipNote: 'mother, brother and sister',
+  originalOwnerName: 'Sri K.T. Shankar',
 };
 
 describe('Release Deed compiler', () => {
@@ -65,6 +66,14 @@ describe('Release Deed compiler', () => {
     expect(html).toContain('Rs. 1,00,000/-');
     expect(html).toContain('The relasors further covenants');
     expect(html).toContain('the relasee herein');
+    expect(html).toContain('Sri K.T. Shankar');
+    expect(html).toContain('<span class="party-number">1.</span>');
+    expect(html).toContain('<span class="party-number">2.</span>');
+    expect(html).toContain('<span class="party-number">3.</span>');
+    expect(html).toContain('<p class="witness-item">01.</p>');
+    expect(html).toContain('<p class="witness-item">02.</p>');
+    expect(html).not.toContain('witness1Name');
+    expect(html).not.toContain('witness2Name');
     expect((html.match(/class="clause"/g) || []).length).toBeGreaterThanOrEqual(8);
   });
 

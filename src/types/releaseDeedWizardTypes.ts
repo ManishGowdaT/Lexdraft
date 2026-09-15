@@ -109,10 +109,6 @@ export interface ReleaseDeedWizardState {
   boundarySouth: string;
 
   // TAB 5: Witnesses and signing
-  witness1Name: string;
-  witness1Address: string;
-  witness2Name: string;
-  witness2Address: string;
   includeStampPaper: ReleaseDeedYesNo;
 }
 
@@ -178,9 +174,5 @@ export const DEFAULT_RELEASE_DEED_WIZARD_STATE: ReleaseDeedWizardState = {
   boundaryNorth: '',
   boundarySouth: '',
 
-  witness1Name: '',
-  witness1Address: '',
-  witness2Name: '',
-  witness2Address: '',
   includeStampPaper: 'no',
 };

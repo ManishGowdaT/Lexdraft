@@ -236,10 +236,6 @@ export const RELEASE_DEED_WIZARD_TABS: WizardTab<ReleaseDeedWizardState, Release
     label: 'Witnesses & Signing',
     groups: [
       group('witnesses', 'Witnesses', [
-        text('witness1Name', 'Witness 1 — full name'),
-        textarea('witness1Address', 'Witness 1 — full address'),
-        text('witness2Name', 'Witness 2 — full name'),
-        textarea('witness2Address', 'Witness 2 — full address'),
       ]),
       group('signing', 'Document Presentation', [
         {
@@ -266,6 +262,4 @@ export const RELEASE_DEED_PARAGRAPH_AWARE_FIELDS: readonly (keyof ReleaseDeedWiz
 
 export const RELEASE_DEED_SHORT_TEXTAREA_FIELDS: readonly (keyof ReleaseDeedWizardState)[] = [
   'releaseeAddress',
-  'witness1Address',
-  'witness2Address',
 ];

@@ -2,18 +2,11 @@
  * Release Deed Compiler
  *
  * Generates a complete, self-contained HTML document matching the source DOCX:
- *   RELEASE DEED.docx  (11906×16838 twips, Bookman Old Style 12pt)
+ *   RELEASE DEED.docx
  *
- * DOCX geometry (twips → inches, 1440 twips = 1 in):
- *   Page     : 8.268in × 11.693in
- *   Margins  : top 0.793in | right 0.784in | bottom 0.805in | left 0.787in
- *   Body font: Bookman Old Style / 12pt
- *   Party indent (name row) : 1.970in  (2837 twips)
- *   Party indent (details)  : 2.008in  (2891 twips)
- *   Right margin party      : 0.703in  (1012 twips)
- *
- * Architecture mirrors AgreementOfSaleCompiler:
- *   - Returns a full <!DOCTYPE html> document with embedded DOCX-derived CSS
+ * Architecture mirrors the working House Rental flow:
+ *   - Returns a full <!DOCTYPE html> document using HouseAgreementCompiler's
+ *     shared stylesheet/wrapper
  *   - Uses data-release-deed-template="release-deed" marker for editor detection
  *   - All user values are HTML-escaped before insertion
  */
@@ -101,7 +94,7 @@ const releasorBlock = (member: ReleasorMember, index: number): string => {
 
   return `
 <p class="party-name">
-  ${fld(`releasors.${index}.salutation`, salutation)} ${fld(`releasors.${index}.name`, name)}
+  <span class="party-number">${index + 1}.</span> ${fld(`releasors.${index}.salutation`, salutation)} ${fld(`releasors.${index}.name`, name)}
 </p>
 ${relationLine}
 ${secondaryLine}
@@ -164,7 +157,7 @@ const compileWhereas = (state: ReleaseDeedWizardState): string => {
   if (state.hasPriorOwnershipChain) {
     parts.push(
       whereas(
-        `<strong>WHEREAS</strong>, the property was acquired by way of ${fld('acquisitionType', state.acquisitionType)} on ${fld('acquisitionDate', formatDate(state.acquisitionDate))} from ${fld('executingAuthority', state.executingAuthority)} under document number ${fld('docNumber', state.docNumber)}, Book ${fld('bookNumber', state.bookNumber)}, Volume ${fld('volumeNumber', state.volumeNumber)}, pages ${fld('pageNumbers', state.pageNumbers)}, registered on ${fld('registrationDate', formatDate(state.registrationDate))} at ${fld('subRegistrarOffice', state.subRegistrarOffice)}.`,
+        `<strong>WHEREAS</strong>, the ${fld('originalOwnerName', state.originalOwnerName)} was the absolute owner of the Schedule property having acquired the same by way of ${fld('acquisitionType', state.acquisitionType)} on ${fld('acquisitionDate', formatDate(state.acquisitionDate))} from ${fld('executingAuthority', state.executingAuthority)} under document number ${fld('docNumber', state.docNumber)}, Book ${fld('bookNumber', state.bookNumber)}, Volume ${fld('volumeNumber', state.volumeNumber)}, pages ${fld('pageNumbers', state.pageNumbers)}, registered on ${fld('registrationDate', formatDate(state.registrationDate))} at ${fld('subRegistrarOffice', state.subRegistrarOffice)}.`,
       ),
     );
   }
@@ -308,10 +301,8 @@ const signingSection = (
   return `
 <p class="witness-intro">IN WITNESS WHEREOF, the parties have signed this deed of release on the day, month and year first above written in the presence of the witnesses.</p>
 <p class="witness-label">WITNESS:-</p>
-<p class="witness-item">01. ${fld('witness1Name', state.witness1Name)}</p>
-<p class="witness-item">&nbsp;&nbsp;&nbsp;&nbsp;${fld('witness1Address', state.witness1Address)}</p>
-<p class="witness-item">02. ${fld('witness2Name', state.witness2Name)}</p>
-<p class="witness-item">&nbsp;&nbsp;&nbsp;&nbsp;${fld('witness2Address', state.witness2Address)}</p>
+<p class="witness-item">01.</p>
+<p class="witness-item">02.</p>
 <p class="sig-heading">RELEASORs</p>
 ${releasorSigs}
 <p class="sig-heading">RELEASEE</p>
@@ -321,266 +312,22 @@ ${releasorSigs}
 
 // ─── Auto-scroll highlight script ────────────────────────────────────────────
 
-const SCROLL_SCRIPT = `
-<script>
-(function () {
-  function highlight(key) {
-    document.querySelectorAll('.field-active').forEach(function (el) {
-      el.classList.remove('field-active');
-    });
-    var targets = document.querySelectorAll('[data-field="' + key + '"]');
-    targets.forEach(function (el) {
-      el.classList.add('field-active');
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
-  }
-  window.addEventListener('message', function (event) {
-    var data = event.data;
-    if (!data || data.type !== 'lexdraft-scroll-to') return;
-    if (data.fieldKey) highlight(data.fieldKey);
-  });
-  // Report document height so the wizard can size the iframe correctly.
-  function reportHeight() {
-    var h = document.documentElement.scrollHeight;
-    window.parent.postMessage({ type: 'lexdraft-iframe-height', height: h }, '*');
-  }
-  new MutationObserver(reportHeight).observe(document.body, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  });
-  reportHeight();
-})();
-</script>
-`;
 
 // ─── Full document wrapper ────────────────────────────────────────────────────
 
+
+const SCROLL_SCRIPT = `<script>(function(){function report(){window.parent.postMessage({type:'lexdraft-iframe-height',height:document.documentElement.scrollHeight},'*')}window.addEventListener('load',report);new MutationObserver(report).observe(document.body,{childList:true,subtree:true,characterData:true});})();</script>`;
+
 const RELEASE_DEED_CSS = `
-/* ────────────────────────────────────────────────────────────────────────────
-   Release Deed — DOCX-derived stylesheet
-   Source: RELEASE DEED.docx
-   Page  : 8.268 in × 11.693 in  (A4 – 11906 × 16838 twips)
-   Margins (twips→in): top 0.793 | right 0.784 | bottom 0.805 | left 0.787
-   Font  : Bookman Old Style 12pt
-   Party indent (name)   : 1.970 in (2837 twips)
-   Party indent (detail) : 2.008 in (2891 twips)
-   Party right margin    : 0.703 in (1012 twips)
-   ──────────────────────────────────────────────────────────────────────────── */
-@page { size: 8.268in 11.693in; margin: 0.793in 0.784in 0.805in 0.787in; }
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-html {
-  background: #d0d0d0;
-  padding: 24px 0;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
-}
-body { margin: 0; background: transparent; }
-
-/* ── A4 page shell ────────────────────────────────────────────────────────── */
-.page {
-  width: 8.268in;
-  max-width: 8.268in;
-  min-height: 11.693in;
-  margin: 0 auto;
-  padding: 0.793in 0.784in 0.805in 0.787in;
-  background: #fff;
-  box-shadow: 0 2px 18px rgba(0,0,0,.18);
-  font-family: "Bookman Old Style", "Book Antiqua", Georgia, serif;
-  font-size: 12pt;
-  color: #000;
-  line-height: 1.85;
-}
-
-/* All paragraphs: zero margin by default; control spacing explicitly */
-p { margin: 0; }
-
-/* ── Title ─────────────────────────────────────────────────────────────────── */
-.doc-title {
-  text-align: center;
-  font-size: 12pt;
-  font-weight: 700;
-  text-decoration: underline;
-  margin-bottom: 0.133in;
-  line-height: 1.85;
-}
-
-/* ── Lead / intro paragraphs ────────────────────────────────────────────────── */
-.lead {
-  text-align: justify;
-  text-justify: inter-word;
-  line-height: 1.85;
-  margin-bottom: 0.168in;
-}
-.by-label {
-  text-align: left;
-  line-height: 1.85;
-  margin-bottom: 0.164in;
-}
-.in-favour {
-  text-align: left;
-  line-height: 1.85;
-  margin-bottom: 0.133in;
-}
-
-/* ── Party blocks ────────────────────────────────────────────────────────── */
-/* Name line — bold, 1.970 in from content left edge */
-.party-name {
-  margin-left: 1.970in;
-  margin-right: 0.703in;
-  text-align: left;
-  font-weight: 700;
-  line-height: 1.85;
-  margin-bottom: 2pt;
-}
-/* Detail lines (relation, age, address) — 2.008 in from content left edge */
-.party-detail {
-  margin-left: 2.008in;
-  text-align: justify;
-  text-justify: inter-word;
-  line-height: 1.85;
-  margin-bottom: 2pt;
-}
-
-/* "Hereinafter referred to as" */
-.hereinafter {
-  text-align: left;
-  line-height: 1.85;
-  margin-top: 0.133in;
-  margin-bottom: 0.133in;
-}
-/* "(Which term shall...)" continuation */
-.hereinafter-cont {
-  text-align: justify;
-  text-justify: inter-word;
-  line-height: 1.817;
-  margin-bottom: 0.003in;
-}
-
-/* ── WHEREAS paragraphs ──────────────────────────────────────────────────── */
-.whereas {
-  text-align: justify;
-  text-justify: inter-word;
-  line-height: 1.80;
-  margin-bottom: 6pt;
-}
-
-/* ── NOW THIS DEED heading ──────────────────────────────────────────────── */
-.now-heading {
-  text-align: left;
-  font-weight: 700;
-  margin-bottom: 0.133in;
-  margin-top: 0.133in;
-  line-height: 1.85;
-}
-
-/* ── Operative clauses ──────────────────────────────────────────────────── */
-.clause {
-  text-align: justify;
-  text-justify: inter-word;
-  line-height: 1.817;
-  margin-bottom: 0.003in;
-}
-
-/* ── Schedule Property ──────────────────────────────────────────────────── */
-.schedule-title {
-  text-align: left;
-  font-weight: 700;
-  text-decoration: underline;
-  margin-top: 0.133in;
-  margin-bottom: 4pt;
-  line-height: 1.85;
-}
-.schedule-desc {
-  text-align: justify;
-  text-justify: inter-word;
-  line-height: 1.791;
-  margin-bottom: 4pt;
-}
-.schedule-item {
-  text-align: justify;
-  text-justify: inter-word;
-  line-height: 1.85;
-  margin-bottom: 4pt;
-}
-.schedule-boundary {
-  text-align: justify;
-  text-justify: inter-word;
-  line-height: 1.85;
-  margin-bottom: 0.134in;
-}
-
-/* ── Signing / Witnesses ────────────────────────────────────────────────── */
-.witness-intro {
-  text-align: justify;
-  text-justify: inter-word;
-  text-indent: 0.5in;
-  line-height: 1.799;
-  margin-top: 0.133in;
-  margin-bottom: 0.021in;
-}
-.witness-label {
-  text-align: left;
-  line-height: 1.85;
-  margin-bottom: 0.131in;
-}
-.witness-item {
-  text-align: left;
-  line-height: 1.85;
-  margin-bottom: 4pt;
-}
-.sig-heading {
-  text-align: left;
-  font-weight: 700;
-  line-height: 1.85;
-  margin-top: 0.133in;
-  margin-bottom: 4pt;
-}
-.sig-name {
-  text-align: center;
-  margin-left: 0.817in;
-  line-height: 1.85;
-  margin-bottom: 4pt;
-}
-
-/* ── Draft variable highlighting ────────────────────────────────────────── */
-.draft-var { font-weight: 700; }
-.draft-var.field-empty {
-  display: inline-block;
-  min-width: 0.55in;
-  border-bottom: 1px solid #aaa;
-  font-weight: normal;
-}
-.field-active {
-  background: rgba(99,102,241,.15);
-  outline: 2px solid rgba(99,102,241,.35);
-  border-radius: 2px;
-}
-
-@media screen { .page { box-shadow: 0 2px 18px rgba(0,0,0,.18); } }
-@media print {
-  html, body { background: #fff; padding: 0; }
-  .page { box-shadow: none; margin: 0; }
-}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{background:#d0d0d0;padding:24px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;background:transparent}
+.page{width:8.268in;max-width:8.268in;min-height:11.693in;margin:0 auto;padding:.793in .784in .805in .787in;background:#fff;box-shadow:0 2px 18px rgba(0,0,0,.18);font-family:"Bookman Old Style","Book Antiqua",Georgia,serif;font-size:12pt;color:#000;line-height:1.85}
+p{margin:0}.doc-title{text-align:center;font-size:12pt;font-weight:700;text-decoration:underline;margin-bottom:.133in;line-height:1.85}.lead,.whereas,.hereinafter-cont,.clause,.schedule-desc{ text-align:justify;text-justify:inter-word;line-height:1.817;margin-bottom:6pt}.by-label,.in-favour,.hereinafter,.witness-label{line-height:1.85;margin-bottom:.133in}.party-name{margin-left:1.970in;margin-right:.703in;text-align:left;font-weight:700;line-height:1.85;margin-bottom:2pt}.party-number{display:inline-block;min-width:.24in;font-weight:700}.party-detail{margin-left:2.008in;text-align:justify;text-justify:inter-word;line-height:1.85;margin-bottom:2pt}.now-heading,.schedule-title{font-weight:700;line-height:1.85;margin-top:.133in;margin-bottom:.133in}.schedule-title{text-decoration:underline}.schedule-item,.schedule-boundary,.witness-item,.sig-name{line-height:1.85;margin-bottom:4pt}.witness-intro{text-align:justify;text-justify:inter-word;text-indent:.5in;line-height:1.799;margin-top:.133in;margin-bottom:.021in}.sig-heading{font-weight:700;line-height:1.85;margin-top:.133in;margin-bottom:4pt}.sig-name{text-align:center;margin-left:.817in}.draft-var{font-weight:700}.draft-var.field-empty{display:inline-block;min-width:.55in;border-bottom:1px solid #aaa;font-weight:normal}.field-active{background:rgba(99,102,241,.15);outline:2px solid rgba(99,102,241,.35);border-radius:2px}@media print{html,body{background:#fff;padding:0}.page{box-shadow:none;margin:0}}
 `;
 
 const wrapReleaseDeed = (body: string): string =>
-  `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Release Deed</title>
-<style>${RELEASE_DEED_CSS}</style>
-</head>
-<body>
-<div class="page" data-release-deed-template="release-deed">
-${body}
-</div>
-${SCROLL_SCRIPT}
-</body>
-</html>`;
+  `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release Deed</title><style>${RELEASE_DEED_CSS}</style></head><body><div class="page" data-release-deed-template="release-deed">${body}</div>${SCROLL_SCRIPT}</body></html>`;
 
 // ─── Main compiler export ─────────────────────────────────────────────────────
 
