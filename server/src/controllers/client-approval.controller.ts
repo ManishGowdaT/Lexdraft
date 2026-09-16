@@ -245,8 +245,10 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       var deliveryUpdatedElement = document.getElementById('client-delivery-updated');
       var currentQuoteId = '';
       var currentQuote = null;
+      var clientReviewToken = ${JSON.stringify(token)};
+      var razorpayKeyId = ${JSON.stringify(env.RAZORPAY_KEY_ID || '')};
       function refreshDeliveryStatus() {
-        return fetch('/api/client-actions/delivery/status/${encodeURIComponent(token)}', { credentials: 'same-origin', cache: 'no-store' })
+        return fetch('/api/client-actions/delivery/status/' + encodeURIComponent(clientReviewToken), { credentials: 'same-origin', cache: 'no-store' })
           .then(function (response) { return response.json().then(function (body) { if (!response.ok) throw new Error(body.message || 'Unable to refresh delivery status.'); return body.data; }); })
           .then(function (data) {
             if (deliveryStatusElement) deliveryStatusElement.textContent = data.delivery ? data.delivery.status.replace(/_/g, ' ') : 'Not requested';
@@ -258,7 +260,7 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       function readDelivery() {
         var selected = document.querySelector('input[name="deliveryOption"]:checked');
         return {
-          token: '${token}',
+          token: clientReviewToken,
           deliveryOption: selected ? selected.value : '',
           recipientName: (document.getElementById('delivery-recipient') || {}).value || '',
           recipientPhone: (document.getElementById('delivery-phone') || {}).value || '',
@@ -308,12 +310,12 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       if (payButton) payButton.addEventListener('click', function () {
         if (!currentQuoteId || !currentQuote) { error.textContent = 'View the payment summary first.'; error.classList.add('visible'); return; }
         payButton.disabled = true; payButton.textContent = 'Opening secure checkout…';
-        fetch('/api/client-actions/delivery/payment/order', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: '${token}', quoteId: currentQuoteId }) })
+        fetch('/api/client-actions/delivery/payment/order', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: clientReviewToken, quoteId: currentQuoteId }) })
           .then(function (response) { return response.json().then(function (body) { if (!response.ok) throw new Error(body.message || 'Unable to start payment.'); return body; }); })
           .then(function (body) { return loadRazorpay().then(function () { return body.data.order; }); })
           .then(function (order) {
-            var checkout = new window.Razorpay({ key: '${env.RAZORPAY_KEY_ID || ''}', amount: order.amountPaise, currency: order.currency, name: 'LexDraft', description: 'Delivery payment', order_id: order.razorpayOrderId, handler: function (response) {
-              fetch('/api/client-actions/delivery/payment/verify', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: '${token}', paymentOrderId: order.paymentOrderId, razorpayPaymentId: response.razorpay_payment_id, razorpaySignature: response.razorpay_signature }) })
+            var checkout = new window.Razorpay({ key: razorpayKeyId, amount: order.amountPaise, currency: order.currency, name: 'LexDraft', description: 'Delivery payment', order_id: order.razorpayOrderId, handler: function (response) {
+              fetch('/api/client-actions/delivery/payment/verify', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: clientReviewToken, paymentOrderId: order.paymentOrderId, razorpayPaymentId: response.razorpay_payment_id, razorpaySignature: response.razorpay_signature }) })
                 .then(function (verificationResponse) { return verificationResponse.json().then(function (body) { if (!verificationResponse.ok) throw new Error(body.message || 'Payment verification failed.'); return body; }); })
                 .then(function () { payButton.textContent = 'Payment Successful'; payButton.style.background = '#047857'; error.classList.remove('visible'); return refreshDeliveryStatus(); })
                 .catch(function (cause) { error.textContent = cause.message; error.classList.add('visible'); payButton.disabled = false; payButton.textContent = 'Retry Payment'; });
