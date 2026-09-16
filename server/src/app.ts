@@ -41,6 +41,12 @@ app.use(
   cors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
+      // Email clients and some embedded browser views expose zero-login
+      // client-review pages with an opaque origin. Those pages still pass the
+      // review token and verification cookie to the server; rejecting the
+      // literal `null` origin prevents delivery quotes, payment status, and
+      // other client-review actions from working from email links.
+      if (origin === 'null') return callback(null, true);
       const isAllowed =
         allowedOrigins.indexOf(origin) !== -1 ||
         allowedOrigins.includes('*') ||
