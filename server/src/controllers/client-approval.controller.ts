@@ -348,11 +348,18 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       var iframe = document.createElement('iframe');
       iframe.title = 'Agreement PDF';
       iframe.style.cssText = 'display:block;width:100%;height:560px;border:0;background:#fff;';
-      iframe.addEventListener('load', function () { loader.classList.add('hidden'); fallback.classList.add('visible'); });
-      iframe.addEventListener('error', function () { fallback.classList.add('visible'); });
+      var revealFallback = function () {
+        // Some Chromium PDF viewers fetch the document successfully without
+        // dispatching iframe load/error events. Never leave the secure-review
+        // page showing an indefinite spinner in that case.
+        loader.classList.add('hidden');
+        fallback.classList.add('visible');
+      };
+      iframe.addEventListener('load', revealFallback);
+      iframe.addEventListener('error', revealFallback);
       desktopDocument.appendChild(iframe);
       iframe.src = viewer.getAttribute('data-pdf-url');
-      window.setTimeout(function () { if (!loader.classList.contains('hidden')) fallback.classList.add('visible'); }, 12000);
+      window.setTimeout(function () { if (!loader.classList.contains('hidden')) revealFallback(); }, 12000);
     }());
   </script>
 </body>
