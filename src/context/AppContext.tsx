@@ -32,6 +32,7 @@ export type NavTab =
   | 'release_deed_wizard'
   | 'template_partner_review'
   | 'documents'
+  | 'payments_delivery'
   | 'document_editor'
   | 'workflow'
   | 'activity'

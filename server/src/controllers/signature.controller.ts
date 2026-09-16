@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import {
   createSignatureRequest,
+  createMockAadhaarSignatureRequest,
   getSignerDetails,
   submitSignature,
   declineSignature,
@@ -59,6 +60,19 @@ export async function postCreateSignatureRequest(req: Request, res: Response, ne
   } catch (err) {
     next(err);
   }
+}
+
+export async function postMockAadhaarVerification(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = req.user!;
+    const { taskId, documentId, signerName, signerEmail, clientId, aadhaarNumber, otp } = req.body;
+    if (!taskId || !documentId || !signerName || !signerEmail || !aadhaarNumber || !otp) {
+      return res.status(400).json({ status: 'error', message: 'Mock signing fields are required.' });
+    }
+    if (!validateEmailSyntax(String(signerEmail).trim())) return res.status(422).json({ status: 'error', message: 'A valid signer email is required.' });
+    const result = await createMockAadhaarSignatureRequest({ taskId, documentId, signerName, signerEmail, clientId, aadhaarNumber, otp, requestingUserId: user.userId, requestingUserRole: user.role, organizationId: user.organizationId });
+    return res.status(201).json({ status: 'success', message: 'DEMO / MOCK Aadhaar e-Sign completed.', data: result });
+  } catch (err) { next(err); }
 }
 
 /**

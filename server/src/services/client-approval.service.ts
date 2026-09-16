@@ -1,11 +1,12 @@
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
-import { TaskStatus, DocumentStatus, ClientApprovalStatus, EntityType } from '@prisma/client';
+import { TaskStatus, DocumentStatus, ClientApprovalStatus, DeliveryEventActorType, EntityType } from '@prisma/client';
 import {
   sendAgreementForReviewEmail,
   sendClientApprovalNotification,
-  sendClientRejectionNotification
+  sendClientRejectionNotification,
+  sendMockDeliveryUpdateEmail
 } from './email.service';
 import { storage } from './storage.service';
 import { env } from '../config/env';
@@ -135,6 +136,165 @@ export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
   }
 
   throw new AppError('The review document is unavailable.', 404);
+}
+
+const DELIVERY_PRICES_PAISE: Record<string, number> = {
+  SAME_DAY: 49900,
+  STANDARD: 14900,
+  NEXT_DAY: 39900
+};
+
+function isSameDayAvailable(now = new Date()): boolean {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(now);
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value || 0);
+  const minute = Number(parts.find((part) => part.type === 'minute')?.value || 0);
+  return hour < 15 || (hour === 15 && minute === 0);
+}
+
+/** Creates the server-authoritative delivery record and quote for a verified client review. */
+export async function createClientDeliveryQuote(params: {
+  rawToken: string;
+  deliveryOption: string;
+  recipientName: string;
+  recipientPhone: string;
+  address: string;
+  instructions?: string;
+}) {
+  const tokenHash = crypto.createHash('sha256').update(params.rawToken).digest('hex');
+  const approval = await prisma.clientAgreementApproval.findUnique({
+    where: { tokenHash },
+    select: {
+      status: true,
+      expiresAt: true,
+      taskId: true,
+      clientId: true,
+      documentId: true,
+      client: { select: { name: true, contactPhone: true, contactEmail: true } },
+      document: { select: { organizationId: true, title: true } },
+      task: { select: { assignee: { select: { email: true } } } }
+    }
+  });
+
+  if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt) {
+    throw new AppError('This review link is invalid or has expired.', 404);
+  }
+
+  const option = params.deliveryOption.trim().toUpperCase();
+  if (!Object.prototype.hasOwnProperty.call(DELIVERY_PRICES_PAISE, option)) throw new AppError('Select a valid delivery option.', 422);
+  if (option === 'SAME_DAY' && !isSameDayAvailable()) {
+    throw new AppError('Same Day Delivery is unavailable after 3:00 PM IST.', 422);
+  }
+
+  const recipientName = params.recipientName.trim();
+  const recipientPhone = params.recipientPhone.trim();
+  const address = params.address.trim();
+  if (recipientName.length < 2 || recipientName.length > 120) throw new AppError('Enter a valid recipient name.', 422);
+  if (!/^[0-9+()\-\s]{7,15}$/.test(recipientPhone)) throw new AppError('Enter a valid mobile number.', 422);
+  if (address.length < 10 || address.length > 1000) throw new AppError('Enter a complete delivery address.', 422);
+  if (params.instructions && params.instructions.trim().length > 500) throw new AppError('Delivery instructions are too long.', 422);
+
+  const pricePaise = DELIVERY_PRICES_PAISE[option];
+  const now = new Date();
+  const result = await prisma.$transaction(async (tx) => {
+    const existing = await tx.paymentQuote.findFirst({
+      where: { documentId: approval.documentId },
+      orderBy: { quoteVersion: 'desc' },
+      select: { quoteVersion: true }
+    });
+    const existingDelivery = await tx.documentDelivery.findUnique({
+      where: { documentId: approval.documentId },
+      select: { id: true, status: true }
+    });
+    const quoteVersion = (existing?.quoteVersion || 0) + 1;
+    const delivery = await tx.documentDelivery.upsert({
+      where: { documentId: approval.documentId },
+      create: {
+        documentId: approval.documentId,
+        taskId: approval.taskId,
+        clientId: approval.clientId,
+        organizationId: approval.document.organizationId,
+          option: option as any,
+          pricePaise,
+          isMock: true,
+          provider: 'mock_delivery',
+          status: 'PAYMENT_PENDING',
+        cutoffEvaluatedAt: now,
+        recipientName,
+        recipientPhone,
+        address: { formatted: address },
+        instructions: params.instructions?.trim() || null
+      },
+      update: {
+        taskId: approval.taskId,
+          option: option as any,
+          pricePaise,
+          isMock: true,
+          provider: 'mock_delivery',
+          status: 'PAYMENT_PENDING',
+        cutoffEvaluatedAt: now,
+        recipientName,
+        recipientPhone,
+        address: { formatted: address },
+        instructions: params.instructions?.trim() || null
+      }
+    });
+    if (!existingDelivery || existingDelivery.status !== 'PAYMENT_PENDING') {
+      await tx.deliveryEvent.create({
+        data: {
+          deliveryId: delivery.id,
+          organizationId: approval.document.organizationId,
+          fromStatus: existingDelivery?.status || null,
+          toStatus: 'PAYMENT_PENDING',
+          actorType: DeliveryEventActorType.CLIENT,
+          metadata: { mock: true, source: 'delivery_quote' }
+        }
+      });
+    }
+    const expiresAt = new Date(now.getTime() + 30 * 60 * 1000);
+    const quote = await tx.paymentQuote.create({
+      data: {
+        documentId: approval.documentId,
+        taskId: approval.taskId,
+        clientId: approval.clientId,
+        organizationId: approval.document.organizationId,
+        quoteVersion,
+        lineItems: [{ code: `DELIVERY_${option}`, label: option === 'STANDARD' ? 'Standard Delivery' : option === 'NEXT_DAY' ? 'Next Day Delivery' : 'Same Day Delivery', amountPaise: pricePaise }],
+        subtotalPaise: pricePaise,
+        totalPaise: pricePaise,
+        expiresAt
+      }
+    });
+    return {
+      deliveryId: delivery.id,
+      quoteId: quote.id,
+      quoteVersion: quote.quoteVersion,
+      currency: quote.currency,
+      lineItems: quote.lineItems,
+      subtotalPaise: quote.subtotalPaise,
+      discountPaise: quote.discountPaise,
+      taxPaise: quote.taxPaise,
+      totalPaise: quote.totalPaise,
+      expiresAt: quote.expiresAt
+    };
+  });
+  const partners = await prisma.user.findMany({ where: { organizationId: approval.document.organizationId, role: 'BOSS' }, select: { email: true } });
+  void sendMockDeliveryUpdateEmail({
+    recipientEmails: [approval.client.contactEmail, approval.task?.assignee.email || '', ...partners.map(partner => partner.email)],
+    documentTitle: approval.document.title,
+    status: 'PAYMENT_PENDING',
+    deliveryOption: option,
+    recipientName,
+    address,
+    amountPaise: pricePaise,
+    taskId: approval.taskId,
+    documentId: approval.documentId
+  }).catch(error => console.error('[Mock delivery email] Failed to dispatch quote update:', error));
+  return result;
 }
 
 /**
@@ -340,6 +500,46 @@ export async function getApprovalReviewDetails(rawToken: string) {
     versionNumber: approval.documentVersion,
     expiresAt: approval.expiresAt
   };
+}
+
+/** Returns recent mock delivery notifications for the authenticated review token. */
+export async function getClientDeliveryNotifications(rawToken: string) {
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const approval = await prisma.clientAgreementApproval.findUnique({
+    where: { tokenHash },
+    select: { clientId: true, documentId: true, status: true, expiresAt: true }
+  });
+  if (!approval || new Date() > approval.expiresAt) return [];
+  return prisma.clientNotification.findMany({
+    where: { clientId: approval.clientId, documentId: approval.documentId },
+    orderBy: { createdAt: 'desc' },
+    take: 10,
+    select: { id: true, title: true, message: true, read: true, createdAt: true, metadata: true }
+  });
+}
+
+/** Returns the current delivery/payment state for a verified client review token. */
+export async function getClientDeliveryStatus(rawToken: string) {
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const approval = await prisma.clientAgreementApproval.findUnique({
+    where: { tokenHash },
+    select: { clientId: true, documentId: true, status: true, expiresAt: true, document: { select: { organizationId: true } } }
+  });
+  if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt) {
+    throw new AppError('This review link is invalid or has expired.', 404);
+  }
+  const [delivery, payment] = await Promise.all([
+    prisma.documentDelivery.findUnique({
+      where: { documentId: approval.documentId },
+      select: { option: true, status: true, estimatedDate: true, updatedAt: true, recipientName: true, recipientPhone: true, address: true }
+    }),
+    prisma.paymentOrder.findFirst({
+      where: { documentId: approval.documentId, organizationId: approval.document.organizationId },
+      orderBy: { createdAt: 'desc' },
+      select: { status: true, verifiedAt: true }
+    })
+  ]);
+  return { delivery, payment };
 }
 
 /**

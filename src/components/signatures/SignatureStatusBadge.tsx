@@ -40,6 +40,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
   const cfg = STATUS_CONFIG[signatureRequest.status];
   const signedCount = signatureRequest.signers.filter((s) => s.status === 'SIGNED').length;
   const totalCount = signatureRequest.signers.length;
+  const mockLabel = signatureRequest.isMock ? ' · DEMO / MOCK Aadhaar e-Sign' : '';
 
   const handleSave = async (signerId: string) => {
     if (!editEmailVal || !validateEmailSyntax(editEmailVal)) {
@@ -80,7 +81,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
         fontWeight: 600,
         whiteSpace: 'nowrap'
       }}>
-        {cfg.icon} {cfg.label}
+        {cfg.icon} {cfg.label}{mockLabel}
         {totalCount > 0 && <span style={{ opacity: 0.7 }}>({signedCount}/{totalCount})</span>}
       </span>
     );
@@ -98,7 +99,7 @@ export const SignatureStatusBadge: React.FC<SignatureStatusBadgeProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span style={{ fontSize: '17px' }}>{cfg.icon}</span>
-          <span style={{ fontSize: '15px', fontWeight: 700, color: cfg.color }}>{cfg.label}</span>
+          <span style={{ fontSize: '15px', fontWeight: 700, color: cfg.color }}>{cfg.label}{mockLabel}</span>
         </div>
         <span style={{
           fontSize: '13px',

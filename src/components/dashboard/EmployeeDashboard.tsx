@@ -9,9 +9,12 @@ import {
   Sparkles,
   Briefcase,
   AlertTriangle,
-  FileCheck2
+  FileCheck2,
+  MapPin,
+  X
 } from 'lucide-react';
-import { TaskPriority } from '../../types';
+import { DocumentDeliveryDetails, TaskPriority } from '../../types';
+import { dataRepository } from '../../services/dataRepository';
 import { PageHeader } from '../common/PageHeader';
 import { StatCard } from '../common/StatCard';
 
@@ -31,12 +34,17 @@ export const EmployeeDashboard: React.FC = () => {
     clients,
     setSelectedTaskId,
     setSelectedTemplateId
+    ,showToast
   } = useApp();
 
   const isDark = theme === 'dark';
   const isBoss = currentUser.role === 'boss';
 
   const [activeKpi, setActiveKpi] = useState<'draft' | 'under_review' | 'approved'>('draft');
+  const [deliveryDocumentId, setDeliveryDocumentId] = useState<string | null>(null);
+  const [deliveryDetails, setDeliveryDetails] = useState<DocumentDeliveryDetails | null>(null);
+  const [deliveryLoading, setDeliveryLoading] = useState(false);
+  const [deliveryUpdating, setDeliveryUpdating] = useState(false);
 
   // Partner sees all firm items, lawyers see only their own assigned items
   const myTasks = isBoss 
@@ -91,6 +99,43 @@ export const EmployeeDashboard: React.FC = () => {
     : activeKpi === 'under_review' 
       ? myUnderReviewDocs 
       : myApprovedDocs;
+
+  const openDeliveryDetails = async (documentId: string) => {
+    setDeliveryDocumentId(documentId);
+    setDeliveryDetails(null);
+    setDeliveryLoading(true);
+    try {
+      setDeliveryDetails(await dataRepository.getDocumentDelivery(documentId));
+    } catch (error: any) {
+      setDeliveryDocumentId(null);
+      console.error('Failed to load delivery details:', error);
+    } finally {
+      setDeliveryLoading(false);
+    }
+  };
+
+  const formatDeliveryOption = (option: string) => option.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const formatMoney = (paise: number, currency = 'INR') => new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(paise / 100);
+  const formatDeliveryDate = (date: string) => new Date(date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+  const nextMockDeliveryStatus = (status: string) => ({
+    PAID: 'SCHEDULED',
+    SCHEDULED: 'OUT_FOR_DELIVERY',
+    OUT_FOR_DELIVERY: 'DELIVERED'
+  } as Record<string, string>)[status];
+  const canCancelMockDelivery = (status: string) => ['PAYMENT_PENDING', 'PAID', 'SCHEDULED'].includes(status);
+  const updateMockDeliveryStatus = async (status: string) => {
+    if (!deliveryDocumentId || !isBoss) return;
+    setDeliveryUpdating(true);
+    try {
+      await dataRepository.updateDocumentDeliveryStatus(deliveryDocumentId, status);
+      setDeliveryDetails(await dataRepository.getDocumentDelivery(deliveryDocumentId));
+      showToast(`Mock delivery status updated to ${formatDeliveryOption(status)}.`, 'success');
+    } catch (error: any) {
+      showToast(error?.response?.data?.message || error?.message || 'Failed to update delivery status.', 'error');
+    } finally {
+      setDeliveryUpdating(false);
+    }
+  };
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       {/* Page header */}
@@ -336,13 +381,23 @@ export const EmployeeDashboard: React.FC = () => {
                         </button>
                       </>
                     )}
-                    {activeKpi === 'approved' && isBoss && (
+                    {activeKpi === 'approved' && (
                       <button
-                        onClick={() => markDocumentDelivered(doc.id)}
-                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-semibold rounded-full transition-transform active:scale-95"
+                        onClick={() => openDeliveryDetails(doc.id)}
+                        className="px-3 py-1.5 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-[10px] font-semibold rounded-full"
                       >
-                        Deliver
+                        Delivery details
                       </button>
+                    )}
+                    {activeKpi === 'approved' && isBoss && (
+                      <>
+                        <button
+                          onClick={() => markDocumentDelivered(doc.id)}
+                          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-semibold rounded-full transition-transform active:scale-95"
+                        >
+                          Deliver
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -351,6 +406,48 @@ export const EmployeeDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {deliveryDocumentId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Delivery details">
+          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-semibold text-ink-black dark:text-paper-white">Delivery details</h2>
+                <p className="mt-1 text-xs text-slate-500">Client delivery request and payment status</p>
+              </div>
+              <button onClick={() => setDeliveryDocumentId(null)} aria-label="Close delivery details" className="rounded-full p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button>
+            </div>
+
+            {deliveryLoading ? (
+              <p className="py-10 text-center text-sm text-slate-500">Loading delivery details…</p>
+            ) : !deliveryDetails?.delivery ? (
+              <div className="py-10 text-center"><MapPin className="mx-auto mb-2 h-6 w-6 text-slate-400" /><p className="text-sm font-medium">No delivery requested</p><p className="mt-1 text-xs text-slate-500">The client has not selected delivery for this document.</p></div>
+            ) : (
+              <div className="mt-5 space-y-5 text-sm">
+                <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-900">
+                  <div><p className="text-[10px] font-semibold uppercase text-slate-500">Delivery option</p><p className="mt-1 font-medium">{formatDeliveryOption(deliveryDetails.delivery.option)}</p></div>
+                  <div><p className="text-[10px] font-semibold uppercase text-slate-500">Status</p><p className="mt-1 font-medium">{formatDeliveryOption(deliveryDetails.delivery.status)}</p></div>
+                  <div><p className="text-[10px] font-semibold uppercase text-slate-500">Charge</p><p className="mt-1 font-medium">{formatMoney(deliveryDetails.delivery.pricePaise)}</p></div>
+                  <div><p className="text-[10px] font-semibold uppercase text-slate-500">Payment</p><p className="mt-1 font-medium">{deliveryDetails.payment?.status || 'Not paid'}</p></div>
+                </div>
+                {isBoss && (nextMockDeliveryStatus(deliveryDetails.delivery.status) || canCancelMockDelivery(deliveryDetails.delivery.status)) && (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/30">
+                    <div><p className="text-xs font-semibold text-blue-900 dark:text-blue-200">DEMO / MOCK delivery control</p><p className="mt-1 text-xs text-blue-700 dark:text-blue-300">Advance or cancel the delivery simulation for testing.</p></div>
+                    <div className="flex items-center gap-2">
+                      {nextMockDeliveryStatus(deliveryDetails.delivery.status) && <button disabled={deliveryUpdating} onClick={() => updateMockDeliveryStatus(nextMockDeliveryStatus(deliveryDetails.delivery!.status)!)} className="whitespace-nowrap rounded-full bg-blue-600 px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">{deliveryUpdating ? 'Updating…' : `Mark ${formatDeliveryOption(nextMockDeliveryStatus(deliveryDetails.delivery.status)!)}`}</button>}
+                      {canCancelMockDelivery(deliveryDetails.delivery.status) && <button disabled={deliveryUpdating} onClick={() => updateMockDeliveryStatus('CANCELLED')} className="whitespace-nowrap rounded-full border border-rose-200 px-3 py-1.5 text-[10px] font-semibold text-rose-700 disabled:opacity-50">Cancel</button>}
+                    </div>
+                  </div>
+                )}
+                <div><p className="text-[10px] font-semibold uppercase text-slate-500">Recipient</p><p className="mt-1 font-medium">{deliveryDetails.delivery.recipientName || '—'}{deliveryDetails.delivery.recipientPhone ? ` · ${deliveryDetails.delivery.recipientPhone}` : ''}</p></div>
+                <div><p className="text-[10px] font-semibold uppercase text-slate-500">Delivery address</p><p className="mt-1 whitespace-pre-wrap rounded-lg border border-slate-200 p-3 dark:border-slate-800">{deliveryDetails.delivery.address?.formatted || '—'}</p></div>
+                {deliveryDetails.delivery.instructions && <div><p className="text-[10px] font-semibold uppercase text-slate-500">Client instructions</p><p className="mt-1 whitespace-pre-wrap">{deliveryDetails.delivery.instructions}</p></div>}
+                <div><p className="text-[10px] font-semibold uppercase text-slate-500">Status history</p><div className="mt-2 space-y-2">{deliveryDetails.delivery.events.length === 0 ? <p className="text-xs text-slate-500">No status changes recorded yet.</p> : deliveryDetails.delivery.events.map((event) => <div key={event.id} className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-800"><div><p className="font-medium">{formatDeliveryOption(event.toStatus)}</p><p className="text-xs text-slate-500">{event.actorType === 'USER' ? event.actorUser?.name || 'Firm user' : event.actorType === 'CLIENT' ? 'Client' : 'System'}{event.note ? ` · ${event.note}` : ''}</p></div><time className="whitespace-nowrap text-[11px] text-slate-500">{formatDeliveryDate(event.createdAt)}</time></div>)}</div></div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

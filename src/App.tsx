@@ -19,6 +19,7 @@ import { SettingsView } from './components/settings/SettingsView';
 import { HouseRentalWizard } from './components/agreements/HouseRentalWizard';
 import { AgreementOfSaleWizard } from './components/agreements/AgreementOfSaleWizard';
 import { ReleaseDeedWizard } from './components/agreements/ReleaseDeedWizard';
+import { PaymentsDeliveryPage } from './components/delivery/PaymentsDeliveryPage';
 import { TemplatePartnerReview } from './components/templates/TemplatePartnerReview';
 
 const MainContent: React.FC = () => {
@@ -49,6 +50,8 @@ const MainContent: React.FC = () => {
         return <TemplatePartnerReview />;
       case 'documents':
         return <DocumentsList />;
+      case 'payments_delivery':
+        return <PaymentsDeliveryPage />;
       case 'document_editor':
         return <LegalDocumentEditor />;
       case 'workflow':

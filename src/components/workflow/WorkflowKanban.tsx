@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/validation';
 import { SignatureConfigModal } from '../signatures/SignatureConfigModal';
 import { SignatureStatusBadge } from '../signatures/SignatureStatusBadge';
+import { MockAadhaarEsignFlow } from '../signatures/MockAadhaarEsignFlow';
 import { dataRepository } from '../../services/dataRepository';
 import { SignatureRequest } from '../../types';
 import {
@@ -64,6 +65,7 @@ export const WorkflowKanban: React.FC = () => {
   const [signingDocumentId, setSigningDocumentId] = useState<string | null>(null);
   const [signingDocumentTitle, setSigningDocumentTitle] = useState<string>('');
   const [signingClientId, setSigningClientId] = useState<string | null>(null);
+  const [mockAadhaarSignerName, setMockAadhaarSignerName] = useState('');
   // signatureMap: taskId -> SignatureRequest
   const [signatureMap, setSignatureMap] = useState<Record<string, SignatureRequest | null>>({});
   const [statusModalRequest, setStatusModalRequest] = useState<SignatureRequest | null>(null);
@@ -222,6 +224,8 @@ export const WorkflowKanban: React.FC = () => {
     setShowAssignModal(true);
   };
 
+  const activeSigningDocument = signingDocumentId ? documents.find((document) => document.id === signingDocumentId) : null;
+  const activeSigningRequiresMockAadhaar = String(activeSigningDocument?.variables?.requiresEsign ?? '').toLowerCase() === 'true';
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
@@ -288,6 +292,7 @@ export const WorkflowKanban: React.FC = () => {
                   const canAdvance = isBoss || (isAssignedToMe && t.status !== 'under_review' && t.status !== 'approved' && t.status !== 'completed');
                   
                   const doc = documents.find(d => d.id === t.documentId);
+                  const requiresMockAadhaar = String(doc?.variables?.requiresEsign ?? '').toLowerCase() === 'true';
                   const isCompletedSigned = signatureMap[t.id]?.status === 'COMPLETED' && doc && !!doc.pdfExportUrl;
                   const isSigningActive = signatureMap[t.id] && signatureMap[t.id]?.status !== 'CANCELLED' && signatureMap[t.id]?.status !== 'COMPLETED';
                   
@@ -384,7 +389,7 @@ export const WorkflowKanban: React.FC = () => {
                             <div className="space-y-2">
                               <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center space-x-1.5 justify-center uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/40 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
-                                <span>FINAL SIGNED AGREEMENT</span>
+                                <span>{signatureMap[t.id]?.isMock ? 'DEMO / MOCK Aadhaar e-Sign — FINAL SIGNED AGREEMENT' : 'FINAL SIGNED AGREEMENT'}</span>
                               </div>
                               <button
                                 onClick={() => {
@@ -414,10 +419,18 @@ export const WorkflowKanban: React.FC = () => {
                           ) : (isBoss && t.status !== 'completed' && (t.status === 'approved' || t.latestClientApproval?.status === 'ACCEPTED') && !signatureMap[t.id]) ? (
                             <button
                               onClick={() => {
-                                setSigningTaskId(t.id);
-                                setSigningDocumentId(t.documentId || null);
-                                setSigningDocumentTitle(t.title);
-                                setSigningClientId(t.clientId);
+                                if (requiresMockAadhaar) {
+                                  setMockAadhaarSignerName(client?.name || 'Authorized signer');
+                                  setSigningTaskId(t.id);
+                                  setSigningDocumentId(t.documentId || null);
+                                  setSigningDocumentTitle(t.title);
+                                  setSigningClientId(t.clientId);
+                                } else {
+                                  setSigningTaskId(t.id);
+                                  setSigningDocumentId(t.documentId || null);
+                                  setSigningDocumentTitle(t.title);
+                                  setSigningClientId(t.clientId);
+                                }
                               }}
                               className="w-full py-1.5 px-3 bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 rounded-full text-[11px] font-bold flex items-center justify-center space-x-1.5 cursor-pointer hover:bg-sky-100 dark:hover:bg-sky-900/40 transition-colors"
                             >
@@ -492,7 +505,33 @@ export const WorkflowKanban: React.FC = () => {
       )}
 
       {/* Signature Config Modal */}
-      {signingTaskId && signingDocumentId && (
+      {signingTaskId && signingDocumentId && activeSigningRequiresMockAadhaar ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-xs">
+          <MockAadhaarEsignFlow
+            signerName={mockAadhaarSignerName}
+            onVerified={async (record, aadhaarNumber, otp) => {
+              const signingClient = clients.find((client) => client.id === signingClientId);
+              if (!signingTaskId || !signingDocumentId || !signingClient?.contactEmail) {
+                showToast('A client email is required before mock signing can continue.', 'error');
+                return;
+              }
+              try {
+                const result = await dataRepository.verifyMockAadhaar({ taskId: signingTaskId, documentId: signingDocumentId, signerName: record.signerName, signerEmail: signingClient.contactEmail, clientId: signingClient.id, aadhaarNumber, otp });
+                showToast(`DEMO / MOCK Aadhaar e-Sign completed (${result.data?.mockReference || record.certificateReference}).`, 'success');
+                const request = await dataRepository.getSignatureRequestForDocument(signingDocumentId);
+                setSignatureMap((previous) => ({ ...previous, [signingTaskId]: request }));
+                setSigningTaskId(null);
+                setSigningDocumentId(null);
+                setMockAadhaarSignerName('');
+              } catch (error: any) {
+                showToast(error?.message || 'Mock signing failed.', 'error');
+              }
+            }}
+            onCancel={() => { setSigningTaskId(null); setSigningDocumentId(null); setMockAadhaarSignerName(''); }}
+          />
+        </div>
+      ) : null}
+      {signingTaskId && signingDocumentId && !activeSigningRequiresMockAadhaar && (
         <SignatureConfigModal
           taskId={signingTaskId}
           documentId={signingDocumentId}

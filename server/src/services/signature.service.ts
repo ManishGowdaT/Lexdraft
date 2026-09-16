@@ -55,6 +55,7 @@ export function injectSignaturesIntoHtml(
     signatureData: string | null;
     signedAt: Date | null;
     signingOrder?: number;
+    isMock?: boolean;
   }>
 ): string {
   // 1. Sort signers by signingOrder
@@ -77,7 +78,7 @@ export function injectSignaturesIntoHtml(
         ${signer.signatureData ? `
           <img src="${signer.signatureData}" alt="Signature of ${signer.signerName}" style="max-height: 48px; max-width: 180px; display: block; mix-blend-mode: multiply;" />
           <span style="font-size: 7.5pt; color: #555; display: block; font-family: Arial, sans-serif; margin-top: 2px;">
-            Digitally signed by ${signer.signerName} · ${signedAtStr}
+            ${signer.isMock ? 'DEMO / MOCK Aadhaar e-Sign · ' : 'Digitally signed by '}${signer.signerName} · ${signedAtStr}
           </span>
         ` : ''}
       </div>
@@ -291,6 +292,58 @@ export async function createSignatureRequest(params: {
   await activateNextSigner(signatureRequest.id, organizationId, requestingUserId, doc.id);
 
   return signatureRequest;
+}
+
+/** Creates and completes a deterministic, clearly marked mock Aadhaar signing request. */
+export async function createMockAadhaarSignatureRequest(params: {
+  taskId: string;
+  documentId: string;
+  signerName: string;
+  signerEmail: string;
+  clientId?: string;
+  requestingUserId: string;
+  requestingUserRole: string;
+  organizationId: string;
+  aadhaarNumber: string;
+  otp: string;
+}) {
+  if (params.requestingUserRole !== 'BOSS') throw new AppError('Only Senior Partners can initiate a signing process.', 403);
+  if (!/^\d{12}$/.test(params.aadhaarNumber)) throw new AppError('Enter exactly 12 digits for the demo Aadhaar number.', 422);
+  if (params.otp !== '123456') throw new AppError('Invalid demo OTP.', 422);
+
+  const task = await prisma.workflowTask.findFirst({ where: { id: params.taskId, organizationId: params.organizationId } });
+  if (!task) throw new AppError('Workflow task not found.', 404);
+  const doc = await prisma.legalDocument.findFirst({
+    where: { id: params.documentId, organizationId: params.organizationId },
+    include: { versions: { orderBy: { versionNumber: 'desc' }, take: 1 } }
+  });
+  if (!doc) throw new AppError('Legal document not found.', 404);
+  if (doc.lockedAt) throw new AppError('This document is sealed and cannot be signed again.', 409);
+  const existing = await prisma.signatureRequest.findFirst({ where: { documentId: doc.id, status: { in: ['PENDING', 'IN_PROGRESS', 'COMPLETED'] } } });
+  if (existing) throw new AppError('An active signing process already exists for this document.', 409);
+  if (!params.signerName.trim() || !params.signerEmail.trim()) throw new AppError('Mock signer name and email are required.', 422);
+
+  const version = doc.versions[0] || await prisma.documentVersion.create({
+    data: { documentId: doc.id, versionNumber: doc.currentVersion || 1, content: doc.content, variablesState: doc.variables || {}, changeDescription: 'Mock Aadhaar signing version snapshot', authorId: doc.authorId }
+  });
+  const mockReference = `MOCK-AADHAAR-${crypto.randomUUID().toUpperCase()}`;
+  const verifiedAt = new Date();
+  const expiresAt = new Date(verifiedAt.getTime() + SIGNATURE_REQUEST_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
+  const transparentSignature = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+  const request = await prisma.$transaction(async (tx) => {
+    const created = await tx.signatureRequest.create({
+      data: { taskId: params.taskId, documentId: doc.id, documentVersionId: version.id, status: SignatureRequestStatus.IN_PROGRESS, createdById: params.requestingUserId, expiresAt, isMock: true, method: 'aadhaar_mock', mockReference, mockVerifiedAt: verifiedAt }
+    });
+    await tx.documentSigner.create({
+      data: { signatureRequestId: created.id, clientId: params.clientId || null, signerName: params.signerName.trim(), signerEmail: params.signerEmail.trim(), signerRole: 'Client', signerType: 'EXISTING_CLIENT', signingOrder: 1, status: SignerStatus.SIGNED, signatureType: SignatureType.DIGITAL_CERTIFICATE, signatureData: transparentSignature, isMock: true, method: 'aadhaar_mock', mockReference, signedAt: verifiedAt, ipAddress: 'MOCK_CLIENT_IP', userAgent: 'LexDraft Mock Aadhaar Demo' }
+    });
+    return created;
+  });
+
+  await completeSignatureRequest(request.id, params.organizationId, params.requestingUserId, doc, version);
+  await prisma.activityLog.create({ data: { userId: params.requestingUserId, action: 'MOCK_AADHAAR_VERIFIED', entityType: EntityType.document, entityId: doc.id, entityName: doc.title, details: `DEMO / MOCK Aadhaar e-Sign completed. Reference: ${mockReference}.`, organizationId: params.organizationId } });
+  return { id: request.id, mockReference, verifiedAt };
 }
 
 /**
@@ -606,7 +659,8 @@ async function completeSignatureRequest(
       signerRole: s.signerRole,
       signatureData: s.signatureData,
       signedAt: s.signedAt,
-      signingOrder: s.signingOrder
+      signingOrder: s.signingOrder,
+      isMock: s.isMock
     }))
   );
 

@@ -59,6 +59,13 @@ export const DocumentsList: React.FC = () => {
     }
   };
 
+  const getDeliveryBadge = (status?: string | null) => {
+    if (!status) return <span className="text-xs text-slate-400">Not requested</span>;
+    const label = status.replace(/_/g, ' ');
+    const color = status === 'DELIVERED' ? '#15803d' : status === 'CANCELLED' ? '#b91c1c' : '#1d4ed8';
+    return <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide" style={{ backgroundColor: `${color}18`, color, border: `1px solid ${color}40` }}>{label}</span>;
+  };
+
   // If a document is selected, render the Editor
   if (activeDoc) {
     return (
@@ -173,6 +180,7 @@ export const DocumentsList: React.FC = () => {
                   <th className="p-4">Version</th>
                   <th className="p-4">Lawyer</th>
                   <th className="p-4">Status</th>
+                  <th className="p-4">Delivery</th>
                   <th className="p-4">Last Updated</th>
                   <th className="p-4 pr-6 text-right">Actions</th>
                 </tr>
@@ -199,6 +207,7 @@ export const DocumentsList: React.FC = () => {
                     <td className="p-4 font-mono font-medium text-sm text-slate-550">v{doc.currentVersion}</td>
                     <td className="p-4 text-sm text-slate-500 font-medium">{doc.authorName}</td>
                     <td className="p-4">{getStatusBadge(doc.status)}</td>
+                    <td className="p-4">{getDeliveryBadge(doc.delivery?.status)}</td>
                     <td className="p-4 text-slate-400 font-mono text-xs">
                       {new Date(doc.updatedAt).toLocaleDateString()}
                     </td>

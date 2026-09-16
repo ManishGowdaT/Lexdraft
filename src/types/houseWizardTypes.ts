@@ -143,6 +143,8 @@ export interface HouseWizardState {
   signingDateType: 'specific' | 'undetermined';
   longformDate: string;              // ISO date — used when signingDateType === 'specific'
   signingCity: string;
+  requiresEsign: boolean;
+  esignMethod: 'aadhaar_mock' | 'manual';
 }
 
 // ─── Configuration interfaces ─────────────────────────────────────────────────
@@ -294,4 +296,6 @@ export const DEFAULT_HOUSE_WIZARD_STATE: HouseWizardState = {
   signingDateType: 'specific',
   longformDate: new Date().toISOString().split('T')[0],
   signingCity: '',
+  requiresEsign: false,
+  esignMethod: 'manual',
 };

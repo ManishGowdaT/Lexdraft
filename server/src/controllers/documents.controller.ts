@@ -7,6 +7,7 @@ import { sanitizeAgreementOfSaleHtml, sanitizeReleaseDeedHtml, sanitizeHtml } fr
 import {
   listDocuments,
   getDocument,
+  getDocumentDelivery,
   generateDocument,
   saveDraft,
   restoreVersion
@@ -18,6 +19,7 @@ import { injectSignaturesIntoHtml } from '../services/signature.service';
 import { storage } from '../services/storage.service';
 import { generateManualDocxPdfForDocument } from '../services/manualDocxLifecycle.service';
 import { normalizePageSetup } from '../../../shared/pageSetup';
+import { advanceMockDeliveryStatus } from '../services/delivery-tracking.service';
 
 /**
  * GET /api/documents
@@ -69,6 +71,45 @@ export const getDocumentById = async (
     );
 
     res.status(200).json({ status: 'success', data: { document } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** GET /api/documents/:id/delivery */
+export const getDocumentDeliveryDetails = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const result = await getDocumentDelivery(
+      req.params.id,
+      req.user!.userId,
+      req.user!.role,
+      req.user!.organizationId
+    );
+    res.status(200).json({ status: 'success', data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** POST /api/documents/:id/delivery/status — mock lifecycle control */
+export const postDocumentDeliveryStatus = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const result = await advanceMockDeliveryStatus({
+      documentId: req.params.id,
+      organizationId: req.user!.organizationId,
+      actorUserId: req.user!.userId,
+      toStatus: req.body.status,
+      note: req.body.note
+    });
+    res.status(200).json({ status: 'success', data: result });
   } catch (err) {
     next(err);
   }

@@ -169,6 +169,71 @@ export interface LegalDocument {
   pdfExportUrl: string | null;
   createdAt: string;
   updatedAt: string;
+  delivery?: {
+    id: string;
+    option: 'SAME_DAY' | 'STANDARD' | 'NEXT_DAY';
+    pricePaise: number;
+    isMock: boolean;
+    provider: string;
+    status: DeliveryStatus;
+    recipientName?: string | null;
+    address?: { formatted?: string } | null;
+    updatedAt: string;
+  } | null;
+}
+
+export type DeliveryStatus =
+  | 'ADDRESS_REQUIRED'
+  | 'PAYMENT_PENDING'
+  | 'PAID'
+  | 'SCHEDULED'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
+  | 'CANCELLED';
+
+export interface DocumentDeliveryDetails {
+  delivery: {
+    id: string;
+    documentId: string;
+    taskId?: string | null;
+    clientId: string;
+    option: 'SAME_DAY' | 'STANDARD' | 'NEXT_DAY';
+    pricePaise: number;
+    status: DeliveryStatus;
+    estimatedDate?: string | null;
+    recipientName?: string | null;
+    recipientPhone?: string | null;
+    address?: { formatted?: string } | null;
+    instructions?: string | null;
+    updatedAt: string;
+    events: Array<{
+      id: string;
+      fromStatus?: DeliveryStatus | null;
+      toStatus: DeliveryStatus;
+      actorType: 'SYSTEM' | 'CLIENT' | 'USER';
+      actorUser?: { id: string; name: string; role: string } | null;
+      note?: string | null;
+      createdAt: string;
+    }>;
+  } | null;
+  payment: {
+    id: string;
+    provider: string;
+    amountPaise: number;
+    currency: string;
+    status: string;
+    providerPaymentId?: string | null;
+    verifiedAt?: string | null;
+    createdAt: string;
+  } | null;
+  notifications: Array<{
+    id: string;
+    title: string;
+    message: string;
+    read: boolean;
+    createdAt: string;
+    metadata?: unknown;
+  }>;
 }
 
 export type ClientApprovalStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED';
@@ -247,6 +312,9 @@ export interface DocumentSigner {
   signingOrder: number;
   status: SignerStatus;
   signatureType: SignatureType | null;
+  isMock?: boolean;
+  method?: string;
+  mockReference?: string | null;
   signedAt: string | null;
   declinedAt: string | null;
   declineReason: string | null;
@@ -261,6 +329,10 @@ export interface SignatureRequest {
   documentId: string;
   documentVersionId: string;
   status: SignatureRequestStatus;
+  isMock?: boolean;
+  method?: string;
+  mockReference?: string | null;
+  mockVerifiedAt?: string | null;
   createdById: string;
   expiresAt: string;
   signers: DocumentSigner[];

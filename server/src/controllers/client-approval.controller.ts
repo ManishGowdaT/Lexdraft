@@ -6,8 +6,13 @@ import {
   processClientAction,
   verifyReviewSecurityCode,
   isReviewVerificationValid,
-  getVerifiedReviewPdf
+  getVerifiedReviewPdf,
+  createClientDeliveryQuote,
+  getClientDeliveryNotifications,
+  getClientDeliveryStatus
 } from '../services/client-approval.service';
+import { createRazorpayTestOrder, verifyRazorpayTestPayment } from '../services/delivery-payment.service';
+import { env } from '../config/env';
 
 const REVIEW_VERIFICATION_COOKIE = 'lexdraft_review_verified';
 
@@ -45,7 +50,7 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     const scriptNonce = crypto.randomBytes(18).toString('base64');
     res.setHeader(
       'Content-Security-Policy',
-      `default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; frame-src 'self'; img-src 'self' data:; object-src 'none'; script-src 'self' 'nonce-${scriptNonce}'; style-src 'self' 'unsafe-inline'`
+      `default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; frame-src 'self' https://checkout.razorpay.com https://api.razorpay.com https://*.razorpay.com; connect-src 'self' https://checkout.razorpay.com https://api.razorpay.com https://*.razorpay.com; img-src 'self' data: https://*.razorpay.com; object-src 'none'; script-src 'self' 'nonce-${scriptNonce}' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'`
     );
     const details = await getApprovalReviewDetails(token);
 
@@ -79,6 +84,14 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     if (!isReviewVerificationValid(token, readCookie(req, REVIEW_VERIFICATION_COOKIE))) {
       return res.status(200).send(securityCodePage(token));
     }
+
+    const deliveryNotifications = await getClientDeliveryNotifications(token);
+    const deliveryStatus = await getClientDeliveryStatus(token);
+    const deliveryAddress = deliveryStatus.delivery?.address && typeof deliveryStatus.delivery.address === 'object' ? String((deliveryStatus.delivery.address as { formatted?: string }).formatted || '') : '';
+    const deliveryStatusMarkup = `<section class="status-panel" aria-labelledby="delivery-status-heading"><h2 class="delivery-heading" id="delivery-status-heading">Delivery status</h2><div class="status-grid"><div><span class="label">Request</span><strong id="client-delivery-status">${deliveryStatus.delivery ? deliveryStatus.delivery.status.replace(/_/g, ' ') : 'Not requested'}</strong></div><div><span class="label">Payment</span><strong id="client-payment-status">${deliveryStatus.payment?.status || 'Not paid'}</strong></div></div>${deliveryStatus.delivery ? `<div class="delivery-summary"><div><span class="label">Delivery option</span><strong>${deliveryStatus.delivery.option.replace(/_/g, ' ')}</strong></div><div><span class="label">Recipient</span><strong>${deliveryStatus.delivery.recipientName || 'Not provided'}${deliveryStatus.delivery.recipientPhone ? ` · ${deliveryStatus.delivery.recipientPhone}` : ''}</strong></div><div class="delivery-summary-address"><span class="label">Delivery address</span><strong>${deliveryAddress || 'Not provided'}</strong></div></div>` : ''}<p id="client-delivery-updated" class="status-updated">${deliveryStatus.delivery ? `Last updated ${new Date(deliveryStatus.delivery.updatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Choose delivery above to see its status.'}</p><p class="mock-label">DEMO / MOCK delivery tracking</p></section>`;
+    const notificationMarkup = deliveryNotifications.length > 0
+      ? `<section class="notification-panel" aria-labelledby="notification-heading"><h2 class="delivery-heading" id="notification-heading">Delivery notifications</h2><p class="delivery-help">These updates are part of the LexDraft demo workflow.</p>${deliveryNotifications.map((notification) => `<div class="notification-item"><strong>${notification.title}</strong><span>${notification.message}</span><time>${new Date(notification.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</time></div>`).join('')}</section>`
+      : '';
 
     return res.status(200).send(`
 <!DOCTYPE html>
@@ -115,6 +128,44 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     .document-fallback { display: none; padding: 0 16px 16px; text-align: center; font-size: 13px; color: #475569; }
     .document-fallback.visible { display: block; }
     .document-link { display: inline-block; margin-top: 10px; padding: 12px 18px; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; text-decoration: none; }
+    .delivery-panel { border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin-bottom: 20px; background: #fff; }
+    .notification-panel { border: 1px solid #bfdbfe; border-radius: 6px; padding: 16px; margin-bottom: 20px; background: #eff6ff; }
+    .notification-item { display: grid; gap: 3px; padding: 10px 0; border-top: 1px solid #dbeafe; font-size: 13px; color: #1e3a8a; }
+    .notification-item:first-of-type { border-top: 0; }
+    .notification-item span { color: #334155; line-height: 1.45; }
+    .notification-item time { color: #64748b; font-size: 11px; }
+    .status-panel { border: 1px solid #c7d2fe; border-radius: 6px; padding: 16px; margin-bottom: 20px; background: #eef2ff; }
+    .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .status-grid > div { display: grid; gap: 4px; }
+    .status-grid strong { color: #1e1b4b; font-size: 14px; }
+    .delivery-summary { display: grid; gap: 9px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #c7d2fe; }
+    .delivery-summary > div { display: grid; gap: 3px; }
+    .delivery-summary strong { color: #1e1b4b; font-size: 13px; font-weight: 600; }
+    .delivery-summary-address strong { white-space: pre-wrap; line-height: 1.45; }
+    .status-updated { color: #64748b; font-size: 11px; margin: 12px 0 0; }
+    .mock-label { color: #4338ca; font-size: 11px; font-weight: 700; margin: 10px 0 0; }
+    .delivery-heading { font-size: 15px; font-weight: 700; color: #0f172a; margin: 0 0 4px; }
+    .delivery-help { font-size: 13px; color: #64748b; margin: 0 0 14px; line-height: 1.5; }
+    .delivery-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+    .delivery-option { position: relative; }
+    .delivery-option input { position: absolute; opacity: 0; pointer-events: none; }
+    .delivery-option label { display: block; height: 100%; box-sizing: border-box; padding: 11px; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer; }
+    .delivery-option input:checked + label { border-color: #2563eb; box-shadow: 0 0 0 2px #dbeafe; background: #eff6ff; }
+    .delivery-option input:disabled + label { background: #f8fafc; color: #94a3b8; cursor: not-allowed; }
+    .delivery-name { display: block; font-size: 12px; font-weight: 700; color: #0f172a; }
+    .delivery-option input:disabled + label .delivery-name { color: #64748b; }
+    .delivery-price { display: block; margin-top: 5px; font-size: 13px; font-weight: 700; color: #334155; }
+    .delivery-eta { display: block; margin-top: 3px; font-size: 11px; color: #64748b; line-height: 1.35; }
+    .delivery-cutoff { display: block; margin-top: 4px; font-size: 10px; color: #b45309; line-height: 1.35; }
+    .delivery-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .delivery-field { display: flex; flex-direction: column; gap: 5px; }
+    .delivery-field.full { grid-column: 1 / -1; }
+    .delivery-field label { font-size: 12px; font-weight: 600; color: #334155; }
+    .delivery-field input, .delivery-field textarea { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 5px; font: inherit; font-size: 13px; color: #0f172a; }
+    .delivery-field textarea { min-height: 72px; resize: vertical; }
+    .delivery-error { display: none; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 5px; padding: 9px 10px; margin-top: 12px; font-size: 12px; line-height: 1.4; }
+    .delivery-error.visible { display: block; }
+    @media (max-width: 560px) { .delivery-options, .delivery-fields { grid-template-columns: 1fr; } .delivery-field.full { grid-column: auto; } }
     .mobile-document { display: none; min-height: 260px; align-items: center; justify-content: center; padding: 24px; text-align: center; box-sizing: border-box; color: #475569; font-size: 14px; line-height: 1.5; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (max-width: 767px) { body { padding: 20px 12px; align-items: flex-start; } .card { padding: 20px; } .document-viewer { min-height: 260px; } .mobile-document { display: flex; } .document-loader, .desktop-document { display: none; } }
@@ -139,7 +190,31 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       <div class="document-fallback" id="document-fallback">The embedded viewer is taking longer than expected.<br/><a class="document-link" href="/api/client-actions/review/${encodeURIComponent(token)}/pdf" target="_blank" rel="noopener">Open Agreement</a></div>
     </div>
 
-      <form method="POST" action="/api/client-actions/submit">
+    <section class="delivery-panel" aria-labelledby="delivery-heading">
+      <h2 class="delivery-heading" id="delivery-heading">Delivery details</h2>
+      <p class="delivery-help">Choose how you would like to receive the completed agreement and provide the delivery address. Payment details will be shown before checkout.</p>
+      <div class="delivery-options" role="radiogroup" aria-label="Delivery option">
+        <div class="delivery-option"><input id="delivery-standard" type="radio" name="deliveryOption" value="STANDARD" checked/><label for="delivery-standard"><span class="delivery-name">Standard Delivery</span><span class="delivery-price">₹149</span><span class="delivery-eta">4–5 working days</span></label></div>
+        <div class="delivery-option"><input id="delivery-next-day" type="radio" name="deliveryOption" value="NEXT_DAY"/><label for="delivery-next-day"><span class="delivery-name">Next Day Delivery</span><span class="delivery-price">₹399</span><span class="delivery-eta">Delivered next day</span></label></div>
+        <div class="delivery-option"><input id="delivery-same-day" type="radio" name="deliveryOption" value="SAME_DAY" ${new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour12: false, hour: '2-digit', minute: '2-digit' }) <= '15:00' ? '' : 'disabled'}/><label for="delivery-same-day"><span class="delivery-name">Same Day Delivery</span><span class="delivery-price">₹499</span><span class="delivery-eta">Delivered today</span><span class="delivery-cutoff">Available before 3:00 PM IST</span></label></div>
+      </div>
+      <div class="delivery-fields">
+        <div class="delivery-field"><label for="delivery-recipient">Recipient name *</label><input id="delivery-recipient" name="recipientName" autocomplete="name" maxlength="120" required/></div>
+        <div class="delivery-field"><label for="delivery-phone">Mobile number *</label><input id="delivery-phone" name="recipientPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="15" required/></div>
+        <div class="delivery-field full"><label for="delivery-address">Complete delivery address *</label><textarea id="delivery-address" name="address" autocomplete="street-address" maxlength="1000" required placeholder="House/flat, street, locality, city, state and PIN code"></textarea></div>
+        <div class="delivery-field full"><label for="delivery-instructions">Delivery instructions (optional)</label><textarea id="delivery-instructions" name="instructions" maxlength="500" placeholder="Optional instructions for delivery"></textarea></div>
+      </div>
+      <div id="delivery-error" class="delivery-error" role="alert"></div>
+      <button id="get-quote" type="button" class="btn" style="margin-top:12px;background:#2563eb">View Payment Summary</button>
+      <div id="quote-summary" class="meta" style="display:none;margin-top:14px;margin-bottom:0" aria-live="polite"></div>
+      <button id="pay-now" type="button" class="btn" style="display:none;margin-top:12px;background:#059669">Make Payment</button>
+    </section>
+
+    ${deliveryStatusMarkup}
+
+    ${notificationMarkup}
+
+      <form id="client-approval-form" method="POST" action="/api/client-actions/submit">
         <input type="hidden" name="token" value="${token}"/>
       <p class="instruction">After reviewing the agreement, choose Approve or Reject. A rejection reason is required.</p>
       <button type="submit" name="action" value="approve" class="btn btn-approve">Approve Agreement</button>
@@ -159,6 +234,110 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     <div class="footer">Zero-Login Secure Agreement Action • Single-Use Link</div>
   </div>
   <script nonce="${scriptNonce}">
+    (function () {
+      var form = document.getElementById('client-approval-form');
+      var error = document.getElementById('delivery-error');
+      var quoteButton = document.getElementById('get-quote');
+      var quoteSummary = document.getElementById('quote-summary');
+      var payButton = document.getElementById('pay-now');
+      var deliveryStatusElement = document.getElementById('client-delivery-status');
+      var paymentStatusElement = document.getElementById('client-payment-status');
+      var deliveryUpdatedElement = document.getElementById('client-delivery-updated');
+      var currentQuoteId = '';
+      var currentQuote = null;
+      function refreshDeliveryStatus() {
+        return fetch('/api/client-actions/delivery/status/${encodeURIComponent(token)}', { credentials: 'same-origin', cache: 'no-store' })
+          .then(function (response) { return response.json().then(function (body) { if (!response.ok) throw new Error(body.message || 'Unable to refresh delivery status.'); return body.data; }); })
+          .then(function (data) {
+            if (deliveryStatusElement) deliveryStatusElement.textContent = data.delivery ? data.delivery.status.replace(/_/g, ' ') : 'Not requested';
+            if (paymentStatusElement) paymentStatusElement.textContent = data.payment ? data.payment.status : 'Not paid';
+            if (deliveryUpdatedElement) deliveryUpdatedElement.textContent = data.delivery ? 'Last updated ' + new Date(data.delivery.updatedAt).toLocaleString('en-IN') : 'Choose delivery above to see its status.';
+            return data;
+          });
+      }
+      function readDelivery() {
+        var selected = document.querySelector('input[name="deliveryOption"]:checked');
+        return {
+          token: '${token}',
+          deliveryOption: selected ? selected.value : '',
+          recipientName: (document.getElementById('delivery-recipient') || {}).value || '',
+          recipientPhone: (document.getElementById('delivery-phone') || {}).value || '',
+          address: (document.getElementById('delivery-address') || {}).value || '',
+          instructions: (document.getElementById('delivery-instructions') || {}).value || ''
+        };
+      }
+      function validateDelivery() {
+        var data = readDelivery();
+        var errors = [];
+        if (!data.deliveryOption) errors.push('Select a delivery option.');
+        if (!data.recipientName.trim()) errors.push('Enter the recipient name.');
+        if (!/^[0-9+()\\-\\s]{7,15}$/.test(data.recipientPhone.trim())) errors.push('Enter a valid mobile number.');
+        if (data.address.trim().length < 10) errors.push('Enter the complete delivery address.');
+        return { data: data, errors: errors };
+      }
+      if (!form || !error) return;
+      if (quoteButton && quoteSummary) quoteButton.addEventListener('click', function () {
+        var result = validateDelivery();
+        if (result.errors.length) { error.textContent = result.errors.join(' '); error.classList.add('visible'); return; }
+        quoteButton.disabled = true;
+        quoteButton.textContent = 'Calculating…';
+        fetch('/api/client-actions/delivery/quote', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result.data) })
+          .then(function (response) { return response.json().then(function (body) { if (!response.ok) throw new Error(body.message || 'Unable to calculate the payment summary.'); return body; }); })
+          .then(function (body) {
+            var quote = body.data.quote;
+            currentQuoteId = quote.quoteId;
+            currentQuote = quote;
+            var itemText = (quote.lineItems || []).map(function (item) { return '<div class="meta-row"><span class="label">' + item.label + '</span><span class="val">₹' + (item.amountPaise / 100).toFixed(2) + '</span></div>'; }).join('');
+            quoteSummary.innerHTML = '<div class="delivery-heading">Payment Summary</div>' + itemText + '<div class="meta-row" style="border-top:1px solid #e2e8f0;padding-top:8px;margin-top:8px"><span class="label"><strong>Total</strong></span><span class="val">₹' + (quote.totalPaise / 100).toFixed(2) + '</span></div>';
+            quoteSummary.style.display = 'block'; error.classList.remove('visible');
+            if (payButton) payButton.style.display = 'block';
+          })
+          .catch(function (cause) { error.textContent = cause.message; error.classList.add('visible'); })
+          .finally(function () { quoteButton.disabled = false; quoteButton.textContent = 'View Payment Summary'; });
+      });
+      function loadRazorpay() {
+        return new Promise(function (resolve, reject) {
+          if (window.Razorpay) return resolve();
+          var script = document.createElement('script');
+          script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+          script.onload = function () { resolve(); };
+          script.onerror = function () { reject(new Error('Razorpay Checkout could not be loaded.')); };
+          document.head.appendChild(script);
+        });
+      }
+      if (payButton) payButton.addEventListener('click', function () {
+        if (!currentQuoteId || !currentQuote) { error.textContent = 'View the payment summary first.'; error.classList.add('visible'); return; }
+        payButton.disabled = true; payButton.textContent = 'Opening secure checkout…';
+        fetch('/api/client-actions/delivery/payment/order', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: '${token}', quoteId: currentQuoteId }) })
+          .then(function (response) { return response.json().then(function (body) { if (!response.ok) throw new Error(body.message || 'Unable to start payment.'); return body; }); })
+          .then(function (body) { return loadRazorpay().then(function () { return body.data.order; }); })
+          .then(function (order) {
+            var checkout = new window.Razorpay({ key: '${env.RAZORPAY_KEY_ID || ''}', amount: order.amountPaise, currency: order.currency, name: 'LexDraft', description: 'Delivery payment', order_id: order.razorpayOrderId, handler: function (response) {
+              fetch('/api/client-actions/delivery/payment/verify', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: '${token}', paymentOrderId: order.paymentOrderId, razorpayPaymentId: response.razorpay_payment_id, razorpaySignature: response.razorpay_signature }) })
+                .then(function (verificationResponse) { return verificationResponse.json().then(function (body) { if (!verificationResponse.ok) throw new Error(body.message || 'Payment verification failed.'); return body; }); })
+                .then(function () { payButton.textContent = 'Payment Successful'; payButton.style.background = '#047857'; error.classList.remove('visible'); return refreshDeliveryStatus(); })
+                .catch(function (cause) { error.textContent = cause.message; error.classList.add('visible'); payButton.disabled = false; payButton.textContent = 'Retry Payment'; });
+            }, modal: { ondismiss: function () { payButton.disabled = false; payButton.textContent = 'Make Payment'; } }, theme: { color: '#2563eb' } });
+            checkout.on('payment.failed', function () { error.textContent = 'Payment failed or was cancelled. You can retry.'; error.classList.add('visible'); payButton.disabled = false; payButton.textContent = 'Retry Payment'; });
+            checkout.open();
+          })
+          .catch(function (cause) { error.textContent = cause.message; error.classList.add('visible'); payButton.disabled = false; payButton.textContent = 'Make Payment'; });
+      });
+      refreshDeliveryStatus().catch(function () {});
+      window.setInterval(function () { refreshDeliveryStatus().catch(function () {}); }, 15000);
+      form.addEventListener('submit', function (event) {
+        var result = validateDelivery();
+        if (result.errors.length) {
+          event.preventDefault();
+          error.textContent = result.errors.join(' ');
+          error.classList.add('visible');
+          var recipient = document.getElementById('delivery-recipient');
+          var address = document.getElementById('delivery-address');
+          (recipient && !recipient.value.trim() ? recipient : address).focus();
+        }
+      });
+    }());
+
     (function () {
       var viewer = document.getElementById('agreement-viewer');
       var loader = document.getElementById('document-loader');
@@ -197,6 +376,69 @@ export async function getReviewPdf(req: Request, res: Response, next: NextFuncti
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store, private');
     return res.status(200).send(pdf);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Returns delivery status only to a client with a valid review token and verification cookie. */
+export async function getDeliveryStatus(req: Request, res: Response, next: NextFunction) {
+  try {
+    const token = req.params.token;
+    if (!isReviewVerificationValid(token, readCookie(req, REVIEW_VERIFICATION_COOKIE))) {
+      return res.status(401).json({ status: 'error', message: 'Security verification is required.' });
+    }
+    const result = await getClientDeliveryStatus(token);
+    return res.status(200).json({ status: 'success', data: result });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Creates a delivery selection and quote after the client review link is verified. */
+export async function postDeliveryQuote(req: Request, res: Response, next: NextFunction) {
+  try {
+    const token = typeof req.body.token === 'string' ? req.body.token : '';
+    if (!token || !isReviewVerificationValid(token, readCookie(req, REVIEW_VERIFICATION_COOKIE))) {
+      return res.status(401).json({ status: 'error', message: 'Security verification is required before requesting a quote.' });
+    }
+    const quote = await createClientDeliveryQuote({
+      rawToken: token,
+      deliveryOption: typeof req.body.deliveryOption === 'string' ? req.body.deliveryOption : '',
+      recipientName: typeof req.body.recipientName === 'string' ? req.body.recipientName : '',
+      recipientPhone: typeof req.body.recipientPhone === 'string' ? req.body.recipientPhone : '',
+      address: typeof req.body.address === 'string' ? req.body.address : '',
+      instructions: typeof req.body.instructions === 'string' ? req.body.instructions : undefined
+    });
+    return res.status(200).json({ status: 'success', data: { quote } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Creates a Razorpay Test Mode order for the verified quote. */
+export async function postPaymentOrder(req: Request, res: Response, next: NextFunction) {
+  try {
+    const token = typeof req.body.token === 'string' ? req.body.token : '';
+    if (!token || !isReviewVerificationValid(token, readCookie(req, REVIEW_VERIFICATION_COOKIE))) return res.status(401).json({ status: 'error', message: 'Security verification is required before starting payment.' });
+    const quoteId = typeof req.body.quoteId === 'string' ? req.body.quoteId : '';
+    if (!quoteId) return res.status(400).json({ status: 'error', message: 'A payment quote is required.' });
+    const order = await createRazorpayTestOrder({ rawToken: token, quoteId });
+    return res.status(200).json({ status: 'success', data: { order, razorpayKeyId: env.RAZORPAY_KEY_ID } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Verifies Razorpay's checkout response on the server and marks delivery paid. */
+export async function postPaymentVerification(req: Request, res: Response, next: NextFunction) {
+  try {
+    const token = typeof req.body.token === 'string' ? req.body.token : '';
+    if (!token || !isReviewVerificationValid(token, readCookie(req, REVIEW_VERIFICATION_COOKIE))) return res.status(401).json({ status: 'error', message: 'Security verification is required before confirming payment.' });
+    const required = ['paymentOrderId', 'razorpayPaymentId', 'razorpaySignature'];
+    if (required.some((key) => typeof req.body[key] !== 'string' || !req.body[key])) return res.status(400).json({ status: 'error', message: 'Incomplete payment verification response.' });
+    const result = await verifyRazorpayTestPayment({ rawToken: token, paymentOrderId: req.body.paymentOrderId, razorpayPaymentId: req.body.razorpayPaymentId, razorpaySignature: req.body.razorpaySignature });
+    return res.status(200).json({ status: 'success', data: { payment: result } });
   } catch (err) {
     next(err);
   }

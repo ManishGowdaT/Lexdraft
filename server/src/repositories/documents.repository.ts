@@ -40,6 +40,17 @@ const documentListInclude = {
       version: true
     }
   },
+  delivery: {
+    select: {
+      id: true,
+      option: true,
+      pricePaise: true,
+      status: true,
+      recipientName: true,
+      address: true,
+      updatedAt: true
+    }
+  },
   _count: {
     select: {
       versions: true,
@@ -85,6 +96,11 @@ const documentDetailInclude = {
       description: true,
       documentType: true,
       wizardSteps: true
+    }
+  },
+  delivery: {
+    include: {
+      events: { orderBy: { createdAt: 'desc' as const } }
     }
   },
   versions: {

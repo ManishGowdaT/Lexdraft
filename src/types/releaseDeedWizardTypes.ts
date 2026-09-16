@@ -110,6 +110,8 @@ export interface ReleaseDeedWizardState {
 
   // TAB 5: Witnesses and signing
   includeStampPaper: ReleaseDeedYesNo;
+  requiresEsign: boolean;
+  esignMethod: 'aadhaar_mock' | 'manual';
 }
 
 export const DEFAULT_RELEASE_DEED_WIZARD_STATE: ReleaseDeedWizardState = {
@@ -175,4 +177,6 @@ export const DEFAULT_RELEASE_DEED_WIZARD_STATE: ReleaseDeedWizardState = {
   boundarySouth: '',
 
   includeStampPaper: 'no',
+  requiresEsign: false,
+  esignMethod: 'manual',
 };
