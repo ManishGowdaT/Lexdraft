@@ -2,6 +2,8 @@ import { Router } from 'express';
 import {
   getDocuments,
   getDocumentById,
+  getDocumentDeliveryDetails,
+  postDocumentDeliveryStatus,
   postGenerateDocument,
   postSaveDraft,
   postRestoreVersion,
@@ -28,7 +30,8 @@ import { validate } from '../middlewares/validate';
 import {
   generateDocumentSchema,
   saveDraftSchema,
-  renewDocumentSchema
+  renewDocumentSchema,
+  deliveryStatusSchema
 } from '../schemas/documents.schemas';
 import {
   reviewDecisionSchema,
@@ -73,6 +76,13 @@ router.post('/generate', validate(generateDocumentSchema), postGenerateDocument)
  */
 router.get('/:id/pdf', getDocumentPdf);
 router.get('/:id/pdf-asset', getDocumentPdfAsset);
+
+/**
+ * GET /api/documents/:id/delivery
+ * Read-only delivery request, payment, and status history for authorized users.
+ */
+router.get('/:id/delivery', getDocumentDeliveryDetails);
+router.post('/:id/delivery/status', authorize('BOSS'), validate(deliveryStatusSchema), postDocumentDeliveryStatus);
 
 /**
  * GET /api/documents/:id/download-sealed

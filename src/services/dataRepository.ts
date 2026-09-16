@@ -9,6 +9,7 @@ import {
   NotificationItem,
   Organization
 } from '../types';
+import { DocumentDeliveryDetails } from '../types';
 import { api } from './api';
 
 const mapUserRole = (role: string): 'boss' | 'employee' => {
@@ -131,7 +132,18 @@ const mapDocument = (d: any): LegalDocument => ({
   lockedAt: d.lockedAt,
   pdfExportUrl: d.pdfExportUrl,
   createdAt: d.createdAt,
-  updatedAt: d.updatedAt
+  updatedAt: d.updatedAt,
+  delivery: d.delivery ? {
+    id: d.delivery.id,
+    option: d.delivery.option,
+    pricePaise: d.delivery.pricePaise,
+    isMock: d.delivery.isMock,
+    provider: d.delivery.provider,
+    status: d.delivery.status,
+    recipientName: d.delivery.recipientName,
+    address: d.delivery.address,
+    updatedAt: d.delivery.updatedAt
+  } : null
 });
 
 const mapTask = (t: any): WorkflowTask => {
@@ -337,6 +349,15 @@ export const dataRepository = {
     signers: any[];
   }): Promise<any> => {
     const res = await api.post('/signatures/request', params);
+    return res.data;
+  },
+  getDocumentDelivery: async (id: string): Promise<DocumentDeliveryDetails> => {
+    const res = await api.get(`/documents/${id}/delivery`);
+    // `api` returns the parsed server envelope directly (not an Axios response).
+    return res.data;
+  },
+  updateDocumentDeliveryStatus: async (id: string, status: string, note?: string): Promise<any> => {
+    const res = await api.post(`/documents/${id}/delivery/status`, { status, note });
     return res.data;
   },
   verifyMockAadhaar: async (params: { taskId: string; documentId: string; signerName: string; signerEmail: string; clientId?: string; aadhaarNumber: string; otp: string }): Promise<any> => {

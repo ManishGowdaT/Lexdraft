@@ -222,6 +222,67 @@ export const getDocument = async (
 };
 
 /**
+ * Returns delivery request details for an authorized firm user.
+ * This is intentionally read-only; status changes are implemented separately
+ * so viewing a client's address can never mutate the delivery record.
+ */
+export const getDocumentDelivery = async (
+  documentId: string,
+  userId: string,
+  role: string,
+  organizationId: string
+) => {
+  const document = await prisma.legalDocument.findFirst({
+    where: { id: documentId, organizationId },
+    select: { id: true, authorId: true }
+  });
+  if (!document) throw new AppError('Document not found.', 404);
+
+  if (role === 'EMPLOYEE' && document.authorId !== userId) {
+    const assignedTask = await prisma.workflowTask.findFirst({
+      where: { documentId, assigneeId: userId, organizationId },
+      select: { id: true }
+    });
+    if (!assignedTask) throw new AppError('Access denied.', 403);
+  }
+
+  const [delivery, payment, notifications] = await Promise.all([
+    prisma.documentDelivery.findUnique({
+      where: { documentId },
+      include: {
+        events: {
+          orderBy: { createdAt: 'desc' },
+          include: { actorUser: { select: { id: true, name: true, role: true } } }
+        }
+      }
+    }),
+    prisma.paymentOrder.findFirst({
+      where: { documentId, organizationId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        provider: true,
+        amountPaise: true,
+        currency: true,
+        status: true,
+        providerPaymentId: true,
+        verifiedAt: true,
+        createdAt: true,
+        updatedAt: true
+      }
+    }),
+    prisma.clientNotification.findMany({
+      where: { documentId, organizationId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select: { id: true, title: true, message: true, read: true, createdAt: true, metadata: true }
+    })
+  ]);
+
+  return { delivery, payment, notifications };
+};
+
+/**
  * Compiles and generates a legal document from an active template.
  * Validates:
  *   - Template exists, belongs to org, and is active.

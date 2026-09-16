@@ -7,7 +7,9 @@ import {
   verifyReviewSecurityCode,
   isReviewVerificationValid,
   getVerifiedReviewPdf,
-  createClientDeliveryQuote
+  createClientDeliveryQuote,
+  getClientDeliveryNotifications,
+  getClientDeliveryStatus
 } from '../services/client-approval.service';
 import { createRazorpayTestOrder, verifyRazorpayTestPayment } from '../services/delivery-payment.service';
 import { env } from '../config/env';
@@ -83,6 +85,14 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       return res.status(200).send(securityCodePage(token));
     }
 
+    const deliveryNotifications = await getClientDeliveryNotifications(token);
+    const deliveryStatus = await getClientDeliveryStatus(token);
+    const deliveryAddress = deliveryStatus.delivery?.address && typeof deliveryStatus.delivery.address === 'object' ? String((deliveryStatus.delivery.address as { formatted?: string }).formatted || '') : '';
+    const deliveryStatusMarkup = `<section class="status-panel" aria-labelledby="delivery-status-heading"><h2 class="delivery-heading" id="delivery-status-heading">Delivery status</h2><div class="status-grid"><div><span class="label">Request</span><strong id="client-delivery-status">${deliveryStatus.delivery ? deliveryStatus.delivery.status.replace(/_/g, ' ') : 'Not requested'}</strong></div><div><span class="label">Payment</span><strong id="client-payment-status">${deliveryStatus.payment?.status || 'Not paid'}</strong></div></div>${deliveryStatus.delivery ? `<div class="delivery-summary"><div><span class="label">Delivery option</span><strong>${deliveryStatus.delivery.option.replace(/_/g, ' ')}</strong></div><div><span class="label">Recipient</span><strong>${deliveryStatus.delivery.recipientName || 'Not provided'}${deliveryStatus.delivery.recipientPhone ? ` · ${deliveryStatus.delivery.recipientPhone}` : ''}</strong></div><div class="delivery-summary-address"><span class="label">Delivery address</span><strong>${deliveryAddress || 'Not provided'}</strong></div></div>` : ''}<p id="client-delivery-updated" class="status-updated">${deliveryStatus.delivery ? `Last updated ${new Date(deliveryStatus.delivery.updatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Choose delivery above to see its status.'}</p><p class="mock-label">DEMO / MOCK delivery tracking</p></section>`;
+    const notificationMarkup = deliveryNotifications.length > 0
+      ? `<section class="notification-panel" aria-labelledby="notification-heading"><h2 class="delivery-heading" id="notification-heading">Delivery notifications</h2><p class="delivery-help">These updates are part of the LexDraft demo workflow.</p>${deliveryNotifications.map((notification) => `<div class="notification-item"><strong>${notification.title}</strong><span>${notification.message}</span><time>${new Date(notification.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</time></div>`).join('')}</section>`
+      : '';
+
     return res.status(200).send(`
 <!DOCTYPE html>
 <html lang="en">
@@ -119,6 +129,21 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     .document-fallback.visible { display: block; }
     .document-link { display: inline-block; margin-top: 10px; padding: 12px 18px; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; text-decoration: none; }
     .delivery-panel { border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin-bottom: 20px; background: #fff; }
+    .notification-panel { border: 1px solid #bfdbfe; border-radius: 6px; padding: 16px; margin-bottom: 20px; background: #eff6ff; }
+    .notification-item { display: grid; gap: 3px; padding: 10px 0; border-top: 1px solid #dbeafe; font-size: 13px; color: #1e3a8a; }
+    .notification-item:first-of-type { border-top: 0; }
+    .notification-item span { color: #334155; line-height: 1.45; }
+    .notification-item time { color: #64748b; font-size: 11px; }
+    .status-panel { border: 1px solid #c7d2fe; border-radius: 6px; padding: 16px; margin-bottom: 20px; background: #eef2ff; }
+    .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .status-grid > div { display: grid; gap: 4px; }
+    .status-grid strong { color: #1e1b4b; font-size: 14px; }
+    .delivery-summary { display: grid; gap: 9px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #c7d2fe; }
+    .delivery-summary > div { display: grid; gap: 3px; }
+    .delivery-summary strong { color: #1e1b4b; font-size: 13px; font-weight: 600; }
+    .delivery-summary-address strong { white-space: pre-wrap; line-height: 1.45; }
+    .status-updated { color: #64748b; font-size: 11px; margin: 12px 0 0; }
+    .mock-label { color: #4338ca; font-size: 11px; font-weight: 700; margin: 10px 0 0; }
     .delivery-heading { font-size: 15px; font-weight: 700; color: #0f172a; margin: 0 0 4px; }
     .delivery-help { font-size: 13px; color: #64748b; margin: 0 0 14px; line-height: 1.5; }
     .delivery-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
@@ -185,6 +210,10 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       <button id="pay-now" type="button" class="btn" style="display:none;margin-top:12px;background:#059669">Make Payment</button>
     </section>
 
+    ${deliveryStatusMarkup}
+
+    ${notificationMarkup}
+
       <form id="client-approval-form" method="POST" action="/api/client-actions/submit">
         <input type="hidden" name="token" value="${token}"/>
       <p class="instruction">After reviewing the agreement, choose Approve or Reject. A rejection reason is required.</p>
@@ -211,8 +240,21 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       var quoteButton = document.getElementById('get-quote');
       var quoteSummary = document.getElementById('quote-summary');
       var payButton = document.getElementById('pay-now');
+      var deliveryStatusElement = document.getElementById('client-delivery-status');
+      var paymentStatusElement = document.getElementById('client-payment-status');
+      var deliveryUpdatedElement = document.getElementById('client-delivery-updated');
       var currentQuoteId = '';
       var currentQuote = null;
+      function refreshDeliveryStatus() {
+        return fetch('/api/client-actions/delivery/status/${encodeURIComponent(token)}', { credentials: 'same-origin', cache: 'no-store' })
+          .then(function (response) { return response.json().then(function (body) { if (!response.ok) throw new Error(body.message || 'Unable to refresh delivery status.'); return body.data; }); })
+          .then(function (data) {
+            if (deliveryStatusElement) deliveryStatusElement.textContent = data.delivery ? data.delivery.status.replace(/_/g, ' ') : 'Not requested';
+            if (paymentStatusElement) paymentStatusElement.textContent = data.payment ? data.payment.status : 'Not paid';
+            if (deliveryUpdatedElement) deliveryUpdatedElement.textContent = data.delivery ? 'Last updated ' + new Date(data.delivery.updatedAt).toLocaleString('en-IN') : 'Choose delivery above to see its status.';
+            return data;
+          });
+      }
       function readDelivery() {
         var selected = document.querySelector('input[name="deliveryOption"]:checked');
         return {
@@ -273,7 +315,7 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
             var checkout = new window.Razorpay({ key: '${env.RAZORPAY_KEY_ID || ''}', amount: order.amountPaise, currency: order.currency, name: 'LexDraft', description: 'Delivery payment', order_id: order.razorpayOrderId, handler: function (response) {
               fetch('/api/client-actions/delivery/payment/verify', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: '${token}', paymentOrderId: order.paymentOrderId, razorpayPaymentId: response.razorpay_payment_id, razorpaySignature: response.razorpay_signature }) })
                 .then(function (verificationResponse) { return verificationResponse.json().then(function (body) { if (!verificationResponse.ok) throw new Error(body.message || 'Payment verification failed.'); return body; }); })
-                .then(function () { payButton.textContent = 'Payment Successful'; payButton.style.background = '#047857'; error.classList.remove('visible'); })
+                .then(function () { payButton.textContent = 'Payment Successful'; payButton.style.background = '#047857'; error.classList.remove('visible'); return refreshDeliveryStatus(); })
                 .catch(function (cause) { error.textContent = cause.message; error.classList.add('visible'); payButton.disabled = false; payButton.textContent = 'Retry Payment'; });
             }, modal: { ondismiss: function () { payButton.disabled = false; payButton.textContent = 'Make Payment'; } }, theme: { color: '#2563eb' } });
             checkout.on('payment.failed', function () { error.textContent = 'Payment failed or was cancelled. You can retry.'; error.classList.add('visible'); payButton.disabled = false; payButton.textContent = 'Retry Payment'; });
@@ -281,6 +323,8 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
           })
           .catch(function (cause) { error.textContent = cause.message; error.classList.add('visible'); payButton.disabled = false; payButton.textContent = 'Make Payment'; });
       });
+      refreshDeliveryStatus().catch(function () {});
+      window.setInterval(function () { refreshDeliveryStatus().catch(function () {}); }, 15000);
       form.addEventListener('submit', function (event) {
         var result = validateDelivery();
         if (result.errors.length) {
@@ -332,6 +376,20 @@ export async function getReviewPdf(req: Request, res: Response, next: NextFuncti
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store, private');
     return res.status(200).send(pdf);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** Returns delivery status only to a client with a valid review token and verification cookie. */
+export async function getDeliveryStatus(req: Request, res: Response, next: NextFunction) {
+  try {
+    const token = req.params.token;
+    if (!isReviewVerificationValid(token, readCookie(req, REVIEW_VERIFICATION_COOKIE))) {
+      return res.status(401).json({ status: 'error', message: 'Security verification is required.' });
+    }
+    const result = await getClientDeliveryStatus(token);
+    return res.status(200).json({ status: 'success', data: result });
   } catch (err) {
     next(err);
   }

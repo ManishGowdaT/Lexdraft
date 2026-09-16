@@ -11,7 +11,8 @@ import {
   PlusCircle,
   Briefcase,
   X,
-  MousePointer2
+  MousePointer2,
+  Truck
 } from 'lucide-react';
 
 type NavItem = {
@@ -62,6 +63,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
       items: [
         { id: 'document_generator', label: 'Document Generator', icon: PlusCircle },
         { id: 'documents', label: 'Document Vault', icon: FileText, badge: documents.length, badgeType: 'neutral' },
+        { id: 'payments_delivery', label: 'Payments & Delivery', icon: Truck },
       ],
     },
     {

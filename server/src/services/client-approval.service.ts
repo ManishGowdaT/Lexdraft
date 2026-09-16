@@ -1,11 +1,12 @@
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
-import { TaskStatus, DocumentStatus, ClientApprovalStatus, EntityType } from '@prisma/client';
+import { TaskStatus, DocumentStatus, ClientApprovalStatus, DeliveryEventActorType, EntityType } from '@prisma/client';
 import {
   sendAgreementForReviewEmail,
   sendClientApprovalNotification,
-  sendClientRejectionNotification
+  sendClientRejectionNotification,
+  sendMockDeliveryUpdateEmail
 } from './email.service';
 import { storage } from './storage.service';
 import { env } from '../config/env';
@@ -173,8 +174,9 @@ export async function createClientDeliveryQuote(params: {
       taskId: true,
       clientId: true,
       documentId: true,
-      client: { select: { name: true, contactPhone: true } },
-      document: { select: { organizationId: true } }
+      client: { select: { name: true, contactPhone: true, contactEmail: true } },
+      document: { select: { organizationId: true, title: true } },
+      task: { select: { assignee: { select: { email: true } } } }
     }
   });
 
@@ -198,11 +200,15 @@ export async function createClientDeliveryQuote(params: {
 
   const pricePaise = DELIVERY_PRICES_PAISE[option];
   const now = new Date();
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.paymentQuote.findFirst({
       where: { documentId: approval.documentId },
       orderBy: { quoteVersion: 'desc' },
       select: { quoteVersion: true }
+    });
+    const existingDelivery = await tx.documentDelivery.findUnique({
+      where: { documentId: approval.documentId },
+      select: { id: true, status: true }
     });
     const quoteVersion = (existing?.quoteVersion || 0) + 1;
     const delivery = await tx.documentDelivery.upsert({
@@ -212,9 +218,11 @@ export async function createClientDeliveryQuote(params: {
         taskId: approval.taskId,
         clientId: approval.clientId,
         organizationId: approval.document.organizationId,
-        option: option as any,
-        pricePaise,
-        status: 'PAYMENT_PENDING',
+          option: option as any,
+          pricePaise,
+          isMock: true,
+          provider: 'mock_delivery',
+          status: 'PAYMENT_PENDING',
         cutoffEvaluatedAt: now,
         recipientName,
         recipientPhone,
@@ -223,9 +231,11 @@ export async function createClientDeliveryQuote(params: {
       },
       update: {
         taskId: approval.taskId,
-        option: option as any,
-        pricePaise,
-        status: 'PAYMENT_PENDING',
+          option: option as any,
+          pricePaise,
+          isMock: true,
+          provider: 'mock_delivery',
+          status: 'PAYMENT_PENDING',
         cutoffEvaluatedAt: now,
         recipientName,
         recipientPhone,
@@ -233,6 +243,18 @@ export async function createClientDeliveryQuote(params: {
         instructions: params.instructions?.trim() || null
       }
     });
+    if (!existingDelivery || existingDelivery.status !== 'PAYMENT_PENDING') {
+      await tx.deliveryEvent.create({
+        data: {
+          deliveryId: delivery.id,
+          organizationId: approval.document.organizationId,
+          fromStatus: existingDelivery?.status || null,
+          toStatus: 'PAYMENT_PENDING',
+          actorType: DeliveryEventActorType.CLIENT,
+          metadata: { mock: true, source: 'delivery_quote' }
+        }
+      });
+    }
     const expiresAt = new Date(now.getTime() + 30 * 60 * 1000);
     const quote = await tx.paymentQuote.create({
       data: {
@@ -260,6 +282,19 @@ export async function createClientDeliveryQuote(params: {
       expiresAt: quote.expiresAt
     };
   });
+  const partners = await prisma.user.findMany({ where: { organizationId: approval.document.organizationId, role: 'BOSS' }, select: { email: true } });
+  void sendMockDeliveryUpdateEmail({
+    recipientEmails: [approval.client.contactEmail, approval.task?.assignee.email || '', ...partners.map(partner => partner.email)],
+    documentTitle: approval.document.title,
+    status: 'PAYMENT_PENDING',
+    deliveryOption: option,
+    recipientName,
+    address,
+    amountPaise: pricePaise,
+    taskId: approval.taskId,
+    documentId: approval.documentId
+  }).catch(error => console.error('[Mock delivery email] Failed to dispatch quote update:', error));
+  return result;
 }
 
 /**
@@ -465,6 +500,46 @@ export async function getApprovalReviewDetails(rawToken: string) {
     versionNumber: approval.documentVersion,
     expiresAt: approval.expiresAt
   };
+}
+
+/** Returns recent mock delivery notifications for the authenticated review token. */
+export async function getClientDeliveryNotifications(rawToken: string) {
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const approval = await prisma.clientAgreementApproval.findUnique({
+    where: { tokenHash },
+    select: { clientId: true, documentId: true, status: true, expiresAt: true }
+  });
+  if (!approval || new Date() > approval.expiresAt) return [];
+  return prisma.clientNotification.findMany({
+    where: { clientId: approval.clientId, documentId: approval.documentId },
+    orderBy: { createdAt: 'desc' },
+    take: 10,
+    select: { id: true, title: true, message: true, read: true, createdAt: true, metadata: true }
+  });
+}
+
+/** Returns the current delivery/payment state for a verified client review token. */
+export async function getClientDeliveryStatus(rawToken: string) {
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const approval = await prisma.clientAgreementApproval.findUnique({
+    where: { tokenHash },
+    select: { clientId: true, documentId: true, status: true, expiresAt: true, document: { select: { organizationId: true } } }
+  });
+  if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt) {
+    throw new AppError('This review link is invalid or has expired.', 404);
+  }
+  const [delivery, payment] = await Promise.all([
+    prisma.documentDelivery.findUnique({
+      where: { documentId: approval.documentId },
+      select: { option: true, status: true, estimatedDate: true, updatedAt: true, recipientName: true, recipientPhone: true, address: true }
+    }),
+    prisma.paymentOrder.findFirst({
+      where: { documentId: approval.documentId, organizationId: approval.document.organizationId },
+      orderBy: { createdAt: 'desc' },
+      select: { status: true, verifiedAt: true }
+    })
+  ]);
+  return { delivery, payment };
 }
 
 /**

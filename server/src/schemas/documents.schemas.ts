@@ -91,3 +91,8 @@ export const renewDocumentSchema = z.object({
 
 export type RenewDocumentInput = z.infer<typeof renewDocumentSchema>;
 
+export const deliveryStatusSchema = z.object({
+  status: z.enum(['SCHEDULED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']),
+  note: z.string().max(500, 'Delivery note cannot exceed 500 characters.').optional()
+});
+

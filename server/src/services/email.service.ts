@@ -233,6 +233,49 @@ async function sendEmail(params: {
   }
 }
 
+function escapeEmailHtml(value: string) {
+  return value.replace(/[&<>\"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[character] || character));
+}
+
+/** Sends a clearly labelled mock delivery update through the existing email pipeline. */
+export async function sendMockDeliveryUpdateEmail(params: {
+  recipientEmails: string[];
+  documentTitle: string;
+  status: string;
+  deliveryOption?: string;
+  recipientName?: string | null;
+  address?: string | null;
+  amountPaise?: number;
+  taskId?: string | null;
+  documentId: string;
+}) {
+  const recipients = Array.from(new Set(params.recipientEmails.map(email => email.trim().toLowerCase()).filter(Boolean)));
+  if (!recipients.length) return { success: true };
+  const status = params.status.replace(/_/g, ' ');
+  const amount = params.amountPaise == null ? '' : `₹${(params.amountPaise / 100).toLocaleString('en-IN')}`;
+  const text = [
+    'DEMO / MOCK DELIVERY UPDATE',
+    `Document: ${params.documentTitle}`,
+    `Status: ${status}`,
+    params.deliveryOption ? `Delivery option: ${params.deliveryOption.replace(/_/g, ' ')}` : '',
+    params.recipientName ? `Recipient: ${params.recipientName}` : '',
+    params.address ? `Address: ${params.address}` : '',
+    amount ? `Amount: ${amount}` : '',
+    '',
+    'This is a demo/mock update. It is not a live courier or payment notification.'
+  ].filter(Boolean).join('\n');
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.5"><p><strong>DEMO / MOCK DELIVERY UPDATE</strong></p><p><strong>Document:</strong> ${escapeEmailHtml(params.documentTitle)}<br><strong>Status:</strong> ${escapeEmailHtml(status)}${params.deliveryOption ? `<br><strong>Delivery option:</strong> ${escapeEmailHtml(params.deliveryOption.replace(/_/g, ' '))}` : ''}${params.recipientName ? `<br><strong>Recipient:</strong> ${escapeEmailHtml(params.recipientName)}` : ''}${params.address ? `<br><strong>Address:</strong> ${escapeEmailHtml(params.address).replace(/\n/g, '<br>')}` : ''}${amount ? `<br><strong>Amount:</strong> ${escapeEmailHtml(amount)}` : ''}</p><p><em>This is a demo/mock update. It is not a live courier or payment notification.</em></p></div>`;
+  return sendEmail({
+    to: recipients,
+    subject: `DEMO / MOCK — Delivery update: ${status}`,
+    html,
+    text,
+    emailType: 'MOCK_DELIVERY_UPDATE',
+    taskId: params.taskId || undefined,
+    documentId: params.documentId
+  });
+}
+
 // ─── 1. Task Assigned Email ───────────────────────────────────────────────────
 
 export async function sendTaskAssignedEmail(params: {

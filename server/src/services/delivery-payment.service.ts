@@ -1,8 +1,10 @@
 import crypto from 'crypto';
-import { ClientApprovalStatus, PaymentStatus } from '@prisma/client';
+import { ClientApprovalStatus, DeliveryEventActorType, PaymentStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
 import { createTestOrder, fetchTestPayment, verifyCheckoutSignature } from './razorpayTestMode.service';
+import { createMockDeliveryNotification } from './mock-delivery-notification.service';
+import { sendMockDeliveryUpdateEmail } from './email.service';
 
 async function getReviewContext(rawToken: string) {
   const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -14,7 +16,9 @@ async function getReviewContext(rawToken: string) {
       documentId: true,
       taskId: true,
       clientId: true,
-      document: { select: { organizationId: true } }
+      document: { select: { organizationId: true, title: true } },
+      client: { select: { contactEmail: true } },
+      task: { select: { assignee: { select: { email: true } } } }
     }
   });
   if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt) {
@@ -101,8 +105,41 @@ export async function verifyRazorpayTestPayment(params: {
       where: { id: order.id, status: { not: PaymentStatus.PAID } },
       data: { providerPaymentId: params.razorpayPaymentId, status: PaymentStatus.PAID, verifiedAt }
     });
-    await tx.documentDelivery.updateMany({ where: { documentId: order.documentId }, data: { status: 'PAID' } });
+    const delivery = await tx.documentDelivery.findUnique({
+      where: { documentId: order.documentId },
+      select: { id: true, status: true }
+    });
+    if (delivery && delivery.status !== 'PAID') {
+      await tx.documentDelivery.update({ where: { id: delivery.id }, data: { status: 'PAID' } });
+      await tx.deliveryEvent.create({
+        data: {
+          deliveryId: delivery.id,
+          organizationId: approval.document.organizationId,
+          fromStatus: delivery.status,
+          toStatus: 'PAID',
+          actorType: DeliveryEventActorType.SYSTEM,
+          metadata: { mock: false, source: 'razorpay_test_verification' }
+        }
+      });
+      await createMockDeliveryNotification(tx, {
+        deliveryId: delivery.id,
+        documentId: order.documentId,
+        taskId: order.taskId,
+        clientId: approval.clientId,
+        organizationId: approval.document.organizationId,
+        status: 'PAID'
+      });
+    }
     return updated.count;
   });
+  const partners = await prisma.user.findMany({ where: { organizationId: approval.document.organizationId, role: 'BOSS' }, select: { email: true } });
+  void sendMockDeliveryUpdateEmail({
+    recipientEmails: [approval.client.contactEmail, approval.task?.assignee.email || '', ...partners.map(partner => partner.email)],
+    documentTitle: approval.document.title,
+    status: 'PAID',
+    amountPaise: order.amountPaise,
+    taskId: order.taskId,
+    documentId: order.documentId
+  }).catch(error => console.error('[Mock delivery email] Failed to dispatch payment update:', error));
   return { paymentOrderId: order.id, status: PaymentStatus.PAID, verifiedAt, updated: result };
 }
