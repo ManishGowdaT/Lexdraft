@@ -73,6 +73,7 @@ interface AppContextType {
   selectedDocumentId: string | null;
   setSelectedDocumentId: (id: string | null) => void;
   selectDocument: (id: string | null) => Promise<void>;
+  refreshDocuments: () => Promise<void>;
   selectedTaskId: string | null;
   setSelectedTaskId: (id: string | null) => void;
 
@@ -157,6 +158,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         console.error('Failed to fetch latest document state:', e);
       }
     }
+  };
+
+  const refreshDocuments = async () => {
+    const fetchedDocuments = await dataRepository.getDocuments();
+    setDocuments(fetchedDocuments);
   };
 
   // Sync theme
@@ -963,6 +969,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       selectedDocumentId,
       setSelectedDocumentId,
       selectDocument,
+      refreshDocuments,
       selectedTaskId,
       setSelectedTaskId,
       createClient,
