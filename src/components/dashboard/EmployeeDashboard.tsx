@@ -47,9 +47,12 @@ export const EmployeeDashboard: React.FC = () => {
   const [deliveryUpdating, setDeliveryUpdating] = useState(false);
 
   // Partner sees all firm items, lawyers see only their own assigned items
-  const myTasks = isBoss 
-    ? tasks.filter(t => t.status !== 'completed') 
-    : tasks.filter(t => t.assigneeId === currentUser.id);
+  const myTasks = isBoss
+    ? tasks.filter(t => t.status !== 'completed')
+    : tasks.filter(t =>
+        t.assigneeId === currentUser.id &&
+        ['assigned', 'in_progress', 'draft_ready'].includes(t.status)
+      );
 
   const myDraftDocs = isBoss 
     ? documents.filter(d => d.status === 'draft') 
