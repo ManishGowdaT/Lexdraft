@@ -12,6 +12,11 @@ import {
 import { DocumentDeliveryDetails } from '../types';
 import { api } from './api';
 
+// The API returns { status, data } envelopes. Keep the repository boundary
+// responsible for unwrapping them so the rest of the UI receives domain data.
+const unwrapApiData = (response: any): any =>
+  response && response.data && response.status ? response.data : response;
+
 const mapUserRole = (role: string): 'boss' | 'employee' => {
   return role.toLowerCase() === 'boss' ? 'boss' : 'employee';
 };
@@ -208,7 +213,8 @@ export const dataRepository = {
   // Authentication / Users
   getUsers: async (): Promise<User[]> => {
     const res = await api.get('/auth/users');
-    return (res.data.users || []).map(mapUser);
+    const data = unwrapApiData(res);
+    return (data.users || []).map(mapUser);
   },
   updateUserActionPermissions: async (userId: string, permissions: { canInviteClients: boolean; canDownloadDocuments: boolean }): Promise<User> => {
     const res = await api.patch(`/auth/users/${userId}/action-permissions`, permissions);
@@ -227,7 +233,7 @@ export const dataRepository = {
 
   getOrganization: async (): Promise<Organization> => {
     const res = await api.get('/auth/me');
-    const u = res.data.user;
+    const u = unwrapApiData(res).user;
     if (u && u.organization) {
       return {
         id: u.organization.id,
@@ -243,7 +249,7 @@ export const dataRepository = {
   // Clients
   getClients: async (): Promise<Client[]> => {
     const res = await api.get('/clients');
-    return res.data.clients || [];
+    return unwrapApiData(res).clients || [];
   },
   addClient: async (client: Omit<Client, 'id' | 'createdAt'>): Promise<Client> => {
     const res = await api.post('/clients', client);
@@ -257,7 +263,7 @@ export const dataRepository = {
   // Matters
   getMatters: async (): Promise<Matter[]> => {
     const res = await api.get('/matters');
-    return res.data.matters || [];
+    return unwrapApiData(res).matters || [];
   },
   addMatter: async (matter: Omit<Matter, 'id' | 'status' | 'createdAt' | 'documentIds'>): Promise<Matter> => {
     const res = await api.post('/matters', matter);
@@ -271,11 +277,11 @@ export const dataRepository = {
   // Templates
   getTemplates: async (status?: 'all' | 'active' | 'inactive'): Promise<LegalTemplate[]> => {
     const res = await api.get(status ? `/templates?status=${status}` : '/templates');
-    return (res.data.templates || []).map(mapTemplate);
+    return (unwrapApiData(res).templates || []).map(mapTemplate);
   },
   getTemplateById: async (id: string): Promise<LegalTemplate> => {
     const res = await api.get(`/templates/${id}`);
-    return mapTemplate(res.data?.template || res.data?.data?.template);
+    return mapTemplate(unwrapApiData(res)?.template);
   },
   addTemplate: async (template: LegalTemplate): Promise<LegalTemplate> => {
     const res = await api.post('/templates', template);
@@ -292,12 +298,12 @@ export const dataRepository = {
   // Documents
   getDocuments: async (): Promise<LegalDocument[]> => {
     const res = await api.get('/documents');
-    return (res.data.documents || []).map(mapDocument);
+    return (unwrapApiData(res).documents || []).map(mapDocument);
   },
   getDocumentById: async (id: string): Promise<LegalDocument | null> => {
     try {
       const res = await api.get(`/documents/${id}`);
-      return mapDocument(res.data.document);
+      return mapDocument(unwrapApiData(res).document);
     } catch {
       return null;
     }
@@ -309,7 +315,7 @@ export const dataRepository = {
   // Tasks
   getTasks: async (): Promise<WorkflowTask[]> => {
     const res = await api.get('/tasks');
-    return (res.data.tasks || []).map(mapTask);
+    return (unwrapApiData(res).tasks || []).map(mapTask);
   },
   saveTasks: async (_tasks: WorkflowTask[]): Promise<void> => {
     // Handled via status patch
@@ -333,13 +339,13 @@ export const dataRepository = {
   // Activity Logs
   getActivityLogs: async (): Promise<ActivityLog[]> => {
     const res = await api.get('/activity-logs');
-    return (res.data.logs || []).map(mapActivityLog);
+    return (unwrapApiData(res).logs || []).map(mapActivityLog);
   },
 
   // Notifications
   getNotifications: async (): Promise<NotificationItem[]> => {
     const res = await api.get('/notifications');
-    return (res.data.notifications || []).map(mapNotification);
+    return (unwrapApiData(res).notifications || []).map(mapNotification);
   },
 
   // Signatures
