@@ -400,7 +400,7 @@ export const saveDraftTx = async (data: SaveDraftTxData) => {
       where: { id: updatedDoc.id },
       include: documentDetailInclude
     });
-  });
+  }, { maxWait: 10000, timeout: 15000 });
 };
 
 export interface RestoreVersionTxData {

@@ -356,7 +356,7 @@ export const saveManualDocxTemplate = async (
       await tx.templateVersion.create({ data: { templateId: created.id, version: '1.0', variablesSnapshot: incomingFields as any, versionText: JSON.stringify({ blocks: model.blocks, fields: incomingFields, previewConfig: model.previewConfig }), changeSummary: 'Manual DOCX template created as draft.', editedById: req.user!.userId } });
       await tx.activityLog.create({ data: { userId: req.user!.userId, action: 'Created Manual DOCX Template', entityType: 'template', entityId: created.id, entityName: name, details: 'Manual DOCX template created in draft state.', organizationId: req.user!.organizationId } });
       return tx.legalTemplate.findUniqueOrThrow({ where: { id: created.id }, include: { variables: { include: { occurrences: true } }, versions: true } });
-    });
+    }, { maxWait: 10000, timeout: 15000 });
     res.status(201).json({ status: 'success', data: { template } });
   } catch (error) { next(error); }
 };
