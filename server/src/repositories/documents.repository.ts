@@ -325,6 +325,12 @@ export const generateDocumentTx = async (data: GenerateDocumentTxData) => {
       where: { id: doc.id },
       include: documentDetailInclude
     });
+  }, {
+    // PDF asset persistence and the dependent document/version/task writes can
+    // exceed Prisma's 5s default when the database is reached through a pooler.
+    // Keep the atomic generation boundary, but allow a bounded 30s completion.
+    maxWait: 10_000,
+    timeout: 30_000
   });
 };
 

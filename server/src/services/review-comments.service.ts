@@ -42,9 +42,16 @@ export const submitForReview = async (
     throw new AppError('Document not found.', 404);
   }
 
-  // IDOR check
+  // Match document-view access: an associate may submit a draft they authored
+  // or a draft explicitly assigned to them through a workflow task.
   if (role === 'EMPLOYEE' && doc.authorId !== userId) {
-    throw new AppError('Access denied. You can only submit documents you authored.', 403);
+    const assignedTask = await prisma.workflowTask.findFirst({
+      where: { documentId: doc.id, assigneeId: userId, organizationId },
+      select: { id: true }
+    });
+    if (!assignedTask) {
+      throw new AppError('Access denied. You can only submit documents you authored or were assigned.', 403);
+    }
   }
 
   // State transition check
