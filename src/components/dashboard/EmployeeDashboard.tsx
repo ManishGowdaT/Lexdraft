@@ -18,6 +18,7 @@ import { dataRepository } from '../../services/dataRepository';
 import { PageHeader } from '../common/PageHeader';
 import { StatCard } from '../common/StatCard';
 import { LEASE_AGREEMENT_TEMPLATE_ID } from '../../config/agreements/leaseAgreementConfig';
+import { TRUST_DEED_TEMPLATE_ID } from '../../config/agreements/trustDeedConfig';
 
 export const EmployeeDashboard: React.FC = () => {
   const {
@@ -174,6 +175,8 @@ export const EmployeeDashboard: React.FC = () => {
       setActiveTab('release_deed_wizard');
     } else if (task.templateId === 'tpl_gift_deed') {
       setActiveTab('gift_deed_wizard');
+    } else if (task.templateId === TRUST_DEED_TEMPLATE_ID) {
+      setActiveTab('trust_deed_wizard');
     } else if (task.templateId === 'tpl_will') {
       setActiveTab('will_wizard');
     } else if (task.templateId === LEASE_AGREEMENT_TEMPLATE_ID) {

@@ -21,6 +21,7 @@ import { generateManualDocxPdfForDocument } from '../services/manualDocxLifecycl
 import { normalizePageSetup } from '../../../shared/pageSetup';
 import { advanceMockDeliveryStatus } from '../services/delivery-tracking.service';
 import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY, WILL_HTML_POLICY } from '../../../shared/leaseAgreementStyles';
+import { TRUST_DEED_HTML_POLICY } from '../../../shared/trustDeedStyles';
 
 /**
  * GET /api/documents
@@ -165,6 +166,12 @@ export const postSaveDraft = async (
           throw new AppError('Will draft must retain its canonical document shell and stylesheet.', 422);
         }
         req.body.content = sanitizeCanonicalWizardHtml(req.body.content, WILL_HTML_POLICY);
+      } else if (target?.templateId === 'tpl_trust_deed') {
+        if (!isCanonicalWizardHtml(req.body.content, TRUST_DEED_HTML_POLICY)) {
+          throw new AppError('Trust Deed draft must retain its canonical document shell and stylesheet.', 422);
+        }
+        req.body.content = sanitizeCanonicalWizardHtml(req.body.content, TRUST_DEED_HTML_POLICY);
+        req.body.variables = { ...(req.body.variables || {}), __content__: req.body.content };
       } else {
         // Canonical wizard documents keep their full document shell on draft checkpoints.
         req.body.content = req.body.content.includes('data-agreement-template="agreement-of-sale"')

@@ -31,6 +31,7 @@ export type NavTab =
   | 'agreement_of_sale_wizard'
   | 'release_deed_wizard'
   | 'gift_deed_wizard'
+  | 'trust_deed_wizard'
   | 'will_wizard'
   | 'lease_agreement_wizard'
   | 'special_power_of_attorney_wizard'
@@ -97,7 +98,7 @@ interface AppContextType {
 
   // Document Actions
   generateDocument: (templateId: string, clientId: string, matterId: string, variables: Record<string, string>, priority?: TaskPriority, dueDate?: string, taskId?: string, templateVersion?: string, language?: string, translationSnapshot?: any) => Promise<LegalDocument | null>;
-  saveDocumentDraft: (id: string, content: string, variables: Record<string, string>, changeDescription?: string, pageSetup?: import('../../shared/pageSetup').PageSetup) => Promise<void>;
+  saveDocumentDraft: (id: string, content: string, variables: Record<string, string>, changeDescription?: string, pageSetup?: import('../../shared/pageSetup').PageSetup) => Promise<boolean>;
   restoreDocumentVersion: (documentId: string, versionNumber: number) => Promise<void>;
   submitDocumentForReview: (id: string) => Promise<boolean>;
   approveDocument: (id: string, reviewNotes?: string) => Promise<void>;
@@ -667,7 +668,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const saveDocumentDraft = async (id: string, content: string, variables: Record<string, string>, changeDescription = 'Saved draft version checkpoint.', pageSetup?: import('../../shared/pageSetup').PageSetup) => {
+  const saveDocumentDraft = async (id: string, content: string, variables: Record<string, string>, changeDescription = 'Saved draft version checkpoint.', pageSetup?: import('../../shared/pageSetup').PageSetup): Promise<boolean> => {
     try {
       await api.post(`/documents/${id}/save-draft`, {
         content,
@@ -683,8 +684,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setActivityLogs(fetchedLogs);
 
       showToast('Version snapshot saved to document history!', 'success');
+      return true;
     } catch (err: any) {
       showToast(err.message || 'Failed to save draft.', 'error');
+      return false;
     }
   };
 
@@ -848,11 +851,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const task = await dataRepository.addTask(data);
       setTasks(prev => [task, ...prev]);
 
-      const fetchedLogs = await dataRepository.getActivityLogs();
-      setActivityLogs(fetchedLogs);
-
-      const fetchedNotifs = await dataRepository.getNotifications();
-      setNotifications(fetchedNotifs);
+      // Creating the task is the primary operation. A failure to refresh
+      // secondary dashboard data must not report assignment failure after the
+      // server has already created the task (which could invite duplicates).
+      const [logsResult, notificationsResult] = await Promise.allSettled([
+        dataRepository.getActivityLogs(),
+        dataRepository.getNotifications()
+      ]);
+      if (logsResult.status === 'fulfilled') setActivityLogs(logsResult.value);
+      if (notificationsResult.status === 'fulfilled') setNotifications(notificationsResult.value);
 
       showToast('Task assigned successfully.', 'success');
       return task;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { PageHeader } from '../common/PageHeader';
 import { useApp } from '../../context/AppContext';
 import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/validation';
@@ -58,6 +58,7 @@ export const WorkflowKanban: React.FC = () => {
     }
   };
   const [taskTitle, setTaskTitle] = useState('');
+  const [isAssigningTask, setIsAssigningTask] = useState(false);
   const [sendingTaskId, setSendingTaskId] = useState<string | null>(null);
   const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
   const [confirmDeleteTaskId, setConfirmDeleteTaskId] = useState<string | null>(null);
@@ -78,6 +79,37 @@ export const WorkflowKanban: React.FC = () => {
   const [priority, setPriority] = useState<TaskPriority>('high');
   const [dueDate, setDueDate] = useState(new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
   const [notes, setNotes] = useState('');
+  const assignableTemplates = useMemo(() => templates.filter(t =>
+    t.status === 'active' ||
+    (t.documentType === 'manual_docx' && t.status !== 'inactive' && t.processingStatus === 'review_ready')
+  ), [templates]);
+  const assignableLawyers = useMemo(() => users.filter(user => user.role === 'employee'), [users]);
+
+  // Template and user lists can arrive after this screen mounts. Keep the
+  // controlled selects bound to real options instead of letting the browser
+  // visually display its first option while React still holds an empty ID.
+  useEffect(() => {
+    if (!assignableTemplates.some(template => template.id === templateId)) {
+      setTemplateId(assignableTemplates[0]?.id || '');
+    }
+  }, [assignableTemplates, templateId]);
+
+  useEffect(() => {
+    if (!assignableLawyers.some(lawyer => lawyer.id === assigneeId)) {
+      setAssigneeId(assignableLawyers[0]?.id || '');
+    }
+  }, [assignableLawyers, assigneeId]);
+
+  useEffect(() => {
+    if (!showAssignModal) return;
+    if (!clientId && clients[0]) setClientId(clients[0].id);
+    if (clientId) {
+      const activeMatters = matters.filter(matter => matter.clientId === clientId && matter.status === 'active');
+      if (!activeMatters.some(matter => matter.id === matterId)) {
+        setMatterId(activeMatters[0]?.id || '');
+      }
+    }
+  }, [showAssignModal, clientId, clients, matters, matterId]);
 
   // Load signature requests for all tasks that have an associated document
   useEffect(() => {
@@ -187,7 +219,7 @@ export const WorkflowKanban: React.FC = () => {
     }
   };
 
-  const handleCreateTask = () => {
+  const handleCreateTask = async () => {
     if (!isBoss) {
       showToast('Task assignment is restricted to Senior Partners', 'warning');
       return;
@@ -196,24 +228,35 @@ export const WorkflowKanban: React.FC = () => {
       showToast('Please enter a task title.', 'warning');
       return;
     }
-    if (!templateId || !clientId || !matterId || !assigneeId) {
-      showToast('Please select a template, client, matter, and assignee.', 'warning');
+    const missingSelections: string[] = [];
+    if (!assignableTemplates.some(template => template.id === templateId)) missingSelections.push('template');
+    if (!clients.some(client => client.id === clientId)) missingSelections.push('client');
+    if (!matters.some(matter => matter.id === matterId && matter.clientId === clientId && matter.status === 'active')) missingSelections.push('active matter');
+    if (!assignableLawyers.some(lawyer => lawyer.id === assigneeId)) missingSelections.push('associate lawyer');
+    if (missingSelections.length) {
+      showToast(`Choose a valid ${missingSelections.join(', ')} before assigning the task.`, 'warning');
       return;
     }
-    assignTask({
-      title: taskTitle.trim(),
-      templateId,
-      clientId,
-      matterId,
-      assigneeId,
-      priority,
-      dueDate: new Date(dueDate).toISOString(),
-      notes,
-      documentId: null
-    });
-    setShowAssignModal(false);
-    setTaskTitle('');
-    setNotes('');
+    setIsAssigningTask(true);
+    try {
+      const task = await assignTask({
+        title: taskTitle.trim(),
+        templateId,
+        clientId,
+        matterId,
+        assigneeId,
+        priority,
+        dueDate: new Date(dueDate).toISOString(),
+        notes,
+        documentId: null
+      });
+      if (!task) return;
+      setShowAssignModal(false);
+      setTaskTitle('');
+      setNotes('');
+    } finally {
+      setIsAssigningTask(false);
+    }
   };
 
   const openAssignTaskModal = () => {
@@ -591,10 +634,8 @@ export const WorkflowKanban: React.FC = () => {
                   }}
                   className="w-full input-composer text-xs py-2"
                 >
-                  {templates.filter(t =>
-                    t.status === 'active' ||
-                    (t.documentType === 'manual_docx' && t.status !== 'inactive' && t.processingStatus === 'review_ready')
-                  ).map(t => (
+                  <option value="">-- Choose Legal Template --</option>
+                  {assignableTemplates.map(t => (
                     <option key={t.id} value={t.id}>{t.name} ({t.category})</option>
                   ))}
                 </select>
@@ -730,7 +771,8 @@ export const WorkflowKanban: React.FC = () => {
                     onChange={(e) => setAssigneeId(e.target.value)}
                     className="w-full input-composer text-sm py-2"
                   >
-                    {users.filter(u => u.role === 'employee').map(u => (
+                    <option value="">-- Choose Associate Lawyer --</option>
+                    {assignableLawyers.map(u => (
                       <option key={u.id} value={u.id}>{u.name} ({u.title})</option>
                     ))}
                   </select>
@@ -781,9 +823,10 @@ export const WorkflowKanban: React.FC = () => {
               </button>
               <button
                 onClick={handleCreateTask}
-                className="btn-filled text-sm rounded-full flex-1 cursor-pointer"
+                disabled={isAssigningTask}
+                className="btn-filled text-sm rounded-full flex-1 cursor-pointer disabled:opacity-50"
               >
-                Assign Task
+                {isAssigningTask ? 'Assigning...' : 'Assign Task'}
               </button>
             </div>
           </div>
