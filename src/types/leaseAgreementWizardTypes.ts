@@ -47,8 +47,15 @@ export interface LeaseFinancials {
 }
 
 export interface LeaseUtilitiesClause {
-  /** When false, omit the fixed source Clause 4 wording; no custom text is accepted. */
+  /** Include or omit the fixed source utilities wording. */
   useStandardUtilitiesClause: boolean;
+  /** Additional clauses supplied by the parties for this agreement. */
+  additionalClauses: LeaseAdditionalClause[];
+}
+
+export interface LeaseAdditionalClause {
+  id: string;
+  text: string;
 }
 
 export interface LeaseSchedule {
@@ -87,7 +94,7 @@ export const DEFAULT_LEASE_STATE: LeaseWizardState = {
   premises: { premisesAddress: '', premisesComposition: '' },
   term: { termYears: '', occupationDate: '' },
   financials: { totalLeaseAmount: '', totalLeaseAmountWords: '', payments: [] },
-  utilities: { useStandardUtilitiesClause: false },
+  utilities: { useStandardUtilitiesClause: false, additionalClauses: [] },
   schedule: {
     buildingDescription: '',
     eastWestMeasurement: '',

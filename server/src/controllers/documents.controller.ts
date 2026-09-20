@@ -20,7 +20,7 @@ import { storage } from '../services/storage.service';
 import { generateManualDocxPdfForDocument } from '../services/manualDocxLifecycle.service';
 import { normalizePageSetup } from '../../../shared/pageSetup';
 import { advanceMockDeliveryStatus } from '../services/delivery-tracking.service';
-import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY } from '../../../shared/leaseAgreementStyles';
+import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY, WILL_HTML_POLICY } from '../../../shared/leaseAgreementStyles';
 
 /**
  * GET /api/documents
@@ -160,6 +160,11 @@ export const postSaveDraft = async (
           throw new AppError('Lease Agreement draft must retain its canonical document shell and stylesheet.', 422);
         }
         req.body.content = sanitizeCanonicalWizardHtml(req.body.content, LEASE_AGREEMENT_HTML_POLICY);
+      } else if (target?.templateId === 'tpl_will') {
+        if (!isCanonicalWizardHtml(req.body.content, WILL_HTML_POLICY)) {
+          throw new AppError('Will draft must retain its canonical document shell and stylesheet.', 422);
+        }
+        req.body.content = sanitizeCanonicalWizardHtml(req.body.content, WILL_HTML_POLICY);
       } else {
         // Canonical wizard documents keep their full document shell on draft checkpoints.
         req.body.content = req.body.content.includes('data-agreement-template="agreement-of-sale"')

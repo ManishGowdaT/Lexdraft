@@ -13,7 +13,7 @@ import {
   MapPin,
   X
 } from 'lucide-react';
-import { DocumentDeliveryDetails, TaskPriority } from '../../types';
+import { DocumentDeliveryDetails, DocumentStatus, TaskPriority, WorkflowTask } from '../../types';
 import { dataRepository } from '../../services/dataRepository';
 import { PageHeader } from '../common/PageHeader';
 import { StatCard } from '../common/StatCard';
@@ -55,6 +55,7 @@ export const EmployeeDashboard: React.FC = () => {
         t.assigneeId === currentUser.id &&
         ['assigned', 'in_progress', 'draft_ready'].includes(t.status)
       );
+  const myAssignedTasks = isBoss ? [] : tasks.filter(t => t.assigneeId === currentUser.id);
 
   const myDraftDocs = isBoss 
     ? documents.filter(d => d.status === 'draft') 
@@ -141,6 +142,49 @@ export const EmployeeDashboard: React.FC = () => {
       setDeliveryUpdating(false);
     }
   };
+
+  const getDocumentStatus = (status: DocumentStatus) => {
+    switch (status) {
+      case 'draft': return { label: 'Draft', classes: 'bg-amber-500/10 text-amber-700 border-amber-500/20 dark:text-amber-300' };
+      case 'under_review': return { label: 'Under Review', classes: 'bg-purple-500/10 text-purple-700 border-purple-500/20 dark:text-purple-300' };
+      case 'approved': return { label: 'Approved & Sealed', classes: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-300' };
+      case 'rejected': return { label: 'Changes Requested', classes: 'bg-rose-500/10 text-rose-700 border-rose-500/20 dark:text-rose-300' };
+    }
+  };
+
+  const getTaskStatusLabel = (status: WorkflowTask['status']) => status
+    .split('_')
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+
+  const openAssignedTask = (task: WorkflowTask) => {
+    if (task.documentId) {
+      void selectDocument(task.documentId);
+      setActiveTab('documents');
+      return;
+    }
+
+    setSelectedTaskId(task.id);
+    setSelectedTemplateId(task.templateId);
+    if (task.templateId === 'tpl_house_rental' || task.templateId === 'tpl_rental') {
+      setActiveTab('house_rental_wizard');
+    } else if (task.templateId === 'tpl_agreement_of_sale') {
+      setActiveTab('agreement_of_sale_wizard');
+    } else if (task.templateId === 'tpl_release_deed') {
+      setActiveTab('release_deed_wizard');
+    } else if (task.templateId === 'tpl_gift_deed') {
+      setActiveTab('gift_deed_wizard');
+    } else if (task.templateId === 'tpl_will') {
+      setActiveTab('will_wizard');
+    } else if (task.templateId === LEASE_AGREEMENT_TEMPLATE_ID) {
+      setActiveTab('lease_agreement_wizard');
+    } else if (templates.find(template => template.id === task.templateId)?.documentType === 'special_power_of_attorney') {
+      setActiveTab('special_power_of_attorney_wizard');
+    } else {
+      setActiveTab('document_generator');
+    }
+  };
+
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       {/* Page header */}
@@ -264,30 +308,7 @@ export const EmployeeDashboard: React.FC = () => {
 
                   <div className="flex justify-end pt-1">
                     <button
-                      onClick={() => {
-                        if (t.documentId) {
-                          void selectDocument(t.documentId);
-                          setActiveTab('documents');
-                        } else {
-                          setSelectedTaskId(t.id);
-                          setSelectedTemplateId(t.templateId);
-                          if (t.templateId === 'tpl_house_rental' || t.templateId === 'tpl_rental') {
-                            setActiveTab('house_rental_wizard');
-                          } else if (t.templateId === 'tpl_agreement_of_sale') {
-                            setActiveTab('agreement_of_sale_wizard');
-                          } else if (t.templateId === 'tpl_release_deed') {
-                            setActiveTab('release_deed_wizard');
-                          } else if (t.templateId === 'tpl_gift_deed') {
-                            setActiveTab('gift_deed_wizard');
-                          } else if (t.templateId === LEASE_AGREEMENT_TEMPLATE_ID) {
-                            setActiveTab('lease_agreement_wizard');
-                          } else if (templates.find(template => template.id === t.templateId)?.documentType === 'special_power_of_attorney') {
-                            setActiveTab('special_power_of_attorney_wizard');
-                          } else {
-                            setActiveTab('document_generator');
-                          }
-                        }
-                      }}
+                      onClick={() => openAssignedTask(t)}
                       className="px-3.5 py-1.5 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-[11px] font-medium transition-transform active:scale-95 flex items-center space-x-1"
                     >
                       <span>{t.documentId ? 'Open in Vault' : 'Draft Document'}</span>
@@ -298,6 +319,56 @@ export const EmployeeDashboard: React.FC = () => {
               ))
             )}
           </div>
+
+          {!isBoss && <section className="space-y-4 border-t border-slate-100 pt-5 dark:border-slate-800" aria-labelledby="document-live-tracker-title">
+            <div>
+              <h3 id="document-live-tracker-title" className="text-base font-semibold text-ink-black dark:text-paper-white">Document Live Tracker ({myAssignedTasks.length})</h3>
+              <p className="mt-1 text-xs text-slate-400">Document and workflow status sync automatically.</p>
+            </div>
+            {myAssignedTasks.length === 0 ? (
+              <div className="rounded-xl bg-mist-gray p-6 text-center text-xs text-slate-500 dark:bg-slate-900/30 dark:text-slate-400">
+                No assigned cases to track yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {myAssignedTasks.map(task => {
+                  const documentStatus = task.linkedDocument
+                    ? getDocumentStatus(task.linkedDocument.status)
+                    : task.documentId
+                      ? { label: 'Status Unavailable', classes: 'bg-slate-500/10 text-slate-600 border-slate-500/20 dark:text-slate-300' }
+                      : { label: 'Not Generated', classes: 'bg-slate-500/10 text-slate-600 border-slate-500/20 dark:text-slate-300' };
+
+                  return <article key={task.id} className="flex flex-col gap-3 rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 space-y-1">
+                      <p className="truncate text-sm font-semibold text-ink-black dark:text-paper-white">{task.linkedDocument?.title || task.title}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Client: {clients.find(client => client.id === task.clientId)?.name || 'Unknown'}
+                        <span className="mx-2">·</span>
+                        Due: {formatDate(task.dueDate) || 'Not set'}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        Task: {getTaskStatusLabel(task.status)}
+                        {task.linkedDocument && ` · Version v${task.linkedDocument.currentVersion}`}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                      <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-semibold ${documentStatus.classes}`}>
+                        {documentStatus.label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openAssignedTask(task)}
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
+                      >
+                        {task.documentId ? 'Open Document' : 'Draft Document'}
+                        <ArrowUpRight className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </article>;
+                })}
+              </div>
+            )}
+          </section>}
         </div>
 
         {/* Right: Draft Documents */}

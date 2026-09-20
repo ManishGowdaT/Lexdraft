@@ -237,6 +237,14 @@ async function main() {
     originalFileName: 'Gift_Deed_Wizard_v1.0', contentTemplate: '{{__content__}}', version: '1.0', usageCount: 0, status: 'active', organizationId: org.id,
   } });
 
+  // Dedicated guided Will identity for the HTML wizard.
+  const existingWill = await prisma.legalTemplate.findUnique({ where: { id: 'tpl_will' } });
+  const templateWill = existingWill || await prisma.legalTemplate.create({ data: {
+    id: 'tpl_will', name: 'Will', category: 'General',
+    description: 'A guided Will wizard for testator, beneficiary, recital, and schedule details with a live preview.',
+    originalFileName: 'Will_Wizard_v1.0', contentTemplate: '{{__content__}}', version: '1.0', usageCount: 0, status: 'active', organizationId: org.id,
+  } });
+
   // Dedicated guided Lease Agreement identity for the HTML wizard.
   const existingLeaseAgreement = await prisma.legalTemplate.findUnique({ where: { id: 'tpl_lease_agreement' } });
   const templateLeaseAgreement = existingLeaseAgreement || await prisma.legalTemplate.create({ data: {
@@ -435,6 +443,7 @@ async function main() {
       ...(agreementOfSaleWasCreated ? [{ templateId: templateAgreementOfSale.id, version: '1.0', variablesSnapshot: agreementOfSaleVars as any, versionText: '{{__content__}}', changeSummary: 'Initial Agreement of Sale Wizard v1.0.', editedById: partner.id }] : []),
       ...(releaseDeedWasCreated ? [{ templateId: templateReleaseDeed.id, version: '1.0', variablesSnapshot: [], versionText: '{{__content__}}', changeSummary: 'Initial Release Deed Wizard v1.0.', editedById: partner.id }] : []),
       ...(!existingGiftDeed ? [{ templateId: templateGiftDeed.id, version: '1.0', variablesSnapshot: [], versionText: '{{__content__}}', changeSummary: 'Initial Gift Deed Wizard v1.0.', editedById: partner.id }] : []),
+      ...(!existingWill ? [{ templateId: templateWill.id, version: '1.0', variablesSnapshot: [], versionText: '{{__content__}}', changeSummary: 'Initial Will Wizard v1.0.', editedById: partner.id }] : []),
       ...(!existingLeaseAgreement ? [{ templateId: templateLeaseAgreement.id, version: '1.0', variablesSnapshot: [], versionText: '{{__content__}}', changeSummary: 'Initial Lease Agreement Wizard v1.0.', editedById: partner.id }] : [])
     ]
   });

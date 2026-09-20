@@ -12,9 +12,9 @@ const escapeHtml = (value: unknown): string => raw(value)
 
 const safeValue = (value: unknown): string => escapeHtml(value);
 
-const fieldSpan = (key: string, value: unknown): string => {
+const fieldSpan = (key: string, value: unknown, extraClass = ''): string => {
   const content = safeValue(value);
-  return `<span data-field="${escapeHtml(key)}" class="draft-var${content ? '' : ' field-empty'}">${content || '&nbsp;'}</span>`;
+  return `<span data-field="${escapeHtml(key)}" class="draft-var${content ? '' : ' field-empty'}${extraClass ? ` ${extraClass}` : ''}">${content || '&nbsp;'}</span>`;
 };
 
 const ordinalDay = (day: number): string => {
@@ -110,14 +110,22 @@ ${payments}
     ? numberedClause(4, 'The lessee agreed to pay the electricity and the water charges as per the meter reading regularly and also one bore attached motor charges having common meters, hence the lessee agreed to pay motor charges by dividing both lessor and lessee.')
     : '';
 
+  const customClauses = (state.utilities.additionalClauses || [])
+    .filter(clause => raw(clause.text))
+    .map((clause, index) => numberedClause(
+      (state.utilities.useStandardUtilitiesClause ? 5 : 4) + index,
+      fieldSpan(`utilities.additionalClauses.${clause.id}.text`, clause.text, 'custom-clause-text'),
+    ));
+  const customClauseCount = customClauses.length;
+
   const laterClauses = staticClauses.map((content, index) => {
     // The source clause list skips the mixed-span Clause 14 here; handled below.
     const sourceNumber = index < 9 ? index + 5 : index + 6;
-    const displayNumber = state.utilities.useStandardUtilitiesClause ? sourceNumber : sourceNumber - 1;
+    const displayNumber = sourceNumber + customClauseCount - (state.utilities.useStandardUtilitiesClause ? 0 : 1);
     return numberedClause(displayNumber, content);
   });
 
-  const clauseFourteenNumber = state.utilities.useStandardUtilitiesClause ? 14 : 13;
+  const clauseFourteenNumber = (state.utilities.useStandardUtilitiesClause ? 14 : 13) + customClauseCount;
   const clauseFourteen = numberedClause(clauseFourteenNumber,
     `The land lord /lessors shall re-fund the leased amount of Rs ${fieldSpan('financials.totalLeaseAmount', totalAmount)}/-(${fieldSpan('financials.totalLeaseAmountWords', words)}) to the lessee at the time vacating the schedule premises without any interest. The lessee shall use the schedule premises only for residential purpose.`);
 
@@ -145,6 +153,7 @@ ${numberedClause(1, `That term of lease is for a period of ${fieldSpan('term.ter
 ${numberedClause(2, 'The duration of the lease period may be extended with the mutual consent of both parties on execution of a new lease agreement with fresh terms and conditions.')}
 ${clauseThree}
 ${utilitiesClause}
+${customClauses.join('\n')}
 ${laterClauses.slice(0, 9).join('\n')}
 ${clauseFourteen}
 ${laterClauses.slice(9).join('\n')}

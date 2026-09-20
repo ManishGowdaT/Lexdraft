@@ -86,7 +86,7 @@ export const DocumentGenerator: React.FC = () => {
   const isPartner = currentUser.role === 'boss';
   const isGeneratorTemplate = (template: LegalTemplate) =>
     template.status === 'active' || (isPartner && template.documentType === 'manual_docx' && template.status !== 'inactive');
-  const guidedWizardTemplateIds = ['tpl_house_rental', 'tpl_agreement_of_sale', RELEASE_DEED_TEMPLATE_ID, 'tpl_gift_deed', LEASE_AGREEMENT_TEMPLATE_ID];
+  const guidedWizardTemplateIds = ['tpl_house_rental', 'tpl_agreement_of_sale', RELEASE_DEED_TEMPLATE_ID, 'tpl_gift_deed', 'tpl_will', LEASE_AGREEMENT_TEMPLATE_ID];
   const isGuidedWizardTemplate = (template: LegalTemplate) => guidedWizardTemplateIds.includes(template.id) || template.documentType === 'special_power_of_attorney';
   const openLeaseAgreementWizard = () => {
     setSelectedTemplateId(null);
@@ -615,6 +615,16 @@ export const DocumentGenerator: React.FC = () => {
           <div onClick={() => setActiveTab('gift_deed_wizard')} className={`flex items-center gap-6 rounded-2xl border-2 border-fuchsia-500/40 p-6 cursor-pointer transition-all hover:border-fuchsia-500 hover:shadow-lg ${isDark ? 'bg-fuchsia-500/10' : 'bg-gradient-to-r from-fuchsia-50 via-pink-50/50 to-fuchsia-50/30'}`}>
             <div className="flex-shrink-0 text-4xl">🎁</div><div className="min-w-0 flex-1"><span className="mb-1 inline-block rounded-full bg-fuchsia-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-700 dark:bg-fuchsia-950 dark:text-fuchsia-300">Guided Wizard · Interactive</span><h3 className="text-base font-bold">Gift Deed (Guided Wizard)</h3><p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">Step-by-step parties, title history, gift terms, schedule property, and live deed preview.</p></div><div className="rounded-xl bg-fuchsia-700 px-4 py-2.5 text-xs font-bold text-white"><Wand2 size={13} className="inline"/> Start Guided Wizard</div>
           </div>
+
+          <button type="button" onClick={() => { setSelectedTaskId(null); setActiveTab('will_wizard'); }} aria-label="Open Will guided wizard" className={`flex w-full items-center gap-6 rounded-2xl border-2 border-sky-500/40 p-6 text-left transition-all hover:border-sky-500 hover:shadow-lg hover:shadow-sky-500/10 ${isDark ? 'bg-sky-500/10' : 'bg-gradient-to-r from-sky-50 via-cyan-50/50 to-sky-50/30'}`}>
+            <div className="flex-shrink-0 text-4xl" aria-hidden="true">📜</div>
+            <div className="min-w-0 flex-1">
+              <span className="mb-1 inline-block rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:bg-sky-950 dark:text-sky-300">Guided Wizard · Interactive</span>
+              <h3 className="text-base font-bold text-[#171717] dark:text-paper-white">Will (Guided Wizard)</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">Step-by-step Will details with a live HTML draft preview.</p>
+            </div>
+            <span className="flex-shrink-0 rounded-xl bg-sky-700 px-4 py-2.5 text-xs font-bold text-white"><Wand2 size={13} className="inline" /> Start Guided Wizard</span>
+          </button>
 
           <div
             role="button"

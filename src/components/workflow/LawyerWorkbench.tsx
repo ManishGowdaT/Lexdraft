@@ -219,6 +219,8 @@ export const LawyerWorkbench: React.FC = () => {
                                     setActiveTab('release_deed_wizard');
                                   } else if (task.templateId === 'tpl_gift_deed') {
                                     setActiveTab('gift_deed_wizard');
+                                  } else if (task.templateId === 'tpl_will') {
+                                    setActiveTab('will_wizard');
                                   } else if (task.templateId === LEASE_AGREEMENT_TEMPLATE_ID) {
                                     setActiveTab('lease_agreement_wizard');
                                   } else if (templates.find(template => template.id === task.templateId)?.documentType === 'special_power_of_attorney') {

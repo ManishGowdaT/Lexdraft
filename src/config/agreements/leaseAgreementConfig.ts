@@ -80,8 +80,9 @@ export const LEASE_AGREEMENT_WIZARD_TABS: WizardTab<LeaseWizardState, LeaseAgree
       group('payments', 'Payment installments', [
         q('financials.payments', 'Payment installments', 'repeater', true, undefined, 'Add at least one installment. Each entry includes an amount, method, and date; the list has no fixed upper count.'),
       ]),
-      group('utilities', 'Utilities clause', [
-        q('utilities.useStandardUtilitiesClause', 'Include the standard electricity, water, and motor-charge clause', 'checkbox', false, undefined, 'This switch only includes or omits the fixed source clause. It does not allow custom legal wording.'),
+      group('utilities', 'Utilities and additional clauses', [
+        q('utilities.useStandardUtilitiesClause', 'Include the standard electricity, water, and motor-charge clause', 'checkbox', false, undefined, 'Includes or omits the fixed clause shown in the source agreement.'),
+        q('utilities.additionalClauses', 'Additional clauses', 'repeater', false, undefined, 'Add any other agreed clause. Each non-empty clause is added as a numbered term in the agreement.'),
       ]),
     ],
   },

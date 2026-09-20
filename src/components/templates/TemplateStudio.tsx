@@ -352,6 +352,9 @@ export const TemplateStudio: React.FC = () => {
       setActiveTab('release_deed_wizard');
     } else if (tpl.id === 'tpl_gift_deed') {
       setActiveTab('gift_deed_wizard');
+    } else if (tpl.id === 'tpl_will') {
+      setSelectedTaskId(null);
+      setActiveTab('will_wizard');
     } else if (tpl.id === LEASE_AGREEMENT_TEMPLATE_ID) {
       setActiveTab('lease_agreement_wizard');
     } else if (tpl.documentType === 'special_power_of_attorney') {

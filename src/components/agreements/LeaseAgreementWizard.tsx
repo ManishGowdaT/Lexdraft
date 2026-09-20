@@ -4,7 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { CreateClientModal } from '../common/CreateClientModal';
 import { canInviteClients } from '../../utils/permissions';
 import { LEASE_AGREEMENT_TEMPLATE_ID, LEASE_AGREEMENT_WIZARD_TABS, validateLeaseAgreementState } from '../../config/agreements/leaseAgreementConfig';
-import { DEFAULT_LEASE_STATE, type LeaseWizardState, type PaymentInstallment, type LeaseWitness } from '../../types/leaseAgreementWizardTypes';
+import { DEFAULT_LEASE_STATE, type LeaseAdditionalClause, type LeaseWizardState, type PaymentInstallment, type LeaseWitness } from '../../types/leaseAgreementWizardTypes';
 import type { WizardQuestion } from '../../types/houseWizardTypes';
 import { compileLeaseAgreement } from '../../utils/LeaseAgreementCompiler';
 
@@ -180,6 +180,36 @@ export const LeaseAgreementWizard: React.FC = () => {
     clearIssuesFor('financials.payments');
   };
 
+  const addAdditionalClause = () => {
+    const clause: LeaseAdditionalClause = { id: createId('clause'), text: '' };
+    setState(previous => ({
+      ...previous,
+      utilities: { ...previous.utilities, additionalClauses: [...previous.utilities.additionalClauses, clause] },
+    }));
+  };
+
+  const updateAdditionalClause = (id: string, text: string) => {
+    setState(previous => ({
+      ...previous,
+      utilities: {
+        ...previous.utilities,
+        additionalClauses: previous.utilities.additionalClauses.map(clause => clause.id === id ? { ...clause, text } : clause),
+      },
+    }));
+    clearIssuesFor(`utilities.additionalClauses.${id}.text`);
+  };
+
+  const removeAdditionalClause = (id: string) => {
+    setState(previous => ({
+      ...previous,
+      utilities: {
+        ...previous.utilities,
+        additionalClauses: previous.utilities.additionalClauses.filter(clause => clause.id !== id),
+      },
+    }));
+    clearIssuesFor(`utilities.additionalClauses.${id}`);
+  };
+
   const addWitness = () => {
     if (state.witnesses.length >= 2) return;
     const witness: LeaseWitness = { id: createId('witness'), name: '' };
@@ -316,6 +346,44 @@ export const LeaseAgreementWizard: React.FC = () => {
             })}
           </div>
           <button type="button" onClick={addPayment} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-violet-300 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 dark:border-violet-900 dark:text-violet-300"><Plus size={15} /> Add payment installment</button>
+          {parentError && <p className="mt-2 text-xs text-rose-600">{parentError}</p>}
+        </div>
+      );
+    }
+
+    if (path === 'utilities.additionalClauses') {
+      const clauses = state.utilities.additionalClauses;
+      return (
+        <div>
+          {clauses.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500">No additional clauses added.</p>}
+          <div className="space-y-3">
+            {clauses.map((clause, index) => {
+              const id = `lease-additional-clause-${clause.id}`;
+              const issueKey = `utilities.additionalClauses.${clause.id}.text`;
+              const error = errors[issueKey];
+              return (
+                <fieldset key={clause.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                  <legend className="px-2 text-sm font-bold">Additional clause {index + 1}</legend>
+                  <label htmlFor={id} className="mb-1 block text-sm font-semibold">Clause wording</label>
+                  <textarea
+                    id={id}
+                    value={clause.text}
+                    onChange={event => updateAdditionalClause(clause.id, event.target.value)}
+                    rows={4}
+                    maxLength={3000}
+                    placeholder="Enter the additional clause agreed by the parties"
+                    className={`${inputClass} resize-y ${error ? errorClass : ''}`}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? `${id}-error` : undefined}
+                  />
+                  <p className="mt-1 text-xs text-slate-500">This clause will be numbered automatically in the agreement.</p>
+                  {error && <p id={`${id}-error`} className="mt-1 text-xs text-rose-600">{error}</p>}
+                  <button type="button" onClick={() => removeAdditionalClause(clause.id)} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline"><Trash2 size={13} /> Remove clause {index + 1}</button>
+                </fieldset>
+              );
+            })}
+          </div>
+          <button type="button" onClick={addAdditionalClause} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-violet-300 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 dark:border-violet-900 dark:text-violet-300"><Plus size={15} /> Add a clause</button>
           {parentError && <p className="mt-2 text-xs text-rose-600">{parentError}</p>}
         </div>
       );

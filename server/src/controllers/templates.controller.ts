@@ -22,7 +22,7 @@ import { AppError } from '../middlewares/errorHandler';
 import { generateManualDocxPdf, ManualDocxGenerationError } from '../services/manualDocxGeneration.service';
 import { normalizeManualDocxModel } from '../services/manualDocxPersistence.service';
 import { pageSetupFromPreviewConfig } from '../../../shared/pageSetup';
-import { ensureGiftDeedTemplate, ensureLeaseAgreementTemplate } from '../services/documents.service';
+import { ensureGiftDeedTemplate, ensureLeaseAgreementTemplate, ensureWillTemplate } from '../services/documents.service';
 import { ensureSpecialPowerOfAttorneyTemplate } from '../services/specialPowerOfAttorneyTemplate.service';
 import {
   activateReviewedTemplate,
@@ -56,9 +56,10 @@ export const getTemplates = async (
         : 'active';
 
     // Built-in guided templates must exist before task assignment lists them.
-    // Older organizations may not have run the seed since Gift Deed was added.
+    // Older organizations may not have run the seed since these built-in templates were added.
     await ensureGiftDeedTemplate(req.user!.organizationId);
     await ensureLeaseAgreementTemplate(req.user!.organizationId);
+    await ensureWillTemplate(req.user!.organizationId);
     await ensureSpecialPowerOfAttorneyTemplate(req.user!.organizationId);
     const templates = await listTemplates(req.user!.organizationId, status);
     res.status(200).json({ status: 'success', data: { templates } });

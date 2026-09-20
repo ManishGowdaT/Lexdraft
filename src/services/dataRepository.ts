@@ -4,6 +4,7 @@ import {
   Matter,
   LegalTemplate,
   LegalDocument,
+  DocumentStatus,
   WorkflowTask,
   ActivityLog,
   NotificationItem,
@@ -156,6 +157,12 @@ const mapTask = (t: any): WorkflowTask => {
   return {
     id: t.id,
     documentId: t.documentId || null,
+    linkedDocument: t.document ? {
+      id: t.document.id,
+      title: t.document.title,
+      status: (t.document.status || 'draft').toLowerCase() as DocumentStatus,
+      currentVersion: t.document.currentVersion || 1,
+    } : null,
     templateId: t.templateId,
     templateName: t.template?.name || 'Template',
     title: t.title || 'Legal Task',

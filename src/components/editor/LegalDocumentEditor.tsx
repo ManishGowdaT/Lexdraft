@@ -55,11 +55,12 @@ import { aiService, DocumentReviewResult, AIFinding, FindingCategory, FindingLoc
 import { getAccessToken } from '../../services/api';
 import { sanitizeHtml } from '../../utils/sanitize';
 import { normalizePageSetup, pageSetupDimensions, PageSize } from '../../../shared/pageSetup';
-import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY } from '../../../shared/leaseAgreementStyles';
+import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY, WILL_HTML_POLICY } from '../../../shared/leaseAgreementStyles';
 
 const AGREEMENT_OF_SALE_TEMPLATE_ID = 'tpl_agreement_of_sale';
 const RELEASE_DEED_TEMPLATE_ID = 'tpl_release_deed';
 const GIFT_DEED_TEMPLATE_ID = 'tpl_gift_deed';
+const WILL_TEMPLATE_ID = 'tpl_will';
 const LEASE_AGREEMENT_TEMPLATE_ID = 'tpl_lease_agreement';
 
 function isCanonicalAgreementOfSaleHtml(html?: string): boolean {
@@ -88,6 +89,10 @@ function isCanonicalSpecialPowerOfAttorneyHtml(html?: string): boolean {
 
 function isCanonicalLeaseAgreementHtml(html?: string): boolean {
   return isCanonicalWizardHtml(html, LEASE_AGREEMENT_HTML_POLICY);
+}
+
+function isCanonicalWillHtml(html?: string): boolean {
+  return isCanonicalWizardHtml(html, WILL_HTML_POLICY);
 }
 
 // Helper to extract editable body HTML from full HTML documents
@@ -189,7 +194,15 @@ export const LegalDocumentEditor: React.FC = () => {
       isCanonicalLeaseAgreementHtml(doc.variables?.__content__)
     )
   );
-  const isCanonicalGuidedDocument = isAgreementOfSale || isReleaseDeed || isGiftDeed || isSpecialPowerOfAttorney || isLeaseAgreement;
+  const isWill = Boolean(
+    doc && (
+      doc.templateId === WILL_TEMPLATE_ID ||
+      template?.name?.trim().toLowerCase() === 'will' ||
+      isCanonicalWillHtml(doc.content) ||
+      isCanonicalWillHtml(doc.variables?.__content__)
+    )
+  );
+  const isCanonicalGuidedDocument = isAgreementOfSale || isReleaseDeed || isGiftDeed || isSpecialPowerOfAttorney || isLeaseAgreement || isWill;
   const canonicalAgreementContent = isCanonicalGuidedDocument
     ? (isAgreementOfSale && isCanonicalAgreementOfSaleHtml(doc?.content)
       ? doc?.content
@@ -199,9 +212,11 @@ export const LegalDocumentEditor: React.FC = () => {
           ? doc?.content
           : isLeaseAgreement && isCanonicalLeaseAgreementHtml(doc?.content)
             ? doc?.content
-            : isSpecialPowerOfAttorney && isCanonicalSpecialPowerOfAttorneyHtml(doc?.content)
+            : isWill && isCanonicalWillHtml(doc?.content)
               ? doc?.content
-              : (typeof doc?.variables?.__content__ === 'string' && (isCanonicalAgreementOfSaleHtml(doc.variables.__content__) || isCanonicalReleaseDeedHtml(doc.variables.__content__) || isCanonicalGiftDeedHtml(doc.variables.__content__) || isCanonicalSpecialPowerOfAttorneyHtml(doc.variables.__content__) || isCanonicalLeaseAgreementHtml(doc.variables.__content__))
+              : isSpecialPowerOfAttorney && isCanonicalSpecialPowerOfAttorneyHtml(doc?.content)
+                ? doc?.content
+                : (typeof doc?.variables?.__content__ === 'string' && (isCanonicalAgreementOfSaleHtml(doc.variables.__content__) || isCanonicalReleaseDeedHtml(doc.variables.__content__) || isCanonicalGiftDeedHtml(doc.variables.__content__) || isCanonicalSpecialPowerOfAttorneyHtml(doc.variables.__content__) || isCanonicalLeaseAgreementHtml(doc.variables.__content__) || isCanonicalWillHtml(doc.variables.__content__))
         ? doc.variables.__content__
         : doc?.content || '')) || ''
     : '';
@@ -550,10 +565,10 @@ export const LegalDocumentEditor: React.FC = () => {
   useEffect(() => {
     setPageSetup(normalizePageSetup(doc?.pageSetup));
     if (isCanonicalGuidedDocument) {
-      setCurrentFont(isGiftDeed || isLeaseAgreement ? 'Bookman Old Style' : 'Cambria');
-      setCurrentFontSize(isGiftDeed || isLeaseAgreement ? '12pt' : '14pt');
+      setCurrentFont(isWill ? 'Times New Roman' : isGiftDeed || isLeaseAgreement ? 'Bookman Old Style' : 'Cambria');
+      setCurrentFontSize(isWill || isGiftDeed || isLeaseAgreement ? '12pt' : '14pt');
     }
-  }, [doc?.id, doc?.pageSetup, isCanonicalGuidedDocument, isGiftDeed, isLeaseAgreement]);
+  }, [doc?.id, doc?.pageSetup, isCanonicalGuidedDocument, isGiftDeed, isLeaseAgreement, isWill]);
 
   // Compute word and character count
   const updateStats = (html: string) => {
