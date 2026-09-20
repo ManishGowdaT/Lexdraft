@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { TaskPriority } from '../../types';
 import { PageHeader } from '../common/PageHeader';
+import { LEASE_AGREEMENT_TEMPLATE_ID } from '../../config/agreements/leaseAgreementConfig';
 
 export const LawyerWorkbench: React.FC = () => {
   const {
@@ -23,6 +24,7 @@ export const LawyerWorkbench: React.FC = () => {
     deleteTask,
     selectDocument,
     setSelectedTaskId,
+    templates,
     setSelectedTemplateId,
     setActiveTab
   } = useApp();
@@ -215,6 +217,12 @@ export const LawyerWorkbench: React.FC = () => {
                                     setActiveTab('agreement_of_sale_wizard');
                                   } else if (task.templateId === 'tpl_release_deed') {
                                     setActiveTab('release_deed_wizard');
+                                  } else if (task.templateId === 'tpl_gift_deed') {
+                                    setActiveTab('gift_deed_wizard');
+                                  } else if (task.templateId === LEASE_AGREEMENT_TEMPLATE_ID) {
+                                    setActiveTab('lease_agreement_wizard');
+                                  } else if (templates.find(template => template.id === task.templateId)?.documentType === 'special_power_of_attorney') {
+                                    setActiveTab('special_power_of_attorney_wizard');
                                   } else if (task.templateId === 'tpl_house_rental' || task.templateId === 'tpl_rental') {
                                     setActiveTab('house_rental_wizard');
                                   } else {

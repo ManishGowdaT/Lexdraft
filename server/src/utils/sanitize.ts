@@ -1,4 +1,5 @@
 import DOMPurify from 'isomorphic-dompurify';
+import { isCanonicalWizardHtml, type CanonicalWizardHtmlPolicy } from '../../../shared/leaseAgreementStyles';
 
 const ALLOWED_CSS_PROPERTIES = [
   'width', 'min-width',
@@ -90,4 +91,59 @@ export const sanitizeReleaseDeedHtml = (html: string): string => {
   return sanitized.includes('</head>')
     ? sanitized.replace('</head>', `${styleTag}</head>`)
     : sanitized.replace(/<body\b/i, `${styleTag}<body`);
+};
+
+/** Preserve a canonical wizard document shell only with its exact trusted stylesheet. */
+export const sanitizeCanonicalWizardHtml = (html: string, policy: CanonicalWizardHtmlPolicy): string => {
+  if (!html) return '';
+  if (!isCanonicalWizardHtml(html, policy)) return sanitizeHtml(html);
+
+  const sanitized = DOMPurify.sanitize(html, {
+    WHOLE_DOCUMENT: true,
+    ALLOW_DATA_ATTR: false,
+    ALLOWED_TAGS: [
+      'html', 'head', 'meta', 'title', 'body', 'main', 'section',
+      'p', 'strong', 'em', 'u', 's', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
+      'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'br', 'span', 'div'
+    ],
+    ALLOWED_ATTR: ['charset', 'name', 'content', 'class', 'data-field', policy.markerAttribute],
+  }) as string;
+
+  // The input stylesheet is accepted only when byte-equivalent to the compiler CSS;
+  // insert that trusted constant after DOMPurify strips style element contents.
+  const trustedStyleTag = `<style>${policy.trustedStylesheet}</style>`;
+  return sanitized.includes('</head>')
+    ? sanitized.replace('</head>', `${trustedStyleTag}</head>`)
+    : sanitized;
+};
+
+/** Preserve the compiled Gift Deed shell and CSS while stripping active content. */
+export const sanitizeGiftDeedHtml = (html: string): string => {
+  if (!html) return '';
+  const styleMatch = html.match(/<style\b[^>]*>([\s\S]*?)<\/style>/i);
+  const stylesheet = styleMatch?.[1]?.replace(/<\/?(?:style|script)\b[^>]*>/gi, '') || '';
+  const sanitized = DOMPurify.sanitize(html, {
+    WHOLE_DOCUMENT: true, ALLOW_DATA_ATTR: true,
+    ALLOWED_TAGS: ['html', 'head', 'meta', 'title', 'body', 'main', 'p', 'strong', 'em', 'u', 's', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'br', 'span', 'div'],
+    ALLOWED_ATTR: ['class', 'style', 'data-gift-deed-template', 'data-field'],
+  }) as string;
+  if (!stylesheet) return sanitized;
+  const styleTag = `<style>${stylesheet}</style>`;
+  return sanitized.includes('</head>') ? sanitized.replace('</head>', `${styleTag}</head>`) : sanitized.replace(/<body\b/i, `${styleTag}<body`);
+};
+
+/** Preserve the canonical SPA HTML document shell and compiler stylesheet. */
+export const sanitizeSpecialPowerOfAttorneyHtml = (html: string): string => {
+  if (!html) return '';
+  const styleMatch = html.match(/<style\b[^>]*>([\s\S]*?)<\/style>/i);
+  const stylesheet = styleMatch?.[1]?.replace(/<\/?(?:style|script)\b[^>]*>/gi, '') || '';
+  const sanitized = DOMPurify.sanitize(html, {
+    WHOLE_DOCUMENT: true,
+    ALLOW_DATA_ATTR: true,
+    ALLOWED_TAGS: ['html', 'head', 'meta', 'title', 'body', 'main', 'section', 'p', 'strong', 'em', 'u', 's', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'br', 'span', 'div'],
+    ALLOWED_ATTR: ['class', 'style', 'aria-label', 'data-special-power-of-attorney', 'data-field'],
+  }) as string;
+  if (!stylesheet) return sanitized;
+  const styleTag = `<style>${stylesheet}</style>`;
+  return sanitized.includes('</head>') ? sanitized.replace('</head>', `${styleTag}</head>`) : sanitized.replace(/<body\b/i, `${styleTag}<body`);
 };

@@ -27,6 +27,7 @@ import { dataRepository } from '../../services/dataRepository';
 import { PdfTemplateGenerator } from './PdfTemplateGenerator';
 import { renderDocxHtml } from '../templates/ManualDocxTemplateCreator';
 import { RELEASE_DEED_TEMPLATE_ID } from '../../config/agreements/releaseDeedConfig';
+import { LEASE_AGREEMENT_TEMPLATE_ID } from '../../config/agreements/leaseAgreementConfig';
 
 export const DocumentGenerator: React.FC = () => {
   const {
@@ -85,8 +86,12 @@ export const DocumentGenerator: React.FC = () => {
   const isPartner = currentUser.role === 'boss';
   const isGeneratorTemplate = (template: LegalTemplate) =>
     template.status === 'active' || (isPartner && template.documentType === 'manual_docx' && template.status !== 'inactive');
-  const guidedWizardTemplateIds = ['tpl_house_rental', 'tpl_agreement_of_sale', RELEASE_DEED_TEMPLATE_ID];
-  const isGuidedWizardTemplate = (template: LegalTemplate) => guidedWizardTemplateIds.includes(template.id);
+  const guidedWizardTemplateIds = ['tpl_house_rental', 'tpl_agreement_of_sale', RELEASE_DEED_TEMPLATE_ID, 'tpl_gift_deed', LEASE_AGREEMENT_TEMPLATE_ID];
+  const isGuidedWizardTemplate = (template: LegalTemplate) => guidedWizardTemplateIds.includes(template.id) || template.documentType === 'special_power_of_attorney';
+  const openLeaseAgreementWizard = () => {
+    setSelectedTemplateId(null);
+    setActiveTab('lease_agreement_wizard');
+  };
 
   const listedTemplateIsPdf = Boolean(listedTemplate?.masterPdfUrl) && listedTemplate?.documentType !== 'manual_docx';
   const listedTemplateIsReady = !listedTemplate || !listedTemplateIsPdf ||
@@ -522,7 +527,7 @@ export const DocumentGenerator: React.FC = () => {
               Select Legal Template
             </h2>
             <span className="text-xs text-slate-400 font-normal">
-              {templates.filter(t => isGeneratorTemplate(t) && !isGuidedWizardTemplate(t)).length + guidedWizardTemplateIds.length} templates available
+              {templates.filter(t => isGeneratorTemplate(t) && !isGuidedWizardTemplate(t)).length + guidedWizardTemplateIds.length + templates.filter(t => t.documentType === 'special_power_of_attorney' && isGeneratorTemplate(t)).length} templates available
             </span>
           </div>
 
@@ -606,6 +611,36 @@ export const DocumentGenerator: React.FC = () => {
               </div>
             </div>
           </div>
+
+          <div onClick={() => setActiveTab('gift_deed_wizard')} className={`flex items-center gap-6 rounded-2xl border-2 border-fuchsia-500/40 p-6 cursor-pointer transition-all hover:border-fuchsia-500 hover:shadow-lg ${isDark ? 'bg-fuchsia-500/10' : 'bg-gradient-to-r from-fuchsia-50 via-pink-50/50 to-fuchsia-50/30'}`}>
+            <div className="flex-shrink-0 text-4xl">🎁</div><div className="min-w-0 flex-1"><span className="mb-1 inline-block rounded-full bg-fuchsia-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-700 dark:bg-fuchsia-950 dark:text-fuchsia-300">Guided Wizard · Interactive</span><h3 className="text-base font-bold">Gift Deed (Guided Wizard)</h3><p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">Step-by-step parties, title history, gift terms, schedule property, and live deed preview.</p></div><div className="rounded-xl bg-fuchsia-700 px-4 py-2.5 text-xs font-bold text-white"><Wand2 size={13} className="inline"/> Start Guided Wizard</div>
+          </div>
+
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Open Lease Agreement guided wizard"
+            onClick={openLeaseAgreementWizard}
+            onKeyDown={event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                openLeaseAgreementWizard();
+              }
+            }}
+            className={`flex items-center gap-6 rounded-2xl border-2 border-amber-500/40 p-6 cursor-pointer transition-all hover:border-amber-500 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${isDark ? 'bg-amber-500/10' : 'bg-gradient-to-r from-amber-50 via-orange-50/50 to-amber-50/30'}`}
+          >
+            <div className="flex-shrink-0 text-4xl" aria-hidden="true">🔑</div>
+            <div className="min-w-0 flex-1">
+              <span className="mb-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:bg-amber-950 dark:text-amber-300">Guided Wizard · Interactive</span>
+              <h3 className="text-base font-bold">Lease Agreement (Guided Wizard)</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">Step-by-step lease details, payment installments, schedule property, and a live agreement preview.</p>
+            </div>
+            <div className="flex-shrink-0 rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white"><Wand2 size={13} className="inline" /> Start Guided Wizard</div>
+          </div>
+
+          {templates.some(t => t.documentType === 'special_power_of_attorney' && isGeneratorTemplate(t)) && <div onClick={() => { setSelectedTemplateId(templates.find(t => t.documentType === 'special_power_of_attorney' && isGeneratorTemplate(t))!.id); setActiveTab('special_power_of_attorney_wizard'); }} className={`flex items-center gap-6 rounded-2xl border-2 border-indigo-500/40 p-6 cursor-pointer transition-all hover:border-indigo-500 hover:shadow-lg ${isDark ? 'bg-indigo-500/10' : 'bg-gradient-to-r from-indigo-50 via-blue-50/50 to-indigo-50/30'}`}>
+            <div className="flex-shrink-0 text-4xl">⚖️</div><div className="min-w-0 flex-1"><span className="mb-1 inline-block rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">Guided Wizard · Live Preview</span><h3 className="text-base font-bold">Special Power of Attorney</h3><p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">Guided execution, party, case, and property details with a live document preview.</p></div><div className="rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white"><Wand2 size={13} className="inline"/> Start Guided Wizard</div>
+          </div>}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {templates.filter(t => isGeneratorTemplate(t) && !isGuidedWizardTemplate(t)).map((tpl) => (

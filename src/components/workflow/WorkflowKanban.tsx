@@ -557,7 +557,7 @@ export const WorkflowKanban: React.FC = () => {
       {/* Assign Task Modal */}
       {showAssignModal && isBoss && (
         <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-md border border-slate-150 dark:border-slate-850 rounded-[24px] bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-6">
+          <div className="w-full max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto border border-slate-150 dark:border-slate-850 rounded-[24px] bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-6">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
                 Assign Document Task
@@ -703,6 +703,23 @@ export const WorkflowKanban: React.FC = () => {
                     ))}
                   </select>
                 )}
+              </div>
+
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Matter</label>
+                <select
+                  aria-label="Select Matter"
+                  value={matterId}
+                  onChange={(e) => setMatterId(e.target.value)}
+                  disabled={!clientId || !matters.some(matter => matter.clientId === clientId && matter.status === 'active')}
+                  className="w-full input-composer text-xs py-2 disabled:opacity-60"
+                >
+                  <option value="">-- Choose Matter --</option>
+                  {matters.filter(matter => matter.clientId === clientId && matter.status === 'active').map(matter => (
+                    <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>
+                  ))}
+                </select>
+                {clientId && !matters.some(matter => matter.clientId === clientId && matter.status === 'active') && <p className="mt-1 text-[11px] text-amber-600">This client has no active matters. Add a matter before assigning the task.</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-4">

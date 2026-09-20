@@ -229,6 +229,22 @@ async function main() {
     }
   });
 
+  // Dedicated guided Gift Deed identity, separate from Release Deed acquisition options.
+  const existingGiftDeed = await prisma.legalTemplate.findUnique({ where: { id: 'tpl_gift_deed' } });
+  const templateGiftDeed = existingGiftDeed || await prisma.legalTemplate.create({ data: {
+    id: 'tpl_gift_deed', name: 'Gift Deed', category: 'Real Estate',
+    description: 'A guided Gift Deed wizard with party details, title history, gift terms, schedule property, witnesses, and live preview.',
+    originalFileName: 'Gift_Deed_Wizard_v1.0', contentTemplate: '{{__content__}}', version: '1.0', usageCount: 0, status: 'active', organizationId: org.id,
+  } });
+
+  // Dedicated guided Lease Agreement identity for the HTML wizard.
+  const existingLeaseAgreement = await prisma.legalTemplate.findUnique({ where: { id: 'tpl_lease_agreement' } });
+  const templateLeaseAgreement = existingLeaseAgreement || await prisma.legalTemplate.create({ data: {
+    id: 'tpl_lease_agreement', name: 'Lease Agreement', category: 'Real Estate',
+    description: 'A guided Lease Agreement wizard with party details, payment installments, schedule property, witnesses, and a live preview.',
+    originalFileName: 'Lease_Agreement_Wizard_v1.0', contentTemplate: '{{__content__}}', version: '1.0', usageCount: 0, status: 'active', organizationId: org.id,
+  } });
+
   const agreementOfSaleVars = [
     ['executionDate', 'Execution Date', VariableType.date, true, '2026-09-13', 'Parties', 1],
     ['executionCity', 'Execution City', VariableType.text, true, 'Bangalore', 'Parties', 2],
@@ -417,7 +433,9 @@ async function main() {
         { key: 'Painting_Deduction_Cap', label: 'Painting Cost Deduction Cap (₹)', type: 'currency', required: false, defaultValue: '10000', clause: '<p>Any painting cost deduction at the end of the tenancy shall be capped at <strong>₹{{Painting_Deduction_Cap}}</strong>.</p>', insertionStrategy: 'SECTION_ANCHOR', insertionTarget: '2. TERM AND RENT' }
       ] as any, versionText: '{{__content__}}', changeSummary: 'Customization approved: merged 1 variable(s). Reason: Standardized wear-and-tear painting deduction at tenancy conclusion.', editedById: partner.id },
       ...(agreementOfSaleWasCreated ? [{ templateId: templateAgreementOfSale.id, version: '1.0', variablesSnapshot: agreementOfSaleVars as any, versionText: '{{__content__}}', changeSummary: 'Initial Agreement of Sale Wizard v1.0.', editedById: partner.id }] : []),
-      ...(releaseDeedWasCreated ? [{ templateId: templateReleaseDeed.id, version: '1.0', variablesSnapshot: [], versionText: '{{__content__}}', changeSummary: 'Initial Release Deed Wizard v1.0.', editedById: partner.id }] : [])
+      ...(releaseDeedWasCreated ? [{ templateId: templateReleaseDeed.id, version: '1.0', variablesSnapshot: [], versionText: '{{__content__}}', changeSummary: 'Initial Release Deed Wizard v1.0.', editedById: partner.id }] : []),
+      ...(!existingGiftDeed ? [{ templateId: templateGiftDeed.id, version: '1.0', variablesSnapshot: [], versionText: '{{__content__}}', changeSummary: 'Initial Gift Deed Wizard v1.0.', editedById: partner.id }] : []),
+      ...(!existingLeaseAgreement ? [{ templateId: templateLeaseAgreement.id, version: '1.0', variablesSnapshot: [], versionText: '{{__content__}}', changeSummary: 'Initial Lease Agreement Wizard v1.0.', editedById: partner.id }] : [])
     ]
   });
 

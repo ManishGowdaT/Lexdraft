@@ -3,7 +3,7 @@ import { DocumentStatus } from '@prisma/client';
 import path from 'path';
 import { assertActionPermission } from '../services/actionPermissions.service';
 import fs from 'fs';
-import { sanitizeAgreementOfSaleHtml, sanitizeReleaseDeedHtml, sanitizeHtml } from '../utils/sanitize';
+import { sanitizeAgreementOfSaleHtml, sanitizeReleaseDeedHtml, sanitizeGiftDeedHtml, sanitizeSpecialPowerOfAttorneyHtml, sanitizeCanonicalWizardHtml, sanitizeHtml } from '../utils/sanitize';
 import {
   listDocuments,
   getDocument,
@@ -20,6 +20,7 @@ import { storage } from '../services/storage.service';
 import { generateManualDocxPdfForDocument } from '../services/manualDocxLifecycle.service';
 import { normalizePageSetup } from '../../../shared/pageSetup';
 import { advanceMockDeliveryStatus } from '../services/delivery-tracking.service';
+import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY } from '../../../shared/leaseAgreementStyles';
 
 /**
  * GET /api/documents
@@ -150,13 +151,27 @@ export const postSaveDraft = async (
 ): Promise<void> => {
   try {
     if (req.body && typeof req.body.content === 'string') {
-      // Agreement of Sale stores its immutable DOCX-derived CSS/layout in the
-      // complete HTML document. Preserve that shell on draft checkpoints.
-      req.body.content = req.body.content.includes('data-agreement-template="agreement-of-sale"')
-        ? sanitizeAgreementOfSaleHtml(req.body.content)
-        : req.body.content.includes('data-release-deed-template="release-deed"')
-          ? sanitizeReleaseDeedHtml(req.body.content)
-          : sanitizeHtml(req.body.content);
+      const target = await prisma.legalDocument.findFirst({
+        where: { id: req.params.id, organizationId: req.user!.organizationId },
+        select: { templateId: true },
+      });
+      if (target?.templateId === 'tpl_lease_agreement') {
+        if (!isCanonicalWizardHtml(req.body.content, LEASE_AGREEMENT_HTML_POLICY)) {
+          throw new AppError('Lease Agreement draft must retain its canonical document shell and stylesheet.', 422);
+        }
+        req.body.content = sanitizeCanonicalWizardHtml(req.body.content, LEASE_AGREEMENT_HTML_POLICY);
+      } else {
+        // Canonical wizard documents keep their full document shell on draft checkpoints.
+        req.body.content = req.body.content.includes('data-agreement-template="agreement-of-sale"')
+          ? sanitizeAgreementOfSaleHtml(req.body.content)
+          : req.body.content.includes('data-gift-deed-template="gift-deed"')
+            ? sanitizeGiftDeedHtml(req.body.content)
+            : req.body.content.includes('data-special-power-of-attorney="v1"')
+              ? sanitizeSpecialPowerOfAttorneyHtml(req.body.content)
+              : req.body.content.includes('data-release-deed-template="release-deed"')
+                ? sanitizeReleaseDeedHtml(req.body.content)
+                : sanitizeHtml(req.body.content);
+      }
     }
 
     const document = await saveDraft(
@@ -245,7 +260,11 @@ export const getDocumentPdf = async (
       return;
     }
 
-    if (doc.template.masterPdfUrl) {
+    // SPA uses the approved PDF only as source/audit metadata; its persisted
+    // document is canonical HTML and its PDF is rendered on demand below.
+    // Do not route it through the immutable-master asset lookup (no PDF asset
+    // is created for the HTML-compiled SPA lifecycle).
+    if (doc.template.masterPdfUrl && doc.template.documentType !== 'special_power_of_attorney') {
       if (doc.pdfExportUrl?.startsWith('/api/documents/')) {
         const asset = await prisma.documentAsset.findFirst({ where: { documentId: doc.id }, orderBy: { createdAt: 'desc' } });
         if (!asset) throw new AppError('Generated PDF is not available.', 404);
