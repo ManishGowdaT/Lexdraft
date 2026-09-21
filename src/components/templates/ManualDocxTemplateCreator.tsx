@@ -133,8 +133,12 @@ function paragraphStyle(paragraph: Element, styleContext: DocxStyleContext): str
   const spacing = findProperty('spacing');
   const indent = findProperty('ind');
   const alignmentValue = attr(alignment, 'val');
-  if (alignmentValue === 'both') css.push('text-align:justify');
-  else if (['left', 'center', 'right'].includes(alignmentValue)) css.push(`text-align:${alignmentValue}`);
+  // The shared legal-document stylesheet applies `text-align: justify !important`
+  // to all preview paragraphs. Preserve the source DOCX paragraph alignment by
+  // giving the parsed OOXML value the same author-level priority.
+  if (alignmentValue === 'both') css.push('text-align:justify !important');
+  else if (['left', 'center', 'right'].includes(alignmentValue)) css.push(`text-align:${alignmentValue} !important`);
+  else css.push('text-align:left !important');
   if (attr(spacing, 'before')) css.push(`margin-top:${Number(attr(spacing, 'before')) / 20}pt`);
   if (attr(spacing, 'after')) css.push(`margin-bottom:${Number(attr(spacing, 'after')) / 20}pt`);
   if (attr(spacing, 'line')) css.push(attr(spacing, 'lineRule') === 'exact' || attr(spacing, 'lineRule') === 'atLeast' ? `line-height:${Number(attr(spacing, 'line')) / 20}pt` : `line-height:${Number(attr(spacing, 'line')) / 240}`);

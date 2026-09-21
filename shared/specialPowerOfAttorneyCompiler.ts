@@ -1,0 +1,83 @@
+import { composeSpecialPowerOfAttorneyValues, type SpecialPowerOfAttorneyFormState } from './specialPowerOfAttorney';
+
+const text = (value: unknown): string => String(value ?? '').trim();
+const escapeHtml = (value: unknown): string => text(value)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
+const field = (key: string, value: unknown): string => {
+  const content = escapeHtml(value);
+  return `<span data-field="${escapeHtml(key)}" class="draft-var${content ? '' : ' field-empty'}">${content || '&nbsp;'}</span>`;
+};
+
+const relation = (typeKey: string, nameKey: string, kind: string, name: string): string => `${field(typeKey, kind)} ${field(nameKey, name)}`;
+
+const css = `
+*,*::before,*::after{box-sizing:border-box}
+html{background:#d0d0d0;padding:24px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;background:transparent;color:#111;font-family:"Bookman Old Style","Book Antiqua",Georgia,serif;font-size:12pt;line-height:1.8}
+.page{width:8.268in;max-width:calc(100vw - 32px);min-height:11.693in;margin:0 auto;padding:.793in .784in .805in .787in;background:#fff;box-shadow:0 2px 18px rgba(0,0,0,.18)}
+p{margin:0}.title{text-align:center;font-weight:700;text-decoration:underline;margin-bottom:14pt}.lead,.recital,.power,.schedule-copy,.closing{margin:0 0 10pt;text-align:justify;text-justify:inter-word;line-height:1.8}.label{margin:0 0 7pt}.party{margin:0 0 2pt 1.2in}.principal{margin-bottom:20pt}.attorney{margin:0 0 20pt}.appointment{margin:8pt 0 10pt}.powers{margin-top:18pt}.power{display:grid;grid-template-columns:.42in 1fr;gap:0 8pt;white-space:normal}.power-number{white-space:nowrap}.schedule-title{text-align:center;text-decoration:underline;font-weight:700;margin:22pt 0 12pt}.schedule-copy{margin-bottom:8pt}.boundary{margin:0 0 5pt 18pt}.stamp-duty{margin:24pt 0 16pt}.signing{margin-top:18pt}.signature-label{margin:10pt 0 24pt}.signature-rule{width:2.8in;height:1.2em;border-bottom:1px solid #222;margin:0 0 14pt}.witnesses{margin-top:16pt}.witness-line{margin:28pt 0 4pt}.draft-var{font-weight:700}.field-empty{display:inline-block;min-width:.6in;border-bottom:1px solid #999;font-weight:400;vertical-align:baseline}.field-active{background:rgba(99,102,241,.15);outline:2px solid rgba(99,102,241,.35);border-radius:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@page{size:A4;margin:20mm}@media print{html{background:#fff;padding:0}.page{width:auto;max-width:none;min-height:0;margin:0;padding:0;box-shadow:none}}
+`;
+
+const scrollScript = `<script>(function(){function report(){window.parent.postMessage({type:'lexdraft-iframe-height',height:document.documentElement.scrollHeight},'*')}window.addEventListener('load',report);new MutationObserver(report).observe(document.body,{childList:true,subtree:true,characterData:true});window.addEventListener('message',function(e){if(e.source!==window.parent||e.data?.type!=='lexdraft-scroll-to')return;var k=String(e.data.fieldKey||'').replace(/"/g,'\\"');var t=document.querySelector('[data-field="'+k+'"]');if(!t)return;document.querySelectorAll('.field-active').forEach(function(n){n.classList.remove('field-active')});document.querySelectorAll('[data-field="'+k+'"]').forEach(function(n){n.classList.add('field-active')});t.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){document.querySelectorAll('.field-active').forEach(function(n){n.classList.remove('field-active')})},1400)});})();</script>`;
+
+const powers = (values: Record<string, string>): string[] => [
+  `To engage any Advocate/s, pleader, Vakil to Act and plead whenever my attorney thinks proper to do so.`,
+  `My attorney is authorized to comprise the above appeal.`,
+  `My attorney is authorised to appear before the mediation, Lok-Adalath and other authorities and to comprise the case sign the agreement of comprise, attend the court sign the order sheet, and to do all other legal acts for effective adjudication or comprise the dispute, case etc.`,
+  `To represent me before any court of law (civil, tribunal or criminal), for all purposes in connection with all legal proceedings.`,
+  `To sign and verify any pleadings, applications, petitions, plaint and affidavit. To give Evidence, sworn statement on my behalf and to tender any documents to the court on my behalf.`,
+  `To take up any order or decree in Revision or Appeal to Higher courts or Appellate Authority and prosecute the same and to sign and verify the pleadings on my behalf.`,
+  `To execute any order and decree against the opposite parties.`,
+  `To receive compensation, to settle, compromise, compound or withdraw the cases in any manner.`,
+  `To file vakalath in appeal no. ${field('case_context.appeal_number', values['case_context.appeal_number'])} pending before the ${field('case_context.authority_short_name', values['case_context.authority_short_name'])}, ${field('case_context.authority_location', values['case_context.authority_location'])}, to file objection and written arguments, to produce documents and to contest the case in all stages required as the circumstances demands.`,
+  `Generally, to do all other lawful acts deeds and things in connection with the effective conduct of the cases. As the principal could do the same if the principal were personally present and all and whatever said attorney shall lawfully do, the principal do hereby agree to ratify and confirm.`,
+];
+
+/** Deterministic, code-authored SPA HTML compiler shared by client preview and server validation. */
+export function compileSpecialPowerOfAttorney(state: SpecialPowerOfAttorneyFormState): string {
+  const values = composeSpecialPowerOfAttorneyValues(state);
+  const date = `${values['execution.day_number']}${values['execution.day_suffix']}`;
+  const powersHtml = powers(values).map((copy, index) => `<p class="power"><span class="power-number">${index + 1}.</span><span>${copy}</span></p>`).join('\n');
+  const body = `
+<main class="page" data-special-power-of-attorney="v1">
+  <h1 class="title">SPECIAL POWER OF ATTORNEY</h1>
+  <p class="lead">Know all men by these presents that this SPA is made and executed on this ${field('execution.date', date)} Day of ${field('execution.month_year', values['execution.month_year'])} at ${field('execution.place', values['execution.place'])}.</p>
+  <p class="label">By</p>
+  <div class="principal">
+    <p class="party">${field('principal.title', state.principalTitle)} ${field('principal.full_name', state.principalName)}</p>
+    <p class="party">${relation('principal.relation_type', 'principal.relation_name', state.principalRelationType, state.principalRelationName)}</p>
+    <p class="party">Aged about ${field('principal.age_years', state.principalAge)} years,</p>
+    <p class="party">R/at ${field('principal.address_line_1', state.principalAddressLine1)}</p>
+    <p class="party">${field('principal.address_line_2', state.principalAddressLine2)}</p>
+  </div>
+  <p class="appointment">Do hereby nominate, constitute and appoint</p>
+  <div class="attorney">
+    <p class="party">${field('attorney.title', state.attorneyTitle)} ${field('attorney.full_name', state.attorneyName)}</p>
+    <p class="party">${relation('attorney.relation_type', 'attorney.relation_name', state.attorneyRelationType, state.attorneyRelationName)}</p>
+    <p class="party">Aged about ${field('attorney.age_years', state.attorneyAge)} years,</p>
+    <p class="party">R/at ${field('attorney.address_line_1', state.attorneyAddressLine1)}</p>
+    <p class="party">${field('attorney.address_line_2', state.attorneyAddressLine2)}</p>
+  </div>
+  <p class="lead">As My Attorney to do the following Acts and Deeds in my name and on my behalf.</p>
+  <p class="recital">Whereas, ${field('case_context.appellant_name', state.appellantName)} has filed an Appeal no. ${field('case_context.appeal_number', state.appealNumber)} before the ${field('case_context.authority_name', state.authorityName)} in which I am the ${field('case_context.respondent_number', state.respondentOrdinal)} Respondent. I am unable to appear on all date of hearing to contest the case due to my ${field('case_context.absence_reason', state.absenceReason)}. Hence it is my desire to appoint ${field('attorney.full_name', state.attorneyName)} as my law full attorney to do the following acts and deeds.</p>
+  <section class="powers" aria-label="Powers"><h2 class="sr-only">Powers</h2>${powersHtml}</section>
+  <h2 class="schedule-title">SCHEDULE</h2>
+  <p class="schedule-copy">All the piece and parcel of immovable property bearing No. ${field('schedule.property_number', state.propertyNumber)}*<br>Measuring ${field('schedule.measurement', state.measurement)}</p>
+  <p class="schedule-copy">Bounded by: -</p>
+  <p class="boundary">On the East: ${field('schedule.boundary_east', state.boundaryEast)}</p>
+  <p class="boundary">On the West: ${field('schedule.boundary_west', state.boundaryWest)}</p>
+  <p class="boundary">On the South: ${field('schedule.boundary_south', state.boundarySouth)}</p>
+  <p class="boundary">On the North: ${field('schedule.boundary_north', state.boundaryNorth)}</p>
+  <p class="stamp-duty">Stamp duty paid as per Article 41(f) of the Schedule to the Karnataka Stamp Act, 1957.</p>
+  <p class="closing">In witnesses whereof, I have executed this Special Power of Attorney out of my own free will and wish and volition, on this Day month and year first above mentioned.</p>
+  <div class="signing"><p class="signature-label">Specimen Signature of the<br>Attorney Holder</p><div class="signature-rule" aria-hidden="true"></div><p class="witnesses"><u>WITNESSES :</u></p><p class="witness-line">1. ${field('witnesses.witness_1_name', state.witness1Name)}</p><div class="signature-rule" aria-hidden="true"></div><p class="witness-line">2. ${field('witnesses.witness_2_name', state.witness2Name)}</p><div class="signature-rule" aria-hidden="true"></div></div>
+</main>`;
+  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="special-power-of-attorney-version" content="1.0"><title>Special Power of Attorney</title><style>${css}</style></head><body>${body}${scrollScript}</body></html>`;
+}

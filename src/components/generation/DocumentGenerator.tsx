@@ -10,7 +10,8 @@ import {
   Home,
   ChevronRight,
   Eye,
-  X
+  X,
+  Search
 } from 'lucide-react';
 import { LegalTemplate, TaskPriority } from '../../types';
 import { compileHouseAgreement, insertClause, formatAsNumberedClause, renumberClauses } from '../../utils/HouseAgreementCompiler';
@@ -27,6 +28,20 @@ import { dataRepository } from '../../services/dataRepository';
 import { PdfTemplateGenerator } from './PdfTemplateGenerator';
 import { renderDocxHtml } from '../templates/ManualDocxTemplateCreator';
 import { RELEASE_DEED_TEMPLATE_ID } from '../../config/agreements/releaseDeedConfig';
+import { LEASE_AGREEMENT_TEMPLATE_ID } from '../../config/agreements/leaseAgreementConfig';
+import { TRUST_DEED_TEMPLATE_ID } from '../../config/agreements/trustDeedConfig';
+import { MORTGAGE_DEED_TEMPLATE_ID } from '../../config/agreements/mortgageDeedConfig';
+
+type GeneratorSelectionCard = {
+  id: string;
+  title: string;
+  category: string;
+  version: string;
+  description: string;
+  guided: boolean;
+  actionLabel: string;
+  onOpen: () => void;
+};
 
 export const DocumentGenerator: React.FC = () => {
   const {
@@ -62,6 +77,8 @@ export const DocumentGenerator: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [loadedTemplate, setLoadedTemplate] = useState<LegalTemplate | null>(null);
   const [manualSectionIndex, setManualSectionIndex] = useState(0);
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [searchFilter, setSearchFilter] = useState('');
 
   useEffect(() => {
     if (selectedTemplateId) {
@@ -85,8 +102,57 @@ export const DocumentGenerator: React.FC = () => {
   const isPartner = currentUser.role === 'boss';
   const isGeneratorTemplate = (template: LegalTemplate) =>
     template.status === 'active' || (isPartner && template.documentType === 'manual_docx' && template.status !== 'inactive');
-  const guidedWizardTemplateIds = ['tpl_house_rental', 'tpl_agreement_of_sale', RELEASE_DEED_TEMPLATE_ID];
-  const isGuidedWizardTemplate = (template: LegalTemplate) => guidedWizardTemplateIds.includes(template.id);
+  const guidedWizardTemplateIds = ['tpl_house_rental', 'tpl_agreement_of_sale', RELEASE_DEED_TEMPLATE_ID, 'tpl_gift_deed', MORTGAGE_DEED_TEMPLATE_ID, TRUST_DEED_TEMPLATE_ID, 'tpl_will', LEASE_AGREEMENT_TEMPLATE_ID];
+  const isGuidedWizardTemplate = (template: LegalTemplate) => guidedWizardTemplateIds.includes(template.id) || template.documentType === 'special_power_of_attorney';
+  const openLeaseAgreementWizard = () => {
+    setSelectedTemplateId(null);
+    setActiveTab('lease_agreement_wizard');
+  };
+
+  const generatorCategories = ['All', 'Real Estate', 'Corporate', 'IP & Tech', 'Employment', 'Litigation', 'General'];
+  const staticGuidedCards = [
+    { id: 'tpl_house_rental', title: 'Residential House Rental Agreement (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step interactive wizard for House Rental Agreements in India with live side-by-side preview and auto-scroll alignment.', onOpen: () => setActiveTab('house_rental_wizard') },
+    { id: 'tpl_agreement_of_sale', title: 'Agreement of Sale (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step wizard for Indian Agreements of Sale with title history, payment schedule, property schedule, and live preview.', onOpen: () => setActiveTab('agreement_of_sale_wizard') },
+    { id: 'tpl_release_deed', title: 'Release Deed (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step Release Deed wizard with party details, title history, consideration, schedule property, and live preview.', onOpen: () => setActiveTab('release_deed_wizard') },
+    { id: 'tpl_gift_deed', title: 'Gift Deed (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step parties, title history, gift terms, schedule property, and live deed preview.', onOpen: () => setActiveTab('gift_deed_wizard') },
+    { id: MORTGAGE_DEED_TEMPLATE_ID, title: 'Simple Mortgage Deed (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step borrower, lender, loan, and property details with a live HTML deed preview.', onOpen: () => { setSelectedTaskId(null); setSelectedTemplateId(null); setActiveTab('mortgage_deed_wizard'); } },
+    { id: TRUST_DEED_TEMPLATE_ID, title: 'Trust Deed (Guided Wizard)', category: 'General', description: 'Step-by-step trust formation details, trustees, governance, and a live deed preview.', onOpen: () => { setSelectedTaskId(null); setSelectedTemplateId(null); setActiveTab('trust_deed_wizard'); } },
+    { id: 'tpl_will', title: 'Will (Guided Wizard)', category: 'General', description: 'Step-by-step Will details with a live HTML draft preview.', onOpen: () => { setSelectedTaskId(null); setActiveTab('will_wizard'); } },
+    { id: LEASE_AGREEMENT_TEMPLATE_ID, title: 'Lease Agreement (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step lease details, payment installments, schedule property, and a live agreement preview.', onOpen: openLeaseAgreementWizard },
+  ];
+  const spaTemplate = templates.find(template => template.documentType === 'special_power_of_attorney' && isGeneratorTemplate(template));
+  const generatorSelectionCards: GeneratorSelectionCard[] = [
+    ...staticGuidedCards.map(card => {
+      const template = templates.find(item => item.id === card.id);
+      return { ...card, category: template?.category || card.category, version: template?.version || '1.0', guided: true, actionLabel: 'Start Guided Wizard' };
+    }),
+    ...(spaTemplate ? [{
+      id: spaTemplate.id,
+      title: 'Special Power of Attorney',
+      category: spaTemplate.category,
+      version: spaTemplate.version,
+      description: 'Guided execution, party, case, and property details with a live document preview.',
+      guided: true,
+      actionLabel: 'Start Guided Wizard',
+      onOpen: () => { setSelectedTemplateId(spaTemplate.id); setActiveTab('special_power_of_attorney_wizard'); },
+    }] : []),
+    ...templates.filter(template => isGeneratorTemplate(template) && !isGuidedWizardTemplate(template)).map(template => ({
+      id: template.id,
+      title: template.name,
+      category: template.category,
+      version: template.version,
+      description: template.description,
+      guided: false,
+      actionLabel: 'Quick Form',
+      onOpen: () => { setActiveTemplateId(template.id); setSelectedTemplateId(template.id); setStep(2); },
+    })),
+  ];
+  const filteredGeneratorCards = generatorSelectionCards.filter(card => {
+    const matchesCategory = selectedCategory === 'All' || card.category === selectedCategory;
+    const query = searchFilter.trim().toLowerCase();
+    const matchesSearch = !query || card.title.toLowerCase().includes(query) || card.description.toLowerCase().includes(query);
+    return matchesCategory && matchesSearch;
+  });
 
   const listedTemplateIsPdf = Boolean(listedTemplate?.masterPdfUrl) && listedTemplate?.documentType !== 'manual_docx';
   const listedTemplateIsReady = !listedTemplate || !listedTemplateIsPdf ||
@@ -522,131 +588,77 @@ export const DocumentGenerator: React.FC = () => {
               Select Legal Template
             </h2>
             <span className="text-xs text-slate-400 font-normal">
-              {templates.filter(t => isGeneratorTemplate(t) && !isGuidedWizardTemplate(t)).length + guidedWizardTemplateIds.length} templates available
+              {templates.filter(t => isGeneratorTemplate(t) && !isGuidedWizardTemplate(t)).length + guidedWizardTemplateIds.length + templates.filter(t => t.documentType === 'special_power_of_attorney' && isGeneratorTemplate(t)).length} templates available
             </span>
           </div>
 
-          {/* ── House Rental Agreement Wizard Card (Featured Guided Wizard) ── */}
-          <div
-            onClick={() => setActiveTab('house_rental_wizard')}
-            className={`flex items-center gap-6 p-6 rounded-2xl border-2 border-blue-500/40 cursor-pointer transition-all hover:border-blue-500 hover:shadow-lg hover:shadow-blue-500/10 ${
-              isDark ? 'bg-blue-500/10' : 'bg-gradient-to-r from-blue-50 via-indigo-50/50 to-blue-50/30'
-            }`}
-          >
-            <div className="text-4xl flex-shrink-0">🏠</div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] tracking-wider text-blue-700 dark:text-blue-400 uppercase font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80">
-                  Guided Wizard · Interactive
-                </span>
-                <span className="px-2 py-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-full">RECOMMENDED</span>
-              </div>
-              <h3 className="text-base font-bold text-[#171717] dark:text-paper-white">Residential House Rental Agreement (Guided Wizard)</h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                Step-by-step interactive wizard for House Rental Agreements in India with live side-by-side preview and auto-scroll alignment.
-              </p>
+          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+            <div className="flex w-full items-center space-x-4 overflow-x-auto pb-1 scrollbar-none sm:w-auto sm:pb-0">
+              {generatorCategories.map(category => (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => setSelectedCategory(category)}
+                  className={`shrink-0 cursor-pointer font-sohne text-xs uppercase tracking-wider transition-colors ${selectedCategory === category
+                    ? 'font-semibold text-ink-black underline underline-offset-4 dark:text-white'
+                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
+                >{category}</button>
+              ))}
             </div>
-            <div className="flex-shrink-0">
-              <div className="flex items-center gap-1.5 px-4 py-2.5 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition-all shadow-md">
-                <Wand2 size={13} /> Start Guided Wizard
-              </div>
-            </div>
-          </div>
-
-          {/* ── Agreement of Sale Wizard Card (Featured Guided Wizard) ── */}
-          <div
-            onClick={() => setActiveTab('agreement_of_sale_wizard')}
-            className={`flex items-center gap-6 p-6 rounded-2xl border-2 border-emerald-500/40 cursor-pointer transition-all hover:border-emerald-500 hover:shadow-lg hover:shadow-emerald-500/10 ${
-              isDark ? 'bg-emerald-500/10' : 'bg-gradient-to-r from-emerald-50 via-teal-50/50 to-emerald-50/30'
-            }`}
-          >
-            <div className="text-4xl flex-shrink-0">📜</div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] tracking-wider text-emerald-700 dark:text-emerald-400 uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80">
-                  Guided Wizard · Interactive
-                </span>
-                <span className="px-2 py-0.5 bg-emerald-700 text-white text-[10px] font-bold rounded-full">NEW</span>
-              </div>
-              <h3 className="text-base font-bold text-[#171717] dark:text-paper-white">Agreement of Sale (Guided Wizard)</h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                Step-by-step wizard for Indian Agreements of Sale with title history, payment schedule, property schedule, and live preview.
-              </p>
-            </div>
-            <div className="flex-shrink-0">
-              <div className="flex items-center gap-1.5 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-md">
-                <Wand2 size={13} /> Start Guided Wizard
-              </div>
+            <div className="relative w-full sm:w-64">
+              <input
+                type="search"
+                aria-label="Search templates"
+                placeholder="Search templates..."
+                value={searchFilter}
+                onChange={event => setSearchFilter(event.target.value)}
+                className="input-composer w-full py-2.5 pl-9 pr-3 text-xs"
+              />
+              <Search aria-hidden="true" className="absolute left-3.5 top-3 h-3.5 w-3.5 text-slate-400" />
             </div>
           </div>
 
-          {/* ── Release Deed Wizard Card (Featured Guided Wizard) ── */}
-          <div
-            onClick={() => setActiveTab('release_deed_wizard')}
-            className={`flex items-center gap-6 p-6 rounded-2xl border-2 border-violet-500/40 cursor-pointer transition-all hover:border-violet-500 hover:shadow-lg hover:shadow-violet-500/10 ${
-              isDark ? 'bg-violet-500/10' : 'bg-gradient-to-r from-violet-50 via-purple-50/50 to-violet-50/30'
-            }`}
-          >
-            <div className="text-4xl flex-shrink-0">📄</div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] tracking-wider text-violet-700 dark:text-violet-400 uppercase font-bold px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950/80">
-                  Guided Wizard · Interactive
-                </span>
-                <span className="px-2 py-0.5 bg-violet-700 text-white text-[10px] font-bold rounded-full">NEW</span>
-              </div>
-              <h3 className="text-base font-bold text-[#171717] dark:text-paper-white">Release Deed (Guided Wizard)</h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                Step-by-step Release Deed wizard with party details, title history, consideration, schedule property, and live preview.
-              </p>
-            </div>
-            <div className="flex-shrink-0">
-              <div className="flex items-center gap-1.5 px-4 py-2.5 bg-violet-700 hover:bg-violet-800 dark:bg-violet-600 dark:hover:bg-violet-500 text-white rounded-xl text-xs font-bold transition-all shadow-md">
-                <Wand2 size={13} /> Start Guided Wizard
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {templates.filter(t => isGeneratorTemplate(t) && !isGuidedWizardTemplate(t)).map((tpl) => (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {filteredGeneratorCards.map(card => (
               <div
-                key={tpl.id}
-                onClick={() => {
-                  setActiveTemplateId(tpl.id);
-                  setSelectedTemplateId(tpl.id);
-                  setStep(2);
+                key={card.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`${card.actionLabel}: ${card.title}`}
+                onClick={card.onOpen}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    card.onOpen();
+                  }
                 }}
-                className={`p-6 rounded-2xl border transition-all cursor-pointer space-y-4 hover:border-slate-350 dark:hover:border-slate-700 shadow-xs ${
-                  activeTemplateId === tpl.id
-                    ? 'bg-mist-gray border-slate-300 dark:bg-slate-900 dark:border-slate-800'
-                    : isDark ? 'bg-slate-900/40 border-slate-900' : 'bg-white border-slate-200'
-                }`}
+                className="floating-artifact group flex min-h-[216px] cursor-pointer flex-col justify-between space-y-4 p-6 transition-all duration-200 hover:border-slate-350 dark:hover:border-slate-700"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] tracking-wider text-slate-500 dark:text-slate-400 uppercase font-semibold">
-                    {tpl.id === 'tpl_house_rental' ? 'Quick Single-Page Form' : tpl.category}
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-mono">v{tpl.version}</span>
+                <div className="space-y-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{card.category}</span>
+                      {card.guided && <span className="shrink-0 rounded-full border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[9px] font-bold text-blue-600 dark:text-blue-400">Guided Wizard</span>}
+                    </div>
+                    <span className="shrink-0 rounded-full bg-mist-gray px-2 py-0.5 font-mono text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-300">v{card.version}</span>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink-black transition-colors group-hover:text-blue-600 dark:text-paper-white dark:group-hover:text-blue-400">{card.title}</h3>
+                    <p className="mt-1 line-clamp-2 text-xs font-light leading-relaxed text-slate-405 dark:text-slate-400">{card.description}</p>
+                  </div>
                 </div>
-
-                <div>
-                  <h3 className="text-sm font-semibold text-ink-black dark:text-paper-white flex items-center gap-2">
-                    {tpl.name}
-                    {tpl.id === 'tpl_house_rental' && (
-                      <span className="text-[9px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">Advanced Setup</span>
-                    )}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed font-light">{tpl.description}</p>
-                </div>
-
-                <div className="flex justify-between items-center pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-400">
-                  <span className="font-semibold">{tpl.extractedVariables.length} variable fields</span>
-                  <span className="text-blue-600 dark:text-blue-400 font-medium flex items-center gap-1">
-                    Quick Form <ArrowRight size={10} />
-                  </span>
+                <div className="flex items-center justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={event => { event.stopPropagation(); card.onOpen(); }}
+                    className="flex cursor-pointer items-center space-x-1 rounded-full bg-ink-black px-4 py-1.5 text-xs font-semibold text-paper-white shadow-sm transition-transform active:scale-95 hover:opacity-90 dark:bg-paper-white dark:text-ink-black"
+                  >
+                    <span>{card.actionLabel}</span><ArrowRight aria-hidden="true" className="h-3 w-3" />
+                  </button>
                 </div>
               </div>
             ))}
+            {filteredGeneratorCards.length === 0 && <p className="col-span-full py-12 text-center text-sm text-slate-500">No templates match your filters.</p>}
           </div>
         </div>
       )}

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Search, FileText, Wand2, PlusCircle, Kanban, X, ArrowRight } from 'lucide-react';
+import { LEASE_AGREEMENT_TEMPLATE_ID } from '../../config/agreements/leaseAgreementConfig';
+import { TRUST_DEED_TEMPLATE_ID } from '../../config/agreements/trustDeedConfig';
 
 export const CommandPalette: React.FC = () => {
   const {
@@ -116,8 +118,16 @@ export const CommandPalette: React.FC = () => {
                   <button
                     key={t.id}
                     onClick={() => {
-                      setSelectedTemplateId(t.id);
-                      setActiveTab('document_generator');
+                      if (t.id === LEASE_AGREEMENT_TEMPLATE_ID) {
+                        setSelectedTemplateId(null);
+                        setActiveTab('lease_agreement_wizard');
+                      } else if (t.id === TRUST_DEED_TEMPLATE_ID) {
+                        setSelectedTemplateId(null);
+                        setActiveTab('trust_deed_wizard');
+                      } else {
+                        setSelectedTemplateId(t.id);
+                        setActiveTab('document_generator');
+                      }
                       setIsCommandPaletteOpen(false);
                     }}
                     className={`w-full p-2.5 rounded-xl text-left flex items-center justify-between text-xs transition-colors cursor-pointer ${

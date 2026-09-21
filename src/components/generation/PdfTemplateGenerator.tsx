@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, FileText, Loader2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ChevronLeft, ChevronRight, FileText, Loader2, Save, Send } from 'lucide-react';
 import { api, API_BASE_URL, getAccessToken } from '../../services/api';
 import { mapOccurrenceToViewport } from '../templates/TemplatePartnerReview';
 import { LegalTemplate, Matter, Client, TaskPriority } from '../../types';
@@ -190,8 +190,21 @@ export const PdfTemplateGenerator: React.FC<{
   initialMatterId?: string;
   lockClientMatter?: boolean;
   taskId?: string;
+  initialValues?: Record<string, string>;
   onBack?: () => void;
-}> = ({ template, clients, matters, priority, dueDate, generateDocument, setActiveTab, setSelectedDocumentId, showToast, initialClientId, initialMatterId, lockClientMatter, taskId, onBack }) => {
+  /** Optional isolated read-only PDF review and save lifecycle for guided templates. */
+  hideVariableEditor?: boolean;
+  /** Render only the existing master-PDF canvas/overlay viewer for an embedding wizard. */
+  previewOnly?: boolean;
+  /** Keep the approved backdrop static while mapped overlay text updates. */
+  fixedLayoutPreview?: boolean;
+  /** Continuously updated values from a parent wizard; used only in preview-only mode. */
+  liveValues?: Record<string, string>;
+  /** Mapped variable keys whose first occurrence should be brought into view. */
+  focusKeys?: string[];
+  saveActions?: { saveDraft: (values: Record<string, string>) => Promise<void>; submitForReview: (values: Record<string, string>) => Promise<void> };
+  saving?: boolean;
+}> = ({ template, clients, matters, priority, dueDate, generateDocument, setActiveTab, setSelectedDocumentId, showToast, initialClientId, initialMatterId, lockClientMatter, taskId, initialValues, onBack, hideVariableEditor, previewOnly, fixedLayoutPreview, liveValues, focusKeys = [], saveActions, saving }) => {
   const [variables, setVariables] = useState<Variable[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [clientId, setClientId] = useState(initialClientId || clients[0]?.id || '');
@@ -204,6 +217,8 @@ export const PdfTemplateGenerator: React.FC<{
   const pageContainers = useRef<Record<number, HTMLDivElement | null>>({});
   const renderGeneration = useRef(0);
   const showToastRef = useRef(showToast);
+  const initialValuesRef = useRef(initialValues);
+  const liveValuesRef = useRef(liveValues);
 
   useEffect(() => {
     if (initialClientId) setClientId(initialClientId);
@@ -213,6 +228,11 @@ export const PdfTemplateGenerator: React.FC<{
   useEffect(() => {
     showToastRef.current = showToast;
   }, [showToast]);
+
+  useEffect(() => {
+    initialValuesRef.current = initialValues;
+    liveValuesRef.current = liveValues;
+  }, [initialValues, liveValues]);
 
   useEffect(() => {
     if (lockClientMatter) return;
@@ -228,11 +248,15 @@ export const PdfTemplateGenerator: React.FC<{
       setVariables(loaded.variables || []);
       const initial: Record<string, string> = {};
       (loaded.variables || []).forEach((variable) => { initial[variable.key] = ''; });
-      setValues(initial);
+      setValues((current) => ({ ...initial, ...(initialValuesRef.current || {}), ...current, ...(liveValuesRef.current || {}) }));
       setActiveSectionIndex(0);
     }).catch(() => { if (!cancelled) showToastRef.current('Unable to load the activated PDF template definition.', 'error'); });
     return () => { cancelled = true; };
   }, [template.id]);
+
+  useEffect(() => {
+    if (previewOnly && liveValues) setValues(liveValues);
+  }, [previewOnly, liveValues]);
 
   useEffect(() => {
     let cancelled = false;
@@ -264,6 +288,7 @@ export const PdfTemplateGenerator: React.FC<{
 
   const pageExtra = useMemo<Record<number, number>>(() => {
     const result: Record<number, number> = {};
+    if (fixedLayoutPreview) return result;
     for (const meta of pages) {
       result[meta.page] = variables.filter((variable) => variable.type.toLowerCase() !== 'date')
         .flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => {
@@ -273,17 +298,21 @@ export const PdfTemplateGenerator: React.FC<{
         })).reduce((sum, value) => sum + value, 0) * meta.scale;
     }
     return result;
-  }, [pages, variables, values]);
+  }, [pages, variables, values, fixedLayoutPreview]);
 
-  const shiftBefore = (page: number, sourceY: number): number => variables
+  const layoutVariables = fixedLayoutPreview ? null : variables;
+  const layoutValues = fixedLayoutPreview ? null : values;
+  const renderVariables = layoutVariables;
+  const renderPageExtra = fixedLayoutPreview ? null : pageExtra;
+  const shiftBefore = useCallback((page: number, sourceY: number): number => (layoutVariables || [])
     .flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === page && occurrence.y + occurrence.height <= sourceY + 0.001)
       .map((occurrence) => {
         if (variable.type.toLowerCase() === 'date') return 0;
         const meta = pages.find((candidate) => candidate.page === page);
         if (!meta) return 0;
-        return Math.max(0, previewWrappedLines(occurrence, values[variable.key] || '', meta.scale).length - sourceLineCount(occurrence)) * (occurrence.lineHeight || sourceLineHeight(occurrence));
+        return Math.max(0, previewWrappedLines(occurrence, layoutValues?.[variable.key] || '', meta.scale).length - sourceLineCount(occurrence)) * (occurrence.lineHeight || sourceLineHeight(occurrence));
       }))
-    .reduce((sum, value) => sum + value, 0);
+    .reduce((sum, value) => sum + value, 0), [layoutVariables, pages, layoutValues]);
 
   useEffect(() => {
     if (!pdf || !pages.length) return;
@@ -303,7 +332,16 @@ export const PdfTemplateGenerator: React.FC<{
         const task = page.render({ canvasContext: sourceCanvas.getContext('2d'), viewport });
         renderTasks.push(task);
         await task.promise;
-        const extra = pageExtra[meta.page] || 0;
+        if (fixedLayoutPreview) {
+          canvas.width = sourceCanvas.width;
+          canvas.height = sourceCanvas.height;
+          canvas.style.width = `${meta.width}px`;
+          canvas.style.height = `${meta.height}px`;
+          const target = canvas.getContext('2d');
+          target?.drawImage(sourceCanvas, 0, 0);
+          continue;
+        }
+        const extra = renderPageExtra?.[meta.page] || 0;
         canvas.width = sourceCanvas.width;
         canvas.height = Math.ceil(viewport.height + extra * dpr);
         canvas.style.width = `${meta.width}px`;
@@ -312,7 +350,7 @@ export const PdfTemplateGenerator: React.FC<{
         if (!target) continue;
         target.fillStyle = '#fff';
         target.fillRect(0, 0, canvas.width, canvas.height);
-        const boundaries = [...new Set([0, ...variables.flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => occurrence.y + occurrence.height)), meta.pdfHeight])].sort((a, b) => a - b);
+        const boundaries = [...new Set([0, ...(renderVariables || []).flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => occurrence.y + occurrence.height)), meta.pdfHeight])].sort((a, b) => a - b);
         for (let index = 0; index < boundaries.length - 1; index += 1) {
           const top = boundaries[index];
           const bottom = boundaries[index + 1];
@@ -322,7 +360,7 @@ export const PdfTemplateGenerator: React.FC<{
       }
     })().catch(() => { if (!cancelled) showToastRef.current('Unable to render the PDF preview.', 'error'); });
     return () => { cancelled = true; renderTasks.forEach((task) => task.cancel?.()); };
-  }, [pdf, pages, variables, values, pageExtra]);
+  }, [pdf, pages, renderVariables, renderPageExtra, shiftBefore, fixedLayoutPreview]);
 
   const activeMatters = useMemo(() => matters.filter((matter) => matter.clientId === clientId && matter.status === 'active'), [matters, clientId]);
   const sections = useMemo(() => [...new Set(variables.map((variable) => variable.section || 'General'))], [variables]);
@@ -341,13 +379,66 @@ export const PdfTemplateGenerator: React.FC<{
     const document = await generateDocument(template.id, clientId, matterId, values, priority, dueDate, taskId, template.version);
     if (document?.id) { setSelectedDocumentId(document.id); setActiveTab('document_editor'); }
   };
+  const focusSignature = focusKeys.join('|');
+  const focusKeySet = useMemo(() => new Set(focusSignature ? focusSignature.split('|') : []), [focusSignature]);
+  useEffect(() => {
+    if (!previewOnly || !focusKeySet.size || !variables.length || !pages.length) return;
+    const firstOccurrence = variables.find((variable) => focusKeySet.has(variable.key))?.occurrences?.[0];
+    if (!firstOccurrence) return;
+    pageContainers.current[firstOccurrence.page]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [previewOnly, focusKeySet, variables, pages]);
+  const saveGuided = async (action: 'saveDraft' | 'submitForReview') => {
+    if (!saveActions || saving) return;
+    try { await saveActions[action](values); }
+    catch (error) { showToast(error instanceof Error ? error.message : 'Could not save this document. Please try again.', 'error'); }
+  };
+
+  const pdfPreviewPanel = <div className={`bg-[#e8e6e3] dark:bg-[#121316] rounded-xl overflow-hidden border border-slate-300/40 dark:border-slate-800 flex flex-col ${previewOnly ? 'h-full min-h-0' : 'max-h-[calc(100vh-210px)] xl:sticky xl:top-0'} shadow-sm`}>
+    <div className="shrink-0 px-5 py-3 border-b border-slate-300/50 dark:border-slate-800 bg-[#e0deda] dark:bg-[#18191c] flex items-center justify-between">
+      <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">{previewOnly ? 'Special Power of Attorney · Live Preview' : 'Live PDF Preview · clean mapped fields'}</span>
+      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-black/5 dark:bg-white/10 px-2 py-0.5 rounded-full">{pages.length} page{pages.length !== 1 ? 's' : ''}</span>
+    </div>
+    <div className="min-h-0 flex-1 overflow-auto p-4 md:p-5 space-y-5">
+      {pages.map((meta) => <div key={meta.page} ref={(element) => { pageContainers.current[meta.page] = element; }} className="relative mx-auto bg-white shadow-lg" style={{ width: meta.width, height: meta.height + (pageExtra[meta.page] || 0) }}><canvas ref={(element) => { canvases.current[meta.page] = element; }} className="block" />{variables.flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => {
+        const mapped = mapOccurrenceToViewport(occurrence as any, meta as any);
+        const text = displayValue(variable, occurrence, values);
+        const dateField = variable.type.toLowerCase() === 'date';
+        const isMultiline = !dateField && (occurrence.sourceText.includes('\n') || text.includes('\n'));
+        const sourceLines = Array.isArray(occurrence.lineMetrics) ? occurrence.lineMetrics : [];
+        const firstMetric = occurrenceWithMetricStyle(occurrence, sourceLines[0]) as Occurrence;
+        const sourceSizePx = (firstMetric.fontSize || occurrence.fontSize || 12) * meta.scale;
+        const measuredSize = measuredPreviewSize(firstMetric, text, meta.scale);
+        const fitScale = dateField ? Math.min(1, measuredSize / sourceSizePx, previewFitScale(occurrence, text, meta.scale)) : 1;
+        const size = sourceSizePx * fitScale;
+        const ascent = previewAscent(firstMetric, size);
+        const baselinePdfY = meta.pdfHeight - ((firstMetric.baselineY ?? occurrence.baselineY ?? occurrence.y + occurrence.height) + shiftBefore(meta.page, occurrence.y));
+        const [baselineX, baselineY] = mapPdfPointToViewport(occurrence.x, baselinePdfY, meta);
+        const lineHeightPx = (occurrence.lineHeight || (isMultiline ? sourceLineHeight(occurrence) : size / meta.scale * 1.15)) * meta.scale;
+        const valueLines = dateField ? [text] : (previewLinesByOccurrence(variable, text, pages).get(occurrence.id) || previewWrappedLines(occurrence, text, meta.scale));
+        const overlayHeight = Math.max(mapped.height, lineHeightPx * Math.max(sourceLineCount(occurrence), valueLines.length));
+        const flowMetrics = Array.isArray(occurrence.flowMetrics) ? occurrence.flowMetrics : [];
+        const sourceBaseline = firstMetric.baselineY ?? occurrence.baselineY ?? occurrence.y + occurrence.height;
+        const afterRuns = afterFlowMetrics(flowMetrics as any, occurrence, sourceBaseline) as any[];
+        const extraHeight = Math.max(0, valueLines.length - sourceLineCount(occurrence)) * (occurrence.lineHeight || sourceLineHeight(occurrence));
+        const lineTop = afterRuns.length ? Math.min(occurrence.y, ...afterRuns.map((metric) => Number(metric.y))) + shiftBefore(meta.page, occurrence.y) : 0;
+        const lineBottom = afterRuns.length ? Math.max(occurrence.y + occurrence.height, ...afterRuns.map((metric) => Number(metric.y) + Number(metric.height))) + shiftBefore(meta.page, occurrence.y) : 0;
+        const lineRight = afterRuns.length ? Math.max(...afterRuns.map((metric) => Number(metric.x) + Number(metric.width))) : 0;
+        const suffixStart = occurrence.x + occurrence.width;
+        const suffixWidth = lineRight - suffixStart;
+        const mask = afterRuns.length && extraHeight > 0 && suffixWidth > 0 ? mapOccurrenceToViewport({ ...occurrence, x: suffixStart, y: lineTop, width: suffixWidth, height: lineBottom - lineTop } as any, meta as any) : null;
+        const highlight = previewOnly && focusKeySet.has(variable.key) && Boolean(text.trim());
+        return <React.Fragment key={occurrence.id}><div aria-label={previewOnly ? 'Entered document value' : `${variable.label} occurrence`} className={`absolute overflow-visible whitespace-pre-wrap break-words bg-transparent p-0 ${highlight ? 'rounded-sm outline outline-2 outline-violet-400 outline-offset-1' : ''}`} style={{ ...mapped, left: baselineX, top: baselineY - ascent, height: overlayHeight, fontFamily: previewFont(firstMetric.fontName, firstMetric.fontFamily), fontWeight: isBoldFont(firstMetric.fontName, firstMetric.fontWeight) ? 700 : 400, fontStyle: firstMetric.fontStyle || (/italic|oblique/i.test(firstMetric.fontName || '') ? 'italic' : 'normal'), fontSize: `${size}px`, lineHeight: `${lineHeightPx}px`, color: firstMetric.fillColor || occurrence.fillColor || '#111827' }}>{valueLines.map((line, index) => { const metric = occurrenceWithMetricStyle(occurrence, sourceLines[index] || sourceLines[sourceLines.length - 1]) as Occurrence; const lineSize = (metric.fontSize || firstMetric.fontSize || occurrence.fontSize || 12) * meta.scale * fitScale; return <span key={`${occurrence.id}-${index}`} style={{ display: 'block', whiteSpace: 'pre', fontFamily: previewFont(metric.fontName, metric.fontFamily), fontWeight: isBoldFont(metric.fontName, metric.fontWeight) ? 700 : 400, fontStyle: metric.fontStyle || (/italic|oblique/i.test(metric.fontName || '') ? 'italic' : 'normal'), fontSize: `${lineSize}px`, lineHeight: `${lineHeightPx}px`, color: metric.fillColor || occurrence.fillColor || '#111827' }}>{line}</span>; })}</div>{mask && <div className="absolute bg-white z-[1]" style={mask} />}{afterRuns.length > 0 && extraHeight > 0 && afterRuns.map((metric, index) => { const point = mapPdfPointToViewport(Number(metric.x), meta.pdfHeight - (Number(metric.baselineY ?? metric.y + metric.height) + shiftBefore(meta.page, occurrence.y) + extraHeight), meta); const afterSize = Number(metric.fontSize || occurrence.fontSize || 12) * meta.scale; const afterAscent = previewAscent({ ...occurrence, fontName: metric.fontName, fontFamily: metric.fontFamily, fontWeight: metric.fontWeight, fontStyle: metric.fontStyle } as Occurrence, afterSize); return <span key={`${occurrence.id}-flow-${index}`} className="absolute z-[2] whitespace-pre" style={{ left: point[0], top: point[1] - afterAscent, fontFamily: previewFont(metric.fontName, metric.fontFamily), fontWeight: isBoldFont(metric.fontName, metric.fontWeight) ? 700 : 400, fontStyle: metric.fontStyle || 'normal', fontSize: `${afterSize}px`, lineHeight: `${afterSize}px`, color: metric.fillColor || '#111827' }}>{String(metric.text || '')}</span>; })}</React.Fragment>;
+      }))}</div>)}
+    </div>
+  </div>;
 
   if (loading) return <div className="h-full flex items-center justify-center gap-2"><Loader2 className="animate-spin" /> Loading PDF template…</div>;
+  if (previewOnly) return <div className="flex h-full min-h-0 flex-col">{pdfPreviewPanel}</div>;
   return <div className="p-6 w-full h-full overflow-auto space-y-5">
     <div className="flex items-center justify-between"><div><p className="text-[10px] uppercase tracking-widest text-blue-600 font-bold">PDF Template Generator</p><h1 className="text-xl font-bold">{template.name}</h1><p className="text-xs text-slate-500">Reusable definition · v{template.version}</p></div><button onClick={() => { if (onBack) onBack(); else setActiveTab('template_studio'); }} className="px-3 py-2 border rounded-lg text-xs"><ArrowLeft size={14} className="inline mr-1" />Back</button></div>
-    <div className="flex gap-1 overflow-x-auto border-b pb-1">{sections.map((section, index) => <button key={section} onClick={() => setActiveSectionIndex(index)} className={`whitespace-nowrap px-3 py-2 text-sm font-medium border-b-2 ${index === activeSectionIndex ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500'}`}>{section}</button>)}</div>
-    <div className="grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] gap-6 items-start">
-      <div className="space-y-4"><div className="p-4 rounded-xl border bg-white dark:bg-slate-900"><h2 className="font-semibold text-sm mb-3">Client</h2>{lockClientMatter ? <div className="w-full border rounded p-2 text-xs text-slate-700 dark:text-slate-200">{clients.find((client) => client.id === clientId)?.name || 'Assigned client'}</div> : <select value={clientId} onChange={(event) => setClientId(event.target.value)} className="w-full border rounded p-2 text-xs">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select>}{!lockClientMatter && <select value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full border rounded p-2 text-xs mt-2">{activeMatters.map((matter) => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select>}</div>
+    {!hideVariableEditor && <div className="flex gap-1 overflow-x-auto border-b pb-1">{sections.map((section, index) => <button key={section} onClick={() => setActiveSectionIndex(index)} className={`whitespace-nowrap px-3 py-2 text-sm font-medium border-b-2 ${index === activeSectionIndex ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500'}`}>{section}</button>)}</div>}
+    <div className={`grid grid-cols-1 ${hideVariableEditor ? 'xl:grid-cols-[320px_minmax(0,1fr)]' : 'xl:grid-cols-[420px_minmax(0,1fr)]'} gap-6 items-start`}>
+      <div className="space-y-4">{!hideVariableEditor && <><div className="p-4 rounded-xl border bg-white dark:bg-slate-900"><h2 className="font-semibold text-sm mb-3">Client</h2>{lockClientMatter ? <div className="w-full border rounded p-2 text-xs text-slate-700 dark:text-slate-200">{clients.find((client) => client.id === clientId)?.name || 'Assigned client'}</div> : <select value={clientId} onChange={(event) => setClientId(event.target.value)} className="w-full border rounded p-2 text-xs">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select>}{!lockClientMatter && <select value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full border rounded p-2 text-xs mt-2">{activeMatters.map((matter) => <option key={matter.id} value={matter.id}>{matter.title}</option>)}</select>}</div>
         <div className="p-4 rounded-xl border bg-white dark:bg-slate-900"><div className="flex items-center justify-between mb-3"><h2 className="font-semibold text-sm">{activeSection}</h2><span className="text-xs text-slate-500">{progress}% complete</span></div>{activeVariables.map((variable) => {
           const normalizedType = String(variable.type || 'text').toLowerCase();
           const multiline = normalizedType.includes('multi') || normalizedType.includes('textarea');
@@ -355,45 +446,10 @@ export const PdfTemplateGenerator: React.FC<{
           const commonProps = { value: values[variable.key] || '', onFocus: () => focusVariable(variable), onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValues((current) => ({ ...current, [variable.key]: event.target.value })), className: 'w-full border rounded p-2 mt-1' };
           return <label key={variable.id} className="block text-xs mb-3"><span className="font-semibold">{variable.label}{variable.required && <span className="text-rose-500"> *</span>}</span>{multiline ? <textarea {...commonProps} rows={4} /> : <input {...commonProps} type={inputType} />}</label>;
         })}<div className="flex justify-between border-t pt-3 mt-4"><button disabled={activeSectionIndex === 0} onClick={() => setActiveSectionIndex((index) => Math.max(0, index - 1))} className="px-3 py-2 border rounded text-xs disabled:opacity-40"><ChevronLeft size={14} className="inline" /> Back</button><button disabled={activeSectionIndex >= sections.length - 1} onClick={() => setActiveSectionIndex((index) => Math.min(sections.length - 1, index + 1))} className="px-3 py-2 border rounded text-xs disabled:opacity-40">Next <ChevronRight size={14} className="inline" /></button></div></div>
-        <button onClick={() => void submit()} className="w-full px-4 py-3 rounded-lg bg-blue-600 text-white text-sm font-bold"><FileText size={15} className="inline mr-1" />Generate Final PDF</button>
+        <button onClick={() => void submit()} className="w-full px-4 py-3 rounded-lg bg-blue-600 text-white text-sm font-bold"><FileText size={15} className="inline mr-1" />Generate Final PDF</button></>}
+        {hideVariableEditor && <div className="space-y-4"><section className="rounded-xl border bg-white p-4 dark:border-slate-800 dark:bg-slate-900"><p className="text-xs font-bold uppercase tracking-wider text-violet-700">Document destination</p><p className="mt-2 text-sm font-semibold">{clients.find((client) => client.id === clientId)?.name || 'Selected client'}</p><p className="mt-1 text-xs text-slate-500">{matters.find((matter) => matter.id === matterId)?.title || 'Selected matter'}</p></section><section className="rounded-xl border-2 border-violet-200 bg-violet-50 p-4 dark:border-violet-900 dark:bg-slate-900"><h2 className="font-bold">Save this document</h2><p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">The preview above is generated from the approved PDF master with the same values that will be saved.</p><button type="button" disabled={saving} onClick={() => void saveGuided('saveDraft')} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"><Save size={15}/>{saving ? 'Saving…' : 'Save Draft'}</button><button type="button" disabled={saving} onClick={() => void saveGuided('submitForReview')} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-800 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"><Send size={15}/>{saving ? 'Saving…' : 'Save & Submit for Review'}</button></section></div>}
       </div>
-      <div className="bg-[#e8e6e3] dark:bg-[#121316] rounded-xl overflow-hidden border border-slate-300/40 dark:border-slate-800 flex flex-col max-h-[calc(100vh-210px)] xl:sticky xl:top-0 shadow-sm">
-        <div className="shrink-0 px-5 py-3 border-b border-slate-300/50 dark:border-slate-800 bg-[#e0deda] dark:bg-[#18191c] flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Live PDF Preview · clean mapped fields</span>
-          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-black/5 dark:bg-white/10 px-2 py-0.5 rounded-full">{pages.length} page{pages.length !== 1 ? 's' : ''}</span>
-        </div>
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {pages.map((meta) => <div key={meta.page} ref={(element) => { pageContainers.current[meta.page] = element; }} className="relative mx-auto bg-white shadow-lg" style={{ width: meta.width, height: meta.height + (pageExtra[meta.page] || 0) }}><canvas ref={(element) => { canvases.current[meta.page] = element; }} className="block" />{variables.flatMap((variable) => variable.occurrences.filter((occurrence) => occurrence.page === meta.page).map((occurrence) => {
-            const mapped = mapOccurrenceToViewport(occurrence as any, meta as any);
-            const text = displayValue(variable, occurrence, values);
-            const dateField = variable.type.toLowerCase() === 'date';
-            const isMultiline = !dateField && (occurrence.sourceText.includes('\n') || text.includes('\n'));
-            const sourceLines = Array.isArray(occurrence.lineMetrics) ? occurrence.lineMetrics : [];
-            const firstMetric = occurrenceWithMetricStyle(occurrence, sourceLines[0]) as Occurrence;
-            const sourceSizePx = (firstMetric.fontSize || occurrence.fontSize || 12) * meta.scale;
-            const measuredSize = measuredPreviewSize(firstMetric, text, meta.scale);
-            const fitScale = dateField ? Math.min(1, measuredSize / sourceSizePx, previewFitScale(occurrence, text, meta.scale)) : 1;
-            const size = sourceSizePx * fitScale;
-            const ascent = previewAscent(firstMetric, size);
-            const baselinePdfY = meta.pdfHeight - ((firstMetric.baselineY ?? occurrence.baselineY ?? occurrence.y + occurrence.height) + shiftBefore(meta.page, occurrence.y));
-            const [baselineX, baselineY] = mapPdfPointToViewport(occurrence.x, baselinePdfY, meta);
-            const lineHeightPx = (occurrence.lineHeight || (isMultiline ? sourceLineHeight(occurrence) : size / meta.scale * 1.15)) * meta.scale;
-            const valueLines = dateField ? [text] : (previewLinesByOccurrence(variable, text, pages).get(occurrence.id) || previewWrappedLines(occurrence, text, meta.scale));
-            const overlayHeight = Math.max(mapped.height, lineHeightPx * Math.max(sourceLineCount(occurrence), valueLines.length));
-            const flowMetrics = Array.isArray(occurrence.flowMetrics) ? occurrence.flowMetrics : [];
-            const sourceBaseline = firstMetric.baselineY ?? occurrence.baselineY ?? occurrence.y + occurrence.height;
-            const afterRuns = afterFlowMetrics(flowMetrics as any, occurrence, sourceBaseline) as any[];
-            const extraHeight = Math.max(0, valueLines.length - sourceLineCount(occurrence)) * (occurrence.lineHeight || sourceLineHeight(occurrence));
-            const lineTop = afterRuns.length ? Math.min(occurrence.y, ...afterRuns.map((metric) => Number(metric.y))) + shiftBefore(meta.page, occurrence.y) : 0;
-            const lineBottom = afterRuns.length ? Math.max(occurrence.y + occurrence.height, ...afterRuns.map((metric) => Number(metric.y) + Number(metric.height))) + shiftBefore(meta.page, occurrence.y) : 0;
-            const lineRight = afterRuns.length ? Math.max(...afterRuns.map((metric) => Number(metric.x) + Number(metric.width))) : 0;
-            const suffixStart = occurrence.x + occurrence.width;
-            const suffixWidth = lineRight - suffixStart;
-            const mask = afterRuns.length && extraHeight > 0 && suffixWidth > 0 ? mapOccurrenceToViewport({ ...occurrence, x: suffixStart, y: lineTop, width: suffixWidth, height: lineBottom - lineTop } as any, meta as any) : null;
-            return <React.Fragment key={occurrence.id}><div aria-label={`${variable.label} occurrence`} className="absolute overflow-visible whitespace-pre-wrap break-words bg-transparent p-0" style={{ ...mapped, left: baselineX, top: baselineY - ascent, height: overlayHeight, fontFamily: previewFont(firstMetric.fontName, firstMetric.fontFamily), fontWeight: isBoldFont(firstMetric.fontName, firstMetric.fontWeight) ? 700 : 400, fontStyle: firstMetric.fontStyle || (/italic|oblique/i.test(firstMetric.fontName || '') ? 'italic' : 'normal'), fontSize: `${size}px`, lineHeight: `${lineHeightPx}px`, color: firstMetric.fillColor || occurrence.fillColor || '#111827' }}>{valueLines.map((line, index) => { const metric = occurrenceWithMetricStyle(occurrence, sourceLines[index] || sourceLines[sourceLines.length - 1]) as Occurrence; const lineSize = (metric.fontSize || firstMetric.fontSize || occurrence.fontSize || 12) * meta.scale * fitScale; return <span key={`${occurrence.id}-${index}`} style={{ display: 'block', whiteSpace: 'pre', fontFamily: previewFont(metric.fontName, metric.fontFamily), fontWeight: isBoldFont(metric.fontName, metric.fontWeight) ? 700 : 400, fontStyle: metric.fontStyle || (/italic|oblique/i.test(metric.fontName || '') ? 'italic' : 'normal'), fontSize: `${lineSize}px`, lineHeight: `${lineHeightPx}px`, color: metric.fillColor || occurrence.fillColor || '#111827' }}>{line}</span>; })}</div>{mask && <div className="absolute bg-white z-[1]" style={mask} />}{afterRuns.length > 0 && extraHeight > 0 && afterRuns.map((metric, index) => { const point = mapPdfPointToViewport(Number(metric.x), meta.pdfHeight - (Number(metric.baselineY ?? metric.y + metric.height) + shiftBefore(meta.page, occurrence.y) + extraHeight), meta); const afterSize = Number(metric.fontSize || occurrence.fontSize || 12) * meta.scale; const afterAscent = previewAscent({ ...occurrence, fontName: metric.fontName, fontFamily: metric.fontFamily, fontWeight: metric.fontWeight, fontStyle: metric.fontStyle } as Occurrence, afterSize); return <span key={`${occurrence.id}-flow-${index}`} className="absolute z-[2] whitespace-pre" style={{ left: point[0], top: point[1] - afterAscent, fontFamily: previewFont(metric.fontName, metric.fontFamily), fontWeight: isBoldFont(metric.fontName, metric.fontWeight) ? 700 : 400, fontStyle: metric.fontStyle || 'normal', fontSize: `${afterSize}px`, lineHeight: `${afterSize}px`, color: metric.fillColor || occurrence.fillColor || '#111827' }}>{String(metric.text || '')}</span>; })}</React.Fragment>;
-          }))}</div>)}
-        </div>
-      </div>
+      {pdfPreviewPanel}
     </div>
   </div>;
 };

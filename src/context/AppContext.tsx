@@ -30,6 +30,12 @@ export type NavTab =
   | 'house_rental_wizard'
   | 'agreement_of_sale_wizard'
   | 'release_deed_wizard'
+  | 'gift_deed_wizard'
+  | 'mortgage_deed_wizard'
+  | 'trust_deed_wizard'
+  | 'will_wizard'
+  | 'lease_agreement_wizard'
+  | 'special_power_of_attorney_wizard'
   | 'template_partner_review'
   | 'documents'
   | 'payments_delivery'
@@ -93,9 +99,9 @@ interface AppContextType {
 
   // Document Actions
   generateDocument: (templateId: string, clientId: string, matterId: string, variables: Record<string, string>, priority?: TaskPriority, dueDate?: string, taskId?: string, templateVersion?: string, language?: string, translationSnapshot?: any) => Promise<LegalDocument | null>;
-  saveDocumentDraft: (id: string, content: string, variables: Record<string, string>, changeDescription?: string, pageSetup?: import('../../shared/pageSetup').PageSetup) => Promise<void>;
+  saveDocumentDraft: (id: string, content: string, variables: Record<string, string>, changeDescription?: string, pageSetup?: import('../../shared/pageSetup').PageSetup) => Promise<boolean>;
   restoreDocumentVersion: (documentId: string, versionNumber: number) => Promise<void>;
-  submitDocumentForReview: (id: string) => Promise<void>;
+  submitDocumentForReview: (id: string) => Promise<boolean>;
   approveDocument: (id: string, reviewNotes?: string) => Promise<void>;
   rejectDocument: (id: string, reviewNotes?: string) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
@@ -619,25 +625,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
 
       const newDoc = res.data.document;
+      if (!newDoc?.id) {
+        showToast('Document generation did not return a saved document.', 'error');
+        return null;
+      }
 
       // Sync state variables — the list fetch uses documentListInclude which
       // intentionally omits the `content` field to keep the payload small.
       // Merge the full canonical content from the POST response back into the
       // refreshed list so that the editor renders the correct HTML immediately
       // when the wizard redirects to document_editor without a separate fetch.
-      const fetchedDocs = await dataRepository.getDocuments();
-      const mergedDocs = fetchedDocs.map(d =>
-        d.id === newDoc?.id
-          ? { ...d, content: newDoc.content ?? d.content }
-          : d
-      );
-      setDocuments(mergedDocs);
-
-      const fetchedTasks = await dataRepository.getTasks();
-      setTasks(fetchedTasks);
-
-      const fetchedLogs = await dataRepository.getActivityLogs();
-      setActivityLogs(fetchedLogs);
+      try {
+        const [fetchedDocs, fetchedTasks, fetchedLogs] = await Promise.all([
+          dataRepository.getDocuments(),
+          dataRepository.getTasks(),
+          dataRepository.getActivityLogs(),
+        ]);
+        const mergedDocs = fetchedDocs.map(d =>
+          d.id === newDoc.id
+            ? { ...d, content: newDoc.content ?? d.content }
+            : d
+        );
+        setDocuments(mergedDocs);
+        setTasks(fetchedTasks);
+        setActivityLogs(fetchedLogs);
+      } catch (refreshError) {
+        // The create request succeeded, so return the persisted document even
+        // when a follow-up list refresh fails. This prevents a retry from
+        // generating a duplicate document.
+        console.error('Generated document saved, but refreshing workspace data failed:', refreshError);
+        setDocuments(current => [
+          ...current.filter(document => document.id !== newDoc.id),
+          newDoc,
+        ]);
+        showToast('Document saved, but the workspace could not refresh. You can still open the saved document.', 'warning');
+      }
 
       showToast(`Legal Document compiled successfully!`, 'success');
       return newDoc;
@@ -647,7 +669,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const saveDocumentDraft = async (id: string, content: string, variables: Record<string, string>, changeDescription = 'Saved draft version checkpoint.', pageSetup?: import('../../shared/pageSetup').PageSetup) => {
+  const saveDocumentDraft = async (id: string, content: string, variables: Record<string, string>, changeDescription = 'Saved draft version checkpoint.', pageSetup?: import('../../shared/pageSetup').PageSetup): Promise<boolean> => {
     try {
       await api.post(`/documents/${id}/save-draft`, {
         content,
@@ -663,8 +685,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setActivityLogs(fetchedLogs);
 
       showToast('Version snapshot saved to document history!', 'success');
+      return true;
     } catch (err: any) {
       showToast(err.message || 'Failed to save draft.', 'error');
+      return false;
     }
   };
 
@@ -684,25 +708,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const submitDocumentForReview = async (id: string) => {
+  const submitDocumentForReview = async (id: string): Promise<boolean> => {
     try {
       await api.post(`/documents/${id}/submit-review`);
 
-      const fetchedDocs = await dataRepository.getDocuments();
-      setDocuments(fetchedDocs);
+      let workspaceRefreshFailed = false;
+      try {
+        const [fetchedDocs, fetchedTasks, fetchedLogs, fetchedNotifs] = await Promise.all([
+          dataRepository.getDocuments(),
+          dataRepository.getTasks(),
+          dataRepository.getActivityLogs(),
+          dataRepository.getNotifications(),
+        ]);
+        setDocuments(fetchedDocs);
+        setTasks(fetchedTasks);
+        setActivityLogs(fetchedLogs);
+        setNotifications(fetchedNotifs);
+      } catch (refreshError) {
+        // The transition is committed by the review endpoint. A refresh error
+        // should not make the caller treat the submission as failed.
+        console.error('Review submitted, but workspace refresh failed:', refreshError);
+        workspaceRefreshFailed = true;
+      }
 
-      const fetchedTasks = await dataRepository.getTasks();
-      setTasks(fetchedTasks);
-
-      const fetchedLogs = await dataRepository.getActivityLogs();
-      setActivityLogs(fetchedLogs);
-
-      const fetchedNotifs = await dataRepository.getNotifications();
-      setNotifications(fetchedNotifs);
-
-      showToast('Document submitted for Senior Partner review.', 'success');
+      showToast(
+        workspaceRefreshFailed
+          ? 'Submitted for Partner review, but the workspace could not refresh.'
+          : 'Document submitted for Senior Partner review.',
+        workspaceRefreshFailed ? 'warning' : 'success',
+      );
+      return true;
     } catch (err: any) {
       showToast(err.message || 'Failed to submit document.', 'error');
+      return false;
     }
   };
 
@@ -814,11 +852,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const task = await dataRepository.addTask(data);
       setTasks(prev => [task, ...prev]);
 
-      const fetchedLogs = await dataRepository.getActivityLogs();
-      setActivityLogs(fetchedLogs);
-
-      const fetchedNotifs = await dataRepository.getNotifications();
-      setNotifications(fetchedNotifs);
+      // Creating the task is the primary operation. A failure to refresh
+      // secondary dashboard data must not report assignment failure after the
+      // server has already created the task (which could invite duplicates).
+      const [logsResult, notificationsResult] = await Promise.allSettled([
+        dataRepository.getActivityLogs(),
+        dataRepository.getNotifications()
+      ]);
+      if (logsResult.status === 'fulfilled') setActivityLogs(logsResult.value);
+      if (notificationsResult.status === 'fulfilled') setNotifications(notificationsResult.value);
 
       showToast('Task assigned successfully.', 'success');
       return task;

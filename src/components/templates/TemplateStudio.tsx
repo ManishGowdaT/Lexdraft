@@ -30,6 +30,9 @@ import {
 } from 'lucide-react';
 import { LegalTemplate, TemplateVariable, VariableType } from '../../types';
 import { ManualDocxTemplateCreator } from './ManualDocxTemplateCreator';
+import { LEASE_AGREEMENT_TEMPLATE_ID } from '../../config/agreements/leaseAgreementConfig';
+import { TRUST_DEED_TEMPLATE_ID } from '../../config/agreements/trustDeedConfig';
+import { MORTGAGE_DEED_TEMPLATE_ID } from '../../config/agreements/mortgageDeedConfig';
 
 // Preset suggested customizations for legal templates (especially House Rental Agreement)
 const SUGGESTED_CUSTOMIZATIONS = [
@@ -96,6 +99,7 @@ export const TemplateStudio: React.FC = () => {
     rejectTemplateCustomization,
     setActiveTab,
     setSelectedTemplateId,
+    setSelectedTaskId,
     refreshTemplates,
     theme,
     showToast
@@ -348,6 +352,28 @@ export const TemplateStudio: React.FC = () => {
       setActiveTab('agreement_of_sale_wizard');
     } else if (tpl.id === 'tpl_release_deed') {
       setActiveTab('release_deed_wizard');
+    } else if (tpl.id === 'tpl_gift_deed') {
+      setActiveTab('gift_deed_wizard');
+    } else if (tpl.id === MORTGAGE_DEED_TEMPLATE_ID) {
+      setSelectedTaskId(null);
+      setSelectedTemplateId(null);
+      setActiveTab('mortgage_deed_wizard');
+    } else if (tpl.id === TRUST_DEED_TEMPLATE_ID) {
+      setSelectedTaskId(null);
+      setActiveTab('trust_deed_wizard');
+    } else if (tpl.id === 'tpl_will') {
+      setSelectedTaskId(null);
+      setActiveTab('will_wizard');
+    } else if (tpl.id === LEASE_AGREEMENT_TEMPLATE_ID) {
+      setActiveTab('lease_agreement_wizard');
+    } else if (tpl.documentType === 'special_power_of_attorney') {
+      if (tpl.status !== 'active' || tpl.processingStatus !== 'active') {
+        setSelectedTemplateId(tpl.id);
+        setActiveTab('template_partner_review');
+        return;
+      }
+      setSelectedTaskId(null);
+      setActiveTab('special_power_of_attorney_wizard');
     } else {
       setSelectedTemplateId(tpl.id);
       setActiveTab('document_generator');
@@ -481,6 +507,8 @@ export const TemplateStudio: React.FC = () => {
               const isHouseRental = tpl.name.toLowerCase().includes('rental') || tpl.name.toLowerCase().includes('house') || tpl.id === 'tpl_house_rental';
               const isAgreementOfSale = tpl.id === 'tpl_agreement_of_sale';
               const isReleaseDeed = tpl.id === 'tpl_release_deed';
+              const isGiftDeed = tpl.id === 'tpl_gift_deed';
+              const isSpecialPowerOfAttorney = tpl.documentType === 'special_power_of_attorney';
               return (
                 <div
                   key={tpl.id}
@@ -492,7 +520,7 @@ export const TemplateStudio: React.FC = () => {
                         <span className="text-[10px] tracking-wider text-slate-400 uppercase font-semibold">
                           {tpl.category}
                         </span>
-                        {(isHouseRental || isAgreementOfSale || isReleaseDeed) && (
+                        {(isHouseRental || isAgreementOfSale || isReleaseDeed || isGiftDeed || isSpecialPowerOfAttorney) && (
                           <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                             Guided Wizard
                           </span>

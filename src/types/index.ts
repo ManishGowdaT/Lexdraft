@@ -241,6 +241,12 @@ export type ClientApprovalStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRE
 export interface WorkflowTask {
   id: string;
   documentId: string | null;
+  linkedDocument?: {
+    id: string;
+    title: string;
+    status: DocumentStatus;
+    currentVersion: number;
+  } | null;
   templateId: string;
   templateName: string;
   title: string;

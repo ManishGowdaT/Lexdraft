@@ -22,6 +22,9 @@ import { AppError } from '../middlewares/errorHandler';
 import { generateManualDocxPdf, ManualDocxGenerationError } from '../services/manualDocxGeneration.service';
 import { normalizeManualDocxModel } from '../services/manualDocxPersistence.service';
 import { pageSetupFromPreviewConfig } from '../../../shared/pageSetup';
+import { ensureGiftDeedTemplate, ensureLeaseAgreementTemplate, ensureTrustDeedTemplate, ensureWillTemplate } from '../services/documents.service';
+import { ensureSpecialPowerOfAttorneyTemplate } from '../services/specialPowerOfAttorneyTemplate.service';
+import { ensureMortgageDeedTemplate } from '../services/mortgageDeedTemplate.service';
 import {
   activateReviewedTemplate,
   getReviewTemplate,
@@ -53,6 +56,14 @@ export const getTemplates = async (
         ? (rawStatus as 'all' | 'inactive')
         : 'active';
 
+    // Built-in guided templates must exist before task assignment lists them.
+    // Older organizations may not have run the seed since these built-in templates were added.
+    await ensureGiftDeedTemplate(req.user!.organizationId);
+    await ensureLeaseAgreementTemplate(req.user!.organizationId);
+    await ensureTrustDeedTemplate(req.user!.organizationId);
+    await ensureWillTemplate(req.user!.organizationId);
+    await ensureMortgageDeedTemplate(req.user!.organizationId);
+    await ensureSpecialPowerOfAttorneyTemplate(req.user!.organizationId);
     const templates = await listTemplates(req.user!.organizationId, status);
     res.status(200).json({ status: 'success', data: { templates } });
   } catch (err) {
@@ -356,7 +367,7 @@ export const saveManualDocxTemplate = async (
       await tx.templateVersion.create({ data: { templateId: created.id, version: '1.0', variablesSnapshot: incomingFields as any, versionText: JSON.stringify({ blocks: model.blocks, fields: incomingFields, previewConfig: model.previewConfig }), changeSummary: 'Manual DOCX template created as draft.', editedById: req.user!.userId } });
       await tx.activityLog.create({ data: { userId: req.user!.userId, action: 'Created Manual DOCX Template', entityType: 'template', entityId: created.id, entityName: name, details: 'Manual DOCX template created in draft state.', organizationId: req.user!.organizationId } });
       return tx.legalTemplate.findUniqueOrThrow({ where: { id: created.id }, include: { variables: { include: { occurrences: true } }, versions: true } });
-    });
+    }, { maxWait: 10000, timeout: 15000 });
     res.status(201).json({ status: 'success', data: { template } });
   } catch (error) { next(error); }
 };

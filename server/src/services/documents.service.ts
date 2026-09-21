@@ -3,7 +3,7 @@ import { prisma } from '../lib/prisma';
 import { normalizeManualDocxModel, renderManualDocxHtml } from './manualDocxPersistence.service';
 import { AppError } from '../middlewares/errorHandler';
 import { getExpiryStatus } from '../utils/expiry';
-import { sanitizeAgreementOfSaleHtml, sanitizeReleaseDeedHtml, sanitizeHtml } from '../utils/sanitize';
+import { sanitizeAgreementOfSaleHtml, sanitizeReleaseDeedHtml, sanitizeGiftDeedHtml, sanitizeSpecialPowerOfAttorneyHtml, sanitizeCanonicalWizardHtml, sanitizeHtml } from '../utils/sanitize';
 import { DocumentLanguage } from '../../../shared/localization/types';
 import { TEMPLATE_VERSION_TRANSLATIONS } from '../../../shared/localization/templates';
 import {
@@ -30,12 +30,29 @@ import { hashRawValues } from './translation/translation.service';
 import { storage } from './storage.service';
 import { fillMasterPdf } from './pdfTemplateFill.service';
 import path from 'path';
+import { PDFDocument } from 'pdf-lib';
 import { pageSetupFromPreviewConfig } from '../../../shared/pageSetup';
+import { assertSpecialPowerOfAttorneyValuesFit } from './specialPowerOfAttorneyTemplate.service';
+import {
+  DEFAULT_SPECIAL_POWER_OF_ATTORNEY_STATE,
+  validateSpecialPowerOfAttorneyState,
+  type SpecialPowerOfAttorneyFormState,
+} from '../../../shared/specialPowerOfAttorney';
+import { compileSpecialPowerOfAttorney } from '../../../shared/specialPowerOfAttorneyCompiler';
+import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY, WILL_HTML_POLICY } from '../../../shared/leaseAgreementStyles';
+import { TRUST_DEED_HTML_POLICY } from '../../../shared/trustDeedStyles';
+import { MORTGAGE_DEED_HTML_POLICY } from '../../../shared/mortgageDeedStyles';
+import { MORTGAGE_DEED_TEMPLATE_ID } from '../../../shared/agreementTemplateIds';
+import { ensureMortgageDeedTemplate } from './mortgageDeedTemplate.service';
 
 // ─── Document Service ─────────────────────────────────────────────────────────
 
 const AGREEMENT_OF_SALE_TEMPLATE_ID = 'tpl_agreement_of_sale';
 const RELEASE_DEED_TEMPLATE_ID = 'tpl_release_deed';
+const GIFT_DEED_TEMPLATE_ID = 'tpl_gift_deed';
+const TRUST_DEED_TEMPLATE_ID = 'tpl_trust_deed';
+const WILL_TEMPLATE_ID = 'tpl_will';
+const LEASE_AGREEMENT_TEMPLATE_ID = 'tpl_lease_agreement';
 
 function isCanonicalAgreementOfSaleHtml(html: unknown): html is string {
   return typeof html === 'string' &&
@@ -47,6 +64,93 @@ function isCanonicalReleaseDeedHtml(html: unknown): html is string {
   return typeof html === 'string' &&
     html.includes('data-release-deed-template="release-deed"') &&
     /<style[\s>]/i.test(html);
+}
+
+function isCanonicalGiftDeedHtml(html: unknown): html is string {
+  return typeof html === 'string' && html.includes('data-gift-deed-template="gift-deed"') && /<style[\s>]/i.test(html);
+}
+
+function isCanonicalLeaseAgreementHtml(html: unknown): html is string {
+  return isCanonicalWizardHtml(html, LEASE_AGREEMENT_HTML_POLICY);
+}
+
+function isCanonicalWillHtml(html: unknown): html is string {
+  return isCanonicalWizardHtml(html, WILL_HTML_POLICY);
+}
+
+function isCanonicalTrustDeedHtml(html: unknown): html is string {
+  return isCanonicalWizardHtml(html, TRUST_DEED_HTML_POLICY);
+}
+
+function isCanonicalMortgageDeedHtml(html: unknown): html is string {
+  return isCanonicalWizardHtml(html, MORTGAGE_DEED_HTML_POLICY);
+}
+
+export async function ensureGiftDeedTemplate(organizationId: string): Promise<void> {
+  const existing = await prisma.legalTemplate.findFirst({ where: { id: GIFT_DEED_TEMPLATE_ID, organizationId }, select: { id: true } });
+  if (existing) return;
+  try {
+    await prisma.legalTemplate.create({ data: {
+      id: GIFT_DEED_TEMPLATE_ID, name: 'Gift Deed', category: 'Real Estate',
+      description: 'A guided Gift Deed wizard with party details, title history, gift terms, schedule property, witnesses, and live preview.',
+      originalFileName: 'Gift_Deed_Wizard_v1.0', contentTemplate: '{{__content__}}', version: '1.0', usageCount: 0, status: 'active', organizationId,
+    } });
+  } catch (error: any) {
+    if (error?.code !== 'P2002') throw error;
+    const concurrent = await prisma.legalTemplate.findFirst({ where: { id: GIFT_DEED_TEMPLATE_ID, organizationId }, select: { id: true } });
+    if (!concurrent) throw error;
+  }
+}
+
+/** Register the guided Trust Deed template for organizations that predate its seed entry. */
+export async function ensureTrustDeedTemplate(organizationId: string): Promise<void> {
+  const existing = await prisma.legalTemplate.findFirst({ where: { id: TRUST_DEED_TEMPLATE_ID, organizationId }, select: { id: true } });
+  if (existing) return;
+  try {
+    await prisma.legalTemplate.create({ data: {
+      id: TRUST_DEED_TEMPLATE_ID, name: 'Trust Deed', category: 'General',
+      description: 'A guided Trust Deed wizard for execution, authors, corpus, governance, trustees, and witnesses with a live preview.',
+      originalFileName: 'Trust_Deed_Wizard_v1.0', contentTemplate: '{{__content__}}', version: '1.0', usageCount: 0, status: 'active', organizationId,
+    } });
+  } catch (error: any) {
+    if (error?.code !== 'P2002') throw error;
+    const concurrent = await prisma.legalTemplate.findFirst({ where: { id: TRUST_DEED_TEMPLATE_ID, organizationId }, select: { id: true } });
+    if (!concurrent) throw error;
+  }
+}
+
+/** Register the guided Will template for organizations that predate its seed entry. */
+export async function ensureWillTemplate(organizationId: string): Promise<void> {
+  const existing = await prisma.legalTemplate.findFirst({ where: { id: WILL_TEMPLATE_ID, organizationId }, select: { id: true } });
+  if (existing) return;
+  try {
+    await prisma.legalTemplate.create({ data: {
+      id: WILL_TEMPLATE_ID, name: 'Will', category: 'General',
+      description: 'A guided Will wizard for testator, beneficiary, recital, and schedule details with a live preview.',
+      originalFileName: 'Will_Wizard_v1.0', contentTemplate: '{{__content__}}', version: '1.0', usageCount: 0, status: 'active', organizationId,
+    } });
+  } catch (error: any) {
+    if (error?.code !== 'P2002') throw error;
+    const concurrent = await prisma.legalTemplate.findFirst({ where: { id: WILL_TEMPLATE_ID, organizationId }, select: { id: true } });
+    if (!concurrent) throw error;
+  }
+}
+
+/** Register the guided Lease Agreement template for organizations that predate its seed entry. */
+export async function ensureLeaseAgreementTemplate(organizationId: string): Promise<void> {
+  const existing = await prisma.legalTemplate.findFirst({ where: { id: LEASE_AGREEMENT_TEMPLATE_ID, organizationId }, select: { id: true } });
+  if (existing) return;
+  try {
+    await prisma.legalTemplate.create({ data: {
+      id: LEASE_AGREEMENT_TEMPLATE_ID, name: 'Lease Agreement', category: 'Real Estate',
+      description: 'A guided Lease Agreement wizard with party details, payment installments, schedule property, witnesses, and a live preview.',
+      originalFileName: 'Lease_Agreement_Wizard_v1.0', contentTemplate: '{{__content__}}', version: '1.0', usageCount: 0, status: 'active', organizationId,
+    } });
+  } catch (error: any) {
+    if (error?.code !== 'P2002') throw error;
+    const concurrent = await prisma.legalTemplate.findFirst({ where: { id: LEASE_AGREEMENT_TEMPLATE_ID, organizationId }, select: { id: true } });
+    if (!concurrent) throw error;
+  }
 }
 
 /**
@@ -218,6 +322,66 @@ export const getDocument = async (
     }
   }
 
+  if (doc.template.id === MORTGAGE_DEED_TEMPLATE_ID || doc.template.name.trim().toLowerCase() === 'simple mortgage deed') {
+    const savedContent = (doc.variables as Record<string, unknown> | null | undefined)?.__content__;
+    const canonicalContent = isCanonicalMortgageDeedHtml(doc.content)
+      ? doc.content
+      : isCanonicalMortgageDeedHtml(savedContent) ? savedContent : null;
+    if (!canonicalContent) throw new AppError('Mortgage Deed draft does not contain valid canonical document content.', 422);
+    const sanitizedContent = sanitizeCanonicalWizardHtml(canonicalContent, MORTGAGE_DEED_HTML_POLICY);
+    const variables = doc.variables && typeof doc.variables === 'object' && !Array.isArray(doc.variables)
+      ? { ...(doc.variables as Record<string, unknown>), __content__: sanitizedContent }
+      : { __content__: sanitizedContent };
+    return { ...doc, content: sanitizedContent, variables, pdfExportUrl: null };
+  }
+
+  if ((doc.template.id === GIFT_DEED_TEMPLATE_ID || doc.template.name.trim().toLowerCase() === 'gift deed') && !isCanonicalGiftDeedHtml(doc.content)) {
+    const savedContent = (doc.variables as Record<string, unknown> | null | undefined)?.__content__;
+    if (isCanonicalGiftDeedHtml(savedContent)) return { ...doc, content: sanitizeGiftDeedHtml(savedContent), pdfExportUrl: null };
+  }
+
+  if (doc.template.id === LEASE_AGREEMENT_TEMPLATE_ID || doc.template.name.trim().toLowerCase() === 'lease agreement') {
+    const savedContent = (doc.variables as Record<string, unknown> | null | undefined)?.__content__;
+    const canonicalContent = isCanonicalLeaseAgreementHtml(doc.content)
+      ? doc.content
+      : isCanonicalLeaseAgreementHtml(savedContent)
+        ? savedContent
+        : null;
+    if (canonicalContent) {
+      return { ...doc, content: sanitizeCanonicalWizardHtml(canonicalContent, LEASE_AGREEMENT_HTML_POLICY), pdfExportUrl: null };
+    }
+  }
+
+  if (doc.template.id === WILL_TEMPLATE_ID || doc.template.name.trim().toLowerCase() === 'will') {
+    const savedContent = (doc.variables as Record<string, unknown> | null | undefined)?.__content__;
+    const canonicalContent = isCanonicalWillHtml(doc.content)
+      ? doc.content
+      : isCanonicalWillHtml(savedContent)
+        ? savedContent
+        : null;
+    if (canonicalContent) {
+      return { ...doc, content: sanitizeCanonicalWizardHtml(canonicalContent, WILL_HTML_POLICY), pdfExportUrl: null };
+    }
+    return { ...doc, content: sanitizeHtml(doc.content), pdfExportUrl: null };
+  }
+
+  if (doc.template.id === TRUST_DEED_TEMPLATE_ID || doc.template.name.trim().toLowerCase() === 'trust deed') {
+    const savedContent = (doc.variables as Record<string, unknown> | null | undefined)?.__content__;
+    const canonicalContent = isCanonicalTrustDeedHtml(doc.content)
+      ? doc.content
+      : isCanonicalTrustDeedHtml(savedContent)
+        ? savedContent
+        : null;
+    if (canonicalContent) {
+      const sanitizedContent = sanitizeCanonicalWizardHtml(canonicalContent, TRUST_DEED_HTML_POLICY);
+      const variables = doc.variables && typeof doc.variables === 'object' && !Array.isArray(doc.variables)
+        ? { ...(doc.variables as Record<string, unknown>), __content__: sanitizedContent }
+        : doc.variables;
+      return { ...doc, content: sanitizedContent, variables, pdfExportUrl: null };
+    }
+    return { ...doc, content: sanitizeHtml(doc.content), pdfExportUrl: null };
+  }
+
   return doc;
 };
 
@@ -304,6 +468,11 @@ export const generateDocument = async (
   if (data.templateId === RELEASE_DEED_TEMPLATE_ID) {
     await ensureReleaseDeedTemplate(organizationId);
   }
+  if (data.templateId === GIFT_DEED_TEMPLATE_ID) await ensureGiftDeedTemplate(organizationId);
+  if (data.templateId === MORTGAGE_DEED_TEMPLATE_ID) await ensureMortgageDeedTemplate(organizationId);
+  if (data.templateId === TRUST_DEED_TEMPLATE_ID) await ensureTrustDeedTemplate(organizationId);
+  if (data.templateId === WILL_TEMPLATE_ID) await ensureWillTemplate(organizationId);
+  if (data.templateId === LEASE_AGREEMENT_TEMPLATE_ID) await ensureLeaseAgreementTemplate(organizationId);
   const template = await prisma.legalTemplate.findFirst({
     where: { id: data.templateId, organizationId },
     include: { variables: { include: { occurrences: true } } }
@@ -360,6 +529,35 @@ export const generateDocument = async (
     if (versionTranslations && versionTranslations[langKey]) {
       contentTemplate = versionTranslations[langKey].contentTemplate;
     }
+  }
+
+  // SPA no longer uses the legacy PDF-master variable contract. Older
+  // organizations can still have those obsolete grouped keys persisted on
+  // the template, so validate canonical wizard inputs and the compiled HTML
+  // directly instead of treating stale mapping rows as required form fields.
+  if (template.documentType === 'special_power_of_attorney') {
+    const spaState = Object.fromEntries(
+      Object.keys(DEFAULT_SPECIAL_POWER_OF_ATTORNEY_STATE).map((key) => [
+        key,
+        typeof data.variables[key] === 'string' ? data.variables[key] : String(data.variables[key] ?? ''),
+      ]),
+    ) as unknown as SpecialPowerOfAttorneyFormState;
+    const spaErrors = validateSpecialPowerOfAttorneyState(spaState);
+    if (Object.keys(spaErrors).length) {
+      throw new AppError('Validation error: Complete the required Special Power of Attorney fields with valid values before saving.', 400);
+    }
+    const submittedContent = data.variables.__content__;
+    if (typeof submittedContent !== 'string' || submittedContent !== compileSpecialPowerOfAttorney(spaState)) {
+      throw new AppError('Validation error: The Special Power of Attorney preview is out of date. Review the entered details and try saving again.', 400);
+    }
+    variables = [];
+  }
+
+  if (template.id === WILL_TEMPLATE_ID && !isCanonicalWillHtml(data.variables.__content__)) {
+    throw new AppError('Will generation requires the canonical guided wizard document and stylesheet.', 422);
+  }
+  if (template.id === MORTGAGE_DEED_TEMPLATE_ID && !isCanonicalMortgageDeedHtml(data.variables.__content__)) {
+    throw new AppError('Mortgage Deed generation requires the canonical guided wizard document and stylesheet.', 422);
   }
 
   // 2. Verify client belongs to this organization
@@ -481,15 +679,31 @@ export const generateDocument = async (
     }
   }
 
+  // SPA's approved HTML pivot requires the same compiled source in preview,
+  // persistence, editor, and later PDF export. Its former master-PDF branch is
+  // intentionally bypassed; other immutable-PDF templates remain unchanged.
+  if (template.documentType === 'special_power_of_attorney' && !data.variables.__content__) {
+    throw new AppError('Special Power of Attorney generation requires the guided wizard content payload.', 422);
+  }
+
   // PDF templates use the immutable master and persisted partner-confirmed
   // occurrence coordinates. The legacy HTML/Puppeteer path below is unchanged.
-  if (template.masterPdfUrl) {
+  if (template.masterPdfUrl && template.documentType !== 'special_power_of_attorney' && template.id !== MORTGAGE_DEED_TEMPLATE_ID) {
     const masterFilename = decodeURIComponent(template.masterPdfUrl.split('filename=')[1] || path.basename(template.masterPdfUrl.split('?')[0]));
     if (!/^template_[0-9a-f-]{36}_master\.pdf$/i.test(masterFilename)) {
       throw new AppError('PDF generation blocked: invalid immutable master PDF reference.', 422);
     }
     const masterPdf = await storage.getFile(masterFilename);
+    if (template.documentType === 'special_power_of_attorney') await assertSpecialPowerOfAttorneyValuesFit(data.variables);
     const finalPdf = await fillMasterPdf(masterPdf, variables as any, data.variables);
+    if (template.documentType === 'special_power_of_attorney') {
+      const approved = JSON.parse(JSON.stringify(template.sections || {}))?.approvedMaster;
+      const filledPdf = await PDFDocument.load(finalPdf, { updateMetadata: false });
+      const pages = filledPdf.getPages();
+      if (!approved || pages.length !== approved.pageCount || pages.some(page => Math.abs(page.getWidth() - approved.pageWidth) > 0.01 || Math.abs(page.getHeight() - approved.pageHeight) > 0.01)) {
+        throw new AppError('The completed Special Power of Attorney must fit the approved master’s page count and dimensions. Shorten the highlighted long inputs and try again; no altered-layout document was saved.', 422);
+      }
+    }
     const title = data.title && data.title.trim() ? data.title.trim() : `${template.name.split(' ')[0]} - ${client.name}`;
     const dueDate = data.dueDate ? new Date(data.dueDate) : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
     return generateDocumentTx({
@@ -517,8 +731,14 @@ export const generateDocument = async (
   // Agreement of Sale is a guided wizard whose compiled HTML is the legal
   // source for generation. Never allow the generic lease fallback to produce
   // a document under the wrong template when the wizard payload is missing.
-  if ((template.id === AGREEMENT_OF_SALE_TEMPLATE_ID || template.id === RELEASE_DEED_TEMPLATE_ID) && !data.variables.__content__) {
+  if ((template.id === AGREEMENT_OF_SALE_TEMPLATE_ID || template.id === RELEASE_DEED_TEMPLATE_ID || template.id === GIFT_DEED_TEMPLATE_ID || template.id === TRUST_DEED_TEMPLATE_ID || template.id === WILL_TEMPLATE_ID || template.id === LEASE_AGREEMENT_TEMPLATE_ID || template.id === MORTGAGE_DEED_TEMPLATE_ID || template.documentType === 'special_power_of_attorney') && !data.variables.__content__) {
     throw new AppError(`${template.name} generation requires the guided wizard content payload.`, 422);
+  }
+  if (template.id === TRUST_DEED_TEMPLATE_ID && !isCanonicalTrustDeedHtml(data.variables.__content__)) {
+    throw new AppError('Trust Deed generation requires the canonical guided wizard document and stylesheet.', 422);
+  }
+  if (template.id === LEASE_AGREEMENT_TEMPLATE_ID && !isCanonicalLeaseAgreementHtml(data.variables.__content__)) {
+    throw new AppError('Lease Agreement generation requires the canonical guided wizard document and stylesheet.', 422);
   }
   if (!data.variables.__content__) {
     // If it contains the wizard placeholder, compile the base wizard document first
@@ -607,10 +827,10 @@ export const generateDocument = async (
     }
   }
 
-  compiledHtml = renumberClauses(compiledHtml);
+  if (template.id !== WILL_TEMPLATE_ID && template.id !== TRUST_DEED_TEMPLATE_ID && template.id !== MORTGAGE_DEED_TEMPLATE_ID) compiledHtml = renumberClauses(compiledHtml);
 
   // 6.2 Check for any remaining unresolved placeholders
-  const unresolvedMatches = [...compiledHtml.matchAll(/{{\s*([a-zA-Z0-9_]+)\s*}}/g)];
+  const unresolvedMatches = template.id === WILL_TEMPLATE_ID || template.id === TRUST_DEED_TEMPLATE_ID || template.id === MORTGAGE_DEED_TEMPLATE_ID ? [] : [...compiledHtml.matchAll(/{{\s*([a-zA-Z0-9_]+)\s*}}/g)];
   if (unresolvedMatches.length > 0) {
     const unresolvedKeys = [...new Set(unresolvedMatches.map(m => m[1]))];
     throw new AppError(
@@ -628,6 +848,24 @@ export const generateDocument = async (
     ? new Date(data.dueDate)
     : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
 
+  const safeContent = template.id === MORTGAGE_DEED_TEMPLATE_ID
+    ? sanitizeCanonicalWizardHtml(compiledHtml, MORTGAGE_DEED_HTML_POLICY)
+    : template.id === TRUST_DEED_TEMPLATE_ID
+    ? sanitizeCanonicalWizardHtml(compiledHtml, TRUST_DEED_HTML_POLICY)
+    : template.id === WILL_TEMPLATE_ID
+      ? sanitizeCanonicalWizardHtml(compiledHtml, WILL_HTML_POLICY)
+    : template.documentType === 'special_power_of_attorney'
+    ? sanitizeSpecialPowerOfAttorneyHtml(compiledHtml)
+    : template.id === AGREEMENT_OF_SALE_TEMPLATE_ID
+      ? sanitizeAgreementOfSaleHtml(compiledHtml)
+      : template.id === RELEASE_DEED_TEMPLATE_ID
+        ? sanitizeReleaseDeedHtml(compiledHtml)
+        : template.id === GIFT_DEED_TEMPLATE_ID
+          ? sanitizeGiftDeedHtml(compiledHtml)
+          : template.id === LEASE_AGREEMENT_TEMPLATE_ID
+            ? sanitizeCanonicalWizardHtml(compiledHtml, LEASE_AGREEMENT_HTML_POLICY)
+            : sanitizeHtml(compiledHtml);
+
   // 9. Execute generation transaction
   return generateDocumentTx({
     templateId: template.id,
@@ -640,15 +878,12 @@ export const generateDocument = async (
     authorId: userId,
     priority: (data.priority as TaskPriority) || TaskPriority.medium,
     dueDate,
-    // This template is a complete canonical HTML document. Keeping its head,
-    // style block, page shell, and run-level markup is required for live
-    // preview == persisted draft == reopened Vault == PDF.
-    content: template.id === AGREEMENT_OF_SALE_TEMPLATE_ID
-      ? sanitizeAgreementOfSaleHtml(compiledHtml)
-      : template.id === RELEASE_DEED_TEMPLATE_ID
-        ? sanitizeReleaseDeedHtml(compiledHtml)
-        : sanitizeHtml(compiledHtml),
-    variables: data.variables,
+    // Canonical wizard documents keep the complete source shell so the saved
+    // draft and reopened editor match the compiler preview.
+    content: safeContent,
+    variables: template.id === TRUST_DEED_TEMPLATE_ID || template.id === MORTGAGE_DEED_TEMPLATE_ID
+      ? { ...data.variables, __content__: safeContent }
+      : data.variables,
     taskId: data.taskId || undefined,
     organizationId,
     language: langKey
@@ -738,12 +973,32 @@ export const restoreVersion = async (
     throw new AppError(`Version v${versionNumber} not found for this document.`, 404);
   }
 
+  let restoredContent = targetVersion.content;
+  let restoredVariablesState = targetVersion.variablesState;
+  if (doc.templateId === WILL_TEMPLATE_ID) {
+    if (!isCanonicalWillHtml(restoredContent)) {
+      throw new AppError('Will version does not contain a valid canonical wizard document.', 422);
+    }
+    restoredContent = sanitizeCanonicalWizardHtml(restoredContent, WILL_HTML_POLICY);
+  }
+
+  if (doc.templateId === TRUST_DEED_TEMPLATE_ID) {
+    if (!isCanonicalTrustDeedHtml(restoredContent)) {
+      throw new AppError('Trust Deed version does not contain a valid canonical wizard document.', 422);
+    }
+    restoredContent = sanitizeCanonicalWizardHtml(restoredContent, TRUST_DEED_HTML_POLICY);
+    const previousVariables = restoredVariablesState && typeof restoredVariablesState === 'object' && !Array.isArray(restoredVariablesState)
+      ? restoredVariablesState as Record<string, unknown>
+      : {};
+    restoredVariablesState = { ...previousVariables, __content__: restoredContent };
+  }
+
   return restoreVersionTx({
     documentId: doc.id,
     targetVersion: {
       versionNumber: targetVersion.versionNumber,
-      content: targetVersion.content,
-      variablesState: targetVersion.variablesState,
+      content: restoredContent,
+      variablesState: restoredVariablesState,
       pageSetup: targetVersion.pageSetup
     },
     authorId: userId,
