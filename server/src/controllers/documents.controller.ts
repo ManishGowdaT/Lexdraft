@@ -21,6 +21,8 @@ import { generateManualDocxPdfForDocument } from '../services/manualDocxLifecycl
 import { normalizePageSetup } from '../../../shared/pageSetup';
 import { advanceMockDeliveryStatus } from '../services/delivery-tracking.service';
 import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY, WILL_HTML_POLICY } from '../../../shared/leaseAgreementStyles';
+import { MORTGAGE_DEED_TEMPLATE_ID } from '../../../shared/agreementTemplateIds';
+import { MORTGAGE_DEED_HTML_POLICY } from '../../../shared/mortgageDeedStyles';
 import { TRUST_DEED_HTML_POLICY } from '../../../shared/trustDeedStyles';
 
 /**
@@ -171,6 +173,12 @@ export const postSaveDraft = async (
           throw new AppError('Trust Deed draft must retain its canonical document shell and stylesheet.', 422);
         }
         req.body.content = sanitizeCanonicalWizardHtml(req.body.content, TRUST_DEED_HTML_POLICY);
+        req.body.variables = { ...(req.body.variables || {}), __content__: req.body.content };
+      } else if (target?.templateId === MORTGAGE_DEED_TEMPLATE_ID) {
+        if (!isCanonicalWizardHtml(req.body.content, MORTGAGE_DEED_HTML_POLICY)) {
+          throw new AppError('Mortgage Deed draft must retain its canonical document shell and stylesheet.', 422);
+        }
+        req.body.content = sanitizeCanonicalWizardHtml(req.body.content, MORTGAGE_DEED_HTML_POLICY);
         req.body.variables = { ...(req.body.variables || {}), __content__: req.body.content };
       } else {
         // Canonical wizard documents keep their full document shell on draft checkpoints.

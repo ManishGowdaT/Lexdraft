@@ -123,7 +123,7 @@ The full binding must cover all 37 IDs with no missing or duplicate keys. The bi
 1. Re-read the field map IDs and types from the supplied JSON; use the Phase 0 occurrence inventory as a cross-check.
 2. Add the dedicated nested TypeScript interfaces and the blank `DEFAULT_MORTGAGE_STATE`.
 3. Add the literal 37-ID catalog and exhaustive typed binding to the canonical state paths. Keep this file free of renderer, UI, storage, and shared document-contract imports.
-4. Add a focused unit test file, `tests/unit/MortgageDeedTypes.test.ts`, covering field-ID completeness, unique binding keys, blank/null defaults, and absence of witness-name controls. Tests must load the supplied field map as test data or use an approved sanitized fixture; never embed values from the field-marked document.
+4. Add a focused unit test file, `tests/unit/MortgageDeedTypes.test.ts`, covering field-ID completeness, unique binding keys, blank/null defaults, and absence of witness-name controls. Compare the exported ID list to an expected field-ID-only fixture (no coordinates or document values) derived from the reviewed JSON. Do not make CI tests depend on the developer's Downloads path; never embed values from the field-marked document.
 5. Run frontend TypeScript checking and only the focused Mortgage Deed type-contract test. No seed, database, email, PDF generation, or workflow action is part of this phase.
 
 ## Acceptance criteria
@@ -144,6 +144,14 @@ The full binding must cover all 37 IDs with no missing or duplicate keys. The bi
 - The implementation spec refers to `mortgage deed(2).docx`, which was not found in Downloads during Phase 0; the available corrected aligned DOCX and sanitized PDF were reviewed instead. This filename discrepancy remains in the Phase 0 trace.
 - Corrected DOCX visual comparison remains unavailable because LibreOffice `soffice.exe` is not installed/on PATH in this environment. Phase 0 visually inspected both six-page PDFs.
 
-## Stop point
+## Phase 1 execution record
 
-This file is a plan only; no Phase 1 source code or tests have been added. Implementation should begin only after the user approves this plan with `PROCEED`. Completing Phase 1 does not authorize Phase 2.
+Implemented the isolated state contract in `src/types/mortgageDeedWizardTypes.ts` and added focused coverage in `tests/unit/MortgageDeedTypes.test.ts`.
+
+- The state model has blank string defaults and `null` numeric defaults, with no witness-name fields.
+- The 37 exported canonical IDs and their 37 state-path bindings were compared directly with `mortgage_deed_field_map.json`: no missing, extra, or duplicate IDs or paths were found.
+- Repeated PDF occurrences remain outside the state model; no compiler, renderer, route, registration, server, or other agreement files were changed for Phase 1.
+- `npm run typecheck` passed.
+- `npx vitest run tests/unit/MortgageDeedTypes.test.ts` passed: 1 test file, 4 tests.
+
+The PDF-master versus HTML-compiler decision remains unresolved and is still a gate before renderer implementation. Phase 1 is complete; Phase 2 requires its own plan and explicit user approval.

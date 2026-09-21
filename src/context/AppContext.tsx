@@ -31,6 +31,7 @@ export type NavTab =
   | 'agreement_of_sale_wizard'
   | 'release_deed_wizard'
   | 'gift_deed_wizard'
+  | 'mortgage_deed_wizard'
   | 'trust_deed_wizard'
   | 'will_wizard'
   | 'lease_agreement_wizard'

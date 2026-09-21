@@ -41,6 +41,9 @@ import {
 import { compileSpecialPowerOfAttorney } from '../../../shared/specialPowerOfAttorneyCompiler';
 import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY, WILL_HTML_POLICY } from '../../../shared/leaseAgreementStyles';
 import { TRUST_DEED_HTML_POLICY } from '../../../shared/trustDeedStyles';
+import { MORTGAGE_DEED_HTML_POLICY } from '../../../shared/mortgageDeedStyles';
+import { MORTGAGE_DEED_TEMPLATE_ID } from '../../../shared/agreementTemplateIds';
+import { ensureMortgageDeedTemplate } from './mortgageDeedTemplate.service';
 
 // ─── Document Service ─────────────────────────────────────────────────────────
 
@@ -77,6 +80,10 @@ function isCanonicalWillHtml(html: unknown): html is string {
 
 function isCanonicalTrustDeedHtml(html: unknown): html is string {
   return isCanonicalWizardHtml(html, TRUST_DEED_HTML_POLICY);
+}
+
+function isCanonicalMortgageDeedHtml(html: unknown): html is string {
+  return isCanonicalWizardHtml(html, MORTGAGE_DEED_HTML_POLICY);
 }
 
 export async function ensureGiftDeedTemplate(organizationId: string): Promise<void> {
@@ -315,6 +322,19 @@ export const getDocument = async (
     }
   }
 
+  if (doc.template.id === MORTGAGE_DEED_TEMPLATE_ID || doc.template.name.trim().toLowerCase() === 'simple mortgage deed') {
+    const savedContent = (doc.variables as Record<string, unknown> | null | undefined)?.__content__;
+    const canonicalContent = isCanonicalMortgageDeedHtml(doc.content)
+      ? doc.content
+      : isCanonicalMortgageDeedHtml(savedContent) ? savedContent : null;
+    if (!canonicalContent) throw new AppError('Mortgage Deed draft does not contain valid canonical document content.', 422);
+    const sanitizedContent = sanitizeCanonicalWizardHtml(canonicalContent, MORTGAGE_DEED_HTML_POLICY);
+    const variables = doc.variables && typeof doc.variables === 'object' && !Array.isArray(doc.variables)
+      ? { ...(doc.variables as Record<string, unknown>), __content__: sanitizedContent }
+      : { __content__: sanitizedContent };
+    return { ...doc, content: sanitizedContent, variables, pdfExportUrl: null };
+  }
+
   if ((doc.template.id === GIFT_DEED_TEMPLATE_ID || doc.template.name.trim().toLowerCase() === 'gift deed') && !isCanonicalGiftDeedHtml(doc.content)) {
     const savedContent = (doc.variables as Record<string, unknown> | null | undefined)?.__content__;
     if (isCanonicalGiftDeedHtml(savedContent)) return { ...doc, content: sanitizeGiftDeedHtml(savedContent), pdfExportUrl: null };
@@ -449,6 +469,7 @@ export const generateDocument = async (
     await ensureReleaseDeedTemplate(organizationId);
   }
   if (data.templateId === GIFT_DEED_TEMPLATE_ID) await ensureGiftDeedTemplate(organizationId);
+  if (data.templateId === MORTGAGE_DEED_TEMPLATE_ID) await ensureMortgageDeedTemplate(organizationId);
   if (data.templateId === TRUST_DEED_TEMPLATE_ID) await ensureTrustDeedTemplate(organizationId);
   if (data.templateId === WILL_TEMPLATE_ID) await ensureWillTemplate(organizationId);
   if (data.templateId === LEASE_AGREEMENT_TEMPLATE_ID) await ensureLeaseAgreementTemplate(organizationId);
@@ -534,6 +555,9 @@ export const generateDocument = async (
 
   if (template.id === WILL_TEMPLATE_ID && !isCanonicalWillHtml(data.variables.__content__)) {
     throw new AppError('Will generation requires the canonical guided wizard document and stylesheet.', 422);
+  }
+  if (template.id === MORTGAGE_DEED_TEMPLATE_ID && !isCanonicalMortgageDeedHtml(data.variables.__content__)) {
+    throw new AppError('Mortgage Deed generation requires the canonical guided wizard document and stylesheet.', 422);
   }
 
   // 2. Verify client belongs to this organization
@@ -664,7 +688,7 @@ export const generateDocument = async (
 
   // PDF templates use the immutable master and persisted partner-confirmed
   // occurrence coordinates. The legacy HTML/Puppeteer path below is unchanged.
-  if (template.masterPdfUrl && template.documentType !== 'special_power_of_attorney') {
+  if (template.masterPdfUrl && template.documentType !== 'special_power_of_attorney' && template.id !== MORTGAGE_DEED_TEMPLATE_ID) {
     const masterFilename = decodeURIComponent(template.masterPdfUrl.split('filename=')[1] || path.basename(template.masterPdfUrl.split('?')[0]));
     if (!/^template_[0-9a-f-]{36}_master\.pdf$/i.test(masterFilename)) {
       throw new AppError('PDF generation blocked: invalid immutable master PDF reference.', 422);
@@ -707,7 +731,7 @@ export const generateDocument = async (
   // Agreement of Sale is a guided wizard whose compiled HTML is the legal
   // source for generation. Never allow the generic lease fallback to produce
   // a document under the wrong template when the wizard payload is missing.
-  if ((template.id === AGREEMENT_OF_SALE_TEMPLATE_ID || template.id === RELEASE_DEED_TEMPLATE_ID || template.id === GIFT_DEED_TEMPLATE_ID || template.id === TRUST_DEED_TEMPLATE_ID || template.id === WILL_TEMPLATE_ID || template.id === LEASE_AGREEMENT_TEMPLATE_ID || template.documentType === 'special_power_of_attorney') && !data.variables.__content__) {
+  if ((template.id === AGREEMENT_OF_SALE_TEMPLATE_ID || template.id === RELEASE_DEED_TEMPLATE_ID || template.id === GIFT_DEED_TEMPLATE_ID || template.id === TRUST_DEED_TEMPLATE_ID || template.id === WILL_TEMPLATE_ID || template.id === LEASE_AGREEMENT_TEMPLATE_ID || template.id === MORTGAGE_DEED_TEMPLATE_ID || template.documentType === 'special_power_of_attorney') && !data.variables.__content__) {
     throw new AppError(`${template.name} generation requires the guided wizard content payload.`, 422);
   }
   if (template.id === TRUST_DEED_TEMPLATE_ID && !isCanonicalTrustDeedHtml(data.variables.__content__)) {
@@ -803,10 +827,10 @@ export const generateDocument = async (
     }
   }
 
-  if (template.id !== WILL_TEMPLATE_ID && template.id !== TRUST_DEED_TEMPLATE_ID) compiledHtml = renumberClauses(compiledHtml);
+  if (template.id !== WILL_TEMPLATE_ID && template.id !== TRUST_DEED_TEMPLATE_ID && template.id !== MORTGAGE_DEED_TEMPLATE_ID) compiledHtml = renumberClauses(compiledHtml);
 
   // 6.2 Check for any remaining unresolved placeholders
-  const unresolvedMatches = template.id === WILL_TEMPLATE_ID || template.id === TRUST_DEED_TEMPLATE_ID ? [] : [...compiledHtml.matchAll(/{{\s*([a-zA-Z0-9_]+)\s*}}/g)];
+  const unresolvedMatches = template.id === WILL_TEMPLATE_ID || template.id === TRUST_DEED_TEMPLATE_ID || template.id === MORTGAGE_DEED_TEMPLATE_ID ? [] : [...compiledHtml.matchAll(/{{\s*([a-zA-Z0-9_]+)\s*}}/g)];
   if (unresolvedMatches.length > 0) {
     const unresolvedKeys = [...new Set(unresolvedMatches.map(m => m[1]))];
     throw new AppError(
@@ -824,7 +848,9 @@ export const generateDocument = async (
     ? new Date(data.dueDate)
     : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
 
-  const safeContent = template.id === TRUST_DEED_TEMPLATE_ID
+  const safeContent = template.id === MORTGAGE_DEED_TEMPLATE_ID
+    ? sanitizeCanonicalWizardHtml(compiledHtml, MORTGAGE_DEED_HTML_POLICY)
+    : template.id === TRUST_DEED_TEMPLATE_ID
     ? sanitizeCanonicalWizardHtml(compiledHtml, TRUST_DEED_HTML_POLICY)
     : template.id === WILL_TEMPLATE_ID
       ? sanitizeCanonicalWizardHtml(compiledHtml, WILL_HTML_POLICY)
@@ -855,7 +881,7 @@ export const generateDocument = async (
     // Canonical wizard documents keep the complete source shell so the saved
     // draft and reopened editor match the compiler preview.
     content: safeContent,
-    variables: template.id === TRUST_DEED_TEMPLATE_ID
+    variables: template.id === TRUST_DEED_TEMPLATE_ID || template.id === MORTGAGE_DEED_TEMPLATE_ID
       ? { ...data.variables, __content__: safeContent }
       : data.variables,
     taskId: data.taskId || undefined,

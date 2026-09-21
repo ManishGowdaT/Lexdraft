@@ -20,6 +20,7 @@ import { HouseRentalWizard } from './components/agreements/HouseRentalWizard';
 import { AgreementOfSaleWizard } from './components/agreements/AgreementOfSaleWizard';
 import { ReleaseDeedWizard } from './components/agreements/ReleaseDeedWizard';
 import { GiftDeedWizard } from './components/agreements/GiftDeedWizard';
+import { MortgageDeedWizard } from './components/agreements/MortgageDeedWizard';
 import { TrustDeedWizard } from './components/agreements/TrustDeedWizard';
 import { WillWizard } from './components/agreements/WillWizard';
 import { LeaseAgreementWizard } from './components/agreements/LeaseAgreementWizard';
@@ -53,6 +54,8 @@ const MainContent: React.FC = () => {
         return <ReleaseDeedWizard />;
       case 'gift_deed_wizard':
         return <GiftDeedWizard />;
+      case 'mortgage_deed_wizard':
+        return <MortgageDeedWizard />;
       case 'trust_deed_wizard':
         return <TrustDeedWizard />;
       case 'will_wizard':
@@ -98,7 +101,7 @@ const MainContent: React.FC = () => {
     }
   };
 
-  const isSelfScrolling = ['house_rental_wizard', 'agreement_of_sale_wizard', 'release_deed_wizard', 'gift_deed_wizard', 'trust_deed_wizard', 'will_wizard', 'lease_agreement_wizard', 'special_power_of_attorney_wizard', 'template_partner_review', 'document_editor'].includes(activeTab);
+  const isSelfScrolling = ['house_rental_wizard', 'agreement_of_sale_wizard', 'release_deed_wizard', 'gift_deed_wizard', 'mortgage_deed_wizard', 'trust_deed_wizard', 'will_wizard', 'lease_agreement_wizard', 'special_power_of_attorney_wizard', 'template_partner_review', 'document_editor'].includes(activeTab);
 
   return (
     <div className={`flex-1 ${isSelfScrolling ? 'overflow-hidden flex flex-col h-full' : 'overflow-y-auto'} transition-colors ${

@@ -16,6 +16,7 @@ import { TaskPriority } from '../../types';
 import { PageHeader } from '../common/PageHeader';
 import { LEASE_AGREEMENT_TEMPLATE_ID } from '../../config/agreements/leaseAgreementConfig';
 import { TRUST_DEED_TEMPLATE_ID } from '../../config/agreements/trustDeedConfig';
+import { MORTGAGE_DEED_TEMPLATE_ID } from '../../config/agreements/mortgageDeedConfig';
 
 export const LawyerWorkbench: React.FC = () => {
   const {
@@ -220,6 +221,8 @@ export const LawyerWorkbench: React.FC = () => {
                                     setActiveTab('release_deed_wizard');
                                   } else if (task.templateId === 'tpl_gift_deed') {
                                     setActiveTab('gift_deed_wizard');
+                                  } else if (task.templateId === MORTGAGE_DEED_TEMPLATE_ID) {
+                                    setActiveTab('mortgage_deed_wizard');
                                   } else if (task.templateId === TRUST_DEED_TEMPLATE_ID) {
                                     setActiveTab('trust_deed_wizard');
                                   } else if (task.templateId === 'tpl_will') {

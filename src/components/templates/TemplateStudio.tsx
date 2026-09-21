@@ -32,6 +32,7 @@ import { LegalTemplate, TemplateVariable, VariableType } from '../../types';
 import { ManualDocxTemplateCreator } from './ManualDocxTemplateCreator';
 import { LEASE_AGREEMENT_TEMPLATE_ID } from '../../config/agreements/leaseAgreementConfig';
 import { TRUST_DEED_TEMPLATE_ID } from '../../config/agreements/trustDeedConfig';
+import { MORTGAGE_DEED_TEMPLATE_ID } from '../../config/agreements/mortgageDeedConfig';
 
 // Preset suggested customizations for legal templates (especially House Rental Agreement)
 const SUGGESTED_CUSTOMIZATIONS = [
@@ -353,6 +354,10 @@ export const TemplateStudio: React.FC = () => {
       setActiveTab('release_deed_wizard');
     } else if (tpl.id === 'tpl_gift_deed') {
       setActiveTab('gift_deed_wizard');
+    } else if (tpl.id === MORTGAGE_DEED_TEMPLATE_ID) {
+      setSelectedTaskId(null);
+      setSelectedTemplateId(null);
+      setActiveTab('mortgage_deed_wizard');
     } else if (tpl.id === TRUST_DEED_TEMPLATE_ID) {
       setSelectedTaskId(null);
       setActiveTab('trust_deed_wizard');

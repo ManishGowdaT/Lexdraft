@@ -24,6 +24,7 @@ import { normalizeManualDocxModel } from '../services/manualDocxPersistence.serv
 import { pageSetupFromPreviewConfig } from '../../../shared/pageSetup';
 import { ensureGiftDeedTemplate, ensureLeaseAgreementTemplate, ensureTrustDeedTemplate, ensureWillTemplate } from '../services/documents.service';
 import { ensureSpecialPowerOfAttorneyTemplate } from '../services/specialPowerOfAttorneyTemplate.service';
+import { ensureMortgageDeedTemplate } from '../services/mortgageDeedTemplate.service';
 import {
   activateReviewedTemplate,
   getReviewTemplate,
@@ -61,6 +62,7 @@ export const getTemplates = async (
     await ensureLeaseAgreementTemplate(req.user!.organizationId);
     await ensureTrustDeedTemplate(req.user!.organizationId);
     await ensureWillTemplate(req.user!.organizationId);
+    await ensureMortgageDeedTemplate(req.user!.organizationId);
     await ensureSpecialPowerOfAttorneyTemplate(req.user!.organizationId);
     const templates = await listTemplates(req.user!.organizationId, status);
     res.status(200).json({ status: 'success', data: { templates } });

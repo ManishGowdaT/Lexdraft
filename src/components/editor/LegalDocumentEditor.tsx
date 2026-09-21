@@ -58,6 +58,8 @@ import { normalizePageSetup, pageSetupDimensions, PageSize } from '../../../shar
 import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY, WILL_HTML_POLICY } from '../../../shared/leaseAgreementStyles';
 import { TRUST_DEED_HTML_POLICY } from '../../../shared/trustDeedStyles';
 import { TRUST_DEED_TEMPLATE_ID } from '../../config/agreements/trustDeedConfig';
+import { MORTGAGE_DEED_TEMPLATE_ID } from '../../config/agreements/mortgageDeedConfig';
+import { MORTGAGE_DEED_HTML_POLICY } from '../../../shared/mortgageDeedStyles';
 
 const AGREEMENT_OF_SALE_TEMPLATE_ID = 'tpl_agreement_of_sale';
 const RELEASE_DEED_TEMPLATE_ID = 'tpl_release_deed';
@@ -100,6 +102,10 @@ function isCanonicalTrustDeedHtml(html?: string): boolean {
 
 function isCanonicalWillHtml(html?: string): boolean {
   return isCanonicalWizardHtml(html, WILL_HTML_POLICY);
+}
+
+function isCanonicalMortgageDeedHtml(html?: string): boolean {
+  return isCanonicalWizardHtml(html, MORTGAGE_DEED_HTML_POLICY);
 }
 
 // Helper to extract editable body HTML from full HTML documents
@@ -217,7 +223,15 @@ export const LegalDocumentEditor: React.FC = () => {
       isCanonicalWillHtml(doc.variables?.__content__)
     )
   );
-  const isCanonicalGuidedDocument = isAgreementOfSale || isReleaseDeed || isGiftDeed || isSpecialPowerOfAttorney || isLeaseAgreement || isTrustDeed || isWill;
+  const isMortgageDeed = Boolean(
+    doc && (
+      doc.templateId === MORTGAGE_DEED_TEMPLATE_ID ||
+      template?.name?.trim().toLowerCase() === 'simple mortgage deed' ||
+      isCanonicalMortgageDeedHtml(doc.content) ||
+      isCanonicalMortgageDeedHtml(doc.variables?.__content__)
+    )
+  );
+  const isCanonicalGuidedDocument = isAgreementOfSale || isReleaseDeed || isGiftDeed || isSpecialPowerOfAttorney || isLeaseAgreement || isTrustDeed || isWill || isMortgageDeed;
   const canonicalAgreementContent = isCanonicalGuidedDocument
     ? (isAgreementOfSale && isCanonicalAgreementOfSaleHtml(doc?.content)
       ? doc?.content
@@ -229,11 +243,13 @@ export const LegalDocumentEditor: React.FC = () => {
             ? doc?.content
           : isLeaseAgreement && isCanonicalLeaseAgreementHtml(doc?.content)
             ? doc?.content
-            : isWill && isCanonicalWillHtml(doc?.content)
+          : isWill && isCanonicalWillHtml(doc?.content)
               ? doc?.content
+              : isMortgageDeed && isCanonicalMortgageDeedHtml(doc?.content)
+                ? doc?.content
               : isSpecialPowerOfAttorney && isCanonicalSpecialPowerOfAttorneyHtml(doc?.content)
                 ? doc?.content
-                : (typeof doc?.variables?.__content__ === 'string' && (isCanonicalAgreementOfSaleHtml(doc.variables.__content__) || isCanonicalReleaseDeedHtml(doc.variables.__content__) || isCanonicalGiftDeedHtml(doc.variables.__content__) || isCanonicalSpecialPowerOfAttorneyHtml(doc.variables.__content__) || isCanonicalLeaseAgreementHtml(doc.variables.__content__) || isCanonicalTrustDeedHtml(doc.variables.__content__) || isCanonicalWillHtml(doc.variables.__content__))
+                : (typeof doc?.variables?.__content__ === 'string' && (isCanonicalAgreementOfSaleHtml(doc.variables.__content__) || isCanonicalReleaseDeedHtml(doc.variables.__content__) || isCanonicalGiftDeedHtml(doc.variables.__content__) || isCanonicalSpecialPowerOfAttorneyHtml(doc.variables.__content__) || isCanonicalLeaseAgreementHtml(doc.variables.__content__) || isCanonicalTrustDeedHtml(doc.variables.__content__) || isCanonicalWillHtml(doc.variables.__content__) || isCanonicalMortgageDeedHtml(doc.variables.__content__))
         ? doc.variables.__content__
         : doc?.content || '')) || ''
     : '';
@@ -582,10 +598,10 @@ export const LegalDocumentEditor: React.FC = () => {
   useEffect(() => {
     setPageSetup(normalizePageSetup(doc?.pageSetup));
     if (isCanonicalGuidedDocument) {
-      setCurrentFont(isWill ? 'Times New Roman' : isGiftDeed || isLeaseAgreement || isTrustDeed ? 'Bookman Old Style' : 'Cambria');
-      setCurrentFontSize(isWill || isGiftDeed || isLeaseAgreement || isTrustDeed ? '12pt' : '14pt');
+      setCurrentFont(isWill ? 'Times New Roman' : isGiftDeed || isLeaseAgreement || isTrustDeed || isMortgageDeed ? 'Bookman Old Style' : 'Cambria');
+      setCurrentFontSize(isMortgageDeed ? '11.5pt' : isWill || isGiftDeed || isLeaseAgreement || isTrustDeed ? '12pt' : '14pt');
     }
-  }, [doc?.id, doc?.pageSetup, isCanonicalGuidedDocument, isGiftDeed, isLeaseAgreement, isTrustDeed, isWill]);
+  }, [doc?.id, doc?.pageSetup, isCanonicalGuidedDocument, isGiftDeed, isLeaseAgreement, isTrustDeed, isWill, isMortgageDeed]);
 
   // Compute word and character count
   const updateStats = (html: string) => {
