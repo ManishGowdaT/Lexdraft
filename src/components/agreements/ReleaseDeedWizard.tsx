@@ -62,9 +62,9 @@ const firstPreviewTargetForTab = (tab: ReleaseDeedTabId, state: ReleaseDeedWizar
 const releaseDeedTranslationValues = (
   state: ReleaseDeedWizardState,
 ): Record<string, string | number | boolean | undefined | null> => {
-  const values: Record<string, string | number | boolean | undefined | null> = { ...state };
-  delete values.releasors;
-  state.releasors.forEach((member, index) => {
+  const { releasors, ...scalarState } = state;
+  const values: Record<string, string | number | boolean | undefined | null> = { ...scalarState };
+  releasors.forEach((member, index) => {
     Object.entries(member).forEach(([key, value]) => {
       values[`releasors__${index}__${key}`] = value;
     });

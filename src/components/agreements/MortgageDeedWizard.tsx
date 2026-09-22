@@ -87,7 +87,7 @@ function reviewValue(value: unknown): string {
   return String(value);
 }
 
-function sectionFields(section: MortgageWizardSection): MortgageQuestion[] {
+function sectionFields(section: MortgageWizardSection): readonly MortgageQuestion[] {
   return section.questions;
 }
 

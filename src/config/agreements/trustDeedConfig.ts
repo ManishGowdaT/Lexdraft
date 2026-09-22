@@ -54,6 +54,14 @@ export type TrustQuestion = Omit<WizardQuestion<TrustWizardState>, 'id'> & {
   readOnly?: boolean;
 };
 
+type TrustWizardGroup = Omit<WizardGroup<TrustWizardState>, 'questions'> & {
+  questions: TrustQuestion[];
+};
+
+type TrustWizardTab = Omit<WizardTab<TrustWizardState, TrustTabId>, 'groups'> & {
+  groups: TrustWizardGroup[];
+};
+
 const q = (
   id: TrustFieldPath,
   label: string,
@@ -64,14 +72,14 @@ const q = (
   extra: Pick<TrustQuestion, 'staticText' | 'readOnly'> = {},
 ): TrustQuestion => ({ id, label, type, required, placeholder, helpText, ...extra });
 
-const group = (id: string, title: string, questions: TrustQuestion[]): WizardGroup<TrustWizardState> => ({
+const group = (id: string, title: string, questions: TrustQuestion[]): TrustWizardGroup => ({
   id,
   title,
   questions,
 });
 
 /** Form metadata for the Trust Deed; no rendering or validation occurs here. */
-export const TRUST_DEED_WIZARD_TABS: WizardTab<TrustWizardState, TrustTabId>[] = [
+export const TRUST_DEED_WIZARD_TABS: TrustWizardTab[] = [
   {
     id: 'executionDetails',
     label: 'Execution Details',
