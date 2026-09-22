@@ -3,6 +3,7 @@ import { AppError } from '../middlewares/errorHandler';
 import { generateManualDocxPdf } from './manualDocxGeneration.service';
 import { normalizeManualDocxModel } from './manualDocxPersistence.service';
 import { normalizePageSetup } from '../../../shared/pageSetup';
+import { readTemplateAsset } from './binaryAssets.service';
 
 /** Generates a final PDF from the immutable Manual DOCX source and current values. */
 export async function generateManualDocxPdfForDocument(documentId: string, organizationId: string): Promise<Buffer> {
@@ -20,10 +21,10 @@ export async function generateManualDocxPdfForDocument(documentId: string, organ
 
   const source = await prisma.templateAsset.findFirst({
     where: { templateId: document.templateId, filename: 'source.docx' },
-    select: { data: true },
+    select: { templateId: true, filename: true, data: true, storageKey: true },
   });
   if (!source) throw new AppError('Manual DOCX source document is unavailable.', 409);
 
   const normalized = normalizeManualDocxModel(model.fields, model.blocks, model.previewConfig, model.originalBlocks, model.currentValues);
-  return generateManualDocxPdf(source.data, normalized.fields, (document.variables || {}) as Record<string, unknown>, normalizePageSetup(document.pageSetup));
+  return generateManualDocxPdf(await readTemplateAsset(source), normalized.fields, (document.variables || {}) as Record<string, unknown>, normalizePageSetup(document.pageSetup));
 }

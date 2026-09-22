@@ -354,7 +354,9 @@ model TemplateAsset {
   template    LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
   filename    String
   contentType String
-  data        Bytes
+  // Legacy database bytes remain until the verified S3 migration completes.
+  data        Bytes?
+  storageKey  String?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -476,7 +478,9 @@ model DocumentAsset {
   document    LegalDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
   filename    String
   contentType String
-  data        Bytes
+  // Legacy database bytes remain until the verified S3 migration completes.
+  data        Bytes?
+  storageKey  String?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 

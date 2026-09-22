@@ -139,10 +139,163 @@ const HOUSE_RENTAL_FIELD_METADATA: FieldTranslationMetadata[] = [
   { key: 'rentPaidByOtherDescription', policy: 'preserve', reason: 'Payment method name.' },
 ];
 
+// ─── Agreement of Sale (tpl_agreement_of_sale) ────────────────────────────────
+
+const AGREEMENT_OF_SALE_FIELD_METADATA: FieldTranslationMetadata[] = [
+  { key: 'executionCity', policy: 'translate', reason: 'Execution city name; follows House Rental signing-city behavior.' },
+  { key: 'vendorName', policy: 'translate', reason: 'Vendor name; follows the existing House Rental name behavior.' },
+  { key: 'vendorRelativeName', policy: 'translate', reason: 'Vendor relative name; follows the existing House Rental name behavior.' },
+  { key: 'vendorPronoun', policy: 'translate', reason: 'User-entered grammatical value used in legal clauses.' },
+  { key: 'vendorAddress', policy: 'translate', reason: 'Vendor address; follows the House Rental address behavior.' },
+  { key: 'purchaserName', policy: 'translate', reason: 'Purchaser name; follows the existing House Rental name behavior.' },
+  { key: 'purchaserRelativeName', policy: 'translate', reason: 'Purchaser relative name; follows the existing House Rental name behavior.' },
+  { key: 'purchaserPronoun', policy: 'translate', reason: 'User-entered grammatical value used in legal clauses.' },
+  { key: 'purchaserAddress', policy: 'translate', reason: 'Purchaser address; follows the House Rental address behavior.' },
+  { key: 'titleAcquisitionNarrative', policy: 'translate', reason: 'User-entered natural-language legal recital.' },
+  { key: 'priorAgreementNarrative', policy: 'translate', reason: 'User-entered natural-language legal recital.' },
+  { key: 'extendedAgreementNarrative', policy: 'translate', reason: 'User-entered natural-language legal recital.' },
+  { key: 'familyAgreementNarrative', policy: 'translate', reason: 'User-entered natural-language legal recital.' },
+  { key: 'successionNarrative', policy: 'translate', reason: 'User-entered natural-language legal recital.' },
+  { key: 'freshAgreementNarrative', policy: 'translate', reason: 'User-entered natural-language legal recital.' },
+  { key: 'additionalPaymentNarrative', policy: 'translate', reason: 'User-entered natural-language payment recital.' },
+  { key: 'totalSaleConsiderationInWords', policy: 'translate', reason: 'Amount in words; verify against the preserved numeric amount.' },
+  { key: 'advanceReceivedInWords', policy: 'translate', reason: 'Amount in words; verify against the preserved numeric amount.' },
+  { key: 'village', policy: 'translate', reason: 'Place name; follows House Rental place-name behavior.' },
+  { key: 'hobli', policy: 'translate', reason: 'Place name; follows House Rental place-name behavior.' },
+  { key: 'taluk', policy: 'translate', reason: 'Place name; follows House Rental place-name behavior.' },
+  { key: 'district', policy: 'translate', reason: 'Place name; follows House Rental place-name behavior.' },
+  { key: 'witness1Name', policy: 'translate', reason: 'Witness name; follows the existing House Rental name behavior.' },
+  { key: 'witness1Address', policy: 'translate', reason: 'Witness address; follows the House Rental address behavior.' },
+  { key: 'witness2Name', policy: 'translate', reason: 'Witness name; follows the existing House Rental name behavior.' },
+  { key: 'witness2Address', policy: 'translate', reason: 'Witness address; follows the House Rental address behavior.' },
+  { key: 'paymentInstallments__{index}__amountInWords', policy: 'translate', reason: 'Indexed payment amount in words; numeric amount stays preserved.' },
+  { key: 'executionDate', policy: 'preserve', reason: 'Date value; display formatting is compiler-owned.' },
+  { key: 'vendorSalutation', policy: 'preserve', reason: 'Controlled honorific token; localized mapping requires approved wording.' },
+  { key: 'vendorRelationPrefix', policy: 'preserve', reason: 'Controlled relationship token; localized mapping requires approved wording.' },
+  { key: 'vendorAge', policy: 'preserve', reason: 'Numeric age.' },
+  { key: 'purchaserSalutation', policy: 'preserve', reason: 'Controlled honorific token; localized mapping requires approved wording.' },
+  { key: 'purchaserRelationPrefix', policy: 'preserve', reason: 'Controlled relationship token; localized mapping requires approved wording.' },
+  { key: 'purchaserAge', policy: 'preserve', reason: 'Numeric age.' },
+  { key: 'includePropertyOwnershipNarrative', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'propertyOwnershipNarrative', policy: 'preserve', reason: 'Hidden/compiler-derived value; ownership recital is composed from approved text and schedule fields.' },
+  { key: 'includeTitleAcquisitionNarrative', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'includePriorAgreementNarrative', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'includeExtendedAgreementNarrative', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'includeFamilyAgreementNarrative', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'includeSuccessionNarrative', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'includeFreshAgreementNarrative', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'includeAdditionalPaymentNarrative', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'totalSaleConsideration', policy: 'preserve', reason: 'Numeric rupee amount.' },
+  { key: 'advanceReceivedToDate', policy: 'preserve', reason: 'Numeric rupee amount.' },
+  { key: 'paymentInstallments', policy: 'preserve', reason: 'Nested row container; only indexed amount-in-words fields are eligible.' },
+  { key: 'surveyNumber', policy: 'preserve', reason: 'Survey/land-record identifier.' },
+  { key: 'extentDescription', policy: 'preserve', reason: 'Mixed numeric extent and unit; preserve exact text.' },
+  { key: 'boundaryEast', policy: 'preserve', reason: 'Legally identifying property boundary text.' },
+  { key: 'boundaryWest', policy: 'preserve', reason: 'Legally identifying property boundary text.' },
+  { key: 'boundaryNorth', policy: 'preserve', reason: 'Legally identifying property boundary text.' },
+  { key: 'boundarySouth', policy: 'preserve', reason: 'Legally identifying property boundary text.' },
+  { key: 'requiresEsign', policy: 'preserve', reason: 'Workflow toggle.' },
+  { key: 'esignMethod', policy: 'preserve', reason: 'Workflow enum.' },
+  { key: 'paymentInstallments__{index}__id', policy: 'preserve', reason: 'Internal repeater-row key; never submitted for translation.' },
+  { key: 'paymentInstallments__{index}__paymentMethod', policy: 'preserve', reason: 'Payment-method enum; rendered with approved fixed wording.' },
+  { key: 'paymentInstallments__{index}__amount', policy: 'preserve', reason: 'Numeric payment amount.' },
+  { key: 'paymentInstallments__{index}__instrumentNumber', policy: 'preserve', reason: 'Cheque/DD/UTR/transaction identifier.' },
+  { key: 'paymentInstallments__{index}__date', policy: 'preserve', reason: 'Payment date; display formatting is compiler-owned.' },
+  { key: 'paymentInstallments__{index}__bank', policy: 'preserve', reason: 'Bank/branch name; preserve as entered.' },
+];
+
+// ─── Release Deed (tpl_release_deed) ─────────────────────────────────────────
+
+/**
+ * Release Deed policy matrix.
+ *
+ * Repeater values are flattened for translation as
+ * `releasors__{index}__field`. The compiler keeps dot notation in its
+ * `data-field` markers (`releasors.0.field`); getFieldPolicy() normalizes both
+ * forms to this metadata pattern.
+ */
+const RELEASE_DEED_FIELD_METADATA: FieldTranslationMetadata[] = [
+  // ── TRANSLITERATE: names and places; semantic identity must not change ────
+  { key: 'releasors__{index}__name', policy: 'transliterate', reason: 'Releasor name; render in the target script without semantic translation.' },
+  { key: 'releasors__{index}__relativeName', policy: 'transliterate', reason: 'Releasor relative name; render in the target script without semantic translation.' },
+  { key: 'releaseeName', policy: 'transliterate', reason: 'Releasee name; render in the target script without semantic translation.' },
+  { key: 'releaseeRelativeName', policy: 'transliterate', reason: 'Releasee relative name; render in the target script without semantic translation.' },
+  { key: 'originalOwnerName', policy: 'transliterate', reason: 'Original owner name; render in the target script without semantic translation.' },
+  { key: 'deceasedOwnerName', policy: 'transliterate', reason: 'Deceased owner name; render in the target script without semantic translation.' },
+  { key: 'khatadharName', policy: 'transliterate', reason: 'Current khatadhar name; render in the target script without semantic translation.' },
+  { key: 'lifeInterestGrantee', policy: 'transliterate', reason: 'Life-interest grantee name; render in the target script without semantic translation.' },
+  { key: 'maintenanceBeneficiary', policy: 'transliterate', reason: 'Maintenance beneficiary name; render in the target script without semantic translation.' },
+  { key: 'executionCity', policy: 'transliterate', reason: 'Execution city; render in the target script without semantic translation.' },
+  { key: 'scheduleCity', policy: 'transliterate', reason: 'Schedule city; render in the target script without semantic translation.' },
+  { key: 'executingAuthority', policy: 'transliterate', reason: 'Authority name; render in the target script without semantic translation.' },
+  { key: 'subRegistrarOffice', policy: 'transliterate', reason: 'Sub-registrar office name; render in the target script without semantic translation.' },
+
+  // ── TRANSLATE: user-entered narrative and descriptive text ────────────────
+  { key: 'releasors__{index}__address', policy: 'translate', reason: 'Releasor residential address; translate descriptive address text.' },
+  { key: 'releaseeAddress', policy: 'translate', reason: 'Releasee residential address; translate descriptive address text.' },
+  { key: 'releasors__{index}__secondaryRelation', policy: 'translate', reason: 'Secondary relationship description entered by the user.' },
+  { key: 'releasors__{index}__relationshipToReleasee', policy: 'translate', reason: 'Relationship-to-releasee description entered by the user.' },
+  { key: 'familyRelationshipNote', policy: 'translate', reason: 'Natural-language family relationship recital.' },
+  { key: 'priorInstrumentChallenged', policy: 'translate', reason: 'Natural-language litigation recital.' },
+  { key: 'exchangePropertyDescription', policy: 'translate', reason: 'Natural-language exchange-property recital.' },
+  { key: 'remainderBeneficiaries', policy: 'translate', reason: 'Natural-language remainder-beneficiary description.' },
+  { key: 'lifeInterestDuration', policy: 'translate', reason: 'Natural-language life-interest duration.' },
+  { key: 'maintenanceDuration', policy: 'translate', reason: 'Natural-language maintenance duration.' },
+  { key: 'propertyDescription', policy: 'translate', reason: 'Natural-language schedule property description.' },
+  { key: 'khataMutationBasis', policy: 'translate', reason: 'Natural-language basis for the khata entry.' },
+
+  // ── PRESERVE: dates, identifiers, numbers, controls, and legal tokens ─────
+  { key: 'executionDate', policy: 'preserve', reason: 'Date value; display formatting is compiler-owned.' },
+  { key: 'releasors__{index}__salutation', policy: 'preserve', reason: 'Controlled salutation token; preserve until approved Kannada mapping exists.' },
+  { key: 'releasors__{index}__relationPrefix', policy: 'preserve', reason: 'Controlled S/o/W/o/D/o token; preserve until approved Kannada mapping exists.' },
+  { key: 'releasors__{index}__age', policy: 'preserve', reason: 'Numeric age.' },
+  { key: 'releaseeSalutation', policy: 'preserve', reason: 'Controlled salutation token; preserve until approved Kannada mapping exists.' },
+  { key: 'releaseeRelationPrefix', policy: 'preserve', reason: 'Controlled S/o/W/o/D/o token; preserve until approved Kannada mapping exists.' },
+  { key: 'releaseeAge', policy: 'preserve', reason: 'Numeric age.' },
+  { key: 'acquisitionType', policy: 'preserve', reason: 'Controlled acquisition enum rendered by compiler-owned wording.' },
+  { key: 'acquisitionDate', policy: 'preserve', reason: 'Date value; display formatting is compiler-owned.' },
+  { key: 'docNumber', policy: 'preserve', reason: 'Registered-document identifier.' },
+  { key: 'bookNumber', policy: 'preserve', reason: 'Registration-book identifier.' },
+  { key: 'volumeNumber', policy: 'preserve', reason: 'Registration-volume identifier.' },
+  { key: 'pageNumbers', policy: 'preserve', reason: 'Registration page reference.' },
+  { key: 'registrationDate', policy: 'preserve', reason: 'Date value; display formatting is compiler-owned.' },
+  { key: 'hasPriorOwnershipChain', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'hasOriginalOwnerDeceased', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'dateOfDeath', policy: 'preserve', reason: 'Date value; display formatting is compiler-owned.' },
+  { key: 'modeOfDeath', policy: 'preserve', reason: 'Controlled death-mode enum.' },
+  { key: 'hasLitigation', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'trialCourtName', policy: 'preserve', reason: 'Court name; preserve as a legally identifying proper noun.' },
+  { key: 'suitNumber', policy: 'preserve', reason: 'Suit/case identifier.' },
+  { key: 'suitDismissalDate', policy: 'preserve', reason: 'Date value; display formatting is compiler-owned.' },
+  { key: 'appealNumber', policy: 'preserve', reason: 'Appeal/case identifier.' },
+  { key: 'appellateCourtName', policy: 'preserve', reason: 'Court name; preserve as a legally identifying proper noun.' },
+  { key: 'mediationReferred', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'hasPropertyExchange', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'hasMonetaryConsideration', policy: 'preserve', reason: 'Boolean inclusion control.' },
+  { key: 'monetaryAmount', policy: 'preserve', reason: 'Monetary amount; preserve exact entered value.' },
+  { key: 'monthlyMaintenance', policy: 'preserve', reason: 'Monetary amount; preserve exact entered value.' },
+  { key: 'siteNumber', policy: 'preserve', reason: 'Site/plot identifier.' },
+  { key: 'stageBlock', policy: 'preserve', reason: 'Property location identifier.' },
+  { key: 'layoutExtension', policy: 'preserve', reason: 'Layout/property identifier.' },
+  { key: 'eastWestMeasure', policy: 'preserve', reason: 'Property measurement; preserve exact value and units.' },
+  { key: 'northSouthMeasure', policy: 'preserve', reason: 'Property measurement; preserve exact value and units.' },
+  { key: 'totalBuiltUpArea', policy: 'preserve', reason: 'Property measurement; preserve exact value and units.' },
+  { key: 'boundaryEast', policy: 'preserve', reason: 'Legally identifying boundary text; preserve pending content-owner approval.' },
+  { key: 'boundaryWest', policy: 'preserve', reason: 'Legally identifying boundary text; preserve pending content-owner approval.' },
+  { key: 'boundaryNorth', policy: 'preserve', reason: 'Legally identifying boundary text; preserve pending content-owner approval.' },
+  { key: 'boundarySouth', policy: 'preserve', reason: 'Legally identifying boundary text; preserve pending content-owner approval.' },
+  { key: 'includeStampPaper', policy: 'preserve', reason: 'Controlled workflow option.' },
+  { key: 'requiresEsign', policy: 'preserve', reason: 'Workflow toggle.' },
+  { key: 'esignMethod', policy: 'preserve', reason: 'Workflow enum.' },
+  { key: 'releasors__{index}__id', policy: 'preserve', reason: 'Internal repeater-row identifier; never submit for translation.' },
+];
+
 // ─── Registry: maps template ID → field metadata list ────────────────────────
 
 const FIELD_METADATA_REGISTRY: Record<string, FieldTranslationMetadata[]> = {
   tpl_house_rental: HOUSE_RENTAL_FIELD_METADATA,
+  tpl_agreement_of_sale: AGREEMENT_OF_SALE_FIELD_METADATA,
+  tpl_release_deed: RELEASE_DEED_FIELD_METADATA,
   // Future: tpl_rental, tpl_nda, etc. — add here.
 };
 
@@ -159,6 +312,20 @@ export function getFieldPolicy(
 ): FieldTranslationPolicy {
   const metadata = FIELD_METADATA_REGISTRY[templateId];
   if (!metadata) return 'preserve';
+  if (templateId === 'tpl_agreement_of_sale') {
+    const indexedMatch = fieldKey.match(/^paymentInstallments__(\d+)__(.+)$/);
+    if (indexedMatch) {
+      const patternKey = `paymentInstallments__{index}__${indexedMatch[2]}`;
+      return metadata.find((m) => m.key === patternKey)?.policy ?? 'preserve';
+    }
+  }
+  if (templateId === 'tpl_release_deed') {
+    const indexedMatch = fieldKey.match(/^releasors__(\d+)__(.+)$/) ?? fieldKey.match(/^releasors\.(\d+)\.(.+)$/);
+    if (indexedMatch) {
+      const patternKey = `releasors__{index}__${indexedMatch[2]}`;
+      return metadata.find((m) => m.key === patternKey)?.policy ?? 'preserve';
+    }
+  }
   const entry = metadata.find((m) => m.key === fieldKey);
   return entry ? entry.policy : 'preserve';
 }

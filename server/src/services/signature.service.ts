@@ -1,8 +1,8 @@
 import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
+import { storage } from './storage.service';
+import { storageKeys } from './storageKeys.service';
 import {
   SignatureRequestStatus,
   SignerStatus,
@@ -676,16 +676,12 @@ async function completeSignatureRequest(
     throw new AppError('Generated PDF is empty or invalid.', 500);
   }
 
-  // 3. Store the final signed PDF using file system exports mechanism
-  const exportsDir = path.join(__dirname, '..', '..', 'exports');
+  // 3. Store the final signed PDF in private object storage.
+  const sealedKey = storageKeys.documentSealed(doc.id);
   try {
-    if (!fs.existsSync(exportsDir)) {
-      fs.mkdirSync(exportsDir, { recursive: true });
-    }
-    const pdfPath = path.join(exportsDir, `doc_${doc.id}_sealed.pdf`);
-    fs.writeFileSync(pdfPath, pdfBuffer);
+    await storage.saveFile(sealedKey, pdfBuffer);
   } catch (e) {
-    console.error('Failed to save signed PDF to disk:', e);
+    console.error('Failed to save signed PDF to object storage:', e);
     throw new AppError('Failed to store final signed PDF document.', 500);
   }
 

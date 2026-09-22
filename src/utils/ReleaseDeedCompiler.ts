@@ -316,7 +316,64 @@ ${releasorSigs}
 // ─── Full document wrapper ────────────────────────────────────────────────────
 
 
-const SCROLL_SCRIPT = `<script>(function(){function report(){window.parent.postMessage({type:'lexdraft-iframe-height',height:document.documentElement.scrollHeight},'*')}window.addEventListener('load',report);new MutationObserver(report).observe(document.body,{childList:true,subtree:true,characterData:true});})();</script>`;
+const SCROLL_SCRIPT = String.raw`<script>(function(){
+  var ACTIVE_KEY='lexdraft_active_target';
+  var POSITION_KEY='lexdraft_preview_scroll_y';
+  var programmatic=false;
+  function report(){window.parent.postMessage({type:'lexdraft-iframe-height',height:document.documentElement.scrollHeight},'*');}
+  function fieldElements(fieldKey,root){
+    var scope=root||document;
+    return Array.prototype.slice.call(scope.querySelectorAll('[data-field]')).filter(function(el){return el.getAttribute('data-field')===fieldKey;});
+  }
+  function sectionElement(targetId){
+    if(!targetId)return null;
+    var byId=document.getElementById(targetId);
+    if(byId)return byId;
+    return Array.prototype.slice.call(document.querySelectorAll('[data-section]')).find(function(el){return el.getAttribute('data-section')===targetId;})||null;
+  }
+  function textElement(targetText){
+    if(!targetText)return null;
+    var needle=String(targetText).toLowerCase();
+    var candidates=document.querySelectorAll('.section-heading,.clause,.party-name,.preamble-this,.draft-var,.schedule-title,.sig-heading');
+    return Array.prototype.slice.call(candidates).find(function(el){return String(el.textContent||'').toLowerCase().indexOf(needle)>=0;})||null;
+  }
+  function clearHighlights(){document.querySelectorAll('.field-active').forEach(function(el){el.classList.remove('field-active');});}
+  function focusTarget(data){
+    var fieldNodes=data.fieldKey?fieldElements(data.fieldKey):[];
+    var section=sectionElement(data.targetId);
+    if(!fieldNodes.length&&section&&data.fieldKey)fieldNodes=fieldElements(data.fieldKey,section);
+    var target=fieldNodes[0]||section||textElement(data.targetText);
+    if(!target)return;
+    try{sessionStorage.setItem(ACTIVE_KEY,JSON.stringify(data));}catch(e){}
+    clearHighlights();
+    (data.fieldKey?fieldNodes:[target]).forEach(function(el){el.classList.add('field-active');});
+    programmatic=true;
+    try{target.scrollIntoView({behavior:data.smooth===false?'auto':'smooth',block:'center'});}catch(e){target.scrollIntoView();}
+    window.setTimeout(function(){programmatic=false;},350);
+    if(data.flash!==false){window.setTimeout(function(){fieldNodes.forEach(function(el){el.classList.remove('field-active');});},1200);}
+  }
+  window.addEventListener('message',function(event){
+    var data=event&&event.data;
+    if(!data||data.type!=='lexdraft-scroll-to')return;
+    focusTarget({targetId:data.targetId||'',targetText:data.targetText||'',fieldKey:data.fieldKey||'',smooth:data.smooth!==false,flash:data.flash!==false});
+  });
+  window.addEventListener('scroll',function(){
+    if(programmatic)return;
+    try{sessionStorage.removeItem(ACTIVE_KEY);sessionStorage.setItem(POSITION_KEY,String(window.scrollY||window.pageYOffset||0));}catch(e){}
+  },{passive:true});
+  function restore(){
+    try{
+      var active=sessionStorage.getItem(ACTIVE_KEY);
+      if(active){focusTarget(JSON.parse(active));return;}
+      var y=sessionStorage.getItem(POSITION_KEY);
+      if(y!==null)window.scrollTo(0,Number(y)||0);
+    }catch(e){}
+  }
+  window.addEventListener('load',function(){report();window.setTimeout(restore,0);window.setTimeout(report,100);});
+  document.addEventListener('DOMContentLoaded',restore);
+  if(window.ResizeObserver)new ResizeObserver(report).observe(document.body);
+  new MutationObserver(report).observe(document.body,{childList:true,subtree:true,characterData:true});
+})();</script>`;
 
 const RELEASE_DEED_CSS = `
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -391,16 +448,20 @@ ${releaseeBlock(state)}
   const signingHtml = signingSection(state, releasors);
 
   const body = `
+<div id="section-parties" data-section="parties">
 ${titleBlock}
 <p class="by-label">BY</p>
-${releasorHtml}
+<div id="section-releasors" data-section="releasors">${releasorHtml}</div>
 ${hereinafterReleasors}
-${inFavourBlock}
-${whereasHtml}
+<div id="section-releasee" data-section="releasee">${inFavourBlock}</div>
+</div>
+<div id="section-consideration" data-section="consideration">${whereasHtml}</div>
+<div id="section-clauses" data-section="clauses">
 ${nowHeading}
 ${clausesHtml}
-${scheduleHtml}
-${signingHtml}
+</div>
+<div id="section-schedule" data-section="scheduleProperty">${scheduleHtml}</div>
+<div id="section-signing" data-section="witnessesSigning">${signingHtml}</div>
 `;
 
   return wrapReleaseDeed(body);

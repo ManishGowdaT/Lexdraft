@@ -102,6 +102,7 @@ export function useTranslatedDocumentValues({
   const [translatedValues, setTranslatedValues] = useState<Record<string, string>>({});
   const [translationStatus, setTranslationStatus] = useState<TranslationStatus>('idle');
   const [snapshot, setSnapshot] = useState<TranslationSnapshotMeta | null>(null);
+  const [translationError, setTranslationError] = useState<string | null>(null);
 
   // Stable ref to track when we should cancel in-flight requests
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -127,6 +128,7 @@ export function useTranslatedDocumentValues({
       // Nothing to translate — clear state without loading indicator
       setTranslatedValues({});
       setTranslationStatus('idle');
+      setTranslationError(null);
       return;
     }
 
@@ -137,6 +139,7 @@ export function useTranslatedDocumentValues({
     const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
     setTranslationStatus('loading');
+    setTranslationError(null);
 
     try {
       const data = await api.post('/translation/translate', {
@@ -159,6 +162,7 @@ export function useTranslatedDocumentValues({
 
       if (data.status !== 'success') {
         setTranslationStatus('failed');
+        setTranslationError('Translation service returned an unsuccessful response.');
         return;
       }
 
@@ -176,6 +180,7 @@ export function useTranslatedDocumentValues({
         // Keep translatedValues empty so tval() returns raw English honestly.
         setTranslatedValues({});
         setTranslationStatus('failed');
+        setTranslationError('The translation service returned an incomplete result.');
       }
     } catch (err) {
       clearTimeout(timeoutId);
@@ -192,6 +197,7 @@ export function useTranslatedDocumentValues({
         `[Translation] Network error — language=${lang} fieldCount=${Object.keys(fields).length}`
       );
       setTranslationStatus('failed');
+      setTranslationError(err instanceof Error ? err.message : 'Translation request failed.');
     }
   }, []);
 
@@ -214,6 +220,7 @@ export function useTranslatedDocumentValues({
       setTranslatedValues({});
       setTranslationStatus('idle');
       setSnapshot(null);
+      setTranslationError(null);
       return;
     }
 
@@ -279,7 +286,7 @@ export function useTranslatedDocumentValues({
       case 'idle':    return 'Translation will begin after you enter field values.';
       case 'loading': return 'Translating field values…';
       case 'ready':   return `Field values translated to ${language === DocumentLanguage.KN ? 'Kannada' : language}.`;
-      case 'failed':  return 'Translation failed. Please check your connection and retry.';
+      case 'failed':  return translationError || 'Translation failed. Please check your connection and retry.';
     }
   })();
 

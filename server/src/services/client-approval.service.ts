@@ -9,6 +9,8 @@ import {
   sendMockDeliveryUpdateEmail
 } from './email.service';
 import { storage } from './storage.service';
+import { readDocumentAsset } from './binaryAssets.service';
+import { storageKeys } from './storageKeys.service';
 import { env } from '../config/env';
 import { normalizePhone } from '../utils/validation';
 import { generateManualDocxPdfForDocument } from './manualDocxLifecycle.service';
@@ -119,17 +121,19 @@ export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
     const asset = await prisma.documentAsset.findFirst({
       where: { documentId: approval.documentId },
       orderBy: { createdAt: 'desc' },
-      select: { data: true }
+      select: { documentId: true, filename: true, data: true, storageKey: true }
     });
     if (!asset) throw new AppError('The review document is unavailable.', 404);
-    return Buffer.from(asset.data);
+    return readDocumentAsset(asset);
   }
 
   if (storedUrl.startsWith('/exports/')) {
     const filename = storedUrl.replace(/^\/exports\//, '');
     if (!/^[a-zA-Z0-9_.-]+\.pdf$/.test(filename)) throw new AppError('The review document is unavailable.', 404);
     try {
-      return await storage.getFile(filename);
+      const versionMatch = new RegExp(`^document_${approval.documentId}_v(\\d+)\\.pdf$`).exec(filename);
+      if (!versionMatch) throw new Error('Invalid generated document reference.');
+      return await storage.getFile(storageKeys.documentGenerated(approval.documentId, Number(versionMatch[1])));
     } catch {
       throw new AppError('The review document is unavailable.', 404);
     }

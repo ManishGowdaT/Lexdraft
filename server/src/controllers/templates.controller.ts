@@ -17,6 +17,8 @@ import { extractTextFromBuffer, extractTemplateSchema } from '../services/templa
 import { sanitizeHtml } from '../utils/sanitize';
 import { prisma } from '../lib/prisma';
 import { storage } from '../services/storage.service';
+import { storageKeys } from '../services/storageKeys.service';
+import { readTemplateAsset, saveTemplateAsset } from '../services/binaryAssets.service';
 import { enqueueTemplateProcessing } from '../services/templateProcessing.queue';
 import { AppError } from '../middlewares/errorHandler';
 import { generateManualDocxPdf, ManualDocxGenerationError } from '../services/manualDocxGeneration.service';
@@ -368,6 +370,12 @@ export const saveManualDocxTemplate = async (
       await tx.activityLog.create({ data: { userId: req.user!.userId, action: 'Created Manual DOCX Template', entityType: 'template', entityId: created.id, entityName: name, details: 'Manual DOCX template created in draft state.', organizationId: req.user!.organizationId } });
       return tx.legalTemplate.findUniqueOrThrow({ where: { id: created.id }, include: { variables: { include: { occurrences: true } }, versions: true } });
     }, { maxWait: 10000, timeout: 15000 });
+    await saveTemplateAsset({
+      templateId: template.id,
+      filename: 'source.docx',
+      contentType: req.file.mimetype,
+      data: req.file.buffer,
+    });
     res.status(201).json({ status: 'success', data: { template } });
   } catch (error) { next(error); }
 };
@@ -376,7 +384,7 @@ export const getManualDocxSource = async (req: Request, res: Response, next: Nex
   try {
     const asset = await prisma.templateAsset.findFirst({ where: { templateId: req.params.id, filename: 'source.docx', template: { organizationId: req.user!.organizationId, documentType: 'manual_docx' } } });
     if (!asset) throw new AppError('Manual DOCX source not found.', 404);
-    res.type('application/vnd.openxmlformats-officedocument.wordprocessingml.document').set('Content-Disposition', 'attachment; filename="source.docx"').send(asset.data);
+    res.type('application/vnd.openxmlformats-officedocument.wordprocessingml.document').set('Content-Disposition', 'attachment; filename="source.docx"').send(await readTemplateAsset(asset));
   } catch (error) { next(error); }
 };
 
@@ -392,7 +400,7 @@ export const generateSavedManualDocx = async (req: Request, res: Response, next:
       select: { wizardSteps: true },
     });
     if (!template) throw new AppError('Active manual DOCX template not found.', 404);
-    const asset = await prisma.templateAsset.findFirst({ where: { templateId: req.params.id, filename: 'source.docx' }, select: { data: true } });
+    const asset = await prisma.templateAsset.findFirst({ where: { templateId: req.params.id, filename: 'source.docx' }, select: { templateId: true, filename: true, data: true, storageKey: true } });
     if (!asset) throw new AppError('Manual DOCX source not found.', 404);
     const wizardSteps = template.wizardSteps && typeof template.wizardSteps === 'object' ? template.wizardSteps as Record<string, unknown> : {};
     const documentModel = wizardSteps.documentModel && typeof wizardSteps.documentModel === 'object' ? wizardSteps.documentModel as Record<string, unknown> : null;
@@ -401,7 +409,7 @@ export const generateSavedManualDocx = async (req: Request, res: Response, next:
     try { values = req.body?.values; } catch { values = undefined; }
     if (!values || typeof values !== 'object' || Array.isArray(values)) throw new AppError('Manual DOCX values are invalid.', 400);
     const model = normalizeManualDocxModel(documentModel.fields, documentModel.blocks, documentModel.previewConfig);
-    const pdf = await generateManualDocxPdf(asset.data, model.fields as any[], values as Record<string, unknown>, pageSetupFromPreviewConfig(model.previewConfig));
+    const pdf = await generateManualDocxPdf(await readTemplateAsset(asset), model.fields as any[], values as Record<string, unknown>, pageSetupFromPreviewConfig(model.previewConfig));
     res.status(200).type('application/pdf').set('Content-Disposition', 'attachment; filename="generated-document.pdf"').send(pdf);
   } catch (error) {
     if (error instanceof ManualDocxGenerationError) {
@@ -488,7 +496,7 @@ export const getTemplateMasterPdf = async (
     const expectedFilename = `template_${req.params.id}_master.pdf`;
     const filename = requestedFilename || expectedFilename;
     if (filename !== expectedFilename) throw new AppError('Invalid master PDF asset.', 400);
-    const data = await storage.getFile(filename);
+    const data = await storage.getFile(storageKeys.templateMaster(req.params.id));
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Length', data.byteLength);
     res.setHeader('Content-Disposition', 'inline');
@@ -516,7 +524,9 @@ export const getTemplatePdfAsset = async (
       `template_${req.params.id}_masked.pdf`,
     ]);
     if (!allowed.has(requestedFilename)) throw new AppError('Invalid template PDF asset.', 400);
-    const data = await storage.getFile(requestedFilename);
+    const data = await storage.getFile(requestedFilename.endsWith('_masked.pdf')
+      ? storageKeys.templateMasked(req.params.id)
+      : storageKeys.templateMaster(req.params.id));
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Length', data.byteLength);
     res.setHeader('Content-Disposition', 'inline');
@@ -552,8 +562,7 @@ export const uploadPdfTemplate = async (
     if (duplicate) throw new AppError(`A template named "${name}" already exists in this organization.`, 409);
 
     const templateId = crypto.randomUUID();
-    const masterFilename = `template_${templateId}_master.pdf`;
-    const masterPdfUrl = await storage.saveFile(masterFilename, req.file.buffer);
+    const masterPdfUrl = await storage.saveFile(storageKeys.templateMaster(templateId), req.file.buffer);
     let templatePersisted = false;
     try {
       await prisma.legalTemplate.create({
@@ -579,7 +588,7 @@ export const uploadPdfTemplate = async (
           data: { processingStatus: 'failed', processingError: 'Template processing could not be queued.' },
         });
       } else {
-        await storage.deleteFile(masterFilename).catch(() => undefined);
+        await storage.deleteFile(storageKeys.templateMaster(templateId)).catch(() => undefined);
       }
       throw error;
     }

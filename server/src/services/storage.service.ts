@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { env } from '../config/env';
 import { logger } from '../middlewares/errorHandler';
 import { prisma } from '../lib/prisma';
@@ -13,7 +14,13 @@ export interface StorageProvider {
 }
 
 function templateAssetPath(filename: string): string | undefined {
-  const safeFilename = path.basename(filename);
+  const normalized = filename.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  const nestedMatch = /^templates\/([0-9a-f-]{36})\/(master|masked)\.pdf$/i.exec(normalized);
+  if (nestedMatch) {
+    const canonicalFilename = `template_${nestedMatch[1]}_${nestedMatch[2]}.pdf`;
+    return `/templates/${nestedMatch[1]}/pdf-asset?filename=${encodeURIComponent(canonicalFilename)}`;
+  }
+  const safeFilename = path.basename(normalized);
   const match = /^template_([0-9a-f-]{36})_(?:master|masked)\.pdf$/i.exec(safeFilename);
   if (!match) return undefined;
   return `/templates/${match[1]}/pdf-asset?filename=${encodeURIComponent(safeFilename)}`;
@@ -96,55 +103,105 @@ export class PersistentDiskStorageProvider extends LocalDiskStorageProvider {
  * Provides durable cloud-hosted storage for containerized/serverless environments.
  */
 export class S3ObjectStorageProvider implements StorageProvider {
-  private bucket: string;
-  private fallbackLocal: LocalDiskStorageProvider;
+  private readonly bucket: string;
+  private readonly client: S3Client;
 
-  constructor(private config: {
+  constructor(config: {
     bucket: string;
     region?: string;
     endpoint?: string;
     accessKeyId?: string;
     secretAccessKey?: string;
   }) {
+    if (!config.bucket?.trim()) throw new Error('S3 storage requires a bucket name.');
+    if (!config.region?.trim()) throw new Error('S3 storage requires a region.');
+
     this.bucket = config.bucket;
-    this.fallbackLocal = new LocalDiskStorageProvider();
+    this.client = new S3Client({
+      region: config.region,
+      endpoint: config.endpoint,
+      forcePathStyle: Boolean(config.endpoint),
+      credentials: config.accessKeyId && config.secretAccessKey
+        ? { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey }
+        : undefined
+    });
   }
 
   async saveFile(filename: string, data: Buffer | Uint8Array): Promise<string> {
-    const safeFilename = path.basename(filename);
-    try {
-      // In production S3 environments, saves to configured bucket
-      logger.info(`Storage: S3 save requested for ${safeFilename} in bucket ${this.bucket}`);
-      // Also write locally as backup/cache
-      await this.fallbackLocal.saveFile(safeFilename, data);
-      return this.getPublicUrl(safeFilename);
-    } catch (err) {
-      logger.error(`Storage: S3 save error for ${safeFilename}, falling back to disk:`, err);
-      return this.fallbackLocal.saveFile(safeFilename, data);
-    }
+    const objectKey = safeS3ObjectKey(filename);
+    await this.client.send(new PutObjectCommand({
+      Bucket: this.bucket,
+      Key: objectKey,
+      Body: Buffer.from(data),
+      ContentType: contentTypeFor(objectKey),
+      CacheControl: 'private, no-store'
+    }));
+    logger.info(`Storage: Saved file ${objectKey} to S3`);
+    return this.getPublicUrl(objectKey);
   }
 
   async getFile(filename: string): Promise<Buffer> {
-    const safeFilename = path.basename(filename);
-    return this.fallbackLocal.getFile(safeFilename);
+    const objectKey = safeS3ObjectKey(filename);
+    const response = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: objectKey }));
+    if (!response.Body) throw new Error(`S3 object returned no content: ${objectKey}`);
+    const chunks: Buffer[] = [];
+    for await (const chunk of response.Body as AsyncIterable<Uint8Array>) {
+      chunks.push(Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
   }
 
   async deleteFile(filename: string): Promise<void> {
-    const safeFilename = path.basename(filename);
-    return this.fallbackLocal.deleteFile(safeFilename);
+    const objectKey = safeS3ObjectKey(filename);
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: objectKey }));
+    logger.info(`Storage: Deleted file ${objectKey} from S3`);
   }
 
   async fileExists(filename: string): Promise<boolean> {
-    const safeFilename = path.basename(filename);
-    return this.fallbackLocal.fileExists(safeFilename);
+    const objectKey = safeS3ObjectKey(filename);
+    try {
+      await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: objectKey }));
+      return true;
+    } catch (error) {
+      if (isS3ObjectMissing(error)) return false;
+      throw error;
+    }
   }
 
   getPublicUrl(filename: string): string {
-    const safeFilename = path.basename(filename);
-    if (this.config.endpoint) {
-      return `${this.config.endpoint}/${this.bucket}/${safeFilename}`;
-    }
-    return templateAssetPath(safeFilename) || `/exports/${safeFilename}`;
+    const objectKey = safeS3ObjectKey(filename);
+    const templateUrl = templateAssetPath(objectKey);
+    const safeFilename = path.basename(objectKey);
+    return templateUrl || `/exports/${safeFilename}`;
+  }
+}
+
+function safeS3ObjectKey(value: string): string {
+  const normalized = value.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  if (!normalized || normalized.split('/').some((segment) => !segment || segment === '.' || segment === '..')) {
+    throw new Error('Invalid S3 object key.');
+  }
+  return normalized;
+}
+
+function isS3ObjectMissing(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { name?: string; $metadata?: { httpStatusCode?: number } };
+  return candidate.name === 'NotFound'
+    || candidate.name === 'NoSuchKey'
+    || candidate.$metadata?.httpStatusCode === 404;
+}
+
+function contentTypeFor(filename: string): string {
+  switch (path.extname(filename).toLowerCase()) {
+    case '.pdf': return 'application/pdf';
+    case '.docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case '.txt': return 'text/plain; charset=utf-8';
+    case '.json': return 'application/json';
+    case '.png': return 'image/png';
+    case '.jpg':
+    case '.jpeg': return 'image/jpeg';
+    default: return 'application/octet-stream';
   }
 }
 
@@ -179,6 +236,7 @@ export class DatabaseStorageProvider implements StorageProvider {
       select: { data: true },
     });
     if (!asset) throw new Error(`Stored template asset not found: ${parsed.filename}`);
+    if (!asset.data) throw new Error(`Stored template asset has no database bytes: ${parsed.filename}`);
     return Buffer.from(asset.data);
   }
 

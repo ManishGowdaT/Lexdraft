@@ -1,8 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { DocumentStatus } from '@prisma/client';
-import path from 'path';
 import { assertActionPermission } from '../services/actionPermissions.service';
-import fs from 'fs';
 import { sanitizeAgreementOfSaleHtml, sanitizeReleaseDeedHtml, sanitizeGiftDeedHtml, sanitizeSpecialPowerOfAttorneyHtml, sanitizeCanonicalWizardHtml, sanitizeHtml } from '../utils/sanitize';
 import {
   listDocuments,
@@ -17,6 +15,8 @@ import { prisma } from '../lib/prisma';
 import { generatePdfFromHtml } from '../services/pdf.service';
 import { injectSignaturesIntoHtml } from '../services/signature.service';
 import { storage } from '../services/storage.service';
+import { readDocumentAsset } from '../services/binaryAssets.service';
+import { storageKeys } from '../services/storageKeys.service';
 import { generateManualDocxPdfForDocument } from '../services/manualDocxLifecycle.service';
 import { normalizePageSetup } from '../../../shared/pageSetup';
 import { advanceMockDeliveryStatus } from '../services/delivery-tracking.service';
@@ -290,11 +290,13 @@ export const getDocumentPdf = async (
         if (!asset) throw new AppError('Generated PDF is not available.', 404);
         res.setHeader('Content-Type', asset.contentType);
         res.setHeader('Content-Disposition', `inline; filename="${asset.filename}"`);
-        res.status(200).send(Buffer.from(asset.data));
+        res.status(200).send(await readDocumentAsset(asset));
       } else if (doc.pdfExportUrl?.startsWith('/exports/')) {
         const filename = doc.pdfExportUrl.replace(/^\/exports\//, '');
         if (!/^[a-zA-Z0-9_.-]+\.pdf$/.test(filename)) throw new AppError('Invalid generated PDF reference.', 400);
-        const output = await storage.getFile(filename);
+        const versionMatch = new RegExp(`^document_${doc.id}_v(\\d+)\\.pdf$`).exec(filename);
+        if (!versionMatch) throw new AppError('Invalid generated PDF reference.', 400);
+        const output = await storage.getFile(storageKeys.documentGenerated(doc.id, Number(versionMatch[1])));
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
         res.status(200).send(output);
@@ -341,7 +343,7 @@ export const getDocumentPdf = async (
   }
 };
 
-/** Authenticated viewer endpoint for database-backed generated PDF assets. */
+/** Authenticated viewer endpoint for generated PDF assets (S3 in production). */
 export const getDocumentPdfAsset = async (
   req: Request,
   res: Response,
@@ -356,7 +358,7 @@ export const getDocumentPdfAsset = async (
     if (!asset) throw new AppError('Generated PDF is not available.', 404);
     res.setHeader('Content-Type', asset.contentType);
     res.setHeader('Content-Disposition', `inline; filename="${asset.filename}"`);
-    res.status(200).send(Buffer.from(asset.data));
+    res.status(200).send(await readDocumentAsset(asset));
   } catch (err) { next(err); }
 };
 
@@ -486,10 +488,9 @@ export const deleteDocumentController = async (
  *   - Path traversal sanitization on stored filename.
  *
  * Resilience:
- *   - If the cached PDF file is missing from disk (e.g. after a server restart on
- *     Render's ephemeral filesystem), it regenerates the PDF on-the-fly from the
- *     stored document content + completed signature data, re-caches it to disk,
- *     then streams it — so "View Document" always works across server restarts.
+ *   - If the cached PDF object is missing from S3, it regenerates the PDF on the
+ *     fly from the stored document content + completed signature data, stores it
+ *     back in S3, then streams it.
  */
 export const getDocumentSealedPdf = async (
   req: Request,
@@ -530,19 +531,19 @@ export const getDocumentSealedPdf = async (
       throw new AppError('No sealed PDF is available for this document.', 404);
     }
 
-    // 5. Resolve absolute disk path — strip leading /exports/ from stored URL
+    // 5. Validate the legacy /exports/ metadata reference before resolving the
+    // canonical S3 object key.
     const filename = doc.pdfExportUrl.replace(/^\/exports\//, '');
     // Sanitize: reject any path traversal attempts in the filename
     if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
       throw new AppError('Invalid document reference.', 400);
     }
-    const pdfPath = path.join(__dirname, '..', '..', 'exports', filename);
+    const sealedKey = storageKeys.documentSealed(id);
 
-    // 6. If the file is missing from disk (e.g. after a server restart on ephemeral
-    //    filesystems like Render.com), regenerate it on-the-fly from the stored
-    //    document content and any completed signature data, then cache it back to disk.
-    if (!fs.existsSync(pdfPath)) {
-      console.warn(`[download-sealed] PDF not on disk for doc ${id} — regenerating from DB content.`);
+    // 6. If the object is missing from S3, regenerate it on-the-fly from the
+    //    stored document content and any completed signature data, then cache it back to S3.
+    if (!await storage.fileExists(sealedKey)) {
+      console.warn(`[download-sealed] PDF not in S3 for doc ${id} — regenerating from DB content.`);
 
       // Fetch full content + completed signature data
       const fullDoc = await prisma.legalDocument.findFirst({
@@ -576,15 +577,11 @@ export const getDocumentSealedPdf = async (
         );
       }
 
-      // Render to PDF via Puppeteer and cache to disk for this server session
+      // Render to PDF via Puppeteer and cache it in S3.
       try {
         const pdfBuffer = await generatePdfFromHtml(htmlContent, fullDoc.language, normalizePageSetup(fullDoc.pageSetup));
-        const exportsDir = path.join(__dirname, '..', '..', 'exports');
-        if (!fs.existsSync(exportsDir)) {
-          fs.mkdirSync(exportsDir, { recursive: true });
-        }
-        fs.writeFileSync(pdfPath, pdfBuffer);
-        console.info(`[download-sealed] Regenerated and cached PDF for doc ${id} (${pdfBuffer.length} bytes).`);
+        await storage.saveFile(sealedKey, pdfBuffer);
+        console.info(`[download-sealed] Regenerated and stored PDF for doc ${id} (${pdfBuffer.length} bytes).`);
       } catch (genErr) {
         console.error(`[download-sealed] Failed to regenerate PDF for doc ${id}:`, genErr);
         throw new AppError('Failed to regenerate sealed PDF. Please try again.', 500);
@@ -598,11 +595,7 @@ export const getDocumentSealedPdf = async (
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
 
-    const stream = fs.createReadStream(pdfPath);
-    stream.on('error', () => {
-      next(new AppError('Failed to stream sealed PDF.', 500));
-    });
-    stream.pipe(res);
+    res.status(200).send(await storage.getFile(sealedKey));
   } catch (err) {
     next(err);
   }

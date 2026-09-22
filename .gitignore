@@ -31,3 +31,6 @@ dist-ssr
 
 # Puppeteer browser cache
 /server/node_modules/puppeteer_cache
+
+# S3 migration inventories and execution reports can contain internal file metadata.
+/server/migration-reports/

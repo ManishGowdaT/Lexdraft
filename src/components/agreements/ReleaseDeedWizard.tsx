@@ -4,16 +4,73 @@ import { useApp } from '../../context/AppContext';
 import { CreateClientModal } from '../common/CreateClientModal';
 import { canInviteClients } from '../../utils/permissions';
 import { RELEASE_DEED_WIZARD_TABS } from '../../config/agreements/releaseDeedConfig';
+import { DocumentLanguage, LANGUAGE_LABELS } from '../../../shared/localization/types';
+import { hasApprovedReleaseDeedKannadaContent, RELEASE_DEED_STATIC_CONTENT_VERSION } from '../../../shared/localization/releaseDeed';
+import { useTranslatedDocumentValues } from '../../hooks/useTranslatedDocumentValues';
 import {
   DEFAULT_RELEASE_DEED_WIZARD_STATE,
   DEFAULT_RELEASOR,
   type ReleasorMember,
+  type ReleaseDeedTabId,
   type ReleaseDeedWizardState,
 } from '../../types/releaseDeedWizardTypes';
 import type { WizardQuestion } from '../../types/houseWizardTypes';
 import { compileReleaseDeed } from '../../utils/ReleaseDeedCompiler';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
+
+type PreviewScrollRequest = {
+  fieldKey?: string;
+  targetId?: string;
+  targetText?: string;
+  smooth?: boolean;
+  flash?: boolean;
+};
+
+const releaseDeedFieldTarget = (fieldKey: string): PreviewScrollRequest => {
+  if (fieldKey.startsWith('releasors.')) return { fieldKey, targetId: 'section-releasors' };
+  if (fieldKey === 'executionDate' || fieldKey === 'executionCity') return { fieldKey, targetId: 'section-parties' };
+  if (fieldKey.startsWith('releasee')) return { fieldKey, targetId: 'section-releasee' };
+  if (['siteNumber', 'stageBlock', 'layoutExtension', 'scheduleCity', 'propertyDescription', 'eastWestMeasure', 'northSouthMeasure', 'totalBuiltUpArea', 'boundaryEast', 'boundaryWest', 'boundaryNorth', 'boundarySouth'].includes(fieldKey)) {
+    return { fieldKey, targetId: 'section-schedule' };
+  }
+  if (['includeStampPaper', 'requiresEsign', 'esignMethod'].includes(fieldKey)) return { fieldKey, targetId: 'section-signing' };
+  return { fieldKey, targetId: 'section-consideration', targetText: 'WHEREAS' };
+};
+
+const firstPreviewTargetForTab = (tab: ReleaseDeedTabId, state: ReleaseDeedWizardState): PreviewScrollRequest => {
+  if (tab === 'parties') {
+    return state.releasors.length > 0
+      ? releaseDeedFieldTarget('releasors.0.name')
+      : releaseDeedFieldTarget('executionDate');
+  }
+  if (tab === 'titleHistory') {
+    if (state.hasPriorOwnershipChain) return releaseDeedFieldTarget('acquisitionType');
+    if (state.hasOriginalOwnerDeceased) return releaseDeedFieldTarget('deceasedOwnerName');
+    return { targetId: 'section-consideration', targetText: 'WHEREAS', smooth: true, flash: false };
+  }
+  if (tab === 'consideration') {
+    if (state.hasLitigation) return releaseDeedFieldTarget('priorInstrumentChallenged');
+    if (state.hasPropertyExchange) return releaseDeedFieldTarget('exchangePropertyDescription');
+    if (state.hasMonetaryConsideration) return releaseDeedFieldTarget('monetaryAmount');
+    return { targetId: 'section-consideration', targetText: 'WHEREAS', smooth: true, flash: false };
+  }
+  if (tab === 'scheduleProperty') return releaseDeedFieldTarget('propertyDescription');
+  return { targetId: 'section-signing', targetText: 'WITNESS', smooth: true, flash: false };
+};
+
+const releaseDeedTranslationValues = (
+  state: ReleaseDeedWizardState,
+): Record<string, string | number | boolean | undefined | null> => {
+  const values: Record<string, string | number | boolean | undefined | null> = { ...state };
+  delete values.releasors;
+  state.releasors.forEach((member, index) => {
+    Object.entries(member).forEach(([key, value]) => {
+      values[`releasors__${index}__${key}`] = value;
+    });
+  });
+  return values;
+};
 
 const relationshipSummary = (members: ReleasorMember[]): string => {
   const values = members.map(member => member.relationshipToReleasee.trim()).filter(Boolean);
@@ -77,7 +134,7 @@ const Field: React.FC<{
   if (question.id === 'releasors') return <ReleasorRepeater values={state.releasors} onChange={releasors => onUpdate({ releasors })} onFocusField={onFocusField} />;
   if (question.type === 'checkbox') {
     const checked = rawValue === true;
-    return <button type="button" role="switch" aria-checked={checked} onClick={() => onUpdate({ [key]: !checked } as Partial<ReleaseDeedWizardState>)} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${checked ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-500'}`}><span className={`h-4 w-4 rounded border ${checked ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300'}`} />{checked ? 'Included in document' : 'Excluded from document'}</button>;
+    return <button type="button" role="switch" aria-checked={checked} onFocus={() => onFocusField(String(question.id))} onClick={() => onUpdate({ [key]: !checked } as Partial<ReleaseDeedWizardState>)} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${checked ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-500'}`}><span className={`h-4 w-4 rounded border ${checked ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300'}`} />{checked ? 'Included in document' : 'Excluded from document'}</button>;
   }
   if (question.type === 'select') return <select value={value} onFocus={() => onFocusField(String(question.id))} onChange={e => onUpdate({ [key]: e.target.value } as Partial<ReleaseDeedWizardState>)} className={`${inputClass} ${error ? 'border-rose-500' : ''}`}><option value="">Select...</option>{question.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>;
   if (question.type === 'yesno') return <select value={value} onFocus={() => onFocusField(String(question.id))} onChange={e => onUpdate({ [key]: e.target.value } as Partial<ReleaseDeedWizardState>)} className={`${inputClass} ${error ? 'border-rose-500' : ''}`}><option value="no">No</option><option value="yes">Yes</option></select>;
@@ -96,6 +153,7 @@ export const ReleaseDeedWizard: React.FC = () => {
   const [currentTabIndex, setCurrentTabIndex] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showPreview, setShowPreview] = useState(true);
+  const [language, setLanguage] = useState<DocumentLanguage>(DocumentLanguage.EN);
   const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || '');
   const [selectedMatterId, setSelectedMatterId] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -103,10 +161,33 @@ export const ReleaseDeedWizard: React.FC = () => {
   const [previewHeight, setPreviewHeight] = useState(1100);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const lastFocusedFieldRef = useRef<string | null>(null);
+  const lastScrollRequestRef = useRef<PreviewScrollRequest | null>(null);
   const autoRelationshipRef = useRef('');
   const currentTab = RELEASE_DEED_WIZARD_TABS[currentTabIndex];
   const availableMatters = useMemo(() => matters.filter(matter => matter.clientId === selectedClientId && matter.status === 'active'), [matters, selectedClientId]);
   const compiledHtml = useMemo(() => compileReleaseDeed(state), [state]);
+  const translationValues = useMemo(() => releaseDeedTranslationValues(state), [state]);
+  const kannadaStaticTextReady = hasApprovedReleaseDeedKannadaContent(RELEASE_DEED_STATIC_CONTENT_VERSION);
+  const {
+    translationStatus,
+    snapshot,
+    isBlockingGeneration,
+    statusMessage,
+    retranslate,
+  } = useTranslatedDocumentValues({
+    templateId: 'tpl_release_deed',
+    templateVersion: RELEASE_DEED_STATIC_CONTENT_VERSION,
+    language,
+    fieldValues: translationValues,
+    enabled: language === DocumentLanguage.KN && kannadaStaticTextReady,
+  });
+  const isKannadaGenerationBlocked = language === DocumentLanguage.KN && (
+    !kannadaStaticTextReady ||
+    isBlockingGeneration ||
+    translationStatus !== 'ready' ||
+    !snapshot ||
+    snapshot.status !== 'complete'
+  );
 
   useEffect(() => { if (!selectedClientId && clients[0]?.id) setSelectedClientId(clients[0].id); }, [clients, selectedClientId]);
   useEffect(() => {
@@ -131,10 +212,22 @@ export const ReleaseDeedWizard: React.FC = () => {
     setErrors(previous => { const next = { ...previous }; Object.keys(updates).forEach(key => delete next[key]); return next; });
   }, []);
 
+  const postPreviewScrollRequest = useCallback((request: PreviewScrollRequest) => {
+    const nextRequest = { ...request, smooth: request.smooth !== false, flash: request.flash !== false };
+    lastScrollRequestRef.current = nextRequest;
+    iframeRef.current?.contentWindow?.postMessage({ type: 'lexdraft-scroll-to', ...nextRequest }, '*');
+  }, []);
+
   const scrollToFieldInPreview = useCallback((field: string) => {
     lastFocusedFieldRef.current = field;
-    iframeRef.current?.contentWindow?.postMessage({ type: 'lexdraft-scroll-to', fieldKey: field, smooth: true, flash: true }, '*');
-  }, []);
+    postPreviewScrollRequest({ ...releaseDeedFieldTarget(field), smooth: true, flash: true });
+  }, [postPreviewScrollRequest]);
+
+  useEffect(() => {
+    const request = firstPreviewTargetForTab(currentTab.id, state);
+    const timer = window.setTimeout(() => postPreviewScrollRequest(request), 50);
+    return () => window.clearTimeout(timer);
+  }, [currentTabIndex, postPreviewScrollRequest]);
 
   const collectValidationErrors = (tabIndexes: typeof RELEASE_DEED_WIZARD_TABS): Record<string, string> => {
     const result: Record<string, string> = {};
@@ -157,6 +250,10 @@ export const ReleaseDeedWizard: React.FC = () => {
   const goNext = () => { if (validateCurrentTab()) setCurrentTabIndex(index => Math.min(index + 1, RELEASE_DEED_WIZARD_TABS.length - 1)); };
 
   const handleSaveToVault = async (submit = false) => {
+    if (isKannadaGenerationBlocked) {
+      showToast('Kannada Release Deed generation is unavailable until approved static legal text and a complete translation snapshot are ready.', 'error');
+      return;
+    }
     const validationErrors = collectValidationErrors(RELEASE_DEED_WIZARD_TABS);
     if (Object.keys(validationErrors).length) {
       setErrors(validationErrors);
@@ -170,9 +267,9 @@ export const ReleaseDeedWizard: React.FC = () => {
     if (!matterId) return showToast('Please select a matter before saving.', 'error');
     setIsSubmitting(true);
     try {
-      const variables = Object.fromEntries(Object.entries({ ...state, __content__: compiledHtml }).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]));
+      const variables = Object.fromEntries(Object.entries({ ...state, ...translationValues, __content__: compiledHtml }).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]));
       const task = selectedTaskId ? tasks.find(candidate => candidate.id === selectedTaskId) : undefined;
-      const document = await generateDocument('tpl_release_deed', selectedClientId, matterId, variables, task?.priority || 'high', task?.dueDate, selectedTaskId || undefined, 'latest', 'en');
+      const document = await generateDocument('tpl_release_deed', selectedClientId, matterId, variables, task?.priority || 'high', task?.dueDate, selectedTaskId || undefined, RELEASE_DEED_STATIC_CONTENT_VERSION, language, language === DocumentLanguage.KN ? snapshot : undefined);
       if (!document) return;
       if (submit) await submitDocumentForReview(document.id);
       setSelectedDocumentId(document.id);
@@ -189,19 +286,19 @@ export const ReleaseDeedWizard: React.FC = () => {
   return (
     <div className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       <div className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 dark:border-slate-800"><div className="flex items-center gap-2"><FileText size={16} className="text-violet-600" /><span className="text-xs font-bold uppercase tracking-widest text-violet-700">Release Deed</span></div><div className="flex items-center gap-2"><button type="button" onClick={() => setShowPreview(value => !value)} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium"><Eye size={13} />{showPreview ? 'Hide Preview' : 'Show Preview'}</button><button type="button" onClick={() => setActiveTab('document_generator')} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium"><X size={13} /> Exit Wizard</button></div></div>
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 dark:border-slate-800"><div className="flex items-center gap-2"><FileText size={16} className="text-violet-600" /><span className="text-xs font-bold uppercase tracking-widest text-violet-700">Release Deed</span></div><div className="flex items-center gap-3"><label className="flex items-center gap-2 text-xs font-semibold text-slate-600">Language<select value={language} onChange={event => setLanguage(event.target.value as DocumentLanguage)} className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-800"><option value={DocumentLanguage.EN}>{LANGUAGE_LABELS[DocumentLanguage.EN]}</option><option value={DocumentLanguage.KN}>{LANGUAGE_LABELS[DocumentLanguage.KN]}</option></select></label><button type="button" onClick={() => setShowPreview(value => !value)} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium"><Eye size={13} />{showPreview ? 'Hide Preview' : 'Show Preview'}</button><button type="button" onClick={() => setActiveTab('document_generator')} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium"><X size={13} /> Exit Wizard</button></div></div>
         <div className="flex items-stretch overflow-x-auto px-6">{RELEASE_DEED_WIZARD_TABS.map((tab, index) => <button type="button" key={tab.id} onClick={() => navigateToTab(index)} className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-5 py-3 text-sm font-semibold ${index === currentTabIndex ? 'border-violet-600 text-violet-700' : index < currentTabIndex ? 'border-transparent text-violet-600' : 'border-transparent text-slate-500'}`}>{index < currentTabIndex && <CheckCircle2 size={14} />}{tab.label}</button>)}</div>
         <div className="h-1 bg-slate-200"><div className="h-full bg-violet-600 transition-all" style={{ width: `${((currentTabIndex + 1) / RELEASE_DEED_WIZARD_TABS.length) * 100}%` }} /></div>
       </div>
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className={`${showPreview ? 'w-[480px] lg:w-[540px] xl:w-[580px]' : 'mx-auto w-full max-w-3xl'} shrink-0 overflow-y-auto`}><div className="px-8 py-8">
-          <div className="mb-8"><p className="mb-2 text-xs font-bold uppercase tracking-widest text-violet-600">Step {currentTabIndex + 1} of {RELEASE_DEED_WIZARD_TABS.length}</p><h2 className="text-xl font-bold">{currentTab.label}</h2></div>
+          <div className="mb-8"><p className="mb-2 text-xs font-bold uppercase tracking-widest text-violet-600">Step {currentTabIndex + 1} of {RELEASE_DEED_WIZARD_TABS.length}</p><h2 className="text-xl font-bold">{currentTab.label}</h2>{language === DocumentLanguage.KN && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Kannada generation is blocked until approved static legal text is available.{statusMessage && <span className="block mt-1">{statusMessage}</span>}<button type="button" onClick={() => { if (kannadaStaticTextReady) retranslate(); }} disabled={!kannadaStaticTextReady} className="mt-2 font-semibold underline disabled:cursor-not-allowed disabled:opacity-50">Retry translation</button></div>}</div>
           {(currentTab.id === 'parties' || currentTabIndex === 0) && <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"><p className="mb-2 text-sm font-bold">Client + Matter</p><select value={selectedClientId} onChange={e => { setSelectedClientId(e.target.value); setSelectedMatterId(''); }} className={`${inputClass} mb-2`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select><select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={e => setSelectedMatterId(e.target.value)} className={inputClass}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></div>}
           {currentTab.groups.map(currentGroup => <div key={currentGroup.id} className="mb-8"><h3 className="mb-4 border-b border-slate-200 pb-2 text-base font-bold dark:border-slate-800">{currentGroup.title}</h3>{currentGroup.questions.map(question => { if (question.showIf && !question.showIf(state)) return null; const questionKey = String(question.id); if (question.type === 'checkbox') return <div key={questionKey} className="mb-4"><p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{question.label}</p><Field question={question} state={state} error={errors[questionKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} /></div>; return <div key={questionKey} className="mb-5"><label className="mb-1 block text-sm font-semibold">{question.label}{question.required && <span className="ml-1 text-rose-500">*</span>}</label>{question.helpText && <p className="mb-2 text-xs text-slate-500">{question.helpText}</p>}<Field question={question} state={state} error={errors[questionKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />{errors[questionKey] && <p className="mt-1 text-xs text-rose-500">{errors[questionKey]}</p>}</div>; })}</div>)}
-          {currentTabIndex === RELEASE_DEED_WIZARD_TABS.length - 1 && <div className="rounded-2xl border-2 border-violet-200 bg-violet-50/70 p-6 dark:border-violet-900/50 dark:bg-slate-900/80"><h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-violet-600" /> Save to Document Vault</h3><label className="mb-4 block text-sm font-semibold">Client<select value={selectedClientId} onChange={event => { setSelectedClientId(event.target.value); setSelectedMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><div className="mb-4 flex justify-end"><button type="button" onClick={() => setIsCreateModalOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-violet-600 disabled:opacity-40">+ Create New Client</button></div><label className="block text-sm font-semibold">Matter<select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={event => setSelectedMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label><div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => handleSaveToVault(false)} disabled={isSubmitting} className="flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} /> Save Draft to Vault</button><button type="button" onClick={() => handleSaveToVault(true)} disabled={isSubmitting} className="flex items-center gap-2 rounded-xl bg-violet-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} /> {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}</button></div></div>}
+          {currentTabIndex === RELEASE_DEED_WIZARD_TABS.length - 1 && <div className="rounded-2xl border-2 border-violet-200 bg-violet-50/70 p-6 dark:border-violet-900/50 dark:bg-slate-900/80"><h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-violet-600" /> Save to Document Vault</h3><label className="mb-4 block text-sm font-semibold">Client<select value={selectedClientId} onChange={event => { setSelectedClientId(event.target.value); setSelectedMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><div className="mb-4 flex justify-end"><button type="button" onClick={() => setIsCreateModalOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-violet-600 disabled:opacity-40">+ Create New Client</button></div><label className="block text-sm font-semibold">Matter<select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={event => setSelectedMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label><div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => handleSaveToVault(false)} disabled={isSubmitting || isKannadaGenerationBlocked} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} /> Save Draft to Vault</button><button type="button" onClick={() => handleSaveToVault(true)} disabled={isSubmitting || isKannadaGenerationBlocked} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-violet-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} /> {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}</button></div></div>}
           <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-6 dark:border-slate-800"><button type="button" onClick={() => setCurrentTabIndex(index => Math.max(0, index - 1))} disabled={currentTabIndex === 0} className="flex items-center gap-2 rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold disabled:opacity-40"><ChevronLeft size={16} /> Back</button>{currentTabIndex < RELEASE_DEED_WIZARD_TABS.length - 1 && <button type="button" onClick={goNext} className="flex items-center gap-2 rounded-lg bg-violet-700 px-6 py-2.5 text-sm font-semibold text-white">Save and Continue <ChevronRight size={16} /></button>}</div>
         </div></div>
-        {showPreview && <div className="flex min-w-0 flex-1 flex-col overflow-hidden border-l border-slate-200 dark:border-slate-800"><div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-[#F7F5F2] px-4 py-3"><span className="text-xs font-bold uppercase tracking-wider">Live Release Deed Preview</span><span className="text-xs text-slate-500">Updates on every change</span></div><div className="min-h-0 flex-1 overflow-y-auto bg-[#e8e6e3] p-6"><iframe ref={iframeRef} srcDoc={compiledHtml} title="Live Release Deed Preview" className="w-full border-0 bg-white" style={{ height: `${previewHeight}px`, minHeight: '700px' }} onLoad={() => { if (lastFocusedFieldRef.current) scrollToFieldInPreview(lastFocusedFieldRef.current); }} /></div></div>}
+        {showPreview && <div className="flex min-w-0 flex-1 flex-col overflow-hidden border-l border-slate-200 dark:border-slate-800"><div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-[#F7F5F2] px-4 py-3"><span className="text-xs font-bold uppercase tracking-wider">Live Release Deed Preview</span><span className="text-xs text-slate-500">Updates on every change</span></div><div className="min-h-0 flex-1 overflow-y-auto bg-[#e8e6e3] p-6"><iframe ref={iframeRef} srcDoc={compiledHtml} title="Live Release Deed Preview" className="w-full border-0 bg-white" style={{ height: `${previewHeight}px`, minHeight: '700px' }} onLoad={() => { if (lastScrollRequestRef.current) postPreviewScrollRequest(lastScrollRequestRef.current); else if (lastFocusedFieldRef.current) scrollToFieldInPreview(lastFocusedFieldRef.current); }} /></div></div>}
       </div>
       <CreateClientModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setSelectedClientId(client.id); setSelectedMatterId(matter.id); }} />
     </div>

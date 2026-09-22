@@ -6,6 +6,7 @@ import fontkit from '@pdf-lib/fontkit';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
 import { storage } from './storage.service';
+import { storageKeys } from './storageKeys.service';
 import { SPECIAL_POWER_OF_ATTORNEY, SPECIAL_POWER_OF_ATTORNEY_FILL_FIELDS } from '../../../shared/specialPowerOfAttorney';
 import { wrapTextLines } from '../../../shared/pdfPlacement';
 
@@ -125,7 +126,7 @@ export async function ensureSpecialPowerOfAttorneyTemplate(organizationId: strin
     }
   }
 
-  const filename = `template_${id}_master.pdf`;
-  if (!await storage.fileExists(filename)) await storage.saveFile(filename, master);
+  const storageKey = storageKeys.templateMaster(id);
+  if (!await storage.fileExists(storageKey)) await storage.saveFile(storageKey, master);
   return id;
 }
