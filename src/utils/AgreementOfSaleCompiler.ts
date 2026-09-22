@@ -1,6 +1,10 @@
 import type { TemplateVariable } from '../types';
 import type { AgreementOfSaleWizardState, PaymentInstallment } from '../types/agreementOfSaleWizardTypes';
 import { DocumentLanguage } from '../../shared/localization/types';
+import {
+  getAgreementOfSaleKannadaContent,
+  type ApprovedAgreementOfSaleKannadaContent,
+} from '../../shared/localization/agreementOfSale';
 import agreementOfSaleTemplate from '../templates/agreement-of-sale/agreement-of-sale.html?raw';
 
 const escapeHtml = (value: unknown): string => String(value ?? '')
@@ -40,13 +44,82 @@ const formatDate = (iso: string): string => {
 };
 
 const formatINR = (amount: number): string => `Rs. ${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Number.isFinite(amount) ? amount : 0)}/-`;
+const formatKannadaINR = (amount: number): string => `₹ ${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Number.isFinite(amount) ? amount : 0)}/-`;
 const amountText = (amount: number, words: string): string => amount > 0 ? `${formatINR(amount)}${words.trim() ? ` (${escapeHtml(words.trim())})` : ''}` : '&nbsp;';
 const optionalNumber = (value: number): string => value > 0 ? valueOrSpace(value) : '&nbsp;';
 
-const scheduleDescription = (state: AgreementOfSaleWizardState): string =>
-  [state.surveyNumber, state.extentDescription, state.village, state.hobli, state.taluk, state.district].some(Boolean)
-    ? `All the piece and parcel of land bearing Sy.No.${valueOrSpace(state.surveyNumber)} measuring ${valueOrSpace(state.extentDescription)} situated at ${valueOrSpace(state.village)} Village, ${valueOrSpace(state.hobli)} Hobli, ${valueOrSpace(state.taluk)} Taluk, ${valueOrSpace(state.district)} District, which is bounded on:`
-    : '&nbsp;';
+const renderApprovedText = (template: string, values: Record<string, string>): string => {
+  const escapedTemplate = escapeHtml(template);
+  const templateWithoutTokens = escapedTemplate.replace(/\{\{[A-Za-z0-9_]+\}\}/g, '');
+  if (templateWithoutTokens.includes('{{') || templateWithoutTokens.includes('}}')) {
+    throw new Error('Approved Agreement of Sale Kannada text has a malformed placeholder.');
+  }
+  const rendered = escapedTemplate.replace(/\{\{([A-Za-z0-9_]+)\}\}/g, (_match, key: string) => {
+    if (!(key in values)) throw new Error(`Missing approved Agreement of Sale Kannada text value: ${key}`);
+    return values[key];
+  });
+  return rendered;
+};
+
+const fieldSpan = (key: string, value: string): string =>
+  value.trim() ? `<span data-field="${key}" class="field">${escapeHtml(value)}</span>` : '&nbsp;';
+
+/** Always preserve a row-specific marker, including when the value is empty. */
+const paymentFieldSpan = (key: string, value: string): string => {
+  const text = String(value ?? '').trim();
+  return `<span data-field="${key}" class="field${text ? '' : ' field-empty'}">${text ? escapeHtml(text) : '&nbsp;'}</span>`;
+};
+
+const translated = (
+  language: DocumentLanguage,
+  translations: Record<string, string>,
+  key: string,
+  rawValue: string,
+): string => language === DocumentLanguage.KN ? (translations[key] ?? rawValue) : rawValue;
+
+const formatKannadaDate = (iso: string): string => {
+  if (!iso) return '';
+  const date = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
+};
+
+const scheduleDescription = (
+  state: AgreementOfSaleWizardState,
+  language: DocumentLanguage,
+  translations: Record<string, string>,
+  content?: ApprovedAgreementOfSaleKannadaContent,
+): string => {
+  if (![state.surveyNumber, state.extentDescription, state.village, state.hobli, state.taluk, state.district].some(Boolean)) return '&nbsp;';
+  if (language === DocumentLanguage.KN && content) {
+    return renderApprovedText(content.generatedText.scheduleDescription, {
+      surveyNumber: fieldSpan('surveyNumber', state.surveyNumber),
+      extentDescription: fieldSpan('extentDescription', state.extentDescription),
+      village: fieldSpan('village', translated(language, translations, 'village', state.village)),
+      hobli: fieldSpan('hobli', translated(language, translations, 'hobli', state.hobli)),
+      taluk: fieldSpan('taluk', translated(language, translations, 'taluk', state.taluk)),
+      district: fieldSpan('district', translated(language, translations, 'district', state.district)),
+    });
+  }
+  return `All the piece and parcel of land bearing Sy.No.${valueOrSpace(state.surveyNumber)} measuring ${valueOrSpace(state.extentDescription)} situated at ${valueOrSpace(state.village)} Village, ${valueOrSpace(state.hobli)} Hobli, ${valueOrSpace(state.taluk)} Taluk, ${valueOrSpace(state.district)} District, which is bounded on:`;
+};
+
+const localizedAmountText = (
+  amount: number,
+  words: string,
+  key: string,
+  language: DocumentLanguage,
+  translations: Record<string, string>,
+  content?: ApprovedAgreementOfSaleKannadaContent,
+): string => {
+  if (language !== DocumentLanguage.KN || !content) return amountText(amount, words);
+  if (amount <= 0) return '&nbsp;';
+  const translatedWords = translated(language, translations, key, words);
+  return renderApprovedText(content.generatedText.amountText, {
+    amount: escapeHtml(formatKannadaINR(amount)),
+    words: fieldSpan(key, translatedWords),
+  });
+};
 
 /**
  * Render a single payment installment as 3 separate <p> elements, matching the
@@ -69,30 +142,63 @@ const scheduleDescription = (state: AgreementOfSaleWizardState): string =>
  * @param payment - the payment installment data
  * @param displayIndex - 1-based display number shown before the Rs. amount (auto-updates as rows change)
  */
-const paymentParagraph = (payment: PaymentInstallment, displayIndex: number): string => {
+const paymentParagraph = (
+  payment: PaymentInstallment,
+  displayIndex: number,
+  language: DocumentLanguage,
+  translations: Record<string, string>,
+  content?: ApprovedAgreementOfSaleKannadaContent,
+): string => {
   const hasData = Boolean(payment.amount || payment.amountInWords.trim() || payment.instrumentNumber.trim() || payment.date || payment.bank.trim());
   if (!hasData) return '';
 
   // Always show the Rs. formatted amount. Append words in parentheses only when provided.
   const amountFormatted = payment.amount ? formatINR(payment.amount) : '';
   const wordsClean = payment.amountInWords.trim();
+  const rowKey = (field: string): string => `paymentInstallments.${displayIndex - 1}.${field}`;
   const amountLine = amountFormatted
-    ? (wordsClean ? `${amountFormatted} (${wordsClean})` : amountFormatted)
-    : (wordsClean || '&nbsp;');
+    ? `${paymentFieldSpan(rowKey('amount'), amountFormatted)}${wordsClean ? ` (${paymentFieldSpan(rowKey('amountInWords'), wordsClean)})` : ''}`
+    : wordsClean
+      ? `${paymentFieldSpan(rowKey('amount'), '')} (${paymentFieldSpan(rowKey('amountInWords'), wordsClean)})`
+      : paymentFieldSpan(rowKey('amount'), '');
 
   const numPrefix = `${displayIndex}.`;
   const paymentDate = payment.date ? new Date(`${payment.date}T00:00:00`).toLocaleDateString('en-GB').replace(/\//g, '.') : '';
   const method = payment.paymentMethod ?? 'cheque';
 
-  // Cash payment
-  if (method === 'cash') {
-    const dateStr = paymentDate ? ` on ${paymentDate}` : '';
-    return `<p class="payment-cash">${numPrefix} ${escapeHtml(amountLine)} by way of cash${dateStr}.</p>`;
+  if (language === DocumentLanguage.KN && content) {
+    const paymentDate = payment.date ? new Date(`${payment.date}T00:00:00`).toLocaleDateString('en-GB').replace(/\//g, '.') : '';
+    const rawWords = translated(language, translations, `paymentInstallments__${displayIndex - 1}__amountInWords`, wordsClean);
+    const template = method === 'cash'
+      ? (paymentDate ? content.generatedText.payments.cashWithDate : content.generatedText.payments.cash)
+      : method === 'dd'
+        ? content.generatedText.payments.dd
+        : method === 'neft'
+          ? content.generatedText.payments.neft
+          : content.generatedText.payments.cheque;
+    const amount = payment.amount ? formatKannadaINR(payment.amount) : '';
+    const rendered = renderApprovedText(template, {
+      index: String(displayIndex),
+      amount: paymentFieldSpan(`paymentInstallments.${displayIndex - 1}.amount`, amount),
+      words: paymentFieldSpan(`paymentInstallments.${displayIndex - 1}.amountInWords`, rawWords),
+      instrument: paymentFieldSpan(`paymentInstallments.${displayIndex - 1}.instrumentNumber`, payment.instrumentNumber),
+      date: paymentFieldSpan(`paymentInstallments.${displayIndex - 1}.date`, paymentDate),
+      bank: paymentFieldSpan(`paymentInstallments.${displayIndex - 1}.bank`, payment.bank),
+    });
+    return `<p class="${method === 'cash' ? 'payment-cash' : 'payment'}" data-field="${rowKey('paymentMethod')}">${rendered}</p>`;
   }
 
-  const instrument = valueOrSpace(payment.instrumentNumber);
-  const dated     = valueOrSpace(paymentDate);
-  const bank      = valueOrSpace(payment.bank);
+  // Cash payment
+  if (method === 'cash') {
+    const dateStr = paymentDate
+      ? ` on ${paymentFieldSpan(rowKey('date'), paymentDate)}`
+      : ` ${paymentFieldSpan(rowKey('date'), '')}`;
+    return `<p class="payment-cash" data-field="${rowKey('paymentMethod')}">${numPrefix} ${amountLine} by way of cash${dateStr}.</p>`;
+  }
+
+  const instrument = paymentFieldSpan(rowKey('instrumentNumber'), payment.instrumentNumber);
+  const dated     = paymentFieldSpan(rowKey('date'), paymentDate);
+  const bank      = paymentFieldSpan(rowKey('bank'), payment.bank);
 
   // Build method-specific clause text
   let clause = '';
@@ -105,7 +211,7 @@ const paymentParagraph = (payment: PaymentInstallment, displayIndex: number): st
     clause = `through cheque bearing No.${instrument} dated ${dated} drawn on ${bank}`;
   }
 
-  return `<p class="payment">${numPrefix} ${escapeHtml(amountLine)} ${clause}.</p>`;
+  return `<p class="payment" data-field="${rowKey('paymentMethod')}">${numPrefix} ${amountLine} ${clause}.</p>`;
 };
 
 /**
@@ -113,12 +219,17 @@ const paymentParagraph = (payment: PaymentInstallment, displayIndex: number): st
  * Numbering (1. 2. 3. …) is derived from the live row array so it updates
  * automatically when entries are added or removed.
  */
-const historicalPaymentSchedule = (state: AgreementOfSaleWizardState): string => {
+const historicalPaymentSchedule = (
+  state: AgreementOfSaleWizardState,
+  language: DocumentLanguage,
+  translations: Record<string, string>,
+  content?: ApprovedAgreementOfSaleKannadaContent,
+): string => {
   const rows = state.paymentInstallments;
   // Build with 1-based display index; filter empties AFTER numbering so that
   // removing a row mid-list correctly renumbers the remaining entries.
   const paragraphs = rows
-    .map((payment, index) => paymentParagraph(payment, index + 1))
+    .map((payment, index) => paymentParagraph(payment, index + 1, language, translations, content))
     .filter(Boolean);
   if (!paragraphs.length) return '';
   return `<div class="payment-schedule" data-field="paymentInstallments">${paragraphs.join('')}</div>`;
@@ -167,7 +278,22 @@ const whereasSection = (
  *   at Lakkenahalli Village, Solur Hobli, Magadi Taluk, Ramanagara District,
  *   which is clearly described in the schedule to this Agreement.
  */
-const propertyOwnershipWhereas = (state: AgreementOfSaleWizardState): string => {
+const propertyOwnershipWhereas = (
+  state: AgreementOfSaleWizardState,
+  language: DocumentLanguage,
+  translations: Record<string, string>,
+  content?: ApprovedAgreementOfSaleKannadaContent,
+): string => {
+  if (language === DocumentLanguage.KN && content) {
+    return renderApprovedText(content.generatedText.propertyOwnershipWhereas, {
+      surveyNumber: fieldSpan('surveyNumber', state.surveyNumber),
+      extentDescription: fieldSpan('extentDescription', state.extentDescription),
+      village: fieldSpan('village', translated(language, translations, 'village', state.village)),
+      hobli: fieldSpan('hobli', translated(language, translations, 'hobli', state.hobli)),
+      taluk: fieldSpan('taluk', translated(language, translations, 'taluk', state.taluk)),
+      district: fieldSpan('district', translated(language, translations, 'district', state.district)),
+    });
+  }
   const sy      = state.surveyNumber.trim();
   const extent  = state.extentDescription.trim();
   const village = state.village.trim();
@@ -186,28 +312,88 @@ const propertyOwnershipWhereas = (state: AgreementOfSaleWizardState): string => 
   return `<strong>WHEREAS</strong>, the Vendor is the absolute owner and in physical possession of property bearing Sy.No.${sySpan}, measuring ${extentSpan} of land, situated at ${vilSpan} Village, ${hobliSpan} Hobli, ${talukSpan} Taluk, ${distSpan} District, which is clearly described in the schedule to this Agreement.`;
 };
 
-const fieldValues = (state: AgreementOfSaleWizardState): Record<string, string> => ({
-  executionDate: valueOrSpace(formatDate(state.executionDate)), executionCity: valueOrSpace(state.executionCity),
-  vendorSalutation: valueOrSpace(state.vendorSalutation), vendorName: valueOrSpace(state.vendorName),
-  vendorRelationPrefix: valueOrSpace(state.vendorRelationPrefix), vendorRelativeName: valueOrSpace(state.vendorRelativeName),
-  vendorAge: optionalNumber(state.vendorAge), vendorAddress: valueOrSpace(state.vendorAddress),
-  purchaserSalutation: valueOrSpace(state.purchaserSalutation), purchaserName: valueOrSpace(state.purchaserName),
-  purchaserRelationPrefix: valueOrSpace(state.purchaserRelationPrefix), purchaserRelativeName: valueOrSpace(state.purchaserRelativeName),
-  purchaserAge: optionalNumber(state.purchaserAge), purchaserAddress: valueOrSpace(state.purchaserAddress),
-  scheduleDescription: scheduleDescription(state),
-  totalSaleConsideration: valueOrSpace(formatINR(state.totalSaleConsideration)), advanceReceivedToDate: valueOrSpace(formatINR(state.advanceReceivedToDate)),
-  totalSaleConsiderationText: amountText(state.totalSaleConsideration, state.totalSaleConsiderationInWords),
-  advanceReceivedText: amountText(state.advanceReceivedToDate, state.advanceReceivedInWords),
-  vendorPronoun: valueOrSpace(state.vendorPronoun), vendorPronounCapitalized: valueOrSpace(state.vendorPronoun ? state.vendorPronoun.charAt(0).toUpperCase() + state.vendorPronoun.slice(1) : ''),
-  purchaserPronoun: valueOrSpace(state.purchaserPronoun),
-  witness1Name: valueOrSpace(state.witness1Name), witness1Address: valueOrSpace(state.witness1Address),
-  witness2Name: valueOrSpace(state.witness2Name), witness2Address: valueOrSpace(state.witness2Address),
-  boundaryEast: state.boundaryEast ? valueOrSpace(`East by : Land belonging to ${state.boundaryEast}`) : '&nbsp;',
-  boundaryWest: state.boundaryWest ? valueOrSpace(`West by : Land belonging to ${state.boundaryWest}`) : '&nbsp;',
-  boundaryNorth: state.boundaryNorth ? valueOrSpace(`North by : Land belonging to ${state.boundaryNorth}`) : '&nbsp;',
-  boundarySouthPrefix: state.boundarySouth ? valueOrSpace('South by : Land belonging to') : '&nbsp;',
-  boundarySouthRemainder: valueOrSpace(state.boundarySouth),
-});
+const fieldValues = (
+  state: AgreementOfSaleWizardState,
+  language: DocumentLanguage,
+  translations: Record<string, string>,
+  content?: ApprovedAgreementOfSaleKannadaContent,
+): Record<string, string> => {
+    const controlled = (value: string): string => {
+      if (language !== DocumentLanguage.KN || !value.trim() || !content) return value;
+    const trimmed = value.trim();
+    // The wizard examples use both `Smt` and `Smt.` (and likewise `Sri` /
+    // `Sri.`).  Canonicalize the optional trailing full stop before resolving
+    // the approved token so normal user input does not fail compilation.
+    const aliases: Record<string, string> = {
+      sri: 'Sri.',
+      'sri.': 'Sri.',
+      smt: 'Smt.',
+      'smt.': 'Smt.',
+      mr: 'Sri.',
+      'mr.': 'Sri.',
+      mrs: 'Smt.',
+      'mrs.': 'Smt.',
+      ms: 'Smt.',
+      'ms.': 'Smt.',
+      's/o': 'S/o',
+      'w/o': 'W/o',
+      'd/o': 'D/o',
+      'c/o': 'C/o',
+    };
+    const normalizedKey = trimmed.replace(/\s+/g, '').toLowerCase();
+    const candidates = [
+      trimmed,
+      aliases[normalizedKey],
+      ...(trimmed.endsWith('.') ? [trimmed.slice(0, -1)] : [`${trimmed}.`]),
+    ].filter((token): token is string => Boolean(token));
+    const canonical = candidates.find(token => content.generatedText.controlledTokens[token]);
+    const mapped = canonical ? content.generatedText.controlledTokens[canonical] : undefined;
+    if (!mapped) {
+      throw new Error(`Approved Kannada wording is missing for controlled term "${value}". Use W/o, S/o, D/o, or C/o in the relation type field; enter she, he, or they in the vendor pronoun field.`);
+    }
+    return mapped;
+  };
+  const translatedValue = (key: string, value: string): string => translated(language, translations, key, value);
+  const amount = (key: string, numeric: number, words: string): string =>
+    localizedAmountText(numeric, words, key, language, translations, content);
+  const isKannada = language === DocumentLanguage.KN;
+
+  return {
+    executionDate: valueOrSpace(isKannada ? formatKannadaDate(state.executionDate) : formatDate(state.executionDate)),
+    executionCity: valueOrSpace(translatedValue('executionCity', state.executionCity)),
+    vendorSalutation: valueOrSpace(controlled(state.vendorSalutation)),
+    vendorName: valueOrSpace(translatedValue('vendorName', state.vendorName)),
+    vendorRelationPrefix: valueOrSpace(controlled(state.vendorRelationPrefix)),
+    vendorRelativeName: valueOrSpace(translatedValue('vendorRelativeName', state.vendorRelativeName)),
+    vendorAge: optionalNumber(state.vendorAge),
+    vendorAddress: valueOrSpace(translatedValue('vendorAddress', state.vendorAddress)),
+    purchaserSalutation: valueOrSpace(controlled(state.purchaserSalutation)),
+    purchaserName: valueOrSpace(translatedValue('purchaserName', state.purchaserName)),
+    purchaserRelationPrefix: valueOrSpace(controlled(state.purchaserRelationPrefix)),
+    purchaserRelativeName: valueOrSpace(translatedValue('purchaserRelativeName', state.purchaserRelativeName)),
+    purchaserAge: optionalNumber(state.purchaserAge),
+    purchaserAddress: valueOrSpace(translatedValue('purchaserAddress', state.purchaserAddress)),
+    scheduleDescription: scheduleDescription(state, language, translations, content),
+    totalSaleConsideration: valueOrSpace(isKannada ? formatKannadaINR(state.totalSaleConsideration) : formatINR(state.totalSaleConsideration)),
+    advanceReceivedToDate: valueOrSpace(isKannada ? formatKannadaINR(state.advanceReceivedToDate) : formatINR(state.advanceReceivedToDate)),
+    totalSaleConsiderationText: amount('totalSaleConsiderationInWords', state.totalSaleConsideration, state.totalSaleConsiderationInWords),
+    advanceReceivedText: amount('advanceReceivedInWords', state.advanceReceivedToDate, state.advanceReceivedInWords),
+    vendorPronoun: valueOrSpace(translatedValue('vendorPronoun', state.vendorPronoun)),
+    vendorPronounCapitalized: valueOrSpace(isKannada
+      ? translatedValue('vendorPronoun', state.vendorPronoun)
+      : (state.vendorPronoun ? state.vendorPronoun.charAt(0).toUpperCase() + state.vendorPronoun.slice(1) : '')),
+    purchaserPronoun: valueOrSpace(translatedValue('purchaserPronoun', state.purchaserPronoun)),
+    witness1Name: valueOrSpace(translatedValue('witness1Name', state.witness1Name)),
+    witness1Address: valueOrSpace(translatedValue('witness1Address', state.witness1Address)),
+    witness2Name: valueOrSpace(translatedValue('witness2Name', state.witness2Name)),
+    witness2Address: valueOrSpace(translatedValue('witness2Address', state.witness2Address)),
+    boundaryEast: isKannada ? valueOrSpace(state.boundaryEast) : (state.boundaryEast ? valueOrSpace(`East by : Land belonging to ${state.boundaryEast}`) : '&nbsp;'),
+    boundaryWest: isKannada ? valueOrSpace(state.boundaryWest) : (state.boundaryWest ? valueOrSpace(`West by : Land belonging to ${state.boundaryWest}`) : '&nbsp;'),
+    boundaryNorth: isKannada ? valueOrSpace(state.boundaryNorth) : (state.boundaryNorth ? valueOrSpace(`North by : Land belonging to ${state.boundaryNorth}`) : '&nbsp;'),
+    boundarySouthPrefix: isKannada ? '&nbsp;' : (state.boundarySouth ? valueOrSpace('South by : Land belonging to') : '&nbsp;'),
+    boundarySouthRemainder: valueOrSpace(state.boundarySouth),
+  };
+};
 
 /**
  * Determine whether a WHEREAS section is the first *visible* one in the title-history
@@ -235,27 +421,35 @@ const computeWhereasOrder = (state: AgreementOfSaleWizardState): Record<string, 
   return isFirst;
 };
 
-export function compileAgreementOfSale(state: AgreementOfSaleWizardState): string {
-  const values = fieldValues(state);
+export function compileAgreementOfSale(
+  state: AgreementOfSaleWizardState,
+  language: DocumentLanguage = DocumentLanguage.EN,
+  translatedValues: Record<string, string> = {},
+  templateVersion = 'default',
+): string {
+  const kannadaContent = language === DocumentLanguage.KN
+    ? getAgreementOfSaleKannadaContent(templateVersion)
+    : undefined;
+  const values = fieldValues(state, language, translatedValues, kannadaContent);
   const firstMap = computeWhereasOrder(state);
 
   // ── Step 1: replace the payment schedule placeholder ─────────────────────
-  let html = agreementOfSaleTemplate.replace(
+  let html = (kannadaContent?.html ?? agreementOfSaleTemplate).replace(
     '<div data-field="historicalPaymentSchedule"></div>',
-    historicalPaymentSchedule(state),
+    historicalPaymentSchedule(state, language, translatedValues, kannadaContent),
   );
 
   // ── Step 2: replace each optional WHEREAS comment placeholder ─────────────
   // Template uses:  <!-- optional-whereas:fieldKey -->
   const narrativeMap: Record<string, { include: boolean; value: string; fixedContent?: string }> = {
-    propertyOwnershipNarrative:  { include: state.includePropertyOwnershipNarrative,  value: '', fixedContent: propertyOwnershipWhereas(state) },
-    titleAcquisitionNarrative:   { include: state.includeTitleAcquisitionNarrative,   value: state.titleAcquisitionNarrative },
-    priorAgreementNarrative:     { include: state.includePriorAgreementNarrative,     value: state.priorAgreementNarrative },
-    extendedAgreementNarrative:  { include: state.includeExtendedAgreementNarrative,  value: state.extendedAgreementNarrative },
-    familyAgreementNarrative:    { include: state.includeFamilyAgreementNarrative,    value: state.familyAgreementNarrative },
-    successionNarrative:         { include: state.includeSuccessionNarrative,         value: state.successionNarrative },
-    freshAgreementNarrative:     { include: state.includeFreshAgreementNarrative,     value: state.freshAgreementNarrative },
-    additionalPaymentNarrative:  { include: state.includeAdditionalPaymentNarrative,  value: state.additionalPaymentNarrative },
+    propertyOwnershipNarrative:  { include: state.includePropertyOwnershipNarrative,  value: '', fixedContent: propertyOwnershipWhereas(state, language, translatedValues, kannadaContent) },
+    titleAcquisitionNarrative:   { include: state.includeTitleAcquisitionNarrative,   value: translated(language, translatedValues, 'titleAcquisitionNarrative', state.titleAcquisitionNarrative) },
+    priorAgreementNarrative:     { include: state.includePriorAgreementNarrative,     value: translated(language, translatedValues, 'priorAgreementNarrative', state.priorAgreementNarrative) },
+    extendedAgreementNarrative:  { include: state.includeExtendedAgreementNarrative,  value: translated(language, translatedValues, 'extendedAgreementNarrative', state.extendedAgreementNarrative) },
+    familyAgreementNarrative:    { include: state.includeFamilyAgreementNarrative,    value: translated(language, translatedValues, 'familyAgreementNarrative', state.familyAgreementNarrative) },
+    successionNarrative:         { include: state.includeSuccessionNarrative,         value: translated(language, translatedValues, 'successionNarrative', state.successionNarrative) },
+    freshAgreementNarrative:     { include: state.includeFreshAgreementNarrative,     value: translated(language, translatedValues, 'freshAgreementNarrative', state.freshAgreementNarrative) },
+    additionalPaymentNarrative:  { include: state.includeAdditionalPaymentNarrative,  value: translated(language, translatedValues, 'additionalPaymentNarrative', state.additionalPaymentNarrative) },
   };
 
   html = html.replace(/<!-- optional-whereas:(\w+) -->/g, (_match, key: string) => {
@@ -277,9 +471,9 @@ export function compileAgreementOfSale(state: AgreementOfSaleWizardState): strin
 
 export function compileAgreementOfSaleWithCustomVariables(
   state: AgreementOfSaleWizardState,
-  _customVariables: TemplateVariable[] = [], _language: DocumentLanguage = DocumentLanguage.EN,
-  _version?: string, _translatedValues?: Record<string, string>,
-): string { return compileAgreementOfSale(state); }
+  _customVariables: TemplateVariable[] = [], language: DocumentLanguage = DocumentLanguage.EN,
+  version?: string, translatedValues?: Record<string, string>,
+): string { return compileAgreementOfSale(state, language, translatedValues, version); }
 
 export function wizardStateToVariables(state: AgreementOfSaleWizardState): Record<string, unknown> {
   return Object.fromEntries(Object.entries(state).map(([key, value]) => [key, Array.isArray(value) || (value !== null && typeof value === 'object') ? JSON.stringify(value) : value]));

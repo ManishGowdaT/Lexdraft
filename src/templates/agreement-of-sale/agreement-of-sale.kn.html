@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="kn">
+<head>
+<meta charset="UTF-8">
+<title>ಮಾರಾಟ ಒಪ್ಪಂದ</title>
+<style>
+@page { size: 8.2708in 11.6944in; margin: 1.3333in 0.6889in 0.1944in; }
+* { box-sizing: border-box; }
+html { background: #d8d8d8; }
+body { margin: 0; background: #d8d8d8; color: #000; font-family: "Nirmala UI", "Noto Sans Kannada", Tunga, sans-serif; font-size: 14pt; }
+.page { width: 100%; max-width: 8.2708in; margin: 0 auto; padding: 1.3333in 0.6889in 0.1944in; background: #fff; }
+p { margin: 0; white-space: pre-wrap; }
+.p { text-align: justify; }
+.left { text-align: left; }
+.center { text-align: center; }
+
+/* ── Title ─────────────────────────────────────────────────────────────────── */
+.title { text-align: justify; margin-left: 0.0972in; padding-top: 0.05in; font-size: 14pt; font-weight: 700; text-decoration: underline; line-height: 14.4pt; }
+
+/* ── Lead paragraph ─────────────────────────────────────────────────────────── */
+.lead { margin-top: 0.1854in; margin-right: 0.0951in; line-height: 14.4pt; }
+
+/* ── Vendor block ───────────────────────────────────────────────────────────── */
+.vendor-name   { margin-left: 1.598in; font-size: 14pt; font-weight: 700; line-height: 14.4pt; margin-top: 0.1403in; }
+.vendor-detail { margin-left: 1.598in; margin-right: 3.034in; margin-top: 0.0868in; line-height: 16.55pt; }
+.vendor-address{ margin-left: 1.598in; margin-right: 1.694in; margin-top: 0.0868in; line-height: 16.55pt; }
+
+/* ── Vendor → Purchaser bridge ──────────────────────────────────────────────── */
+.intro-after-vendor { margin-top: 6.55pt; }
+.intro-tight { margin-left: 0.0972in; margin-right: 0.0972in; line-height: 21.7pt; margin-top: 0.014in; }
+
+/* ── Purchaser block ────────────────────────────────────────────────────────── */
+.purchaser-name    { margin-left: 1.598in; margin-right: 3.034in; margin-top: 13.45pt; line-height: 14.4pt; }
+.purchaser-address { margin-left: 1.598in; margin-right: 1.694in; margin-top: 0.0868in; line-height: 14.4pt; }
+.purchaser-intro   { margin-top: 13.45pt; }
+
+/* ── Shared intro margins ───────────────────────────────────────────────────── */
+.intro { margin-left: 0.0972in; margin-right: 0.0972in; line-height: 14.4pt; }
+
+/* ── WHEREAS / title-history paragraphs ────────────────────────────────────── */
+/* Each WHEREAS paragraph gets 0.1403in top margin to match source DOCX spacing.  */
+/* The first WHEREAS in the title-history group uses 0.1667in (slightly larger).   */
+.history       { margin-left: 0.0972in; margin-right: 0.096in; line-height: 14.4pt; margin-top: 0.1667in; }
+.history-next  { margin-left: 0.0972in; margin-right: 0.096in; line-height: 14.4pt; margin-top: 0.1403in; }
+
+/* ── Payment intro paragraph ────────────────────────────────────────────────── */
+.payment-intro { margin-left: 0.0972in; margin-right: 0.0951in; line-height: 14.4pt; margin-top: 10.2pt; }
+
+/* ── Payment entries ─────────────────────────────────────────────────────────── */
+/* Each payment is rendered as 3 separate <p> elements:                           */
+/*   .payment       — first line: amount in words + "through cheque bearing"      */
+/*   .payment-cont  — continuation: "No.XXXXX dated DD.MM.YYYY drawn on"          */
+/*   .payment-bank  — bank line: "Bank Name, Branch."                             */
+/* All three share the same left-indent and hanging-indent geometry.              */
+.payment      { margin-left: 0.5896in; margin-right: 0.0972in; text-indent: -0.1951in; line-height: 14.4pt; margin-top: 0.1403in; }
+.payment-cont { margin-left: 0.5896in; margin-right: 0.0972in; text-indent: -0.1951in; line-height: 14.4pt; margin-top: 0; }
+.payment-bank { margin-left: 0.5896in; margin-right: 0.0972in; text-indent: -0.1951in; line-height: 14.4pt; margin-top: 0; }
+.payment-cash { margin-left: 0.5896in; margin-right: 0.0972in; text-indent: -0.1951in; line-height: 14.4pt; margin-top: 0.1403in; }
+
+/* ── Operative section ───────────────────────────────────────────────────────── */
+.operative { margin-left: 0.0972in; margin-right: 0.0972in; text-indent: 0.375in; line-height: 14.4pt; margin-top: 0.1403in; font-weight: 700; text-decoration: underline; }
+
+/* ── Numbered clauses ────────────────────────────────────────────────────────── */
+.clause      { margin-left: 0.5896in; margin-right: 0.0951in; text-indent: -0.1951in; line-height: 14.4pt; margin-top: 0.1396in; }
+.clause + .clause { margin-top: 0; }
+.clause-gap  { margin-top: 0.091in; }
+.clause-12   { margin-left: 1.0826in; text-indent: -0.6882in; line-height: 12pt; margin-top: 0.05in; }
+
+/* ── Schedule property ───────────────────────────────────────────────────────── */
+.schedule-title { text-align: center; font-size: 14pt; font-weight: 700; text-decoration: underline; margin-top: 0.1361in; line-height: 14.4pt; }
+.schedule       { margin-left: 0.0972in; margin-right: 0.1in; line-height: 14.4pt; margin-top: 0.1854in; }
+/* All four boundary lines use one class so they share the same left edge. */
+.boundary       { margin-left: 1.598in; margin-right: 0.8854in; line-height: 21.7pt; margin-top: 0.1403in; }
+.boundary + .boundary { margin-top: 0; }
+
+/* ── Execution / signing ─────────────────────────────────────────────────────── */
+.execution    { margin-left: 0.0972in; margin-right: 0.0965in; line-height: 14.4pt; margin-top: 0.1615in; }
+.witness-label{ margin-top: 0.0917in; font-size: 14pt; font-weight: 700; text-decoration: underline; line-height: 14.4pt; }
+.signature-1  { margin-top: 0.64in; font-size: 14pt; font-weight: 700; line-height: 14.4pt; }
+.signature-2  { margin-top: 0.321in; font-size: 14pt; font-weight: 700; line-height: 14.4pt; }
+.witness-1, .witness-2 { margin-top: .12in; line-height: 14.4pt; }
+.witness-address { line-height: 14.4pt; }
+
+/* ── Field highlight ─────────────────────────────────────────────────────────── */
+.field        { white-space: pre-wrap; font-weight: 700; }
+.field-active { background: rgba(59,130,246,.15); outline: 1px solid rgba(59,130,246,.28); border-radius: 2px; }
+
+@media screen { .page { box-shadow: 0 2px 16px rgba(0,0,0,.16); } }
+@media print  { html, body { background: #fff; } .page { padding: 0; box-shadow: none; } }
+</style>
+</head>
+<body><main class="page" data-agreement-template="agreement-of-sale">
+<p class="title">ಮಾರಾಟ ಒಪ್ಪಂದ</p>
+<p class="p lead">ಈ ಸ್ಥಿರಾಸ್ತಿಗೆ ಸಂಬಂಧಿಸಿದ ಈ ಮಾರಾಟ ಒಪ್ಪಂದವನ್ನು <span data-field="executionDate"></span> ರಂದು <span data-field="executionCity"></span> ಯಲ್ಲಿ ಕೆಳಕಂಡ ಪಕ್ಷಗಳ ನಡುವೆ ಮಾಡಿಕೊಳ್ಳಲಾಗಿದೆ:</p>
+<p class="vendor-name"><span data-field="vendorSalutation"></span> <span data-field="vendorName"></span></p>
+<p class="vendor-detail"><span data-field="vendorRelationPrefix"></span> <span data-field="vendorRelativeName"></span> ಅವರ, ಸುಮಾರು <span data-field="vendorAge"></span> ವರ್ಷ ವಯಸ್ಸಿನವರು,</p>
+<p class="vendor-address"><span data-field="vendorAddress"></span></p>
+<p class="intro intro-after-vendor">ಇನ್ನು ಮುಂದೆ <strong>“ಮಾರಾಟಗಾರ”</strong> ಎಂದು ಕರೆಯಲ್ಪಡುವ ಈ ಪದವು ಸಂದರ್ಭಾನುಸಾರ ಅವರ ಉತ್ತರಾಧಿಕಾರಿಗಳು, ವಾರಸುದಾರರು, ಕಾನೂನು ಪ್ರತಿನಿಧಿಗಳು, ಹಕ್ಕುಸ್ವೀಕರಿಸುವವರು ಮತ್ತು ನಿರ್ವಾಹಕರನ್ನೂ ಒಳಗೊಂಡಿರುತ್ತದೆ;</p>
+<p class="left intro-tight">ಸಂದರ್ಭಾನುಸಾರ ಇತರರನ್ನೂ ಒಳಗೊಂಡು, <strong>ಒಂದು ಪಕ್ಷದವರಾಗಿ; ಇವರ ಪರವಾಗಿ:</strong></p>
+<p class="purchaser-name"><strong><span data-field="purchaserSalutation"></span> <span data-field="purchaserName"></span>, </strong><span data-field="purchaserRelationPrefix"></span> <span data-field="purchaserRelativeName"></span> ಅವರ, ಸುಮಾರು <span data-field="purchaserAge"></span> ವರ್ಷ ವಯಸ್ಸಿನವರು,</p>
+<p class="purchaser-address"><span data-field="purchaserAddress"></span></p>
+<p class="p intro purchaser-intro">ಇನ್ನು ಮುಂದೆ <strong>“ಖರೀದಿದಾರ”</strong> ಎಂದು ಕರೆಯಲ್ಪಡುವ ಈ ಪದವು ಸಂದರ್ಭಾನುಸಾರ ಅವರ ಉತ್ತರಾಧಿಕಾರಿಗಳು, ವಾರಸುದಾರರು, ಕಾನೂನು ಪ್ರತಿನಿಧಿಗಳು, ಹಕ್ಕುಸ್ವೀಕರಿಸುವವರು ಮತ್ತು ನಿರ್ವಾಹಕರನ್ನೂ ಒಳಗೊಂಡಿರುತ್ತದೆ; ಖರೀದಿದಾರರು ಇನ್ನೊಂದು ಪಕ್ಷದವರಾಗಿರುತ್ತಾರೆ.</p>
+
+<!-- optional-whereas:propertyOwnershipNarrative -->
+
+<!-- optional-whereas:titleAcquisitionNarrative -->
+
+<!-- optional-whereas:priorAgreementNarrative -->
+
+<p class="p payment-intro">ಅನುಸೂಚಿಯಲ್ಲಿ ವಿವರಿಸಿರುವ ಆಸ್ತಿಯನ್ನು <span data-field="totalSaleConsiderationText"></span> ಒಟ್ಟು ಮಾರಾಟದ ಪ್ರತಿಫಲಕ್ಕೆ ಖರೀದಿದಾರರಿಗೆ ಮಾರಾಟ ಮಾಡಲು ಮಾರಾಟಗಾರರು ಒಪ್ಪಿಕೊಂಡಿದ್ದಾರೆ. ಈ ಒಪ್ಪಂದದ ಅಂಗವಾಗಿ ಖರೀದಿದಾರರು <span data-field="advanceReceivedText"></span> ಮುಂಗಡ ಮಾರಾಟದ ಪ್ರತಿಫಲವನ್ನು ಕೆಳಕಂಡಂತೆ ಪಾವತಿಸಿದ್ದಾರೆ:</p>
+<div data-field="historicalPaymentSchedule"></div>
+
+<!-- optional-whereas:extendedAgreementNarrative -->
+
+<!-- optional-whereas:familyAgreementNarrative -->
+
+<!-- optional-whereas:successionNarrative -->
+
+<!-- optional-whereas:freshAgreementNarrative -->
+
+<!-- optional-whereas:additionalPaymentNarrative -->
+
+<p class="p intro" style="margin-top:0.1403in;"><strong>ಯಾಕೆಂದರೆ,</strong> ತಮ್ಮ ಕಾನೂನುಬದ್ಧ ಅಗತ್ಯಗಳನ್ನು ಪೂರೈಸುವ ಸಲುವಾಗಿ ಮಾರಾಟಗಾರರು ಅನುಸೂಚಿಯಲ್ಲಿರುವ ಆಸ್ತಿಯನ್ನು ಮಾರಾಟ ಮಾಡಲು ಮುಂದಾಗಿದ್ದಾರೆ. ಖರೀದಿದಾರರು ಅದನ್ನು ಖರೀದಿಸಲು ಒಪ್ಪಿಕೊಂಡಿದ್ದಾರೆ. ಆದ್ದರಿಂದ, ಕೆಳಕಂಡ ಷರತ್ತುಗಳು ಮತ್ತು ನಿಬಂಧನೆಗಳಿಗೆ ಒಳಪಟ್ಟು ಈ ಮಾರಾಟ ಒಪ್ಪಂದವನ್ನು ಪಕ್ಷಗಳ ನಡುವೆ ಮಾಡಿಕೊಳ್ಳಲಾಗಿದೆ.</p>
+<p class="left operative">ಈ ಮಾರಾಟ ಒಪ್ಪಂದದ ಷರತ್ತುಗಳು ಹೀಗಿವೆ:</p>
+<p class="p clause">1. ಎರಡೂ ಪಕ್ಷಗಳ ಒಪ್ಪಿಗೆಯ ಮೇರೆಗೆ ಮಾರಾಟದ ಪ್ರತಿಫಲವನ್ನು <span data-field="totalSaleConsiderationText"></span> ಎಂದು ನಿಗದಿಪಡಿಸಲಾಗಿದೆ.</p>
+<p class="p clause">2. ಒಟ್ಟು ಮಾರಾಟದ ಪ್ರತಿಫಲವಾದ <span data-field="totalSaleConsiderationText"></span> ಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಈ ಒಪ್ಪಂದವನ್ನು ಮಾಡಿಕೊಳ್ಳುವ ದಿನಾಂಕದಂದು ಮುಂಗಡ ಹಣದ ರೂಪದಲ್ಲಿ <span data-field="advanceReceivedText"></span> ಮೊತ್ತವನ್ನು ಮಾರಾಟಗಾರರು ಸ್ವೀಕರಿಸಿದ್ದಾರೆ.</p>
+<p class="p clause" style="margin-top:0;">ಈ ಮೊತ್ತವು ಈ ಒಪ್ಪಂದದ ಭಾಗಶಃ ಪಾಲನೆಯಾಗಿ ನೀಡಲಾದ ಮುಂಗಡ ಹಣವಾಗಿರುತ್ತದೆ.</p>
+<p class="p clause clause-gap">3. ಈ ಮಾರಾಟ ವ್ಯವಹಾರಕ್ಕೂ ಮೊದಲು ಮಾರಾಟಗಾರರು ಅನುಸೂಚಿಯ ಆಸ್ತಿಯನ್ನು ಯಾವುದೇ ರೀತಿಯಲ್ಲಿ ಯಾರಿಗೂ ವರ್ಗಾಯಿಸಿಲ್ಲವೆಂದು ಖರೀದಿದಾರರಿಗೆ ಭರವಸೆ ನೀಡುತ್ತಾರೆ. ಇಂತಹ ಯಾವುದೇ ಕೃತ್ಯ, ಪತ್ರ ಅಥವಾ ವ್ಯವಹಾರದಲ್ಲಿ ಅವರು ಭಾಗಿಯಾಗಿಲ್ಲವೆಂದೂ ತಿಳಿಸುತ್ತಾರೆ. ಈ ಒಪ್ಪಂದ ಜಾರಿಯಲ್ಲಿರುವ ಅವಧಿಯಲ್ಲಿ ಆಸ್ತಿಯನ್ನು ಎಲ್ಲಾ ಹೊಣೆಭಾರಗಳಿಂದ ಮುಕ್ತವಾಗಿಡುವುದಾಗಿ ಮಾರಾಟಗಾರರು ಒಪ್ಪಿಕೊಳ್ಳುತ್ತಾರೆ.</p>
+<p class="p clause">4. ಅನುಸೂಚಿಯ ಆಸ್ತಿಗೆ ಸಂಬಂಧಿಸಿದಂತೆ ಖರೀದಿದಾರರನ್ನು ಹೊರತುಪಡಿಸಿ ಬೇರೆ ಯಾರೊಂದಿಗೂ ಮಾರಾಟದ ಒಪ್ಪಂದ ಮಾಡಿಕೊಂಡಿಲ್ಲವೆಂದು ಮಾರಾಟಗಾರರು ಭರವಸೆ ನೀಡುತ್ತಾರೆ. ಈ ಆಸ್ತಿಯನ್ನು ಈ ಖರೀದಿದಾರರಿಗೆ ಮಾತ್ರ ಮಾರಾಟ ಮಾಡುವುದಾಗಿ ಮಾರಾಟಗಾರರು ಮತ್ತಷ್ಟು ಒಪ್ಪಿಕೊಳ್ಳುತ್ತಾರೆ.</p>
+<p class="p clause">5. ಅನುಸೂಚಿಯ ಆಸ್ತಿಯನ್ನು ಎಲ್ಲಾ ಹೊಣೆಭಾರಗಳಿಂದ ಮುಕ್ತವಾಗಿ ಖರೀದಿದಾರರಿಗೆ ಮಾರಾಟ ಮಾಡಲು ಒಪ್ಪಿಕೊಂಡಿರುವುದಾಗಿ ಮಾರಾಟಗಾರರು ಭರವಸೆ ನೀಡುತ್ತಾರೆ. ಮಾರಾಟ ಪೂರ್ಣಗೊಳ್ಳುವ ಮೊದಲು ಅಥವಾ ನಂತರ ಯಾವುದೇ ಹೊಣೆಭಾರ ಕಂಡುಬಂದರೆ, ಅದನ್ನು ಮಾರಾಟಗಾರರು ತಮ್ಮ ಸ್ವಂತ ವೆಚ್ಚದಲ್ಲಿ ನಿವಾರಿಸಬೇಕು. ಎಲ್ಲಾ ವಿವಾದಗಳು, ದಾವೆಗಳು ಮತ್ತು ಹೊಣೆಭಾರಗಳಿಂದ ಆಸ್ತಿ ಮುಕ್ತವಾದ ನಂತರವೇ ಅಂತಿಮ ಮಾರಾಟದ ದಸ್ತಾವೇಜನ್ನು ಮಾಡಿಕೊಡಬೇಕು.</p>
+<p class="p clause clause-gap">6. ಮೇಲಿನ ಯಾವುದೇ ಅಂಶಗಳಿದ್ದರೂ, ಈ ಮಾರಾಟ ಒಪ್ಪಂದದ ನಿರ್ದಿಷ್ಟ ಜಾರಿಗಾಗಿ ನ್ಯಾಯಾಲಯದಲ್ಲಿ ದಾವೆ ಹೂಡುವ ಹಕ್ಕು ಖರೀದಿದಾರರಿಗೆ ಇರುತ್ತದೆ.</p>
+<p class="p clause">7. ಆಸ್ತಿಯು ಯಾವುದೇ ವಿವಾದ, ಜಪ್ತಿ, ಸಣ್ಣಪುಟ್ಟ ಹಕ್ಕುದಾವೆ ಮುಂತಾದವುಗಳಿಂದ ಮುಕ್ತವಾಗಿದೆ ಎಂದು ಮಾರಾಟಗಾರರು ಮತ್ತಷ್ಟು ಭರವಸೆ ನೀಡುತ್ತಾರೆ.</p>
+<p class="p clause">8. ಬಾಕಿ ಮಾರಾಟದ ಪ್ರತಿಫಲವನ್ನು ಸ್ವೀಕರಿಸಿದ ನಂತರ ಮತ್ತು ಸಂಬಂಧಪಟ್ಟ ಕಂದಾಯ ಅಧಿಕಾರಿಗಳಿಂದ RTC ಹಾಗೂ ಆಸ್ತಿಯ ಮ್ಯುಟೇಶನ್ ಅನ್ನು ಮಾರಾಟಗಾರರ ಹೆಸರಿಗೆ ವರ್ಗಾಯಿಸಿಕೊಂಡ ನಂತರವೇ ನೋಂದಾಯಿತ ಮಾರಾಟದ ದಸ್ತಾವೇಜನ್ನು ಮಾಡಿಕೊಡುವುದಾಗಿ ಮಾರಾಟಗಾರರು ಒಪ್ಪುತ್ತಾರೆ. ಆಸ್ತಿಯ ಹಕ್ಕು ವರ್ಗಾವಣೆಗೆ ಅಗತ್ಯವಾದ ಎಲ್ಲಾ ದಾಖಲೆಗಳು ಸಿದ್ಧವಾದ ನಂತರ ಮಾರಾಟದ ದಸ್ತಾವೇಜನ್ನು ಮಾಡಿಕೊಡುವ ತಮ್ಮ ಉದ್ದೇಶವನ್ನು ಖರೀದಿದಾರರಿಗೆ ತಿಳಿಸುವುದಾಗಿ ಮಾರಾಟಗಾರರು ಭರವಸೆ ನೀಡುತ್ತಾರೆ.</p>
+<p class="p clause">9. ಮಾರಾಟದ ದಸ್ತಾವೇಜಿನ ನೋಂದಣಿಯನ್ನು ಖರೀದಿದಾರರು ತಮ್ಮ ಸ್ವಂತ ವೆಚ್ಚದಲ್ಲಿ ಮಾಡಿಸಬೇಕು. ಅನುಸೂಚಿಯ ಆಸ್ತಿಯ ಎಲ್ಲಾ ಕಂದಾಯ ದಾಖಲೆಗಳು ಮಾರಾಟಗಾರರ ಹೆಸರಿಗೆ ವರ್ಗಾಯಿಸಲ್ಪಟ್ಟಿವೆ ಎಂಬ ಮಾರಾಟಗಾರರ ಮಾಹಿತಿಯನ್ನು ಸ್ವೀಕರಿಸಿದ ಒಂದು ವಾರದೊಳಗೆ ಬಾಕಿ ಮಾರಾಟದ ಪ್ರತಿಫಲವನ್ನು ಪಾವತಿಸಬೇಕು.</p>
+<p class="p clause">10. ಕಂದಾಯ ದಾಖಲೆಗಳು ತಮ್ಮ ಹೆಸರಿಗೆ ವರ್ಗಾಯಿಸಲ್ಪಟ್ಟಿರುವುದಾಗಿ ಮಾರಾಟಗಾರರು ತಿಳಿಸಿದ ದಿನಾಂಕದಿಂದ ಒಂದು ವಾರದೊಳಗೆ ಖರೀದಿದಾರರು ಮಾರಾಟದ ದಸ್ತಾವೇಜನ್ನು ನೋಂದಾಯಿಸಿ ಬಾಕಿ ಪ್ರತಿಫಲವನ್ನು ಪಾವತಿಸಲು ವಿಫಲರಾದರೆ, ಮಾರಾಟಗಾರರು ಈ ಒಪ್ಪಂದವನ್ನು ರದ್ದುಪಡಿಸಿ ಮುಂಗಡ ಮೊತ್ತವನ್ನು ಮುಟ್ಟುಗೋಲು ಹಾಕಿಕೊಳ್ಳಬಹುದು.</p>
+<p class="p clause">11. ಮಾರಾಟಗಾರರು ಸಮಂಜಸವಾದ ಅವಧಿಯೊಳಗೆ ಕಂದಾಯ ದಾಖಲೆಗಳನ್ನು ತಮ್ಮ ಹೆಸರಿಗೆ ವರ್ಗಾಯಿಸಿಕೊಳ್ಳಲು ಮತ್ತು ಆ ವಿಷಯವನ್ನು ಖರೀದಿದಾರರಿಗೆ ತಿಳಿಸಲು ವಿಫಲರಾದರೆ, ಒಪ್ಪಂದದ ನಿರ್ದಿಷ್ಟ ಜಾರಿಗಾಗಿ ದಾವೆ ಹೂಡುವ ಹಕ್ಕು ಖರೀದಿದಾರರಿಗೆ ಇರುತ್ತದೆ.</p>
+<p class="left clause-12">12. ಈ ಒಪ್ಪಂದದಲ್ಲಿ ಸಮಯವನ್ನು ಒಪ್ಪಂದದ ಅತ್ಯಾವಶ್ಯಕ ಷರತ್ತೆಂದು ಪರಿಗಣಿಸಲಾಗುವುದಿಲ್ಲ.</p>
+<p class="schedule-title">ಆಸ್ತಿಯ ಅನುಸೂಚಿ</p>
+<p class="p schedule"><span data-field="scheduleDescription"></span></p>
+<p class="boundary">ಪೂರ್ವಕ್ಕೆ: <span data-field="boundaryEast"></span></p>
+<p class="boundary">ಪಶ್ಚಿಮಕ್ಕೆ: <span data-field="boundaryWest"></span></p>
+<p class="boundary">ಉತ್ತರಕ್ಕೆ: <span data-field="boundaryNorth"></span></p>
+<p class="boundary">ದಕ್ಷಿಣಕ್ಕೆ: <span data-field="boundarySouthPrefix"></span> <span data-field="boundarySouthRemainder"></span></p>
+<p class="p execution"> <strong>ಇದಕ್ಕೆ ಸಾಕ್ಷಿಯಾಗಿ,</strong> ಪಕ್ಷಗಳು ಮೇಲ್ಕಂಡ <span data-field="executionDate"></span> ರಂದು <span data-field="executionCity"></span> ಯಲ್ಲಿ ಸಾಕ್ಷಿಗಳ ಸಮ್ಮುಖದಲ್ಲಿ ಈ ಮಾರಾಟ ಒಪ್ಪಂದಕ್ಕೆ ಸಹಿ ಹಾಕಿದ್ದಾರೆ.</p>
+<p class="left witness-label">ಸಾಕ್ಷಿಗಳು:</p>
+<p class="signature-1">1<span style="display:inline-block;width:2.1in"></span>ಮಾರಾಟಗಾರ</p>
+<p class="witness-1"><span data-field="witness1Name"></span></p>
+<p class="witness-address"><span data-field="witness1Address"></span></p>
+<p class="signature-2">2.</p>
+<p class="witness-2"><span data-field="witness2Name"></span></p>
+<p class="witness-address"><span data-field="witness2Address"></span></p>
+<div hidden aria-hidden="true" data-translation-only="unused-english-pronouns"><span data-field="vendorPronoun"></span><span data-field="vendorPronounCapitalized"></span><span data-field="purchaserPronoun"></span></div>
+</main>
+<script>
+(function () {
+  function reportHeight() {
+    var height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+    try { window.parent.postMessage({ type: 'lexdraft-iframe-height', height: height + 48 }, '*'); } catch (_) {}
+  }
+  function selectorFor(key) {
+    return '[data-field="' + String(key).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]';
+  }
+  function isVisible(element) {
+    if (!element || !element.getClientRects || !element.getClientRects().length) return false;
+    var style = window.getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0;
+  }
+  function firstVisible(selector, root) {
+    var matches = (root || document).querySelectorAll(selector);
+    for (var i = 0; i < matches.length; i++) {
+      if (isVisible(matches[i])) return matches[i];
+    }
+    return null;
+  }
+  function sectionFor(targetId) {
+    if (!targetId) return null;
+    return document.getElementById(targetId) || document.querySelector('[data-section="' + targetId + '"]') || document.getElementById('sec-' + targetId) || document.getElementById('clause-' + targetId);
+  }
+  function scrollToTarget(targetId, targetText, fieldKey, smooth, flash) {
+    var target = null;
+    var selector = fieldKey ? selectorFor(fieldKey) : null;
+    var section = sectionFor(targetId);
+    if (selector && section) target = firstVisible(selector, section);
+    if (!target && selector) target = firstVisible(selector);
+    // Dotted repeater keys are resolved exactly first; only then fall back to
+    // the repeater wrapper for older compiled documents.
+    if (!target && fieldKey && fieldKey.indexOf('.') !== -1) {
+      var baseSelector = selectorFor(fieldKey.split('.')[0]);
+      target = firstVisible(baseSelector);
+    }
+    if (!target && section) target = section;
+    if (!target && targetText) {
+      var candidates = document.querySelectorAll('.section-heading, .clause, .lead, .vendor-name, .purchaser-name, .draft-var');
+      for (var i = 0; i < candidates.length; i++) {
+        if ((candidates[i].textContent || '').toLowerCase().indexOf(String(targetText).toLowerCase()) !== -1) { target = candidates[i]; break; }
+      }
+    }
+    if (!target) return;
+    document.querySelectorAll('.field-active').forEach(function (element) { element.classList.remove('field-active'); });
+    var matches = selector ? document.querySelectorAll(selector) : [target];
+    matches.forEach(function (element) { element.classList.add('field-active'); });
+    if (flash !== false) {
+      window.setTimeout(function () { document.querySelectorAll('.field-active').forEach(function (element) { element.classList.remove('field-active'); }); }, 1400);
+    }
+    var container = target.closest('.clause, .lead, .vendor-name, .purchaser-name') || target;
+    var rect = container.getBoundingClientRect();
+    var margin = 80;
+    if (rect.top < margin || rect.bottom > window.innerHeight - margin) {
+      target.scrollIntoView({ behavior: smooth === false ? 'auto' : 'smooth', block: 'center' });
+    }
+  }
+  window.addEventListener('message', function (event) {
+    if (event.source !== window.parent || !event.data || event.data.type !== 'lexdraft-scroll-to') return;
+    scrollToTarget(event.data.targetId, event.data.targetText, event.data.fieldKey, event.data.smooth !== false, event.data.flash !== false);
+  });
+  window.addEventListener('load', function () { window.setTimeout(reportHeight, 50); });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reportHeight).observe(document.body);
+  window.setTimeout(reportHeight, 100);
+})();
+</script>
+</body>
+</html>

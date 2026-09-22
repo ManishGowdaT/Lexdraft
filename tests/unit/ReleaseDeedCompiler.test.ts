@@ -58,6 +58,10 @@ describe('Release Deed compiler', () => {
     expect(html).toContain('data-release-deed-template="release-deed"');
     expect(html).toContain('<style>');
     expect(html).toContain('Bookman Old Style');
+    expect(html).toContain("data.type!=='lexdraft-scroll-to'");
+    expect(html).toContain('sessionStorage.setItem(ACTIVE_KEY');
+    expect(html).toContain('data-section="releasors"');
+    expect(html).toContain('data-section="witnessesSigning"');
     expect(html).toContain('mother, brother and sister');
     expect(html).toContain('Gift deed');
     expect(html).toContain('Trial Court');

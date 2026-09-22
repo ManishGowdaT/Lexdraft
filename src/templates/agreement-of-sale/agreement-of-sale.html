@@ -156,20 +156,61 @@ p { margin: 0; white-space: pre-wrap; }
     var height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
     try { window.parent.postMessage({ type: 'lexdraft-iframe-height', height: height + 48 }, '*'); } catch (_) {}
   }
-  function scrollToField(fieldKey) {
-    if (!fieldKey) return;
-    var key = fieldKey.indexOf('.') === -1 ? fieldKey : fieldKey.split('.')[0];
-    var selector = '[data-field="' + key.replace(/"/g, '\\"') + '"]';
-    var target = document.querySelector(selector);
+  function selectorFor(key) {
+    return '[data-field="' + String(key).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]';
+  }
+  function isVisible(element) {
+    if (!element || !element.getClientRects || !element.getClientRects().length) return false;
+    var style = window.getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0;
+  }
+  function firstVisible(selector, root) {
+    var matches = (root || document).querySelectorAll(selector);
+    for (var i = 0; i < matches.length; i++) {
+      if (isVisible(matches[i])) return matches[i];
+    }
+    return null;
+  }
+  function sectionFor(targetId) {
+    if (!targetId) return null;
+    return document.getElementById(targetId) || document.querySelector('[data-section="' + targetId + '"]') || document.getElementById('sec-' + targetId) || document.getElementById('clause-' + targetId);
+  }
+  function scrollToTarget(targetId, targetText, fieldKey, smooth, flash) {
+    var target = null;
+    var selector = fieldKey ? selectorFor(fieldKey) : null;
+    var section = sectionFor(targetId);
+    if (selector && section) target = firstVisible(selector, section);
+    if (!target && selector) target = firstVisible(selector);
+    // Dotted repeater keys are resolved exactly first; only then fall back to
+    // the repeater wrapper for older compiled documents.
+    if (!target && fieldKey && fieldKey.indexOf('.') !== -1) {
+      var baseSelector = selectorFor(fieldKey.split('.')[0]);
+      target = firstVisible(baseSelector);
+    }
+    if (!target && section) target = section;
+    if (!target && targetText) {
+      var candidates = document.querySelectorAll('.section-heading, .clause, .lead, .vendor-name, .purchaser-name, .draft-var');
+      for (var i = 0; i < candidates.length; i++) {
+        if ((candidates[i].textContent || '').toLowerCase().indexOf(String(targetText).toLowerCase()) !== -1) { target = candidates[i]; break; }
+      }
+    }
     if (!target) return;
     document.querySelectorAll('.field-active').forEach(function (element) { element.classList.remove('field-active'); });
-    document.querySelectorAll(selector).forEach(function (element) { element.classList.add('field-active'); });
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    window.setTimeout(function () { document.querySelectorAll('.field-active').forEach(function (element) { element.classList.remove('field-active'); }); }, 1400);
+    var matches = selector ? document.querySelectorAll(selector) : [target];
+    matches.forEach(function (element) { element.classList.add('field-active'); });
+    if (flash !== false) {
+      window.setTimeout(function () { document.querySelectorAll('.field-active').forEach(function (element) { element.classList.remove('field-active'); }); }, 1400);
+    }
+    var container = target.closest('.clause, .lead, .vendor-name, .purchaser-name') || target;
+    var rect = container.getBoundingClientRect();
+    var margin = 80;
+    if (rect.top < margin || rect.bottom > window.innerHeight - margin) {
+      target.scrollIntoView({ behavior: smooth === false ? 'auto' : 'smooth', block: 'center' });
+    }
   }
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent || !event.data || event.data.type !== 'lexdraft-scroll-to') return;
-    scrollToField(event.data.fieldKey);
+    scrollToTarget(event.data.targetId, event.data.targetText, event.data.fieldKey, event.data.smooth !== false, event.data.flash !== false);
   });
   window.addEventListener('load', function () { window.setTimeout(reportHeight, 50); });
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reportHeight).observe(document.body);

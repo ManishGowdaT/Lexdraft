@@ -65,7 +65,7 @@ export const AGREEMENT_OF_SALE_WIZARD_TABS: WizardTab<AgreementOfSaleWizardState
       partyGroup('vendor', 'Vendor', [
         text('vendorSalutation', 'Vendor salutation', true, 'e.g. Smt. / Sri / Mr.'),
         text('vendorName', 'Vendor full name', true, 'e.g. Hanumakka @ Hanumamma'),
-        text('vendorRelationPrefix', 'Vendor relation type', true, 'e.g. W/o, S/o, D/o'),
+        { ...text('vendorRelationPrefix', 'Vendor relation type', true, 'e.g. W/o, S/o, D/o'), helpText: 'Use W/o, S/o, D/o, or C/o. Enter she, he, or they in the Vendor pronoun field below.' },
         text('vendorRelativeName', "Vendor's relative full name", true, 'e.g. ThimmeGowda'),
         { id: 'vendorAge', label: 'Vendor age (years)', type: 'number', required: true },
         text('vendorPronoun', 'Vendor pronoun (used in clauses)', true, 'e.g. she / he / they'),

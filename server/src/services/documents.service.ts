@@ -28,6 +28,8 @@ import { insertClause, formatAsNumberedClause, renumberClauses } from '../reposi
 import { filterTranslatableFields } from '../../../shared/localization/fieldMetadata';
 import { hashRawValues } from './translation/translation.service';
 import { storage } from './storage.service';
+import { storageKeys } from './storageKeys.service';
+import { readTemplateAsset } from './binaryAssets.service';
 import { fillMasterPdf } from './pdfTemplateFill.service';
 import path from 'path';
 import { PDFDocument } from 'pdf-lib';
@@ -641,9 +643,10 @@ export const generateDocument = async (
 
     const sourceAsset = await prisma.templateAsset.findFirst({
       where: { templateId: template.id, filename: 'source.docx' },
-      select: { data: true },
+      select: { templateId: true, filename: true, data: true, storageKey: true },
     });
     if (!sourceAsset) throw new AppError('Manual DOCX source document is unavailable.', 409);
+    await readTemplateAsset(sourceAsset);
 
     try {
       const model = normalizeManualDocxModel(
@@ -693,7 +696,7 @@ export const generateDocument = async (
     if (!/^template_[0-9a-f-]{36}_master\.pdf$/i.test(masterFilename)) {
       throw new AppError('PDF generation blocked: invalid immutable master PDF reference.', 422);
     }
-    const masterPdf = await storage.getFile(masterFilename);
+    const masterPdf = await storage.getFile(storageKeys.templateMaster(template.id));
     if (template.documentType === 'special_power_of_attorney') await assertSpecialPowerOfAttorneyValuesFit(data.variables);
     const finalPdf = await fillMasterPdf(masterPdf, variables as any, data.variables);
     if (template.documentType === 'special_power_of_attorney') {

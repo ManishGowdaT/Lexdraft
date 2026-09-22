@@ -2,6 +2,7 @@ import { DocumentStatus, TaskPriority, EntityType } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { env } from '../config/env';
 import { storage } from '../services/storage.service';
+import { storageKeys } from '../services/storageKeys.service';
 
 // ─── Include Shapes ───────────────────────────────────────────────────────────
 
@@ -259,12 +260,16 @@ export const generateDocumentTx = async (data: GenerateDocumentTxData) => {
 
     if (data.pdfBuffer) {
       const filename = `document_${doc.id}_v1.pdf`;
-      const pdfUrl = env.STORAGE_DRIVER === 'database'
-        ? `/api/documents/${doc.id}/pdf-asset`
-        : await storage.saveFile(filename, data.pdfBuffer);
+      const storageKey = storageKeys.documentGenerated(doc.id, 1);
+      const pdfUrl = `/api/documents/${doc.id}/pdf-asset`;
       if (env.STORAGE_DRIVER === 'database') {
         await tx.documentAsset.create({
           data: { documentId: doc.id, filename, contentType: 'application/pdf', data: data.pdfBuffer },
+        });
+      } else {
+        await storage.saveFile(storageKey, data.pdfBuffer);
+        await tx.documentAsset.create({
+          data: { documentId: doc.id, filename, contentType: 'application/pdf', storageKey, data: null },
         });
       }
       await tx.legalDocument.update({ where: { id: doc.id }, data: { pdfExportUrl: pdfUrl } });

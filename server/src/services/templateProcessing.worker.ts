@@ -1,4 +1,3 @@
-import path from 'path';
 import { Worker } from 'bullmq';
 import IORedis from 'ioredis';
 import { env } from '../config/env';
@@ -9,14 +8,9 @@ import { extractDocumentContent } from './pdf-extraction/pdfExtractor.service';
 import { classifyCandidates } from './ai/classify';
 import { TemplateProcessingJob } from './templateProcessing.queue';
 import { storage } from './storage.service';
+import { storageKeys } from './storageKeys.service';
 import { createMaskedPdf } from './pdfMasking.service';
 import { groupClassifications } from './templateClassificationPersistence.service';
-
-function storedFilename(url: string, templateId: string): string {
-  const query = new URL(url, 'http://template-storage.invalid').searchParams.get('filename');
-  const fallback = path.basename(url.split('?')[0]);
-  return query && query === `template_${templateId}_master.pdf` ? query : fallback;
-}
 
 function candidateFromRecord(record: {
   candidateId: string; page: number; x: number; y: number; width: number; height: number;
@@ -153,7 +147,7 @@ export async function processTemplate(jobData: TemplateProcessingJob): Promise<v
       candidates = persisted.map(candidateFromRecord);
       manualMappingRequired = template.processingStatus === 'manual_mapping_required';
     } else {
-      const pdfBuffer = await storage.getFile(storedFilename(template.masterPdfUrl, template.id));
+      const pdfBuffer = await storage.getFile(storageKeys.templateMaster(template.id));
       const extraction = await extractDocumentContent(pdfBuffer);
       candidates = extraction.allCandidates;
       manualMappingRequired = extraction.manualMappingRequired;
@@ -187,9 +181,9 @@ export async function processTemplate(jobData: TemplateProcessingJob): Promise<v
       data: { classified: false, requiresManualMapping: true },
     });
     await persistClassifications(template.id, candidates, result);
-    const masterPdf = await storage.getFile(storedFilename(template.masterPdfUrl, template.id));
+    const masterPdf = await storage.getFile(storageKeys.templateMaster(template.id));
     const maskedPdf = await createMaskedPdf(masterPdf, candidates);
-    const maskedPdfUrl = await storage.saveFile(`template_${template.id}_masked.pdf`, maskedPdf);
+    const maskedPdfUrl = await storage.saveFile(storageKeys.templateMasked(template.id), maskedPdf);
     const status = manualMappingRequired || result.unresolvedCount > 0 ? 'manual_mapping_required' : 'review_ready';
     await prisma.legalTemplate.update({
       where: { id: template.id },

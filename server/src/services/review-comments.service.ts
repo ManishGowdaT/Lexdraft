@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import { DocumentStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
@@ -13,6 +11,8 @@ import {
   resolveCommentTx
 } from '../repositories/review-comments.repository';
 import { buildPdfBufferFromVersion } from './email.service';
+import { storage } from './storage.service';
+import { storageKeys } from './storageKeys.service';
 import {
   ReviewDecisionInput,
   CreateCommentInput,
@@ -136,19 +136,14 @@ export const submitReviewDecision = async (
     );
   }
 
-  // Generate and persist the sealed PDF to disk before committing DB approval.
-  // This ensures the file referenced by pdfExportUrl actually exists when the
-  // editor tries to stream it via GET /api/documents/:id/download-sealed.
+  // Generate and persist the sealed PDF to object storage before committing DB
+  // approval. This ensures the file referenced by pdfExportUrl already exists
+  // when the editor streams it via GET /api/documents/:id/download-sealed.
   if (data.decision === 'approved') {
     const htmlContent = doc.versions[0]?.content ?? doc.content;
     try {
       const pdfBuffer = await buildPdfBufferFromVersion(htmlContent, doc.title, doc.pageSetup as any);
-      const exportsDir = path.join(__dirname, '..', '..', 'exports');
-      if (!fs.existsSync(exportsDir)) {
-        fs.mkdirSync(exportsDir, { recursive: true });
-      }
-      const pdfPath = path.join(exportsDir, `doc_${doc.id}_sealed.pdf`);
-      fs.writeFileSync(pdfPath, pdfBuffer);
+      await storage.saveFile(storageKeys.documentSealed(doc.id), pdfBuffer);
     } catch (pdfErr) {
       // Non-fatal: log the error but allow the approval to proceed.
       // The sealed viewer will show an error until the file is regenerated.
