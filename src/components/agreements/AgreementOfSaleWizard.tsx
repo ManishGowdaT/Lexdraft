@@ -628,7 +628,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
             </div>
             <button type="button" onClick={() => setShowPreview(false)} className="flex items-center gap-1 text-xs text-slate-500"><Eye size={14} /> Hide</button>
           </div>
-                      <div className="min-h-0 flex-1 overflow-y-auto bg-[#e8e6e3] p-6 dark:bg-[#121316]"><iframe ref={iframeRef} srcDoc={compiledHtml} title="Live Agreement Preview" className="w-full border-0 bg-white" style={{ height: `${previewHeight}px`, minHeight: '700px' }} onLoad={() => { if (lastFocusedFieldRef.current) window.setTimeout(() => scrollToFieldInPreview(lastFocusedFieldRef.current, false, false), 40); }} /></div>
+                      <div className="min-h-0 flex-1 overflow-y-auto bg-[#e8e6e3] p-6 dark:bg-[#121316]"><iframe ref={iframeRef} srcDoc={compiledHtml} title="Live Agreement Preview" className="w-full border-0 bg-white" style={{ height: `${previewHeight}px`, minHeight: '700px' }} onLoad={() => { const focusedField = lastFocusedFieldRef.current; if (focusedField) window.setTimeout(() => scrollToFieldInPreview(focusedField, false, false), 40); }} /></div>
         </div>}
       </div>
       <CreateClientModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setSelectedClientId(client.id); setSelectedMatterId(matter.id); }} />
