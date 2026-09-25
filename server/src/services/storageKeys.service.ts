@@ -16,10 +16,10 @@ function safeFilename(value: string): string {
 
 export const storageKeys = {
   templateMaster(templateId: string): string {
-    return `templates/${safeSegment(templateId, 'template id')}/master.pdf`;
+    return `template_${safeSegment(templateId, 'template id')}_master.pdf`;
   },
   templateMasked(templateId: string): string {
-    return `templates/${safeSegment(templateId, 'template id')}/masked.pdf`;
+    return `template_${safeSegment(templateId, 'template id')}_masked.pdf`;
   },
   templateAsset(templateId: string, filename: string): string {
     return `templates/${safeSegment(templateId, 'template id')}/assets/${safeFilename(filename)}`;
