@@ -2,6 +2,9 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ESignOption } from '../../src/components/agreements/ESignOption';
+import { DEFAULT_HOUSE_WIZARD_STATE } from '../../src/types/houseWizardTypes';
+import { DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE } from '../../src/types/agreementOfSaleWizardTypes';
+import { DEFAULT_RELEASE_DEED_WIZARD_STATE } from '../../src/types/releaseDeedWizardTypes';
 import { DEFAULT_GIFT_DEED_WIZARD_STATE } from '../../src/types/giftDeedWizardTypes';
 import { DEFAULT_LEASE_STATE } from '../../src/types/leaseAgreementWizardTypes';
 import { DEFAULT_MORTGAGE_STATE } from '../../src/types/mortgageDeedWizardTypes';
@@ -27,13 +30,19 @@ describe('guided document e-sign workflow metadata', () => {
     expect(markup).toContain('checked=""');
   });
 
-  it('defaults new template workflow flags to manual signing', () => {
-    expect(DEFAULT_GIFT_DEED_WIZARD_STATE.requiresEsign).toBe(false);
-    expect(DEFAULT_MORTGAGE_STATE.requiresEsign).toBe(false);
-    expect(DEFAULT_TRUST_STATE.requiresEsign).toBe(false);
-    expect(DEFAULT_WILL_STATE.requiresEsign).toBe(false);
-    expect(DEFAULT_LEASE_STATE.requiresEsign).toBe(false);
-    expect(DEFAULT_SPECIAL_POWER_OF_ATTORNEY_STATE.requiresEsign).toBe(false);
+  it('defaults e-sign-enabled wizard workflow flags to manual signing', () => {
+    expect(DEFAULT_HOUSE_WIZARD_STATE.requiresEsign).toBe(false);
+    expect(DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE.requiresEsign).toBe(false);
+    expect(DEFAULT_RELEASE_DEED_WIZARD_STATE.requiresEsign).toBe(false);
+  });
+
+  it('does not add e-sign workflow flags to agreements without e-sign support', () => {
+    expect('requiresEsign' in DEFAULT_GIFT_DEED_WIZARD_STATE).toBe(false);
+    expect('requiresEsign' in DEFAULT_MORTGAGE_STATE).toBe(false);
+    expect('requiresEsign' in DEFAULT_TRUST_STATE).toBe(false);
+    expect('requiresEsign' in DEFAULT_WILL_STATE).toBe(false);
+    expect('requiresEsign' in DEFAULT_LEASE_STATE).toBe(false);
+    expect('requiresEsign' in DEFAULT_SPECIAL_POWER_OF_ATTORNEY_STATE).toBe(false);
   });
 
   it('does not change compiled legal content when only the workflow flag changes', () => {

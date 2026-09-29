@@ -35,8 +35,8 @@ export const login = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { email, password, isSwitch } = req.body;
-    const { accessToken, refreshToken, user } = await loginUser(email, password);
+    const { email, password, isSwitch, expectedRole } = req.body;
+    const { accessToken, refreshToken, user } = await loginUser(email, password, expectedRole);
 
     res.cookie(COOKIE_NAME, refreshToken, COOKIE_OPTIONS);
 

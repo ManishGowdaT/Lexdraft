@@ -12,6 +12,13 @@
  */
 
 import type { ReleaseDeedWizardState, ReleasorMember } from '../types/releaseDeedWizardTypes';
+import { DocumentLanguage } from '../../shared/localization/types';
+import { isFieldTranslatable } from '../../shared/localization/fieldMetadata';
+import {
+  hasApprovedReleaseDeedKannadaContent,
+  RELEASE_DEED_KANNADA_STATIC_TEXT,
+  RELEASE_DEED_STATIC_CONTENT_VERSION,
+} from '../../shared/localization/releaseDeed';
 
 // ─── HTML helpers ─────────────────────────────────────────────────────────────
 
@@ -63,8 +70,8 @@ const addressLines = (key: string, value: string): string => {
   if (!lines.length)
     return `<p class="party-detail"><span data-field="${key}" class="draft-var field-empty">&nbsp;</span></p>`;
   return lines
-    .map(
-      (line, i) =>
+      .map(
+      line =>
         `<p class="party-detail"><span data-field="${key}" class="draft-var">${esc(line)}</span></p>`,
     )
     .join('\n');
@@ -82,8 +89,6 @@ const releasorBlock = (member: ReleasorMember, index: number): string => {
 
   const salutation = raw(member.salutation);
   const name = raw(member.name);
-  const nameDisplay = [salutation, name].filter(Boolean).join('');
-
   const relationLine =
     prefix || relative
       ? `<p class="party-detail">${fld(`releasors.${index}.relationPrefix`, prefix)} ${fld(`releasors.${index}.relativeName`, relative)}</p>`
@@ -388,7 +393,7 @@ const wrapReleaseDeed = (body: string): string =>
 
 // ─── Main compiler export ─────────────────────────────────────────────────────
 
-export function compileReleaseDeed(state: ReleaseDeedWizardState): string {
+function compileReleaseDeedEnglish(state: ReleaseDeedWizardState): string {
   const releasors =
     state.releasors.length > 0
       ? state.releasors
@@ -465,6 +470,94 @@ ${clausesHtml}
 `;
 
   return wrapReleaseDeed(body);
+}
+
+export interface ReleaseDeedCompileOptions {
+  language?: DocumentLanguage;
+  translatedValues?: Record<string, string>;
+  staticContentVersion?: string;
+}
+
+const translatedValueForField = (
+  fieldKey: string,
+  translatedValues: Record<string, string>,
+): string | undefined => {
+  const indexed = fieldKey.match(/^releasors\.(\d+)\.(.+)$/);
+  const flattenedKey = indexed ? `releasors__${indexed[1]}__${indexed[2]}` : fieldKey;
+  return translatedValues[fieldKey] ?? translatedValues[flattenedKey];
+};
+
+const applyTranslatedValues = (
+  state: ReleaseDeedWizardState,
+  language: DocumentLanguage,
+  translatedValues: Record<string, string>,
+): ReleaseDeedWizardState => {
+  if (language === DocumentLanguage.EN) return state;
+
+  const next: ReleaseDeedWizardState = {
+    ...state,
+    releasors: state.releasors.map((member, index) => {
+      const row = { ...member };
+      (Object.keys(row) as Array<keyof typeof row>).forEach(key => {
+        const fieldKey = `releasors.${index}.${String(key)}`;
+        const translated = translatedValueForField(fieldKey, translatedValues);
+        if (translated !== undefined && isFieldTranslatable('tpl_release_deed', fieldKey)) {
+          row[key] = translated as never;
+        }
+      });
+      return row;
+    }),
+  };
+
+  (Object.keys(state) as Array<keyof ReleaseDeedWizardState>).forEach(key => {
+    if (key === 'releasors') return;
+    const fieldKey = String(key);
+    const translated = translatedValueForField(fieldKey, translatedValues);
+    if (translated !== undefined && isFieldTranslatable('tpl_release_deed', fieldKey)) {
+      next[key] = translated as never;
+    }
+  });
+
+  return next;
+};
+
+const localizeStaticReleaseDeedHtml = (html: string): string => {
+  const protectedFields: string[] = [];
+  const protectedHtml = html.replace(
+    /<span data-field="[^"]+" class="draft-var[^"]*">[\s\S]*?<\/span>/g,
+    fieldHtml => {
+      const token = `__LEXDRAFT_FIELD_${protectedFields.length}__`;
+      protectedFields.push(fieldHtml);
+      return token;
+    },
+  );
+
+  let localized = protectedHtml;
+  Object.entries(RELEASE_DEED_KANNADA_STATIC_TEXT)
+    .sort(([left], [right]) => right.length - left.length)
+    .forEach(([source, target]) => {
+      localized = localized.replaceAll(source, target);
+    });
+
+  protectedFields.forEach((fieldHtml, index) => {
+    localized = localized.replace(`__LEXDRAFT_FIELD_${index}__`, fieldHtml);
+  });
+  return localized.replace('<html lang="en">', '<html lang="kn">');
+};
+
+export function compileReleaseDeed(
+  state: ReleaseDeedWizardState,
+  options: ReleaseDeedCompileOptions = {},
+): string {
+  const language = options.language ?? DocumentLanguage.EN;
+  const staticContentVersion = options.staticContentVersion ?? RELEASE_DEED_STATIC_CONTENT_VERSION;
+  if (language === DocumentLanguage.KN && !hasApprovedReleaseDeedKannadaContent(staticContentVersion)) {
+    throw new Error('Approved Kannada Release Deed static content is unavailable.');
+  }
+
+  const localizedState = applyTranslatedValues(state, language, options.translatedValues ?? {});
+  const html = compileReleaseDeedEnglish(localizedState);
+  return language === DocumentLanguage.KN ? localizeStaticReleaseDeedHtml(html) : html;
 }
 
 // ─── Helpers for the wizard save flow ────────────────────────────────────────

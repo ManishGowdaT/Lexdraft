@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
-import { api } from '../../services/api';
-import { Scale, Lock, ArrowRight, X, Eye, EyeOff } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { ArrowRight, X } from 'lucide-react';
 import { UserRole } from '../../types';
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -351,84 +351,20 @@ const GLOBAL_CSS = `
 `;
 
 export const LandingPage: React.FC = () => {
-  const { login, theme, toggleTheme, showToast } = useApp();
+  const { theme, toggleTheme } = useApp();
+  const navigate = useNavigate();
   const isDark = theme === 'dark';
 
   /* ── State ── */
-  const [showAuthModal, setShowAuthModal]                     = useState(false);
-  const [selectedRole, setSelectedRole]                       = useState<UserRole>('boss');
-  const [emailInput, setEmailInput]                           = useState('');
-  const [passwordInput, setPasswordInput]                     = useState('');
-  const [showPassword, setShowPassword]                       = useState(false);
-  const [rememberMe, setRememberMe]                           = useState(true);
-  const [showForgotPasswordModal, setShowForgotPasswordModal] = useState(false);
-  const [forgotPasswordEmail, setForgotPasswordEmail]         = useState('');
-  const [forgotPasswordLoading, setForgotPasswordLoading]     = useState(false);
   const [showWorkspaceOverlay, setShowWorkspaceOverlay]       = useState(false);
   const [overlayHoveredRow, setOverlayHoveredRow]             = useState<UserRole | null>(null);
 
   /* ── Refs ── */
-  const enterWorkspaceBtnRef  = useRef<HTMLAnchorElement>(null);
   const overlayPanelRef       = useRef<HTMLDivElement>(null);
 
-  /* Load saved credentials on initial mount */
-  useEffect(() => {
-    const saved = localStorage.getItem('lexdraft_remembered_credentials');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.email) setEmailInput(parsed.email);
-        if (parsed.password) setPasswordInput(parsed.password);
-        if (parsed.role) setSelectedRole(parsed.role);
-      } catch (e) {}
-    }
-  }, []);
-
   /* ── Handlers ── */
-  const handleAuthSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (rememberMe) {
-      localStorage.setItem('lexdraft_remembered_credentials', JSON.stringify({
-        email: emailInput,
-        password: passwordInput,
-        role: selectedRole
-      }));
-    } else {
-      localStorage.removeItem('lexdraft_remembered_credentials');
-    }
-    login(emailInput, passwordInput);
-  };
-
-  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setForgotPasswordLoading(true);
-    try {
-      const res = await api.post('/auth/forgot-password', { email: forgotPasswordEmail });
-      showToast(res.message || 'If an account exists with this email, a password reset link has been sent.', 'success');
-      setShowForgotPasswordModal(false);
-      setForgotPasswordEmail('');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to send password reset email.', 'error');
-    } finally {
-      setForgotPasswordLoading(false);
-    }
-  };
-
   const openAuthModal = (role: UserRole) => {
-    setSelectedRole(role);
-    setShowPassword(false);
-    const saved = localStorage.getItem('lexdraft_remembered_credentials');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.email) setEmailInput(parsed.email);
-        if (parsed.password) setPasswordInput(parsed.password);
-      } catch (e) {}
-    } else {
-      setEmailInput(role === 'boss' ? 'partner@apexlegal.in' : 'lawyer@apexlegal.in');
-      setPasswordInput('');
-    }
-    setShowAuthModal(true);
+    navigate(role === 'boss' ? '/login/partner' : '/login/lawyer');
   };
 
   const closeWorkspaceOverlay = useCallback(() => {
@@ -861,162 +797,6 @@ export const LandingPage: React.FC = () => {
             <p className="copyright">© 2026 LexDraft. All rights reserved.</p>
           </div>
         </footer>
-
-        {/* ═══════════════════════════════════════════════════
-            AUTH MODAL
-        ═══════════════════════════════════════════════════ */}
-        {showAuthModal && (
-          <div
-            role="dialog" aria-modal="true" aria-label="Sign in to LexDraft"
-            className="auth-modal-backdrop"
-            onKeyDown={e => { if (e.key === 'Escape') setShowAuthModal(false); }}
-          >
-            <div className="auth-modal-panel">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', marginBottom: '20px', borderBottom: `1px solid var(--rule)` }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Scale style={{ width: '15px', height: '15px', color: 'var(--muted)' }} />
-                  <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)' }}>Workspace Sign In</span>
-                </div>
-                <button
-                  onClick={() => setShowAuthModal(false)}
-                  aria-label="Close sign-in dialog"
-                  style={{ width: '28px', height: '28px', borderRadius: '6px', border: `1px solid var(--rule)`, backgroundColor: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--muted)', fontSize: '14px', outline: 'none' }}
-                >✕</button>
-              </div>
-
-              <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: "var(--mono)", color: 'var(--muted)', marginBottom: '8px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                    Workspace Role
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                    {(['boss', 'employee'] as UserRole[]).map(role => (
-                      <button
-                        key={role} type="button" onClick={() => setSelectedRole(role)}
-                        style={{
-                          padding: '8px 12px', borderRadius: '6px',
-                          border: `1px solid ${selectedRole === role ? 'var(--blue)' : 'var(--rule)'}`,
-                          backgroundColor: selectedRole === role ? 'var(--blue)' : 'transparent',
-                          color: selectedRole === role ? '#fff' : 'var(--muted)',
-                          fontFamily: "'Inter',sans-serif", fontSize: '13px', fontWeight: 500,
-                          cursor: 'pointer', transition: 'all 0.1s ease', outline: 'none',
-                        }}
-                      >
-                        {role === 'boss' ? 'Senior Partner' : 'Associate Lawyer'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="auth-email" style={{ display: 'block', fontSize: '11px', fontFamily: "var(--mono)", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Firm Email</label>
-                  <input id="auth-email" type="email" required autoComplete="email" value={emailInput} onChange={e => setEmailInput(e.target.value)} className="ld-input" placeholder="name@firm.com" />
-                </div>
-
-                <div>
-                  <label htmlFor="auth-password" style={{ display: 'block', fontSize: '11px', fontFamily: "var(--mono)", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Password</label>
-                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <input
-                      id="auth-password"
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      autoComplete="current-password"
-                      value={passwordInput}
-                      onChange={e => setPasswordInput(e.target.value)}
-                      className="ld-input"
-                      placeholder="••••••••"
-                      style={{ paddingRight: '40px', marginTop: 0 }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                      title={showPassword ? "Hide password" : "Show password"}
-                      style={{
-                        position: 'absolute',
-                        right: '8px',
-                        background: 'none',
-                        border: 'none',
-                        cursor: 'pointer',
-                        color: 'var(--muted)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: '4px',
-                        borderRadius: '4px'
-                      }}
-                    >
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '2px' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--muted)', cursor: 'pointer', userSelect: 'none', fontFamily: "'Inter',sans-serif" }}>
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={e => setRememberMe(e.target.checked)}
-                      style={{ accentColor: 'var(--blue)', cursor: 'pointer', width: '14px', height: '14px' }}
-                    />
-                    <span>Save password & credentials</span>
-                  </label>
-
-                  <button type="button" onClick={() => { setShowAuthModal(false); setShowForgotPasswordModal(true); }}
-                    style={{ fontSize: '12px', color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'Inter',sans-serif", outline: 'none', padding: '2px 0' }}>
-                    Forgot password?
-                  </button>
-                </div>
-
-                <button type="submit" className="button button-primary" style={{ justifyContent: 'center', borderRadius: '6px', width: '100%' }}>
-                  Sign In to LexDraft
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* ═══════════════════════════════════════════════════
-            FORGOT PASSWORD MODAL
-        ═══════════════════════════════════════════════════ */}
-        {showForgotPasswordModal && (
-          <div
-            role="dialog" aria-modal="true" aria-label="Reset your password"
-            className="auth-modal-backdrop"
-            onKeyDown={e => { if (e.key === 'Escape') setShowForgotPasswordModal(false); }}
-          >
-            <div className="auth-modal-panel" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', borderBottom: `1px solid var(--rule)` }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Lock style={{ width: '15px', height: '15px', color: 'var(--muted)' }} />
-                  <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)' }}>Reset Password</span>
-                </div>
-                <button onClick={() => setShowForgotPasswordModal(false)} aria-label="Close reset password dialog"
-                  style={{ width: '28px', height: '28px', borderRadius: '6px', border: `1px solid var(--rule)`, backgroundColor: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--muted)', fontSize: '14px', outline: 'none' }}>
-                  ✕
-                </button>
-              </div>
-              <p style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--muted)', fontFamily: "'Inter',sans-serif", margin: 0 }}>
-                Enter your workspace email. We'll send a reset link if an account exists.
-              </p>
-              <form onSubmit={handleForgotPasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div>
-                  <label htmlFor="forgot-email" style={{ display: 'block', fontSize: '11px', fontFamily: "var(--mono)", color: 'var(--muted)', marginBottom: '6px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Firm Email</label>
-                  <input id="forgot-email" type="email" required placeholder="name@firm.com" autoComplete="email" value={forgotPasswordEmail} onChange={e => setForgotPasswordEmail(e.target.value)} className="ld-input" />
-                </div>
-                <button type="submit" disabled={forgotPasswordLoading} className="button button-primary" style={{ justifyContent: 'center', borderRadius: '6px', opacity: forgotPasswordLoading ? 0.6 : 1, width: '100%' }}>
-                  {forgotPasswordLoading ? 'Sending…' : 'Send Reset Link'}
-                </button>
-              </form>
-              <div style={{ textAlign: 'center' }}>
-                <button type="button" onClick={() => { setShowForgotPasswordModal(false); setShowAuthModal(true); }}
-                  style={{ fontSize: '12px', color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'Inter',sans-serif", outline: 'none' }}>
-                  ← Back to Sign In
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* ═══════════════════════════════════════════════════
             WORKSPACE SELECTION OVERLAY

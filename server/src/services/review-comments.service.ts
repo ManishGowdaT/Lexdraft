@@ -93,7 +93,15 @@ export const submitForReview = async (
     }
   }
 
-  return submitReviewTx(doc.id, organizationId, userId, userName, doc.title);
+  return submitReviewTx(
+    doc.id,
+    organizationId,
+    userId,
+    userName,
+    doc.title,
+    doc.currentVersion,
+    doc.status
+  );
 };
 
 /**

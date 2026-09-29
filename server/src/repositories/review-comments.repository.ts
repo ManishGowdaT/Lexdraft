@@ -35,55 +35,47 @@ export const submitReviewTx = async (
   organizationId: string,
   authorId: string,
   authorName: string,
-  documentTitle: string
+  documentTitle: string,
+  currentVersion: number,
+  currentStatus: DocumentStatus
 ) => {
-  return prisma.$transaction(async (tx) => {
-    // 1. Fetch existing doc info to determine if this is a resubmission
-    const existingDoc = await tx.legalDocument.findUnique({
-      where: { id: documentId },
-      select: { currentVersion: true, status: true }
-    });
+  // Partner identities do not depend on the document transition. Fetching
+  // them before the transaction keeps the atomic section short on slower
+  // managed databases.
+  const partners = await prisma.user.findMany({
+    where: { organizationId, role: 'BOSS' },
+    select: { id: true }
+  });
+  const isResubmission = currentVersion > 1 || currentStatus === DocumentStatus.under_review;
+  const versionLabel = Math.max(1, currentVersion - 1);
 
-    const isResubmission = existingDoc ? (existingDoc.currentVersion > 1 || existingDoc.status === DocumentStatus.under_review) : false;
+  const notifications = partners.map((partner) => ({
+    userId: partner.id,
+    title: isResubmission ? `Updated ${versionLabel}` : 'Document Submitted For Partner Review',
+    message: isResubmission
+      ? `${authorName} updated and resubmitted "${documentTitle}" (Updated ${versionLabel}) for your review.`
+      : `${authorName} submitted "${documentTitle}" for your review and approval.`,
+    type: NotificationType.review,
+    linkId: documentId
+  }));
 
-    // 2. Transition document to under_review
-    const updatedDoc = await tx.legalDocument.update({
+  // These writes are independent once the document state has been validated
+  // by the service. A batch transaction keeps them atomic without Prisma's
+  // five-second interactive-transaction timeout.
+  const [updatedDoc] = await prisma.$transaction([
+    prisma.legalDocument.update({
       where: { id: documentId },
       data: { status: DocumentStatus.under_review }
-    });
-
-    // 3. Transition any linked tasks in assigned/in_progress/draft_ready to under_review
-    await tx.workflowTask.updateMany({
+    }),
+    prisma.workflowTask.updateMany({
       where: {
         documentId,
         status: { in: [TaskStatus.assigned, TaskStatus.in_progress, TaskStatus.draft_ready] }
       },
       data: { status: TaskStatus.under_review }
-    });
-
-    // 4. Find all firm partners in the organization
-    const partners = await tx.user.findMany({
-      where: { organizationId, role: 'BOSS' },
-      select: { id: true }
-    });
-
-    // 5. Dispatch notification to all partners
-    if (partners.length > 0) {
-      await tx.notification.createMany({
-        data: partners.map((p) => ({
-          userId: p.id,
-          title: isResubmission ? `Updated ${Math.max(1, updatedDoc.currentVersion - 1)}` : 'Document Submitted For Partner Review',
-          message: isResubmission
-            ? `${authorName} updated and resubmitted "${documentTitle}" (Updated ${Math.max(1, updatedDoc.currentVersion - 1)}) for your review.`
-            : `${authorName} submitted "${documentTitle}" for your review and approval.`,
-          type: NotificationType.review,
-          linkId: documentId
-        }))
-      });
-    }
-
-    // 6. Activity Log
-    await tx.activityLog.create({
+    }),
+    ...(notifications.length ? [prisma.notification.createMany({ data: notifications })] : []),
+    prisma.activityLog.create({
       data: {
         userId: authorId,
         action: isResubmission ? 'Resubmitted Document For Review' : 'Submitted Document For Review',
@@ -91,14 +83,14 @@ export const submitReviewTx = async (
         entityId: documentId,
         entityName: documentTitle,
         details: isResubmission
-          ? `Resubmitted updated draft v${updatedDoc.currentVersion} for senior partner sign-off.`
-          : `Submitted draft v${updatedDoc.currentVersion} for senior partner sign-off.`,
+          ? `Resubmitted updated draft v${currentVersion} for senior partner sign-off.`
+          : `Submitted draft v${currentVersion} for senior partner sign-off.`,
         organizationId
       }
-    });
+    })
+  ]);
 
-    return updatedDoc;
-  });
+  return updatedDoc;
 };
 
 /**

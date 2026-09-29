@@ -34,6 +34,31 @@ export interface CreateSignerInput {
   clientId?: string; // for EXISTING_CLIENT
 }
 
+const VALID_SIGNER_TYPES = new Set<CreateSignerInput['signerType']>([
+  'INTERNAL_USER',
+  'EXISTING_CLIENT',
+  'EXTERNAL',
+]);
+
+async function ensureTaskMatchesDocument(params: {
+  task: { id: string; documentId: string | null; templateId: string; clientId: string; matterId: string };
+  document: { id: string; templateId: string; clientId: string; matterId: string };
+}) {
+  const { task, document } = params;
+  if (task.documentId && task.documentId !== document.id) {
+    throw new AppError('The selected task is linked to a different document.', 422);
+  }
+  if (task.templateId !== document.templateId || task.clientId !== document.clientId || task.matterId !== document.matterId) {
+    throw new AppError('The selected task does not match this document, client, matter, and template.', 422);
+  }
+  if (!task.documentId) {
+    await prisma.workflowTask.update({
+      where: { id: task.id },
+      data: { documentId: document.id },
+    });
+  }
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function generateSecureToken(): { raw: string; hash: string } {
@@ -185,6 +210,7 @@ export async function createSignatureRequest(params: {
     include: { versions: { orderBy: { versionNumber: 'desc' }, take: 1 } }
   });
   if (!doc) throw new AppError('Legal document not found.', 404);
+  await ensureTaskMatchesDocument({ task, document: doc });
 
   // Auto-approve document if Boss initiates signing process
   if (doc.status !== 'approved') {
@@ -228,14 +254,35 @@ export async function createSignatureRequest(params: {
     }
   }
 
-  // 6. Validate signer inputs: INTERNAL_USER must have userId, EXISTING_CLIENT must have clientId
+  // 6. Validate signer inputs and organization ownership.
+  const signingOrders = new Set<number>();
   for (const signer of signers) {
+    if (!VALID_SIGNER_TYPES.has(signer.signerType)) {
+      throw new AppError(`Signer "${signer.signerName}" has an invalid signer type.`, 422);
+    }
+    if (!Number.isInteger(signer.signingOrder) || signer.signingOrder < 1 || signingOrders.has(signer.signingOrder)) {
+      throw new AppError('Each signer must have a unique positive signing order.', 422);
+    }
+    signingOrders.add(signer.signingOrder);
     if (signer.signerType === 'INTERNAL_USER' && !signer.userId) {
       throw new AppError(`Signer "${signer.signerName}" of type INTERNAL_USER must have a userId.`, 422);
     }
     if (signer.signerType === 'EXISTING_CLIENT' && !signer.clientId) {
       throw new AppError(`Signer "${signer.signerName}" of type EXISTING_CLIENT must have a clientId.`, 422);
     }
+  }
+
+  const [internalUserIds, clientIds] = [
+    signers.filter((signer) => signer.signerType === 'INTERNAL_USER').map((signer) => signer.userId!),
+    signers.filter((signer) => signer.signerType === 'EXISTING_CLIENT').map((signer) => signer.clientId!),
+  ];
+  if (internalUserIds.length) {
+    const matchingUsers = await prisma.user.count({ where: { id: { in: internalUserIds }, organizationId } });
+    if (matchingUsers !== new Set(internalUserIds).size) throw new AppError('An internal signer does not belong to this organization.', 422);
+  }
+  if (clientIds.length) {
+    const matchingClients = await prisma.client.count({ where: { id: { in: clientIds }, organizationId } });
+    if (matchingClients !== new Set(clientIds).size) throw new AppError('A client signer does not belong to this organization.', 422);
   }
 
   const expiresAt = new Date();
@@ -318,6 +365,10 @@ export async function createMockAadhaarSignatureRequest(params: {
     include: { versions: { orderBy: { versionNumber: 'desc' }, take: 1 } }
   });
   if (!doc) throw new AppError('Legal document not found.', 404);
+  await ensureTaskMatchesDocument({ task, document: doc });
+  if (params.clientId && params.clientId !== task.clientId) {
+    throw new AppError('The mock e-sign client does not match the selected task.', 422);
+  }
   if (doc.lockedAt) throw new AppError('This document is sealed and cannot be signed again.', 409);
   const existing = await prisma.signatureRequest.findFirst({ where: { documentId: doc.id, status: { in: ['PENDING', 'IN_PROGRESS', 'COMPLETED'] } } });
   if (existing) throw new AppError('An active signing process already exists for this document.', 409);

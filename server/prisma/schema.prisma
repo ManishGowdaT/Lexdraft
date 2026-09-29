@@ -745,7 +745,8 @@ model EmailLog {
   recipientEmail String
   emailType      String // TASK_ASSIGNED | TASK_IN_PROGRESS | AGREEMENT_REVIEW | CLIENT_APPROVED | CLIENT_REJECTED
   status         EmailDeliveryStatus @default(PENDING)
-  resendId       String?
+  providerMessageId String?
+  resendId       String? // Legacy compatibility; remove after all pre-migration instances are retired.
   errorMessage   String?
   taskId         String?
   documentId     String?

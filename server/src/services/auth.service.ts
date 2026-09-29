@@ -27,7 +27,8 @@ const REFRESH_TOKEN_EXPIRY_DAYS = 7;
  */
 export const loginUser = async (
   email: string,
-  password: string
+  password: string,
+  expectedRole?: 'BOSS' | 'EMPLOYEE'
 ): Promise<{ accessToken: string; refreshToken: string; user: Record<string, unknown> }> => {
   const user = await findUserByEmail(email.toLowerCase().trim());
   if (!user) {
@@ -40,6 +41,10 @@ export const loginUser = async (
 
   const passwordMatch = await bcrypt.compare(password, user.passwordHash);
   if (!passwordMatch) {
+    throw new AppError('Invalid email or password.', 401);
+  }
+
+  if (expectedRole && user.role !== expectedRole) {
     throw new AppError('Invalid email or password.', 401);
   }
 

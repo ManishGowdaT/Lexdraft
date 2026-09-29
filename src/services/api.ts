@@ -3,17 +3,7 @@
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5001/api').replace(/\/+$/, '');
 
 let accessToken: string | null = null;
-let isRefreshing = false;
-let refreshSubscribers: ((token: string) => void)[] = [];
-
-const subscribeTokenRefresh = (cb: (token: string) => void) => {
-  refreshSubscribers.push(cb);
-};
-
-const onRefreshed = (token: string) => {
-  refreshSubscribers.forEach((cb) => cb(token));
-  refreshSubscribers = [];
-};
+let refreshPromise: Promise<string> | null = null;
 
 export const setAccessToken = (token: string | null) => {
   accessToken = token;
@@ -97,38 +87,51 @@ const performFetch = async (path: string, options: RequestInit = {}): Promise<an
   }
 };
 
+/** Share one rotating refresh-token request across all concurrent 401 responses. */
+const getRefreshedAccessToken = (): Promise<string> => {
+  if (!refreshPromise) {
+    const refreshOperation = performFetch('/auth/refresh', { method: 'POST' })
+      .then((refreshResult) => {
+        const newAccessToken = refreshResult?.data?.accessToken;
+        if (typeof newAccessToken !== 'string' || newAccessToken.length === 0) {
+          throw new ApiError('The session refresh response did not include an access token.', 502, refreshResult);
+        }
+        setAccessToken(newAccessToken);
+        return newAccessToken;
+      })
+      .catch((error) => {
+        setAccessToken(null);
+        if (error instanceof ApiError && error.status === 401 && typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('lexdraft:session-expired'));
+        }
+        throw error;
+      });
+
+    const coordinatedRefresh = refreshOperation.finally(() => {
+      if (refreshPromise === coordinatedRefresh) refreshPromise = null;
+    });
+    refreshPromise = coordinatedRefresh;
+  }
+
+  return refreshPromise;
+};
+
 export const api = {
   request: async (path: string, options: RequestInit = {}): Promise<any> => {
+    const tokenUsedForRequest = accessToken;
     try {
       return await performFetch(path, options);
     } catch (err: any) {
-      if (err instanceof ApiError && err.status === 401 && !path.includes('/auth/login') && !path.includes('/auth/refresh')) {
-        // Attempt token refresh
-        if (!isRefreshing) {
-          isRefreshing = true;
-          try {
-            const refreshResult = await performFetch('/auth/refresh', { method: 'POST' });
-            const newAccessToken = refreshResult.data.accessToken;
-            setAccessToken(newAccessToken);
-            isRefreshing = false;
-            onRefreshed(newAccessToken);
-          } catch (refreshErr) {
-            isRefreshing = false;
-            setAccessToken(null);
-            throw refreshErr;
-          }
-        }
+      if (err instanceof ApiError && err.status === 401 && !path.includes('/auth/login') && !path.includes('/auth/refresh') && !path.includes('/auth/logout')) {
+        // Another request may have refreshed the token while this request was in flight.
+        // Reuse that token instead of rotating the refresh cookie again.
+        const retryToken = accessToken && accessToken !== tokenUsedForRequest
+          ? accessToken
+          : await getRefreshedAccessToken();
 
-        // Wait for the token refresh to complete
-        return new Promise((resolve, reject) => {
-          subscribeTokenRefresh((newToken) => {
-            const retryHeaders = new Headers(options.headers || {});
-            retryHeaders.set('Authorization', `Bearer ${newToken}`);
-            performFetch(path, { ...options, headers: retryHeaders })
-              .then(resolve)
-              .catch(reject);
-          });
-        });
+        const retryHeaders = new Headers(options.headers || {});
+        retryHeaders.set('Authorization', `Bearer ${retryToken}`);
+        return performFetch(path, { ...options, headers: retryHeaders });
       }
 
       throw err;

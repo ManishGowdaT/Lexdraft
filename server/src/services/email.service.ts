@@ -1,52 +1,31 @@
-import { Resend } from 'resend';
 import nodemailer from 'nodemailer';
 import { prisma } from '../lib/prisma';
 import { EmailDeliveryStatus } from '@prisma/client';
+import { env } from '../config/env';
 
 // ─── SMTP / Nodemailer Configuration ──────────────────────────────────────────
-const SMTP_HOST = process.env.SMTP_HOST || '';
-const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587', 10);
-const SMTP_SECURE = process.env.SMTP_SECURE === 'true'; // true for port 465, false for 587
-const SMTP_USER = process.env.SMTP_USER || '';
-const SMTP_PASS = process.env.SMTP_PASS || '';
-const SMTP_FROM_EMAIL = process.env.SMTP_FROM_EMAIL || '';
 const SMTP_FROM_NAME = process.env.SMTP_FROM_NAME || 'LexDraft Legal Workflow';
 
-// Initialize SMTP Transporter
-const smtpTransporter = SMTP_HOST && SMTP_USER && SMTP_PASS
-  ? nodemailer.createTransport({
-      host: SMTP_HOST,
-      port: SMTP_PORT,
-      secure: SMTP_SECURE,
-      auth: {
-        user: SMTP_USER,
-        pass: SMTP_PASS
-      }
-    })
-  : null;
+// Phase 1 validates the complete SMTP configuration before application startup.
+// Only SMTP is an accepted provider, so there is no secondary transport path.
+const smtpTransporter = (() => {
+  if (env.MAIL_PROVIDER !== 'smtp') {
+    throw new Error('Unsupported mail provider. MAIL_PROVIDER must be smtp.');
+  }
 
-// ─── Resend Configuration ───────────────────────────────────────────────────
-const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
-const RESEND_FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-const RESEND_FROM_NAME = process.env.RESEND_FROM_NAME || 'LexDraft Legal Workflow';
-
-/**
- * RESEND_TEST_OVERRIDE_EMAIL:
- * When set, ALL outgoing emails are redirected to this address regardless of the
- * actual recipient. Required when using Resend's free sandbox plan, which only
- * allows sending to the account owner's verified email.
- *
- * Set this to your verified email in .env (local) and as an env var in Render (production).
- * Remove or leave blank once you've verified a custom domain in Resend.
- *
- * Example: RESEND_TEST_OVERRIDE_EMAIL=manishgowdat23@gmail.com
- */
-const RESEND_TEST_OVERRIDE_EMAIL = process.env.RESEND_TEST_OVERRIDE_EMAIL || '';
-
-// Initialize Resend Client
-const resendClient = RESEND_API_KEY && RESEND_API_KEY !== 're_123456789_placeholder'
-  ? new Resend(RESEND_API_KEY)
-  : null;
+  const secure = env.SMTP_SECURE === 'true';
+  return nodemailer.createTransport({
+    host: env.SMTP_HOST,
+    port: env.SMTP_PORT,
+    secure,
+    // Require STARTTLS for submission ports that do not use implicit TLS.
+    requireTLS: !secure,
+    auth: {
+      user: env.SMTP_USER,
+      pass: env.SMTP_PASS
+    }
+  });
+})();
 
 import { generatePdfFromHtml } from './pdf.service';
 import { PageSetup } from '../../../shared/pageSetup';
@@ -70,7 +49,7 @@ async function logEmailDispatch(params: {
   recipientEmail: string;
   emailType: string;
   status: EmailDeliveryStatus;
-  resendId?: string;
+  messageId?: string;
   errorMessage?: string;
   taskId?: string;
   documentId?: string;
@@ -81,7 +60,10 @@ async function logEmailDispatch(params: {
         recipientEmail: params.recipientEmail,
         emailType: params.emailType,
         status: params.status,
-        resendId: params.resendId,
+        providerMessageId: params.messageId,
+        // Keep the old column populated during the expand/contract rollout so
+        // an older application instance remains rollback-compatible.
+        resendId: params.messageId,
         errorMessage: params.errorMessage,
         taskId: params.taskId,
         documentId: params.documentId
@@ -92,8 +74,37 @@ async function logEmailDispatch(params: {
   }
 }
 
+/** Return useful transport diagnostics without exposing SMTP credentials. */
+function getSafeSmtpFailure(error: unknown): {
+  message: string;
+  code?: string;
+  responseCode?: number;
+} {
+  const details = typeof error === 'object' && error !== null
+    ? error as { message?: unknown; code?: unknown; responseCode?: unknown }
+    : {};
+  const rawMessage = typeof details.message === 'string'
+    ? details.message
+    : typeof error === 'string'
+      ? error
+      : 'SMTP delivery failed.';
+  const message = env.SMTP_PASS
+    ? rawMessage.split(env.SMTP_PASS).join('[REDACTED]')
+    : rawMessage;
+
+  return {
+    message,
+    ...(typeof details.code === 'string' && /^[A-Z0-9_]+$/i.test(details.code)
+      ? { code: details.code }
+      : {}),
+    ...(typeof details.responseCode === 'number' && Number.isInteger(details.responseCode)
+      ? { responseCode: details.responseCode }
+      : {})
+  };
+}
+
 /**
- * Generic email dispatcher with fail-safe resilience.
+ * Shared SMTP-only email dispatcher.
  */
 async function sendEmail(params: {
   to: string | string[];
@@ -104,132 +115,72 @@ async function sendEmail(params: {
   emailType: string;
   taskId?: string;
   documentId?: string;
-}): Promise<{ success: boolean; resendId?: string; error?: string }> {
+}): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const recipientStr = Array.isArray(params.to) ? params.to.join(', ') : params.to;
 
-  // 1. Check if SMTP is configured
-  if (smtpTransporter) {
-    try {
-      const mailOptions = {
-        from: `"${SMTP_FROM_NAME}" <${SMTP_FROM_EMAIL}>`,
-        to: params.to,
-        subject: params.subject,
-        text: params.text,
-        html: params.html,
-        attachments: params.attachments?.map(att => ({
-          filename: att.filename,
-          content: att.content
-        }))
-      };
-
-      const info = await smtpTransporter.sendMail(mailOptions);
-      console.log(`[SMTP Email Sent] Message ID: ${info.messageId} to ${recipientStr}`);
-
-      await logEmailDispatch({
-        recipientEmail: recipientStr,
-        emailType: params.emailType,
-        status: EmailDeliveryStatus.SENT,
-        resendId: info.messageId,
-        taskId: params.taskId,
-        documentId: params.documentId
-      });
-
-      return { success: true, resendId: info.messageId };
-    } catch (err: any) {
-      console.error(`SMTP Exception during email dispatch to ${recipientStr}:`, err);
-      await logEmailDispatch({
-        recipientEmail: recipientStr,
-        emailType: params.emailType,
-        status: EmailDeliveryStatus.FAILED,
-        errorMessage: err.message || 'SMTP delivery network error',
-        taskId: params.taskId,
-        documentId: params.documentId
-      });
-      return { success: false, error: err.message };
-    }
-  }
-
-  // 2. Otherwise try Resend
-  if (!resendClient) {
-    const errorMsg = 'No SMTP configuration nor Resend client configured.';
-    console.warn(`[Email Service Simulation] Dispatched to ${recipientStr}: ${params.subject}`);
-    await logEmailDispatch({
-      recipientEmail: recipientStr,
-      emailType: params.emailType,
-      status: EmailDeliveryStatus.FAILED,
-      errorMessage: errorMsg,
-      taskId: params.taskId,
-      documentId: params.documentId
-    });
-    return { success: false, error: errorMsg };
-  }
-
   try {
-    // Apply sandbox override: redirect to verified email if explicitly set in env
-    const actualRecipient = RESEND_TEST_OVERRIDE_EMAIL
-      ? RESEND_TEST_OVERRIDE_EMAIL
-      : params.to;
-
-    // When overriding, prefix the subject so you can see who the email was "really" for
-    const actualSubject = RESEND_TEST_OVERRIDE_EMAIL && actualRecipient !== params.to
-      ? `[→ ${recipientStr}] ${params.subject}`
-      : params.subject;
-
-    if (RESEND_TEST_OVERRIDE_EMAIL) {
-      console.log(`[Email Override] Redirecting ${params.emailType} from "${recipientStr}" → "${RESEND_TEST_OVERRIDE_EMAIL}"`);
-    }
-
-    const payload: any = {
-      from: `${RESEND_FROM_NAME} <${RESEND_FROM_EMAIL}>`,
-      to: actualRecipient,
-      subject: actualSubject,
+    const mailOptions = {
+      from: `"${SMTP_FROM_NAME}" <${env.SMTP_FROM}>`,
+      to: params.to,
+      subject: params.subject,
+      text: params.text,
       html: params.html,
-      text: params.text
-    };
-
-    if (params.attachments && params.attachments.length > 0) {
-      payload.attachments = params.attachments.map(att => ({
+      attachments: params.attachments?.map(att => ({
         filename: att.filename,
         content: att.content
-      }));
-    }
+      }))
+    };
 
-    const { data, error } = await resendClient.emails.send(payload);
-
-    if (error) {
-      console.error(`Resend API Error for ${recipientStr}:`, error);
+    const info = await smtpTransporter.sendMail(mailOptions);
+    // Nodemailer resolves when at least one recipient was accepted, even if
+    // the SMTP server rejected another recipient in the same message. Treat
+    // a partially delivered batch as a failure so callers and delivery logs
+    // do not report the entire request as successful.
+    if (info.rejected?.length) {
+      const failureMessage = 'SMTP server rejected one or more recipients.';
+      console.error(`SMTP delivery was incomplete for ${recipientStr}.`, {
+        rejectedCount: info.rejected.length
+      });
       await logEmailDispatch({
         recipientEmail: recipientStr,
         emailType: params.emailType,
         status: EmailDeliveryStatus.FAILED,
-        errorMessage: error.message || 'Resend delivery failure',
+        messageId: info.messageId,
+        errorMessage: failureMessage,
         taskId: params.taskId,
         documentId: params.documentId
       });
-      return { success: false, error: error.message };
+      return { success: false, messageId: info.messageId, error: failureMessage };
     }
+
+    console.log(`[SMTP Email Sent] Message ID: ${info.messageId} to ${recipientStr}`);
 
     await logEmailDispatch({
       recipientEmail: recipientStr,
       emailType: params.emailType,
       status: EmailDeliveryStatus.SENT,
-      resendId: data?.id,
+      messageId: info.messageId,
       taskId: params.taskId,
       documentId: params.documentId
     });
 
-    return { success: true, resendId: data?.id };
-  } catch (err: any) {
-    console.error(`Exception during email dispatch to ${recipientStr}:`, err);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    const failure = getSafeSmtpFailure(error);
+    console.error(`SMTP delivery failed for ${recipientStr}.`, {
+      message: failure.message,
+      ...(failure.code ? { code: failure.code } : {}),
+      ...(failure.responseCode ? { responseCode: failure.responseCode } : {})
+    });
     await logEmailDispatch({
       recipientEmail: recipientStr,
       emailType: params.emailType,
       status: EmailDeliveryStatus.FAILED,
-      errorMessage: err.message || 'Unknown network error',
+      errorMessage: failure.message,
       taskId: params.taskId,
       documentId: params.documentId
     });
-    return { success: false, error: err.message };
+    return { success: false, error: failure.message };
   }
 }
 
