@@ -5,6 +5,7 @@ services:
     runtime: docker
     rootDir: .
     dockerfilePath: ./server/Dockerfile
+    healthCheckPath: /api/status
     envVars:
       - key: NODE_ENV
         value: production
