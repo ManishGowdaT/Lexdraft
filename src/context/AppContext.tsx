@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useLocation, useNavigate, type NavigateOptions } from 'react-router';
 import {
   User,
   UserRole,
@@ -20,6 +21,10 @@ import { initialUsers, initialOrganization } from '../data/initialData';
 import { checkPermission, canUpdateTask } from '../utils/permissions';
 import { dataRepository } from '../services/dataRepository';
 import { api, setAccessToken } from '../services/api';
+import { initializeSessionOnce } from '../services/sessionInitialization';
+import { getNavTabFromPath, getPathForTab, getWizardPathWithTaskId } from '../routing';
+import { migrateLegacyRememberedCredentials } from '../utils/rememberedCredentials';
+import { createSessionScopedSetter } from '../utils/sessionScopedState';
 
 export type NavTab =
   | 'boss_dashboard'
@@ -45,9 +50,16 @@ export type NavTab =
   | 'analytics'
   | 'settings';
 
+const WIZARD_TABS = new Set<NavTab>([
+  'house_rental_wizard', 'agreement_of_sale_wizard', 'release_deed_wizard', 'gift_deed_wizard',
+  'mortgage_deed_wizard', 'trust_deed_wizard', 'will_wizard', 'lease_agreement_wizard',
+  'special_power_of_attorney_wizard',
+]);
+
 interface AppContextType {
   // Auth
   isAuthenticated: boolean;
+  isAuthChecking: boolean;
   currentUser: User;
   users: User[];
   updateUserActionPermissions: (userId: string, permissions: { canInviteClients: boolean; canDownloadDocuments: boolean }) => Promise<User | null>;
@@ -60,7 +72,7 @@ interface AppContextType {
   setIsCommandPaletteOpen: (open: boolean) => void;
   toast: { message: string; type: 'success' | 'info' | 'warning' | 'error' } | null;
   showToast: (message: string, type?: 'success' | 'info' | 'warning' | 'error') => void;
-  login: (email: string, password?: string) => Promise<void>;
+  login: (email: string, password?: string, expectedRole?: UserRole) => Promise<UserRole | null>;
   logout: () => Promise<void>;
   switchUser: (email: string, password?: string) => Promise<boolean>;
 
@@ -123,20 +135,45 @@ interface AppContextType {
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
+const decodeRouteId = (encodedId: string): string | null => {
+  try {
+    return decodeURIComponent(encodedId);
+  } catch {
+    return null;
+  }
+};
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [users, setUsers] = useState<User[]>([]);
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
+  const authSessionGenerationRef = useRef(0);
+  const renderSessionGeneration = authSessionGenerationRef.current;
+  const [users, setUsersState] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User>(initialUsers[0]);
-  const [organization, setOrganization] = useState<Organization>(initialOrganization);
+  const [organization, setOrganizationState] = useState<Organization>(initialOrganization);
 
-  const [clients, setClients] = useState<Client[]>([]);
-  const [matters, setMatters] = useState<Matter[]>([]);
-  const [templates, setTemplates] = useState<LegalTemplate[]>([]);
-  const [documents, setDocuments] = useState<LegalDocument[]>([]);
-  const [tasks, setTasks] = useState<WorkflowTask[]>([]);
-  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [clients, setClientsState] = useState<Client[]>([]);
+  const [matters, setMattersState] = useState<Matter[]>([]);
+  const [templates, setTemplatesState] = useState<LegalTemplate[]>([]);
+  const [documents, setDocumentsState] = useState<LegalDocument[]>([]);
+  const [tasks, setTasksState] = useState<WorkflowTask[]>([]);
+  const [activityLogs, setActivityLogsState] = useState<ActivityLog[]>([]);
+  const [notifications, setNotificationsState] = useState<NotificationItem[]>([]);
+
+  // State updater closures retain the account generation they were created for.
+  // Async responses from a previous account therefore cannot commit after logout
+  // or account switching invalidates that generation.
+  const setUsers = useMemo(() => createSessionScopedSetter(setUsersState, renderSessionGeneration, authSessionGenerationRef), [renderSessionGeneration]);
+  const setOrganization = useMemo(() => createSessionScopedSetter(setOrganizationState, renderSessionGeneration, authSessionGenerationRef), [renderSessionGeneration]);
+  const setClients = useMemo(() => createSessionScopedSetter(setClientsState, renderSessionGeneration, authSessionGenerationRef), [renderSessionGeneration]);
+  const setMatters = useMemo(() => createSessionScopedSetter(setMattersState, renderSessionGeneration, authSessionGenerationRef), [renderSessionGeneration]);
+  const setTemplates = useMemo(() => createSessionScopedSetter(setTemplatesState, renderSessionGeneration, authSessionGenerationRef), [renderSessionGeneration]);
+  const setDocuments = useMemo(() => createSessionScopedSetter(setDocumentsState, renderSessionGeneration, authSessionGenerationRef), [renderSessionGeneration]);
+  const setTasks = useMemo(() => createSessionScopedSetter(setTasksState, renderSessionGeneration, authSessionGenerationRef), [renderSessionGeneration]);
+  const setActivityLogs = useMemo(() => createSessionScopedSetter(setActivityLogsState, renderSessionGeneration, authSessionGenerationRef), [renderSessionGeneration]);
+  const setNotifications = useMemo(() => createSessionScopedSetter(setNotificationsState, renderSessionGeneration, authSessionGenerationRef), [renderSessionGeneration]);
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('lexdraft_theme');
@@ -145,19 +182,117 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' | 'warning' | 'error' } | null>(null);
 
-  // Feature navigation is session-local. Never restore a page or template
-  // selection from a previous authenticated session.
-  const [activeTab, setActiveTab] = useState<NavTab>('employee_dashboard');
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
-  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  // The URL is the source of truth for the active view. Wizard-local steps remain
+  // internal to each wizard and do not create browser-history entries.
+  const activeTab = useMemo(
+    () => getNavTabFromPath(location.pathname) ?? (currentUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard'),
+    [location.pathname, currentUser.role],
+  );
+  const [selectedTemplateId, setSelectedTemplateIdState] = useState<string | null>(() => {
+    const match = location.pathname.match(/^\/template-studio\/review\/([^/]+)$/);
+    return match ? decodeRouteId(match[1]) : null;
+  });
+  const [selectedDocumentId, setSelectedDocumentIdState] = useState<string | null>(() => {
+    const match = location.pathname.match(/^\/document-vault\/([^/]+)(?:\/edit)?$/);
+    return match ? decodeRouteId(match[1]) : null;
+  });
+  const [selectedTaskId, setSelectedTaskIdState] = useState<string | null>(() => new URLSearchParams(location.search).get('taskId'));
+  const selectedTemplateIdRef = useRef(selectedTemplateId);
+  const selectedDocumentIdRef = useRef(selectedDocumentId);
+  const selectedTaskIdRef = useRef(selectedTaskId);
+  const hasPendingDocumentRouteRef = useRef(false);
+  const currentUrlRef = useRef(`${location.pathname}${location.search}`);
+
+  const navigateTo = useCallback((to: string, options?: NavigateOptions) => {
+    if (currentUrlRef.current === to) return;
+    currentUrlRef.current = to;
+    navigate(to, options);
+  }, [navigate]);
+
+  useEffect(() => {
+    currentUrlRef.current = `${location.pathname}${location.search}`;
+  }, [location.pathname, location.search]);
+
+  const setSelectedTemplateId = (id: string | null) => {
+    if (renderSessionGeneration !== authSessionGenerationRef.current) return;
+    selectedTemplateIdRef.current = id;
+    setSelectedTemplateIdState(id);
+    if (getNavTabFromPath(location.pathname) === 'template_partner_review') {
+      navigateTo(getPathForTab('template_partner_review', { templateId: id }), { replace: true });
+    }
+  };
+  const setSelectedDocumentId = (id: string | null) => {
+    if (renderSessionGeneration !== authSessionGenerationRef.current) return;
+    selectedDocumentIdRef.current = id;
+    setSelectedDocumentIdState(id);
+    const tab = getNavTabFromPath(location.pathname);
+    if (tab === 'documents' || tab === 'document_editor') {
+      hasPendingDocumentRouteRef.current = false;
+      navigateTo(getPathForTab(tab === 'document_editor' ? 'document_editor' : 'documents', { documentId: id }), { replace: true });
+    } else {
+      hasPendingDocumentRouteRef.current = true;
+    }
+  };
+  const setSelectedTaskId = (id: string | null) => {
+    if (renderSessionGeneration !== authSessionGenerationRef.current) return;
+    selectedTaskIdRef.current = id;
+    setSelectedTaskIdState(id);
+    if (WIZARD_TABS.has(getNavTabFromPath(location.pathname) as NavTab)) {
+      navigateTo(getWizardPathWithTaskId(location.pathname, id), { replace: true });
+    }
+  };
+  const setActiveTab = (tab: NavTab) => {
+    if (renderSessionGeneration !== authSessionGenerationRef.current) return;
+    const isDocumentRoute = tab === 'documents' || tab === 'document_editor';
+    const nextPath = getPathForTab(tab, {
+      documentId: tab === 'document_editor' || hasPendingDocumentRouteRef.current ? selectedDocumentIdRef.current : null,
+      templateId: selectedTemplateIdRef.current,
+      taskId: selectedTaskIdRef.current,
+    });
+    hasPendingDocumentRouteRef.current = false;
+    if (!isDocumentRoute) {
+      selectedDocumentIdRef.current = null;
+      setSelectedDocumentIdState(null);
+    }
+    navigateTo(nextPath);
+  };
+
+  useEffect(() => {
+    const routeTab = getNavTabFromPath(location.pathname);
+    const documentMatch = location.pathname.match(/^\/document-vault\/([^/]+)(?:\/edit)?$/);
+    if (routeTab === 'documents' || routeTab === 'document_editor') {
+      const documentId = documentMatch ? decodeRouteId(documentMatch[1]) : null;
+      selectedDocumentIdRef.current = documentId;
+      setSelectedDocumentIdState(documentId);
+      hasPendingDocumentRouteRef.current = false;
+    } else if (routeTab) {
+      selectedDocumentIdRef.current = null;
+      setSelectedDocumentIdState(null);
+      hasPendingDocumentRouteRef.current = false;
+    }
+    const templateMatch = location.pathname.match(/^\/template-studio\/review\/([^/]+)$/);
+    if (templateMatch) {
+      const templateId = decodeRouteId(templateMatch[1]);
+      selectedTemplateIdRef.current = templateId;
+      setSelectedTemplateIdState(templateId);
+    }
+    if (routeTab && WIZARD_TABS.has(routeTab)) {
+      const taskId = new URLSearchParams(location.search).get('taskId');
+      selectedTaskIdRef.current = taskId;
+      setSelectedTaskIdState(taskId);
+    } else if (routeTab) {
+      selectedTaskIdRef.current = null;
+      setSelectedTaskIdState(null);
+    }
+  }, [location.pathname, location.search]);
 
   const selectDocument = async (id: string | null) => {
+    const sessionGeneration = authSessionGenerationRef.current;
     setSelectedDocumentId(id);
     if (id) {
       try {
         const freshDoc = await dataRepository.getDocumentById(id);
-        if (freshDoc) {
+        if (freshDoc && sessionGeneration === authSessionGenerationRef.current) {
           setDocuments(prev => prev.map(d => d.id === id ? freshDoc : d));
         }
       } catch (e) {
@@ -167,8 +302,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const refreshDocuments = async () => {
+    const sessionGeneration = authSessionGenerationRef.current;
     const fetchedDocuments = await dataRepository.getDocuments();
-    setDocuments(fetchedDocuments);
+    if (sessionGeneration === authSessionGenerationRef.current) setDocuments(fetchedDocuments);
   };
 
   // Sync theme
@@ -176,41 +312,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('lexdraft_theme', JSON.stringify(theme));
   }, [theme]);
 
-  // Silent refresh on mount
+  // Remove legacy plaintext passwords for every app entry point, including
+  // users who land directly on an already-authenticated workspace URL.
   useEffect(() => {
-    const trySilentLogin = async () => {
-      try {
-        const refreshResult = await api.post('/auth/refresh');
-        const token = refreshResult.data.accessToken;
-        setAccessToken(token);
+    migrateLegacyRememberedCredentials();
+  }, []);
 
-        const profileResult = await api.get('/auth/me');
-        const user = profileResult.data.user;
+  // Silent session initialization on mount. StrictMode can replay effects in
+  // development; callers share the in-flight refresh/profile request sequence.
+  useEffect(() => {
+    let isCurrentEffect = true;
 
-        setCurrentUser({
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role.toLowerCase() === 'boss' ? 'boss' : 'employee',
-          title: user.title || 'Legal Professional',
-          avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
-          status: 'online',
-          canInviteClients: user.canInviteClients !== false,
-          canDownloadDocuments: user.canDownloadDocuments !== false
-        });
-        setSelectedTemplateId(null);
-        setActiveTab(user.role.toLowerCase() === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
+    void initializeSessionOnce().then((user) => {
+      if (!isCurrentEffect) return;
+      if (user) {
+        setCurrentUser(user);
         setIsAuthenticated(true);
-      } catch (err) {
+      } else {
         setIsAuthenticated(false);
       }
+      setIsAuthChecking(false);
+    });
+
+    return () => {
+      isCurrentEffect = false;
     };
-    trySilentLogin();
   }, []);
 
   // Fetch all domain data from live API upon successful authentication
   useEffect(() => {
     if (!isAuthenticated) return;
+    const sessionGeneration = authSessionGenerationRef.current;
+    const isCurrentSession = () => sessionGeneration === authSessionGenerationRef.current;
 
     const loadAllData = async () => {
       try {
@@ -240,6 +373,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           dataRepository.getNotifications()
         ]);
 
+        if (!isCurrentSession()) return;
         setUsers(fetchedUsers);
         setOrganization(fetchedOrg);
         setClients(fetchedClients);
@@ -251,7 +385,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setNotifications(fetchedNotifications);
 
       } catch (err) {
-        console.error('Failed to load operational data from backend API:', err);
+        if (isCurrentSession()) console.error('Failed to load operational data from backend API:', err);
       }
     };
 
@@ -265,6 +399,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           dataRepository.getActivityLogs(),
           dataRepository.getNotifications()
         ]);
+        if (!isCurrentSession()) return;
         setTasks(fetchedTasks);
         setActivityLogs(fetchedLogs);
         setNotifications(fetchedNotifs);
@@ -274,7 +409,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 8000);
 
     return () => clearInterval(syncInterval);
-  }, [isAuthenticated, currentUser.role]);
+  }, [
+    isAuthenticated,
+    currentUser.id,
+    setUsers,
+    setOrganization,
+    setClients,
+    setMatters,
+    setTemplates,
+    setDocuments,
+    setTasks,
+    setActivityLogs,
+    setNotifications,
+  ]);
 
   const toggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light';
@@ -282,17 +429,78 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(`Switched to ${next === 'light' ? 'Light' : 'Dark'} Theme`, 'info');
   };
 
-  const showToast = (message: string, type: 'success' | 'info' | 'warning' | 'error' = 'info') => {
+  const showToast = useCallback((message: string, type: 'success' | 'info' | 'warning' | 'error' = 'info') => {
     setToast({ message, type });
     setTimeout(() => {
       setToast(null);
     }, 3500);
-  };
+  }, []);
+
+  const clearAuthenticatedWorkspaceState = useCallback(() => {
+    setAccessToken(null);
+    setIsAuthenticated(false);
+    setIsAuthChecking(false);
+    setCurrentUser(initialUsers[0]);
+    setUsers([]);
+    setOrganization(initialOrganization);
+    setClients([]);
+    setMatters([]);
+    setTemplates([]);
+    setDocuments([]);
+    setTasks([]);
+    setActivityLogs([]);
+    setNotifications([]);
+    selectedTemplateIdRef.current = null;
+    selectedDocumentIdRef.current = null;
+    selectedTaskIdRef.current = null;
+    hasPendingDocumentRouteRef.current = false;
+    setSelectedTemplateIdState(null);
+    setSelectedDocumentIdState(null);
+    setSelectedTaskIdState(null);
+    authSessionGenerationRef.current += 1;
+  }, [
+    setUsers,
+    setOrganization,
+    setClients,
+    setMatters,
+    setTemplates,
+    setDocuments,
+    setTasks,
+    setActivityLogs,
+    setNotifications,
+    setCurrentUser,
+    setIsAuthenticated,
+    setIsAuthChecking,
+    setSelectedTemplateIdState,
+    setSelectedDocumentIdState,
+    setSelectedTaskIdState,
+  ]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const handleSessionExpired = () => {
+      clearAuthenticatedWorkspaceState();
+      const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      navigateTo(`/login?returnTo=${encodeURIComponent(returnTo)}`, { replace: true });
+      showToast('Your session has expired. Please sign in again.', 'warning');
+    };
+
+    window.addEventListener('lexdraft:session-expired', handleSessionExpired);
+    return () => window.removeEventListener('lexdraft:session-expired', handleSessionExpired);
+  }, [isAuthenticated, clearAuthenticatedWorkspaceState, navigateTo, showToast]);
 
   // Auth Methods
-  const login = async (email: string, password?: string) => {
+  const login = async (email: string, password?: string, expectedRole?: UserRole): Promise<UserRole | null> => {
+    const sessionGeneration = authSessionGenerationRef.current;
     try {
-      const res = await api.post('/auth/login', { email, password: password || 'password123' });
+      const res = await api.post('/auth/login', {
+        email,
+        password: password || 'password123',
+        ...(expectedRole ? { expectedRole: expectedRole === 'boss' ? 'BOSS' : 'EMPLOYEE' } : {}),
+      });
+      if (sessionGeneration !== authSessionGenerationRef.current) return null;
+      authSessionGenerationRef.current += 1;
       const token = res.data.accessToken;
       setAccessToken(token);
 
@@ -310,33 +518,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
 
       setCurrentUser(mappedUser);
-      setActiveTab(mappedUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
       setIsAuthenticated(true);
+      setIsAuthChecking(false);
       showToast(`Welcome back, ${mappedUser.name}!`, 'success');
+      return mappedUser.role;
     } catch (err: any) {
       showToast(err.message || 'Authentication failed. Please verify credentials.', 'error');
+      return null;
     }
   };
 
   const logout = async () => {
-    try {
-      await api.post('/auth/logout');
-    } catch (e) {
-      console.warn('Logout request completed with warnings', e);
-    } finally {
-      setAccessToken(null);
-      setIsAuthenticated(false);
-      setCurrentUser(initialUsers[0]);
-      setActiveTab('employee_dashboard');
-      setSelectedTemplateId(null);
-      localStorage.removeItem('lexdraft_active_tab');
-      localStorage.removeItem('lexdraft_selected_template_id');
-      showToast('Signed out successfully.', 'info');
-    }
+    // Start the request while the bearer token is still available, then clear
+    // local authorization and workspace data without waiting on the network.
+    const logoutRequest = api.post('/auth/logout').catch((error) => {
+      console.warn('Logout request completed with warnings', error);
+    });
+
+    clearAuthenticatedWorkspaceState();
+    navigateTo('/', { replace: true });
+    showToast('Signed out successfully.', 'info');
+    await logoutRequest;
   };
   const switchUser = async (email: string, password?: string): Promise<boolean> => {
+    const sessionGeneration = authSessionGenerationRef.current;
     try {
       const res = await api.post('/auth/login', { email, password: password || 'password123', isSwitch: true });
+      if (sessionGeneration !== authSessionGenerationRef.current) return false;
       const token = res.data.accessToken;
       setAccessToken(token);
 
@@ -359,6 +567,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSelectedTaskId(null);
 
       // Force state clean slate
+      setUsers([]);
+      setOrganization(initialOrganization);
       setClients([]);
       setMatters([]);
       setTemplates([]);
@@ -370,6 +580,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setCurrentUser(mappedUser);
       setActiveTab(mappedUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
       setIsAuthenticated(true);
+      setIsAuthChecking(false);
+      authSessionGenerationRef.current += 1;
 
       showToast(`Switched account to ${mappedUser.name}!`, 'success');
       return true;
@@ -540,9 +752,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
    * before navigation occurs, preventing the blank-page race condition.
    */
   const refreshTemplates = async (status?: 'all' | 'active' | 'inactive') => {
+    const sessionGeneration = authSessionGenerationRef.current;
     try {
       const fresh = await dataRepository.getTemplates(status);
-      setTemplates(fresh);
+      if (sessionGeneration === authSessionGenerationRef.current) setTemplates(fresh);
     } catch (err) {
       console.error('refreshTemplates: failed to reload templates', err);
     }
@@ -982,6 +1195,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider value={{
       isAuthenticated,
+      isAuthChecking,
       currentUser,
       users,
       updateUserActionPermissions,

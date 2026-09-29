@@ -1,6 +1,8 @@
 import React from 'react';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router';
 import { AppProvider, useApp } from './context/AppContext';
 import { LandingPage } from './components/auth/LandingPage';
+import { LoginPage } from './components/auth/LoginPage';
 import { Header } from './components/common/Header';
 import { Sidebar } from './components/common/Sidebar';
 import { CommandPalette } from './components/common/CommandPalette';
@@ -114,66 +116,164 @@ const MainContent: React.FC = () => {
 
 import { AcceptInvitationPage } from './pages/AcceptInvitationPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { getLegacyRedirect, getNavTabFromPath, getSafeReturnTo } from './routing';
 
-const AppShellContent: React.FC = () => {
-  const { isAuthenticated, theme } = useApp();
+const LoadingScreen: React.FC = () => (
+  <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600 dark:bg-slate-950 dark:text-slate-300" role="status" aria-live="polite">
+    Checking your session…
+  </div>
+);
+
+const RequireAuth: React.FC = () => {
+  const { isAuthenticated, isAuthChecking } = useApp();
+  const location = useLocation();
+  if (isAuthChecking) return <LoadingScreen />;
+  if (!isAuthenticated) {
+    const returnTo = getSafeReturnTo(`${location.pathname}${location.search}`);
+    const search = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
+    return <Navigate to={`/login${search}`} replace />;
+  }
+  return <Outlet />;
+};
+
+const PublicEntry: React.FC = () => {
+  const { isAuthenticated, isAuthChecking, currentUser } = useApp();
+  const location = useLocation();
+  if (isAuthChecking) return <LoadingScreen />;
+  if (isAuthenticated) {
+    const returnTo = getSafeReturnTo(new URLSearchParams(location.search).get('returnTo'));
+    return <Navigate to={returnTo ?? (currentUser.role === 'boss' ? '/partner-dashboard' : '/my-workbench')} replace />;
+  }
+  return <LandingPage />;
+};
+
+const LoginEntry: React.FC<{ expectedRole?: 'boss' | 'employee' }> = ({ expectedRole }) => {
+  const { isAuthenticated, isAuthChecking, currentUser } = useApp();
+  const location = useLocation();
+  if (isAuthChecking) return <LoadingScreen />;
+  if (isAuthenticated) {
+    const returnTo = getSafeReturnTo(new URLSearchParams(location.search).get('returnTo'));
+    return <Navigate to={returnTo ?? (currentUser.role === 'boss' ? '/partner-dashboard' : '/my-workbench')} replace />;
+  }
+  return <LoginPage expectedRole={expectedRole} />;
+};
+
+const TokenRoute: React.FC<{ type: 'invite' | 'reset' }> = ({ type }) => {
+  const { token = '' } = useParams();
+  const { theme } = useApp();
+  return <div className={theme === 'dark' ? 'dark' : ''}>
+    {type === 'invite' ? <AcceptInvitationPage token={token} /> : <ResetPasswordPage token={token} />}
+  </div>;
+};
+
+const RouteContent: React.FC = () => {
+  const location = useLocation();
+  return getNavTabFromPath(location.pathname) ? <MainContent /> : <Navigate to="/my-workbench" replace />;
+};
+
+const RoleRoute: React.FC<{ role: 'boss' }> = ({ role }) => {
+  const { currentUser } = useApp();
+  if (currentUser.role !== role) {
+    return <div className="flex min-h-[70vh] flex-col items-center justify-center space-y-3">
+      <div className="rounded border border-rose-500/20 bg-rose-500/10 px-3 py-1 text-[10px] font-bold uppercase text-rose-600">Access Denied</div>
+      <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-100">Senior Partner Authorization Required</h2>
+      <p className="max-w-sm text-center text-xs text-slate-500">This area is restricted to authorized Partners.</p>
+    </div>;
+  }
+  return <RouteContent />;
+};
+
+const LegacyEditorRedirect: React.FC = () => {
+  const { selectedDocumentId } = useApp();
+  const target = selectedDocumentId
+    ? `/document-vault/${encodeURIComponent(selectedDocumentId)}/edit`
+    : '/document-vault';
+  return <Navigate to={target} replace />;
+};
+
+const LegacyWizardRedirect: React.FC = () => {
+  const location = useLocation();
+  const target = getLegacyRedirect(location.pathname);
+  return <Navigate to={`${target ?? '/document-generator'}${location.search}`} replace />;
+};
+
+const WorkspaceLayout: React.FC = () => {
+  const { theme } = useApp();
   const isDark = theme === 'dark';
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
-
-  const path = window.location.pathname;
-  const isAcceptInvitation = path.startsWith('/accept-invitation/');
-  const isResetPassword = path.startsWith('/reset-password/');
-
-  if (isAcceptInvitation) {
-    const token = path.substring('/accept-invitation/'.length);
-    return (
-      <div className={isDark ? 'dark' : ''}>
-        <AcceptInvitationPage token={token} />
-      </div>
-    );
-  }
-
-  if (isResetPassword) {
-    const token = path.substring('/reset-password/'.length);
-    return (
-      <div className={isDark ? 'dark' : ''}>
-        <ResetPasswordPage token={token} />
-      </div>
-    );
-  }
-
   return (
     <div className={`h-screen flex flex-col selection:bg-blue-900/30 selection:text-blue-900 transition-colors ${
       isDark ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
     }`}>
-      {!isAuthenticated ? (
-        <LandingPage />
-      ) : (
-        <>
-          <Header onToggleMobileSidebar={() => setIsMobileSidebarOpen(prev => !prev)} />
-          <div className="flex-1 flex overflow-hidden relative">
-            {isMobileSidebarOpen && (
-              <div 
-                className="fixed inset-0 bg-black/30 z-35 md:hidden" 
-                onClick={() => setIsMobileSidebarOpen(false)}
-              />
-            )}
-            <Sidebar isOpen={isMobileSidebarOpen} onClose={() => setIsMobileSidebarOpen(false)} />
-            <MainContent />
-          </div>
-          <CommandPalette />
-          <Toast />
-        </>
-      )}
+      <Header onToggleMobileSidebar={() => setIsMobileSidebarOpen(prev => !prev)} />
+      <div className="flex-1 flex overflow-hidden relative">
+        {isMobileSidebarOpen && (
+          <div className="fixed inset-0 bg-black/30 z-35 md:hidden" onClick={() => setIsMobileSidebarOpen(false)} />
+        )}
+        <Sidebar isOpen={isMobileSidebarOpen} onClose={() => setIsMobileSidebarOpen(false)} />
+        <Outlet />
+      </div>
+      <CommandPalette />
+      <Toast />
     </div>
   );
 };
 
 export function App() {
   return (
-    <AppProvider>
-      <AppShellContent />
-    </AppProvider>
+    <BrowserRouter>
+      <AppProvider>
+        <Routes>
+          <Route path="/" element={<PublicEntry />} />
+          <Route path="/login" element={<LoginEntry />} />
+          <Route path="/login/partner" element={<LoginEntry expectedRole="boss" />} />
+          <Route path="/login/lawyer" element={<LoginEntry expectedRole="employee" />} />
+          <Route path="/accept-invitation/:token" element={<TokenRoute type="invite" />} />
+          <Route path="/reset-password/:token" element={<TokenRoute type="reset" />} />
+          <Route element={<RequireAuth />}>
+            <Route element={<WorkspaceLayout />}>
+              <Route path="partner-dashboard" element={<RoleRoute role="boss" />} />
+              <Route path="my-workbench" element={<RouteContent />} />
+              <Route path="lawyer-workbench" element={<RoleRoute role="boss" />} />
+              <Route path="template-studio" element={<RouteContent />} />
+              <Route path="template-studio/review/:templateId" element={<RoleRoute role="boss" />} />
+              <Route path="document-generator">
+                <Route index element={<RouteContent />} />
+                <Route path="house-rental-wizard" element={<RouteContent />} />
+                <Route path="agreement-of-sale-wizard" element={<RouteContent />} />
+                <Route path="release-deed-wizard" element={<RouteContent />} />
+                <Route path="gift-deed-wizard" element={<RouteContent />} />
+                <Route path="mortgage-deed-wizard" element={<RouteContent />} />
+                <Route path="trust-deed-wizard" element={<RouteContent />} />
+                <Route path="will-wizard" element={<RouteContent />} />
+                <Route path="lease-agreement-wizard" element={<RouteContent />} />
+                <Route path="special-power-of-attorney-wizard" element={<RouteContent />} />
+              </Route>
+              <Route path="document-vault" element={<RouteContent />} />
+              <Route path="document-vault/:documentId" element={<RouteContent />} />
+              <Route path="document-vault/:documentId/edit" element={<RouteContent />} />
+              <Route path="document-editor" element={<LegacyEditorRedirect />} />
+              <Route path="template-review" element={<Navigate to="/template-studio" replace />} />
+              <Route path="payments-delivery" element={<RouteContent />} />
+              <Route path="workflow-kanban" element={<RouteContent />} />
+              <Route path="activity-logs" element={<RouteContent />} />
+              <Route path="firm-analytics" element={<RoleRoute role="boss" />} />
+              <Route path="settings" element={<RoleRoute role="boss" />} />
+              <Route path="house-rental-wizard" element={<LegacyWizardRedirect />} />
+              <Route path="agreement-of-sale-wizard" element={<LegacyWizardRedirect />} />
+              <Route path="release-deed-wizard" element={<LegacyWizardRedirect />} />
+              <Route path="gift-deed-wizard" element={<LegacyWizardRedirect />} />
+              <Route path="mortgage-deed-wizard" element={<LegacyWizardRedirect />} />
+              <Route path="trust-deed-wizard" element={<LegacyWizardRedirect />} />
+              <Route path="will-wizard" element={<LegacyWizardRedirect />} />
+              <Route path="lease-agreement-wizard" element={<LegacyWizardRedirect />} />
+              <Route path="special-power-of-attorney-wizard" element={<LegacyWizardRedirect />} />
+              <Route path="*" element={<Navigate to="/my-workbench" replace />} />
+            </Route>
+          </Route>
+        </Routes>
+      </AppProvider>
+    </BrowserRouter>
   );
 }
 

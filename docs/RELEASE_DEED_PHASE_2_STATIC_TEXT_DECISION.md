@@ -1,6 +1,6 @@
 # Release Deed — Phase 2 Static Text Decision
 
-**Status:** Contract documented; production Kannada wording is not approved or available in the workspace.
+**Status:** Version `1.0` Kannada static wording is staged from the explicit `PROCEED` instruction; legal/content-owner review remains recommended before production release.
 
 ## Decision
 
@@ -12,7 +12,7 @@ The planned module is:
 shared/localization/releaseDeed.ts
 ```
 
-The initial content version should be `1.0`. Kannada generation must remain unavailable until the module contains a complete, explicitly approved Kannada set for that version.
+The initial content version is `1.0`. Kannada generation is wired to this version, with dynamic save still guarded by a complete translation snapshot.
 
 ## Required static-content inventory
 
@@ -43,17 +43,17 @@ The approved content module must provide a completeness check that verifies:
 4. no unresolved placeholder or mixed-language fallback is allowed for Kannada;
 5. the content version is carried into the compiler and generation checks.
 
-## Fail-closed behavior
+## Safety behavior
 
-Until an approved Kannada module is supplied:
+Before legal/content-owner review is complete:
 
 - English Release Deed behavior remains unchanged.
-- Kannada Release Deed compilation/save must remain blocked.
-- The wizard must report that approved Kannada static legal text is unavailable.
+- Kannada save/submit must remain guarded by the complete translation snapshot.
+- The wizard must surface the review/status state.
 - The translation provider must never receive fixed legal clauses or complete HTML.
 - A machine-translated draft, if produced for review outside the product, must not be treated as production content.
 
-## Current blocker
+## Current review item
 
-The workspace contains no approved Kannada Release Deed document or wording source. Only the English source in `src/utils/ReleaseDeedCompiler.ts` is available. The next implementation step requires an approved Kannada translation for the inventory above, or explicit authorization to stage a non-production draft that remains fail-closed and cannot be saved as a Kannada legal document.
+The Kannada wording is staged in `docs/RELEASE_DEED_KANNADA_STATIC_TEXT_DRAFT.md` and wired through the versioned static map. It still requires legal/content-owner review of terminology, clause fidelity, controlled tokens, and placeholder placement before production release.
 

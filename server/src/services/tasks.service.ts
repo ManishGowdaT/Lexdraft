@@ -89,6 +89,18 @@ export const createTask = async (
     throw new AppError('Template not found.', 404);
   }
 
+  // Enforce the same eligibility rule as the task-assignment UI. This keeps
+  // stale browser state or direct API calls from assigning a template that
+  // cannot be used to create a new draft.
+  const templateStatus = template.status.trim().toLowerCase();
+  const canAssignTemplate = templateStatus === 'active' ||
+    (template.documentType === 'manual_docx' &&
+      templateStatus !== 'inactive' &&
+      template.processingStatus === 'review_ready');
+  if (!canAssignTemplate) {
+    throw new AppError('Only active templates can be assigned to a lawyer.', 422);
+  }
+
   // When an existing agreement is assigned, keep the task tied to that
   // exact document. Never infer a document from its name or latest record.
   if (data.documentId) {

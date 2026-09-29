@@ -578,7 +578,13 @@ export const generateDocument = async (
     throw new AppError('Matter not found for the specified client.', 404);
   }
 
-  // 4. If taskId provided, verify task exists in org and permission
+  // 4. If taskId provided, verify that it is the task for this exact
+  // template/client/matter and that the requesting employee is its assignee.
+  // This lets an already-assigned lawyer finish a draft if a Partner later
+  // deactivates the template, without allowing a task to authorize unrelated
+  // document generation.
+  let assignedTaskMatchesDocument = false;
+  let resolvedTaskId = data.taskId || undefined;
   if (data.taskId) {
     const task = await prisma.workflowTask.findFirst({
       where: { id: data.taskId, organizationId }
@@ -589,6 +595,34 @@ export const generateDocument = async (
     if (role === 'EMPLOYEE' && task.assigneeId !== userId) {
       throw new AppError('Access denied. You can only generate documents for tasks assigned to you.', 403);
     }
+    assignedTaskMatchesDocument = task.templateId === data.templateId &&
+      task.clientId === data.clientId &&
+      task.matterId === data.matterId;
+    if (!assignedTaskMatchesDocument) {
+      throw new AppError('The assigned task does not match the selected template, client, or matter.', 422);
+    }
+  }
+
+  // A task identifier is carried by the wizard URL, but can be lost if a
+  // browser refresh or navigation restores the wizard without its query
+  // parameter. For an employee, recover it only when there is an exact task
+  // assigned to that employee for this template, client, and matter. This
+  // preserves the authorization boundary while allowing an assigned draft to
+  // continue through a deactivated template.
+  if (!data.taskId && role === 'EMPLOYEE') {
+    const matchingAssignedTask = await prisma.workflowTask.findFirst({
+      where: {
+        organizationId,
+        assigneeId: userId,
+        templateId: data.templateId,
+        clientId: data.clientId,
+        matterId: data.matterId,
+        status: { not: 'completed' },
+      },
+      select: { id: true },
+    });
+    assignedTaskMatchesDocument = Boolean(matchingAssignedTask);
+    resolvedTaskId = matchingAssignedTask?.id;
   }
 
   // Manual DOCX templates remain in draft status until the Partner's template
@@ -596,8 +630,10 @@ export const generateDocument = async (
   // Employee may use one only through a task assigned to that Employee. The
   // task/tenant checks above must run before this exception is granted.
   const canUseInactiveManualDocx = template.documentType === 'manual_docx' &&
-    (role === 'BOSS' || Boolean(data.taskId));
-  if (template.status !== 'active' && !canUseInactiveManualDocx) {
+    (role === 'BOSS' || assignedTaskMatchesDocument);
+  const canCompleteAssignedTask = assignedTaskMatchesDocument;
+  const templateIsActive = template.status?.trim().toLowerCase() === 'active';
+  if (!templateIsActive && !canUseInactiveManualDocx && !canCompleteAssignedTask) {
     throw new AppError('Cannot generate documents from an inactive template.', 422);
   }
 
@@ -671,7 +707,7 @@ export const generateDocument = async (
         dueDate: data.dueDate ? new Date(data.dueDate) : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
         content: editableContent,
         variables: resolvedVariables,
-        taskId: data.taskId || undefined,
+        taskId: resolvedTaskId,
         organizationId,
         language: langKey,
         pageSetup: pageSetup as any,
@@ -722,7 +758,7 @@ export const generateDocument = async (
       dueDate,
       content: '[PDF_TEMPLATE_MASTER_DOCUMENT]',
       variables: data.variables,
-      taskId: data.taskId || undefined,
+      taskId: resolvedTaskId,
       organizationId,
       language: langKey,
       pdfBuffer: finalPdf,
@@ -887,7 +923,7 @@ export const generateDocument = async (
     variables: template.id === TRUST_DEED_TEMPLATE_ID || template.id === MORTGAGE_DEED_TEMPLATE_ID
       ? { ...data.variables, __content__: safeContent }
       : data.variables,
-    taskId: data.taskId || undefined,
+    taskId: resolvedTaskId,
     organizationId,
     language: langKey
   });

@@ -5,6 +5,9 @@ import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
 import http from 'http';
 import { readFileSync } from 'fs';
+import dotenv from 'dotenv';
+
+dotenv.config();
 
 const prisma = new PrismaClient();
 const BASE = 'http://localhost:5000';
@@ -104,10 +107,25 @@ async function main() {
   // 3. Email routing
   console.log('📧 [3] Email Routing Analysis');
   const sigSvc = readFileSync('src/services/signature.service.ts', 'utf8');
+  const emailSvc = readFileSync('src/services/email.service.ts', 'utf8');
+  if (!emailSvc.includes('resendClient') && !emailSvc.includes('RESEND_API_KEY')) pass('Mail service has no Resend fallback ✓');
+  else fail('Mail service provider check', 'A non-SMTP provider path is still present');
 
-  const override = process.env.RESEND_TEST_OVERRIDE_EMAIL || '';
-  if (override) warn('RESEND_TEST_OVERRIDE_EMAIL SET', `All emails → ${override} (expected for local Resend sandbox)`);
-  else pass('RESEND_TEST_OVERRIDE_EMAIL empty', 'Emails sent to actual signer addresses');
+  const mailProvider = process.env.MAIL_PROVIDER || 'smtp';
+  const senderAddress = process.env.SMTP_FROM || process.env.SMTP_FROM_EMAIL || '';
+  const smtpSettings: Record<string, string | undefined> = {
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    SMTP_FROM: senderAddress,
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASS: process.env.SMTP_PASS,
+  };
+  const missingSmtpSettings = Object.entries(smtpSettings)
+    .filter(([, value]) => !value?.trim())
+    .map(([name]) => name);
+  if (mailProvider !== 'smtp') fail('MAIL_PROVIDER', 'Expected smtp');
+  else if (missingSmtpSettings.length) warn('SMTP configuration', `Missing settings: ${missingSmtpSettings.join(', ')}`);
+  else pass('SMTP configuration present (secret values hidden)');
 
   if (sigSvc.includes('recipientEmail: nextSigner.signerEmail')) pass('Backend: signerEmail used for signature emails ✓');
   else fail('Backend email routing', 'signerEmail NOT used in activateNextSigner');
@@ -166,8 +184,8 @@ async function main() {
   const appUrl = process.env.APP_BASE_URL || 'http://localhost:5000';
   if (appUrl.includes('localhost')) warn('APP_BASE_URL=localhost', 'Signing URLs will not work from external emails');
   else pass('APP_BASE_URL', appUrl);
-  if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY === 're_123456789_placeholder') warn('RESEND_API_KEY', 'Not configured — emails simulated');
-  else pass('RESEND_API_KEY configured');
+  if (mailProvider === 'smtp' && missingSmtpSettings.length === 0) pass('SMTP mail provider configured');
+  else warn('SMTP mail provider', 'Mail configuration needs attention');
 
   // Summary
   const passed = results.filter(r => r.status === 'PASS').length;

@@ -84,7 +84,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
       items: [
         { id: 'activity', label: 'Activity Logs', icon: History },
         { id: 'analytics', label: 'Firm Analytics', icon: BarChart3, bossOnly: true },
-        { id: 'settings', label: 'Settings & Team', icon: Settings },
+        { id: 'settings', label: 'Settings & Team', icon: Settings, bossOnly: true },
       ],
     },
   ];

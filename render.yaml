@@ -5,6 +5,7 @@ services:
     runtime: docker
     rootDir: .
     dockerfilePath: ./server/Dockerfile
+    healthCheckPath: /api/status
     envVars:
       - key: NODE_ENV
         value: production
@@ -24,23 +25,19 @@ services:
         value: https://lexdraft-backend.onrender.com
       - key: CLIENT_APPROVAL_TOKEN_EXPIRY_DAYS
         value: 7
-      - key: RESEND_API_KEY
-        sync: false
-      - key: RESEND_FROM_EMAIL
-        value: onboarding@resend.dev
-      - key: RESEND_FROM_NAME
-        value: LexDraft Legal Workflow
+      - key: MAIL_PROVIDER
+        value: smtp
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
-        sync: false
+        value: "587"
       - key: SMTP_SECURE
         value: "false"
+      - key: SMTP_FROM
+        value: ellipsonicinfra@gmail.com
       - key: SMTP_USER
         sync: false
       - key: SMTP_PASS
-        sync: false
-      - key: SMTP_FROM_EMAIL
         sync: false
       - key: SMTP_FROM_NAME
         value: LexDraft Legal Workflow

@@ -165,10 +165,10 @@ export const ReleaseDeedWizard: React.FC = () => {
   const autoRelationshipRef = useRef('');
   const currentTab = RELEASE_DEED_WIZARD_TABS[currentTabIndex];
   const availableMatters = useMemo(() => matters.filter(matter => matter.clientId === selectedClientId && matter.status === 'active'), [matters, selectedClientId]);
-  const compiledHtml = useMemo(() => compileReleaseDeed(state), [state]);
   const translationValues = useMemo(() => releaseDeedTranslationValues(state), [state]);
   const kannadaStaticTextReady = hasApprovedReleaseDeedKannadaContent(RELEASE_DEED_STATIC_CONTENT_VERSION);
   const {
+    translatedValues,
     translationStatus,
     snapshot,
     isBlockingGeneration,
@@ -181,6 +181,14 @@ export const ReleaseDeedWizard: React.FC = () => {
     fieldValues: translationValues,
     enabled: language === DocumentLanguage.KN && kannadaStaticTextReady,
   });
+  const compiledHtml = useMemo(
+    () => compileReleaseDeed(state, {
+      language,
+      translatedValues,
+      staticContentVersion: RELEASE_DEED_STATIC_CONTENT_VERSION,
+    }),
+    [language, state, translatedValues],
+  );
   const isKannadaGenerationBlocked = language === DocumentLanguage.KN && (
     !kannadaStaticTextReady ||
     isBlockingGeneration ||
@@ -227,6 +235,9 @@ export const ReleaseDeedWizard: React.FC = () => {
     const request = firstPreviewTargetForTab(currentTab.id, state);
     const timer = window.setTimeout(() => postPreviewScrollRequest(request), 50);
     return () => window.clearTimeout(timer);
+  // The tab transition is the trigger; state/currentTab are intentionally read
+  // from the render that owns that transition, not every field keystroke.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTabIndex, postPreviewScrollRequest]);
 
   const collectValidationErrors = (tabIndexes: typeof RELEASE_DEED_WIZARD_TABS): Record<string, string> => {

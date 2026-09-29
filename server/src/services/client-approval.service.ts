@@ -424,7 +424,7 @@ export async function sendAgreementToClient(params: {
   // verification; it is intentionally not attached to the email.
   const reviewBaseUrl = `${APP_BASE_URL}/api/client-actions/review/${rawToken}`;
 
-  // 9. Dispatch Transactional Email via Resend
+  // 9. Dispatch the transactional email through the shared email service.
   const emailResult = await sendAgreementForReviewEmail({
     recipientEmail: task.client.contactEmail,
     clientName: task.client.name,

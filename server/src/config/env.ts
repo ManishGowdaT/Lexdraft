@@ -22,6 +22,16 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(8, "JWT_REFRESH_SECRET must be at least 8 characters long"),
   ALLOWED_ORIGIN: z.string().default('http://localhost:5173'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  // Outbound mail is being standardized on SMTP. Keep the provider explicit
+  // in deployment configuration while defaulting older environments to SMTP
+  // during the staged rollout. No provider other than SMTP is accepted.
+  MAIL_PROVIDER: z.literal('smtp').default('smtp'),
+  SMTP_HOST: z.string().trim().min(1, 'SMTP_HOST is required'),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: z.enum(['true', 'false']).default('false'),
+  SMTP_FROM: z.string().trim().email('SMTP_FROM must be a valid email address'),
+  SMTP_USER: z.string().trim().min(1, 'SMTP_USER is required'),
+  SMTP_PASS: z.string().refine((value) => value.trim().length > 0, 'SMTP_PASS must not be blank'),
   TRUST_PROXY: z.string().optional().default('false'),
   RATE_LIMIT_MAX: z.string().transform((val) => parseInt(val, 10)).default('500'),
   RATE_LIMIT_WINDOW_MS: z.string().transform((val) => parseInt(val, 10)).default('900000'), // 15 mins
@@ -61,28 +71,50 @@ const envSchema = z.object({
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
 }).superRefine((value, context) => {
-  if (value.STORAGE_DRIVER !== 's3') return;
+  if (value.STORAGE_DRIVER === 's3') {
+    if (!value.S3_BUCKET?.trim()) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['S3_BUCKET'], message: 'S3_BUCKET is required when STORAGE_DRIVER=s3' });
+    }
+    if (!value.S3_REGION?.trim()) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['S3_REGION'], message: 'S3_REGION is required when STORAGE_DRIVER=s3' });
+    }
 
-  if (!value.S3_BUCKET?.trim()) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['S3_BUCKET'], message: 'S3_BUCKET is required when STORAGE_DRIVER=s3' });
-  }
-  if (!value.S3_REGION?.trim()) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['S3_REGION'], message: 'S3_REGION is required when STORAGE_DRIVER=s3' });
+    const hasAccessKey = Boolean(value.S3_ACCESS_KEY_ID?.trim());
+    const hasSecretKey = Boolean(value.S3_SECRET_ACCESS_KEY?.trim());
+    if (hasAccessKey !== hasSecretKey) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['S3_ACCESS_KEY_ID'],
+        message: 'Set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or neither when using an attached IAM role/default credential provider'
+      });
+    }
   }
 
-  const hasAccessKey = Boolean(value.S3_ACCESS_KEY_ID?.trim());
-  const hasSecretKey = Boolean(value.S3_SECRET_ACCESS_KEY?.trim());
-  if (hasAccessKey !== hasSecretKey) {
+  if (value.SMTP_PORT === 587 && value.SMTP_SECURE !== 'false') {
     context.addIssue({
       code: z.ZodIssueCode.custom,
-      path: ['S3_ACCESS_KEY_ID'],
-      message: 'Set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or neither when using an attached IAM role/default credential provider'
+      path: ['SMTP_SECURE'],
+      message: 'SMTP_SECURE must be false for port 587 (STARTTLS)'
+    });
+  }
+  if (value.SMTP_PORT === 465 && value.SMTP_SECURE !== 'true') {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['SMTP_SECURE'],
+      message: 'SMTP_SECURE must be true for port 465 (implicit TLS)'
     });
   }
 });
 
 const parseEnv = () => {
-  const result = envSchema.safeParse(process.env);
+  // Accept the previous sender variable during this configuration-only phase
+  // so an existing local/server environment can be validated without editing
+  // its secret-bearing .env file. SMTP_FROM is canonical for new environments.
+  const rawEnv = {
+    ...process.env,
+    SMTP_FROM: process.env.SMTP_FROM ?? process.env.SMTP_FROM_EMAIL,
+  };
+  const result = envSchema.safeParse(rawEnv);
   if (!result.success) {
     console.error('❌ Invalid environment configuration variables:');
     console.error(JSON.stringify(result.error.format(), null, 2));

@@ -16,7 +16,7 @@ LexDraft includes a pre-configured `render.yaml` blueprint file in the repositor
    - **PostgreSQL Database** (`lexdraft-db`)
    - **Backend Web Service** (`lexdraft-backend`)
    - **Frontend Static Site** (`lexdraft-frontend`)
-6. Enter your secret API keys (Gemini, Grok, legacy Groq, and Resend) when prompted in the UI, then click **Apply**.
+6. Enter backend secrets (Gemini, Grok, legacy Groq, and the Gmail SMTP password) when prompted in the UI, then click **Apply**. Keep mail credentials in the backend environment only.
 
 ---
 
@@ -83,7 +83,14 @@ If you prefer configuring each service manually in the Render UI, follow the 3 s
 | `STORAGE_DRIVER` | `database` for Postgres-backed immutable PDF assets |
 | `OCR_SERVICE_URL` | `https://lexdraft-ocr.onrender.com` |
 | `GEMINI_TRANSLATION_API_KEY` | *Your Gemini API Key* |
-| `RESEND_API_KEY` | *Your Resend API Key* |
+| `MAIL_PROVIDER` | `smtp` |
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `587` |
+| `SMTP_SECURE` | `false` (STARTTLS) |
+| `SMTP_FROM` | `ellipsonicinfra@gmail.com` |
+| `SMTP_USER` | `ellipsonicinfra@gmail.com` |
+| `SMTP_PASS` | *Gmail App Password stored as a backend secret; never commit it* |
+| `SMTP_FROM_NAME` | Optional; defaults to `LexDraft Legal Workflow` |
 
 5. Click **Create Web Service**. Wait for the build to finish.
    - Your backend will be live at `https://lexdraft-backend.onrender.com`.
