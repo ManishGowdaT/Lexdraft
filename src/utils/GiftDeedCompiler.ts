@@ -171,6 +171,7 @@ const css = `
 html{background:#d0d0d0;padding:24px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;background:transparent}
 .page{width:8.268in;max-width:8.268in;min-height:11.693in;margin:0 auto;padding:.793in .784in .805in .787in;background:#fff;box-shadow:0 2px 18px rgba(0,0,0,.18);font-family:"Bookman Old Style","Book Antiqua",Georgia,serif;font-size:12pt;color:#000;line-height:1.85}
+.stamp-paper-space{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:763 / 321;margin:0 0 24pt;border:1px solid #c8d0d8;color:#666;font:600 10pt Cambria,serif;text-align:center;page-break-inside:avoid;break-inside:avoid}
 p{margin:0}.doc-title{text-align:center;font-size:12pt;font-weight:700;text-decoration:underline;margin-bottom:.133in;line-height:1.85}.lead,.whereas,.clause,.schedule-desc{ text-align:justify;text-justify:inter-word;line-height:1.817;margin-bottom:6pt}.by-label,.in-favour,.hereinafter,.witness-label{line-height:1.85;margin-bottom:.133in}.party-name{margin-left:1.970in;margin-right:.703in;text-align:left;font-weight:700;line-height:1.85;margin-bottom:2pt}.party-detail{margin-left:2.008in;text-align:justify;text-justify:inter-word;line-height:1.85;margin-bottom:2pt}.section-heading,.schedule-title{font-weight:700;line-height:1.85;margin-top:.133in;margin-bottom:.133in}.schedule-title{text-align:center;text-decoration:underline}.clause-number{display:inline-block;min-width:.35in}.schedule-boundary,.witness-item,.sig-name{line-height:1.85;margin-bottom:4pt}.witness-intro{text-align:justify;text-justify:inter-word;text-indent:.5in;line-height:1.799;margin-top:.133in;margin-bottom:.021in}.sig-heading{font-weight:700;line-height:1.85;margin-top:.133in;margin-bottom:4pt;text-align:center}.sig-name{text-align:center}.signature{margin:24pt 0 36pt;break-inside:avoid}.signing-grid{display:grid;grid-template-columns:1fr 1fr;gap:18pt;break-inside:avoid}.draft-var{font-weight:700}.draft-var.field-empty{display:inline-block;min-width:.55in;border-bottom:1px solid #aaa;font-weight:normal}.field-active{background:rgba(99,102,241,.15);outline:2px solid rgba(99,102,241,.35);border-radius:2px}@page{size:A4;margin:20mm}@media print{html,body{background:#fff;padding:0}.witness-label{break-before:page}.page{box-shadow:none;margin:0;width:auto;max-width:none;min-height:0;padding:0}}
 `;
 
@@ -199,6 +200,7 @@ export function compileGiftDeed(state: GiftDeedWizardState, options: GiftDeedCom
     return `<p class="clause"${interactive ? ` data-gift-deed-clause="${esc(id)}"` : ''}><span class="clause-number">${index + 1})</span> ${content}${interactive ? renderInlineClauseControls(id) : ''}</p>`;
   }).join('\n');
   const body = `
+${state.stampPaperSpace === 'yes' ? `<div data-field="stampPaperSpace" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${interactive ? 'SPACE FOR STAMP PAPER' : ''}</div>` : ''}
 <p class="doc-title">GIFT DEED</p>
 <p class="lead">THIS DEED OF GIFT IS MADE AND EXECUTED ON THIS THE ${fld('executionDate', executionDate(state))} AT ${fld('executionCity', raw(state.executionCity).toUpperCase())}</p>
 <p class="by-label">Between:</p>

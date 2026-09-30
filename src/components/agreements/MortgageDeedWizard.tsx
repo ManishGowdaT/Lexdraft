@@ -72,7 +72,11 @@ function MortgageField({
   const stringChange = (next: string) => onChange(question, next);
 
   let control: React.ReactNode;
-  if (question.controlType === 'select') {
+  if (question.controlType === 'yesno') {
+    control = <div className="flex gap-2" role="group" aria-label={question.label}>
+      {(['yes', 'no'] as const).map(choice => <button key={choice} type="button" aria-pressed={value === choice} onClick={() => stringChange(choice)} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${value === choice ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>{choice === 'yes' ? 'Yes' : 'No'}</button>)}
+    </div>;
+  } else if (question.controlType === 'select') {
     control = <select {...common} onChange={event => stringChange(event.target.value)}>
       <option value="">Select...</option>
       {question.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}

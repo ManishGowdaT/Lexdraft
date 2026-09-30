@@ -65,6 +65,7 @@ export interface WillSchedule {
 export interface WillWitnesses {
   witness1Name: string;
   witness2Name: string;
+  stampPaperSpace: 'yes' | 'no';
 }
 
 export interface WillWizardState {
@@ -110,5 +111,6 @@ export const DEFAULT_WILL_STATE: WillWizardState = {
   witnesses: {
     witness1Name: '',
     witness2Name: '',
+    stampPaperSpace: 'no',
   },
 };

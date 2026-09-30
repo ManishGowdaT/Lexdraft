@@ -10,6 +10,7 @@ export type LeaseAgreementTabId =
 
 export interface LeaseExecution {
   executionDate: string;
+  stampPaperSpace: 'yes' | 'no';
 }
 
 export interface LeaseParty {
@@ -97,7 +98,7 @@ export interface LeaseWizardState {
 
 /** All input values begin empty; no source-sample parties, amounts, dates, or addresses. */
 export const DEFAULT_LEASE_STATE: LeaseWizardState = {
-  execution: { executionDate: '' },
+  execution: { executionDate: '', stampPaperSpace: 'no' },
   lessor: { salutation: '', fullName: '', relationLine: '', relationType: '', relationName: '', age: '', address: '', mobile: '' },
   lessee: { salutation: '', fullName: '', relationLine: '', relationType: '', relationName: '', age: '', address: '', mobile: '' },
   premises: { premisesAddress: '', premisesComposition: '' },

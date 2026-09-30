@@ -44,6 +44,7 @@ const css = `
 html{background:#d0d0d0;padding:24px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;background:transparent;color:#111;font-family:"Bookman Old Style","Book Antiqua",Georgia,serif;font-size:12pt;line-height:1.8}
 .page{width:8.268in;max-width:calc(100vw - 32px);min-height:11.693in;margin:0 auto;padding:.793in .784in .805in .787in;background:#fff;box-shadow:0 2px 18px rgba(0,0,0,.18)}
+.stamp-paper-space{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:763 / 321;margin:0 0 24pt;border:1px solid #c8d0d8;color:#666;font:600 10pt Cambria,serif;text-align:center;page-break-inside:avoid;break-inside:avoid}
 p{margin:0}.title{text-align:center;font-weight:700;text-decoration:underline;margin-bottom:14pt}.lead,.recital,.power,.schedule-copy,.closing{margin:0 0 10pt;text-align:justify;text-justify:inter-word;line-height:1.8}.label{margin:0 0 7pt}.party{margin:0 0 2pt 1.2in}.principal{margin-bottom:20pt}.attorney{margin:0 0 20pt}.appointment{margin:8pt 0 10pt}.powers{margin-top:18pt}.power{display:grid;grid-template-columns:.42in 1fr;gap:0 8pt;white-space:normal}.power-number{white-space:nowrap}.schedule-title{text-align:center;text-decoration:underline;font-weight:700;margin:22pt 0 12pt}.schedule-copy{margin-bottom:8pt}.boundary{margin:0 0 5pt 18pt}.stamp-duty{margin:24pt 0 16pt}.signing{margin-top:18pt}.signature-label{margin:10pt 0 24pt}.signature-rule{width:2.8in;height:1.2em;border-bottom:1px solid #222;margin:0 0 14pt}.witnesses{margin-top:16pt}.witness-line{margin:28pt 0 4pt}.draft-var{font-weight:700}.field-empty{display:inline-block;min-width:.6in;border-bottom:1px solid #999;font-weight:400;vertical-align:baseline}.field-active{background:rgba(99,102,241,.15);outline:2px solid rgba(99,102,241,.35);border-radius:2px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @page{size:A4;margin:20mm}@media print{html{background:#fff;padding:0}.page{width:auto;max-width:none;min-height:0;margin:0;padding:0;box-shadow:none}}
@@ -97,6 +98,7 @@ export function compileSpecialPowerOfAttorney(state: SpecialPowerOfAttorneyFormS
     : '';
   const body = `
 <main class="page" data-special-power-of-attorney="v1">
+  ${state.stampPaperSpace === 'yes' ? `<div data-field="stampPaperSpace" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${options.interactive ? 'SPACE FOR STAMP PAPER' : ''}</div>` : ''}
   <h1 class="title">SPECIAL POWER OF ATTORNEY</h1>
   <p class="lead">Know all men by these presents that this SPA is made and executed on this ${field('execution.date', date)} Day of ${field('execution.month_year', values['execution.month_year'])} at ${field('execution.place', values['execution.place'])}.</p>
   <p class="label">By</p>

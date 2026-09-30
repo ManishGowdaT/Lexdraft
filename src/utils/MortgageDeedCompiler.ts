@@ -160,6 +160,7 @@ export function compileMortgageDeed(state: MortgageWizardState, options: Mortgag
     return `<p class="mortgage-operative-clause"${interactive ? ` data-mortgage-clause="${escapeHtml(id)}"` : ''}><span class="clause-number">${index + 1}.</span> ${content}${interactive ? renderInlineClauseControls(id) : ''}</p>`;
   }).join('\n');
   const body = `
+${state.witnesses.stampPaperSpace === 'yes' ? `<div data-field="witnesses.stamp_paper_space" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${interactive ? 'SPACE FOR STAMP PAPER' : ''}</div>` : ''}
 <p class="document-title">SIMPLE MORTGAGE-DEED</p>
 <p>This deed of Simple Mortgage is executed on ${executionDateFields(state)} by</p>
 <div class="party-block">

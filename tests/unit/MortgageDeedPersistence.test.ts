@@ -51,4 +51,20 @@ describe('Mortgage Deed canonical persistence boundary', () => {
     expect(isCanonicalWizardHtml(source.replace('simple-mortgage-deed', 'wrong'), MORTGAGE_DEED_HTML_POLICY)).toBe(false);
     expect(isCanonicalWizardHtml(source.replace('.mortgage-deed-page{', '.mortgage-deed-page {'), MORTGAGE_DEED_HTML_POLICY)).toBe(false);
   });
+
+  it('shows stamp guidance only in preview and preserves a blank sized slot in saved output', () => {
+    const state = { ...populatedState(), witnesses: { ...populatedState().witnesses, stampPaperSpace: 'yes' as const } };
+    const preview = compileMortgageDeed(state, { interactive: true });
+    const saved = sanitizeCanonicalWizardHtml(compileMortgageDeed(state), MORTGAGE_DEED_HTML_POLICY);
+    const previewSlot = preview.match(/<div data-field="witnesses\.stamp_paper_space"[^>]*>([\s\S]*?)<\/div>/)?.[0] || '';
+    const savedSlot = saved.match(/<div data-field="witnesses\.stamp_paper_space"[^>]*>([\s\S]*?)<\/div>/)?.[0] || '';
+
+    expect(DEFAULT_MORTGAGE_STATE.witnesses.stampPaperSpace).toBe('no');
+    expect(previewSlot).toContain('SPACE FOR STAMP PAPER');
+    expect(savedSlot).toBeTruthy();
+    expect(savedSlot).not.toContain('SPACE FOR STAMP PAPER');
+    expect(saved).toContain('aspect-ratio:763 / 321;margin:0 0 24pt');
+    expect(saved.indexOf('class="stamp-paper-space"')).toBeLessThan(saved.indexOf('SIMPLE MORTGAGE-DEED</p>'));
+    expect(saved).not.toMatch(/<img\b|data:image\//i);
+  });
 });

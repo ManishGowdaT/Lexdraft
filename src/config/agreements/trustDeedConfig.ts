@@ -177,6 +177,9 @@ export const TRUST_DEED_WIZARD_TABS: TrustWizardTab[] = [
         q('witnesses.1.name', 'Witness 1 name'),
         q('witnesses.2.name', 'Witness 2 name'),
       ]),
+      group('stampPaper', 'Execution', [
+        q('stampPaperSpace', 'Is there stamp paper space needed for execution?', 'yesno', false, 'When Yes, reserves a blank stamp-paper space at the top of Page 1.'),
+      ]),
     ],
   },
   {

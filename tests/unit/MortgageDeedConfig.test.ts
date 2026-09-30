@@ -91,38 +91,38 @@ describe('Mortgage Deed wizard configuration', () => {
     expect(MORTGAGE_WIZARD_SECTIONS.at(-1)).toMatchObject({ informational: true, questions: [] });
   });
 
-  it('contains each of the 37 source fields once, plus two app-only witness fields', () => {
+  it('contains each of the 37 source fields once, plus two app-only witness fields and stamp-space option', () => {
     const questions = MORTGAGE_WIZARD_SECTIONS.flatMap(section => section.questions);
     const ids = questions.map(item => item.id);
-    expect(ids).toHaveLength(37);
+    expect(ids).toHaveLength(38);
     expect(ids.filter(id => expectedFieldIds.includes(id as (typeof expectedFieldIds)[number])).sort()).toEqual(expectedFieldIds.filter(id => !['execution.month', 'execution.year'].includes(id)).sort());
     expect([...MORTGAGE_CANONICAL_FIELD_IDS].sort()).toEqual([...expectedFieldIds].sort());
-    expect(ids.filter(id => id.startsWith('witnesses.'))).toEqual(['witnesses.witness1_name', 'witnesses.witness2_name']);
-    expect(new Set(ids).size).toBe(37);
+    expect(ids.filter(id => id.startsWith('witnesses.'))).toEqual(['witnesses.witness1_name', 'witnesses.witness2_name', 'witnesses.stamp_paper_space']);
+    expect(new Set(ids).size).toBe(38);
     expect(questions.find(item => item.id === 'execution.day')).toMatchObject({ label: 'Execution date', controlType: 'date' });
     for (const item of questions) {
       if (item.id.startsWith('witnesses.')) {
-        expect(item.statePath).toBe(item.id === 'witnesses.witness1_name' ? 'witnesses.witness1Name' : 'witnesses.witness2Name');
+        expect(item.statePath).toBe(item.id === 'witnesses.witness1_name' ? 'witnesses.witness1Name' : item.id === 'witnesses.witness2_name' ? 'witnesses.witness2Name' : 'witnesses.stampPaperSpace');
         expect(item.sourceType).toBe('text');
       } else {
         expect(item.statePath).toBe(MORTGAGE_FIELD_STATE_PATHS[item.id as keyof typeof MORTGAGE_FIELD_STATE_PATHS]);
         expect(item.sourceType).toBe(expectedSourceTypes[item.id as keyof typeof expectedSourceTypes]);
       }
-      expect(item.required).toBe(true);
+      expect(item.required).toBe(item.id === 'witnesses.stamp_paper_space' ? false : true);
     }
   });
 
-  it('keeps four boundaries independent and adds exactly two witness controls', () => {
+  it('keeps four boundaries independent and adds two witness controls plus stamp-space option', () => {
     const questions = MORTGAGE_WIZARD_SECTIONS.flatMap(section => section.questions);
     const scheduleIds = MORTGAGE_WIZARD_SECTIONS.find(section => section.id === 'propertySchedule')?.questions.map(item => item.id);
     expect(scheduleIds).toEqual([
       'property.measurement', 'property.boundary_east', 'property.boundary_west', 'property.boundary_south',
       'property.boundary_north', 'property.market_value_numeric', 'property.market_value_words',
     ]);
-    expect(questions.filter(item => item.id.startsWith('witnesses.')).map(item => item.label)).toEqual(['Witness 1 name', 'Witness 2 name']);
+    expect(questions.filter(item => item.id.startsWith('witnesses.')).map(item => item.label)).toEqual(['Witness 1 name', 'Witness 2 name', 'Is there stamp paper space needed for execution?']);
     expect(questions.filter(item => item.id === 'mortgagee.relation_type')).toHaveLength(1);
-    expect(questions.find(item => item.id === 'mortgagor.title')?.options?.map(option => option.value)).toEqual(['Sri.', 'Smt.']);
-    expect(questions.find(item => item.id === 'mortgagee.relation_type')?.options?.map(option => option.value)).toEqual(['S/o.', 'W/o.']);
+    expect(questions.find(item => item.id === 'mortgagor.title')?.options?.map(option => option.value)).toEqual(['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.']);
+    expect(questions.find(item => item.id === 'mortgagee.relation_type')?.options?.map(option => option.value)).toEqual(['S/o.', 'W/o.', 'D/o.', 'C/o.']);
   });
 
   it('accepts a complete state without changing it', () => {

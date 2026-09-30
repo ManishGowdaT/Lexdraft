@@ -183,6 +183,7 @@ export function compileLeaseAgreement(state: LeaseWizardState, options: { intera
   };
 
   const body = `
+${state.execution.stampPaperSpace === 'yes' ? `<div data-field="execution.stampPaperSpace" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${interactive ? 'SPACE FOR STAMP PAPER' : ''}</div>` : ''}
 <p class="doc-title">LEASE AGREEMENT</p>
 <p class="lead">THIS LEASE AGREEMENT is made and executed on ${fieldSpan('execution.executionDate', formatLeaseDate(state.execution.executionDate))} between –</p>
 ${partyBlock('lessor', state.lessor)}

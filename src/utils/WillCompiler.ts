@@ -189,6 +189,7 @@ export function compileWill(state: WillWizardState, options: { interactive?: boo
 </head>
 <body>
 <main class="will-document" data-will-template="will">
+  ${state.witnesses.stampPaperSpace === 'yes' ? `<div data-field="witnesses.stampPaperSpace" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${isInteractive ? 'SPACE FOR STAMP PAPER' : ''}</div>` : ''}
   <h1 class="will-title">WILL</h1>
   <p class="will-paragraph">THIS DEED OF LAST WILL and TESTAMENT made and executed on this ${writtenDate(state.execution.date)} at ${field('execution.place', state.execution.place)}.</p>
   <p class="will-paragraph">I ${testatorIdentity}, Aged about ${field('testator.ageYears', state.testator.ageYears)} years Residing at ${paragraphText('testator.address', state.testator.address)}, declare that, this is to be my last will and testament. This &#96;will&#96; come into effect only after my death.</p>

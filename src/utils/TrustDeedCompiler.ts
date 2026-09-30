@@ -157,7 +157,8 @@ export function getTrustDeedCompileIssues(state: TrustWizardState): TrustDeedCom
   return [];
 }
 
-const opening = (state: TrustWizardState): string => `
+const opening = (state: TrustWizardState, interactive = false): string => `
+${state.stampPaperSpace === 'yes' ? `<div data-field="stampPaperSpace" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${interactive ? 'SPACE FOR STAMP PAPER' : ''}</div>` : ''}
 <p class="doc-title">TRUST DEED</p>
 <p class="lead">THIS DEED OF TRUST made on this ${dateDayField(state)} day of ${dateMonthYearField(state)}</p>
 <p class="by-label">by</p>
@@ -262,7 +263,7 @@ export function compileTrustDeed(state: TrustWizardState, options: { interactive
   const issues = getTrustDeedCompileIssues(state);
   if (issues.length) throw new Error(issues.map(issue => issue.message).join(' '));
 
-  const originalBody = `${opening(state)}
+  const originalBody = `${opening(state, options.interactive)}
 ${trustIntroClauses(state)}
 <p class="static-clause">${staticText(objectsClause)}</p>
 ${governanceClauses(state)}

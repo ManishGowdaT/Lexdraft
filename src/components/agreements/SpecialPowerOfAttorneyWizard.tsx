@@ -14,7 +14,7 @@ import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
 type FormKey = Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout'>;
-type Field = { key: FormKey; label: string; required?: boolean; type?: 'textarea' | 'date' | 'select' | 'number'; options?: string[]; hint?: string; maxLength?: number };
+type Field = { key: FormKey; label: string; required?: boolean; type?: 'textarea' | 'date' | 'select' | 'number' | 'yesno'; options?: string[]; hint?: string; maxLength?: number };
 type StepId = 'execution' | 'principal' | 'attorney' | 'case' | 'property' | 'witnesses';
 const steps: Array<{ id: StepId; label: string; description: string }> = [
   { id: 'execution', label: 'Execution Details', description: 'Set when and where the power of attorney is executed.' },
@@ -67,6 +67,7 @@ const fields: Record<StepId, Field[]> = {
   witnesses: [
     { key: 'witness1Name', label: 'Witness 1 Name', required: true, maxLength: 70 },
     { key: 'witness2Name', label: 'Witness 2 Name', required: true, maxLength: 70 },
+    { key: 'stampPaperSpace', label: 'Is there stamp paper space needed for execution?', type: 'yesno', hint: 'When Yes, reserves a blank stamp-paper space at the top of Page 1.' },
   ],
 };
 const pairedFields: Partial<Record<FormKey, FormKey>> = {
@@ -82,6 +83,7 @@ const previewFieldKeys: Record<FormKey, string> = {
   appellantName: 'case_context.appellant_name', appealNumber: 'case_context.appeal_number', authorityName: 'case_context.authority_name', authorityShortName: 'case_context.authority_short_name', authorityLocation: 'case_context.authority_location', respondentOrdinal: 'case_context.respondent_number', absenceReason: 'case_context.absence_reason',
   propertyNumber: 'schedule.property_number', measurement: 'schedule.measurement', boundaryEast: 'schedule.boundary_east', boundaryWest: 'schedule.boundary_west', boundarySouth: 'schedule.boundary_south', boundaryNorth: 'schedule.boundary_north',
   witness1Name: 'witnesses.witness_1_name', witness2Name: 'witnesses.witness_2_name',
+  stampPaperSpace: 'stampPaperSpace',
 };
 
 export const SpecialPowerOfAttorneyWizard: React.FC = () => {
@@ -303,7 +305,8 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
               const renderField = (item: Field) => <div key={item.key} className={pairedField ? 'min-w-0' : 'mb-5'}>
               <label htmlFor={`spa-${item.key}`} className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{item.label}{item.required && <span className="ml-1 text-rose-500">*</span>}</label>
               {item.hint && <p className="mb-2 text-xs leading-relaxed text-slate-500">{item.hint}</p>}
-              {item.type === 'select' ? <select id={`spa-${item.key}`} value={state[item.key]} onFocus={() => scrollToPreviewField(item.key)} onChange={event => update(item.key, event.target.value)} className={`${inputClass} ${errors[item.key] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[item.key])}>{item.options?.map(option => <option key={option} value={option}>{option}</option>)}</select>
+              {item.type === 'yesno' ? <div className="flex gap-2" role="group" aria-label={item.label}>{(['yes', 'no'] as const).map(choice => <button key={choice} type="button" aria-pressed={state[item.key] === choice} onFocus={() => scrollToPreviewField(item.key)} onClick={() => update(item.key, choice)} className={`min-h-11 rounded-lg border px-4 text-sm font-semibold ${state[item.key] === choice ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100'}`}>{choice === 'yes' ? 'Yes' : 'No'}</button>)}</div>
+                : item.type === 'select' ? <select id={`spa-${item.key}`} value={state[item.key]} onFocus={() => scrollToPreviewField(item.key)} onChange={event => update(item.key, event.target.value)} className={`${inputClass} ${errors[item.key] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[item.key])}>{item.options?.map(option => <option key={option} value={option}>{option}</option>)}</select>
                 : item.type === 'textarea' ? <textarea id={`spa-${item.key}`} rows={3} value={state[item.key]} onFocus={() => scrollToPreviewField(item.key)} onChange={event => update(item.key, event.target.value)} className={`${inputClass} resize-y ${errors[item.key] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[item.key])}/>
                   : <input id={`spa-${item.key}`} type={item.type || 'text'} min={item.type === 'number' ? 1 : undefined} max={item.type === 'number' ? 120 : undefined} maxLength={item.maxLength} value={state[item.key]} onFocus={() => scrollToPreviewField(item.key)} onChange={event => update(item.key, event.target.value)} className={`${inputClass} ${errors[item.key] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[item.key])}/>}
               {errors[item.key] && <p role="alert" className="mt-1 text-xs text-rose-500">{errors[item.key]}</p>}

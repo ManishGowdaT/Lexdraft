@@ -109,6 +109,9 @@ export const LEASE_AGREEMENT_WIZARD_TABS: WizardTab<LeaseWizardState, LeaseAgree
       group('witnesses', 'Witnesses (optional)', [
         q('witnesses', 'Witness names', 'repeater', false, undefined, 'Add zero, one, or two witness names.'),
       ]),
+      group('stamp-paper', 'Execution', [
+        q('execution.stampPaperSpace', 'Is there stamp paper space needed for execution?', 'yesno', false, undefined, 'When Yes, reserves a blank stamp-paper space at the top of Page 1.'),
+      ]),
     ],
   },
   {

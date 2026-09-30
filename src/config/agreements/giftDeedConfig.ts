@@ -108,6 +108,9 @@ export const GIFT_DEED_WIZARD_TABS: WizardTab<GiftDeedWizardState, GiftDeedTabId
         q('witness2Address', 'Witness 2 address', 'textarea', false, undefined, showWitness2),
         q('draftedBy', 'Drafted by (optional)', 'text', false),
       ]),
+      group('stampPaper', 'Execution', [
+        q('stampPaperSpace', 'Is there stamp paper space needed for execution?', 'yesno', false, 'When Yes, reserves a blank stamp-paper space at the top of Page 1.'),
+      ]),
     ],
   },
 ];

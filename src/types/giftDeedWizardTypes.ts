@@ -60,6 +60,7 @@ export interface GiftDeedWizardState {
   witness2Name: string;
   witness2Address: string;
   draftedBy: string;
+  stampPaperSpace: GiftDeedYesNo;
 }
 
 /** No client/property sample values are used as wizard defaults. */
@@ -76,5 +77,5 @@ export const DEFAULT_GIFT_DEED_WIZARD_STATE: GiftDeedWizardState = {
   eastWestMeasurement: '', northSouthMeasurement: '', totalArea: '', builtDescription: '', waterFacility: '', electricityFacility: '', sanitaryFacility: '',
   boundaryEast: '', boundaryWest: '', boundaryNorth: '', boundarySouth: '',
   possessionHandedOver: '', originalDocumentsHandedOver: '', witnessCount: '2',
-  witness1Name: '', witness1Address: '', witness2Name: '', witness2Address: '', draftedBy: '',
+  witness1Name: '', witness1Address: '', witness2Name: '', witness2Address: '', draftedBy: '', stampPaperSpace: 'no',
 };

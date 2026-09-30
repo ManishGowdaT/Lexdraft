@@ -32,9 +32,10 @@ type WillFieldPath =
   | 'schedule.boundaryNorth'
   | 'schedule.boundarySouth'
   | 'witnesses.witness1Name'
-  | 'witnesses.witness2Name';
+  | 'witnesses.witness2Name'
+  | 'witnesses.stampPaperSpace';
 
-export type WillControl = 'text' | 'date' | 'textarea' | 'select' | 'checkbox';
+export type WillControl = 'text' | 'date' | 'textarea' | 'select' | 'checkbox' | 'yesno';
 
 export interface WillFieldQuestion {
   kind: 'field';
@@ -247,6 +248,7 @@ export const WILL_WIZARD_TABS: readonly WillWizardTab[] = [
     groups: [group('attesting-witnesses', 'Attesting witnesses', [
       field('witness-1-name', 'witnesses.witness1Name', 'Witness 1 Name', 'text', false, ['witnesses.witness1Name'], undefined, 'This name appears below the fixed ATTESTING WITNESSES heading.'),
       field('witness-2-name', 'witnesses.witness2Name', 'Witness 2 Name', 'text', false, ['witnesses.witness2Name'], undefined, 'This name appears below the fixed ATTESTING WITNESSES heading.'),
+      field('stamp-paper-space', 'witnesses.stampPaperSpace', 'Is there stamp paper space needed for execution?', 'yesno', false, [], undefined, 'When Yes, reserves a blank stamp-paper space at the top of Page 1.'),
     ])],
   },
 ];

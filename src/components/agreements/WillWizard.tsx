@@ -388,7 +388,11 @@ export const WillWizard: React.FC = () => {
       ) : <>
         <label htmlFor={question.id} className="mb-1 block text-sm font-semibold">{question.label}{question.required && <span className="text-rose-600"> *</span>}</label>
         {question.helpText && <p className="mb-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{question.helpText}</p>}
-        {question.control === 'textarea' ? (
+        {question.control === 'yesno' ? (
+          <div className="flex gap-2" role="group" aria-label={question.label}>
+            {(['yes', 'no'] as const).map(choice => <button key={choice} type="button" disabled={saving || Boolean(generatedDocumentId)} aria-pressed={value === choice} onClick={() => updateField(question.path, choice)} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${value === choice ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>{choice === 'yes' ? 'Yes' : 'No'}</button>)}
+          </div>
+        ) : question.control === 'textarea' ? (
           <textarea {...common} rows={4} value={String(value)} onChange={(event) => updateField(question.path, event.target.value)} />
         ) : question.control === 'select' ? (
           <select {...common} value={String(value)} onChange={(event) => updateField(question.path, event.target.value)}>

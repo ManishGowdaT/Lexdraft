@@ -66,6 +66,16 @@ const LeaseScalarField: React.FC<{
   const descriptionIds = [question.helpText ? hintId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined;
   const className = `${inputClass} ${error ? errorClass : ''}`;
 
+  if (question.type === 'yesno') {
+    return <>
+      <label className="mb-1 block text-sm font-semibold">{question.label}</label>
+      {question.helpText && <p id={hintId} className="mb-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{question.helpText}</p>}
+      <div className="flex gap-2" role="group" aria-label={question.label}>
+        {(['yes', 'no'] as const).map(choice => <button key={choice} type="button" aria-pressed={value === choice} onFocus={onFocus} onClick={() => onChange(choice)} className={`min-h-11 rounded-lg border px-4 text-sm font-semibold ${value === choice ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100'}`}>{choice === 'yes' ? 'Yes' : 'No'}</button>)}
+      </div>
+    </>;
+  }
+
   if (question.type === 'checkbox') {
     return (
       <label className={`flex min-h-11 items-start gap-3 rounded-lg border px-3 py-3 text-sm ${error ? 'border-rose-500' : 'border-slate-200 dark:border-slate-800'}`}>

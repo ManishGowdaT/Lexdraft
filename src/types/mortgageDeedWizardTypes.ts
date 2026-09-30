@@ -53,6 +53,7 @@ export interface MortgageInsurance {
 export interface MortgageWitnesses {
   witness1Name: string;
   witness2Name: string;
+  stampPaperSpace: 'yes' | 'no';
 }
 
 export interface MortgageWizardState {
@@ -116,7 +117,7 @@ export const MORTGAGE_CANONICAL_FIELD_IDS = [
 export type MortgageCanonicalFieldId = typeof MORTGAGE_CANONICAL_FIELD_IDS[number];
 
 /** Additional wizard-only names; these do not occur in the source field map. */
-export const MORTGAGE_WITNESS_FIELD_IDS = ['witnesses.witness1_name', 'witnesses.witness2_name'] as const;
+export const MORTGAGE_WITNESS_FIELD_IDS = ['witnesses.witness1_name', 'witnesses.witness2_name', 'witnesses.stamp_paper_space'] as const;
 export type MortgageWitnessFieldId = typeof MORTGAGE_WITNESS_FIELD_IDS[number];
 export type MortgageWizardFieldId = MortgageCanonicalFieldId | MortgageWitnessFieldId;
 
@@ -136,6 +137,7 @@ export type MortgageWizardStatePath = MortgageStatePath | MortgageWitnessStatePa
 export const MORTGAGE_WITNESS_FIELD_STATE_PATHS: Record<MortgageWitnessFieldId, MortgageWitnessStatePath> = {
   'witnesses.witness1_name': 'witnesses.witness1Name',
   'witnesses.witness2_name': 'witnesses.witness2Name',
+  'witnesses.stamp_paper_space': 'witnesses.stampPaperSpace',
 };
 
 /** Exhaustive bridge from the source JSON's snake_case IDs to canonical state. */
@@ -217,5 +219,5 @@ export const DEFAULT_MORTGAGE_STATE: MortgageWizardState = {
   repayment: { dueDate: '', installmentDay: '' },
   interest: { rate: '', day: '', month: '' },
   insurance: { coverAmount: null },
-  witnesses: { witness1Name: '', witness2Name: '' },
+  witnesses: { witness1Name: '', witness2Name: '', stampPaperSpace: 'no' },
 };

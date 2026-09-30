@@ -10,7 +10,7 @@ import {
 export { MORTGAGE_DEED_TEMPLATE_ID } from '../../../shared/agreementTemplateIds';
 
 export type MortgageSourceFieldType = 'text' | 'select' | 'number' | 'currency' | 'date' | 'multiline';
-export type MortgageControlType = 'text' | 'select' | 'number' | 'currency' | 'date' | 'textarea';
+export type MortgageControlType = 'text' | 'select' | 'number' | 'currency' | 'date' | 'textarea' | 'yesno';
 export type MortgageValidationRule =
   | 'required'
   | 'execution_day'
@@ -27,7 +27,7 @@ export interface MortgageQuestion {
   label: string;
   sourceType: MortgageSourceFieldType;
   controlType: MortgageControlType;
-  required: true;
+  required: boolean;
   validation: readonly MortgageValidationRule[];
   options?: readonly { value: string; label: string }[];
   helpText?: string;
@@ -223,6 +223,11 @@ export const MORTGAGE_WIZARD_SECTIONS: readonly MortgageWizardSection[] = [
     questions: [
       witnessQuestion('witnesses.witness1_name', 'Witness 1 name'),
       witnessQuestion('witnesses.witness2_name', 'Witness 2 name'),
+      {
+        id: 'witnesses.stamp_paper_space', statePath: MORTGAGE_WITNESS_FIELD_STATE_PATHS['witnesses.stamp_paper_space'],
+        label: 'Is there stamp paper space needed for execution?', sourceType: 'text', controlType: 'yesno',
+        required: false, validation: [], helpText: 'When Yes, reserves a blank stamp-paper space at the top of Page 1.',
+      },
     ],
   },
   {

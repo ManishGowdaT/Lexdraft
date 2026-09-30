@@ -117,11 +117,12 @@ export interface SpecialPowerOfAttorneyFormState {
   boundaryNorth: string;
   witness1Name: string;
   witness2Name: string;
+  stampPaperSpace: 'yes' | 'no';
 }
 
 export const DEFAULT_SPECIAL_POWER_OF_ATTORNEY_STATE: SpecialPowerOfAttorneyFormState = {
   executionDate: '', executionPlace: '', principalTitle: '', principalName: '', principalRelationType: 'S/o', principalRelationName: '', principalAge: '', principalAddressLine1: '', principalAddressLine2: '',
-  attorneyTitle: '', attorneyName: '', attorneyRelationType: 'S/o', attorneyRelationName: '', attorneyAge: '', attorneyAddressLine1: '', attorneyAddressLine2: '', appellantName: '', appealNumber: '', authorityName: '', authorityShortName: '', authorityLocation: '', respondentOrdinal: '', absenceReason: '', propertyNumber: '', measurement: '', boundaryEast: '', boundaryWest: '', boundarySouth: '', boundaryNorth: '', witness1Name: '', witness2Name: '',
+  attorneyTitle: '', attorneyName: '', attorneyRelationType: 'S/o', attorneyRelationName: '', attorneyAge: '', attorneyAddressLine1: '', attorneyAddressLine2: '', appellantName: '', appealNumber: '', authorityName: '', authorityShortName: '', authorityLocation: '', respondentOrdinal: '', absenceReason: '', propertyNumber: '', measurement: '', boundaryEast: '', boundaryWest: '', boundarySouth: '', boundaryNorth: '', witness1Name: '', witness2Name: '', stampPaperSpace: 'no',
 };
 
 export type SpecialPowerOfAttorneyTab = 'execution' | 'principal' | 'attorney' | 'case' | 'property' | 'witnesses';

@@ -49,6 +49,7 @@ export interface TrustWitness {
 export interface TrustWizardState {
   /** Persisted operative-clause ordering and inserted text for preview/export. */
   clauseLayout?: import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
+  stampPaperSpace: 'yes' | 'no';
   execution: TrustExecution;
   author1: TrustAuthor;
   author2: TrustAuthor;
@@ -64,6 +65,7 @@ export interface TrustWizardState {
 
 /** Empty, sample-free Trust Deed state. Witness slots match the two fixed lines. */
 export const DEFAULT_TRUST_STATE: TrustWizardState = {
+  stampPaperSpace: 'no',
   execution: {
     executionDate: '',
   },
