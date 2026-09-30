@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileReleaseDeed } from '../../src/utils/ReleaseDeedCompiler';
 import { DEFAULT_RELEASE_DEED_WIZARD_STATE } from '../../src/types/releaseDeedWizardTypes';
+import { sanitizeReleaseDeedHtml } from '../../server/src/utils/sanitize';
 
 const completeState = {
   ...DEFAULT_RELEASE_DEED_WIZARD_STATE,
@@ -97,5 +98,34 @@ describe('Release Deed compiler', () => {
     expect(html).not.toContain('monetary consideration is');
     expect(html).not.toContain('related to the Releasee as');
     expect((html.match(/class="clause"/g) || []).length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('uses template-scoped scroll restoration and keeps exact repeater targets for interactive previews', () => {
+    const state = { ...completeState, releasors: completeState.releasors.slice(0, 2) };
+    const html = compileReleaseDeed(state, { interactive: true });
+
+    expect(html).toContain('data-field="releasors.1.name"');
+    expect(html).toContain("ACTIVE_KEY='lexdraft_release_deed_active_target'");
+    expect(html).toContain("POSITION_KEY='lexdraft_release_deed_preview_scroll_y'");
+    expect(html).toContain('if(explicitTargetReceived)return');
+    expect(html).toContain('event.source!==window.parent');
+    expect(html).toContain('target.scrollIntoView');
+  });
+
+  it('shows stamp guidance only in preview and persists the full blank space', () => {
+    const state = { ...DEFAULT_RELEASE_DEED_WIZARD_STATE, includeStampPaper: 'yes' as const };
+    const preview = compileReleaseDeed(state, { interactive: true });
+    const exported = compileReleaseDeed(state);
+    const persisted = sanitizeReleaseDeedHtml(exported);
+    const previewSlot = preview.match(/<div data-field="includeStampPaper"[^>]*>([\s\S]*?)<\/div>/)?.[0] || '';
+    const persistedSlot = persisted.match(/<div data-field="includeStampPaper"[^>]*>([\s\S]*?)<\/div>/)?.[0] || '';
+
+    expect(DEFAULT_RELEASE_DEED_WIZARD_STATE.includeStampPaper).toBe('no');
+    expect(previewSlot).toContain('SPACE FOR STAMP PAPER');
+    expect(persistedSlot).toBeTruthy();
+    expect(persistedSlot).not.toContain('SPACE FOR STAMP PAPER');
+    expect(persisted).toContain('.stamp-paper-space{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:763 / 321;margin:0 0 24pt;');
+    expect(persisted.indexOf('class="stamp-paper-space"')).toBeLessThan(persisted.indexOf('RELEASE DEED</p>'));
+    expect(persisted).not.toMatch(/<img\b|data:image\//i);
   });
 });

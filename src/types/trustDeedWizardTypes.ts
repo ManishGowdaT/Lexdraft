@@ -47,6 +47,8 @@ export interface TrustWitness {
 }
 
 export interface TrustWizardState {
+  /** Persisted operative-clause ordering and inserted text for preview/export. */
+  clauseLayout?: import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
   execution: TrustExecution;
   author1: TrustAuthor;
   author2: TrustAuthor;

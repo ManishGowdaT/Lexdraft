@@ -100,11 +100,16 @@ const sourceTypes: Record<MortgageCanonicalFieldId, MortgageSourceFieldType> = {
 const titleOptions = [
   { value: 'Sri.', label: 'Sri.' },
   { value: 'Smt.', label: 'Smt.' },
+  { value: 'Mr.', label: 'Mr.' },
+  { value: 'Mrs.', label: 'Mrs.' },
+  { value: 'Ms.', label: 'Ms.' },
 ] as const;
 
 const relationOptions = [
   { value: 'S/o.', label: 'S/o.' },
   { value: 'W/o.', label: 'W/o.' },
+  { value: 'D/o.', label: 'D/o.' },
+  { value: 'C/o.', label: 'C/o.' },
 ] as const;
 
 function question(
@@ -145,19 +150,17 @@ export const MORTGAGE_WIZARD_SECTIONS: readonly MortgageWizardSection[] = [
     id: 'execution',
     label: 'Execution Details',
     questions: [
-      question('execution.day', 'Execution day', 'text', ['required', 'execution_day']),
-      question('execution.month', 'Execution month', 'text', ['required', 'execution_month']),
-      question('execution.year', 'Execution year', 'text', ['required', 'execution_year']),
+      question('execution.day', 'Execution date', 'date', ['required']),
     ],
   },
   {
     id: 'mortgagor',
     label: 'Mortgagor Details',
     questions: [
-      question('mortgagor.title', 'Mortgagor title', 'select', ['required'], titleOptions),
-      question('mortgagor.full_name', 'Mortgagor full name', 'text'),
-      question('mortgagor.relation_type', 'Mortgagor relation type', 'select', ['required'], relationOptions),
-      question('mortgagor.relation_name', 'Mortgagor relation name', 'text'),
+      question('mortgagor.title', 'Salutation', 'select', ['required'], titleOptions),
+      question('mortgagor.full_name', 'Full name', 'text'),
+      question('mortgagor.relation_type', 'Relation type', 'select', ['required'], relationOptions),
+      question('mortgagor.relation_name', "Relative's name", 'text'),
       question('mortgagor.occupation', 'Mortgagor occupation', 'text'),
       question('mortgagor.age_years', 'Mortgagor age (years)', 'number', ['required', 'positive_integer']),
       question('mortgagor.address', 'Mortgagor address', 'textarea'),
@@ -167,10 +170,10 @@ export const MORTGAGE_WIZARD_SECTIONS: readonly MortgageWizardSection[] = [
     id: 'mortgagee',
     label: 'Mortgagee Details',
     questions: [
-      question('mortgagee.title', 'Mortgagee title', 'select', ['required'], titleOptions),
-      question('mortgagee.full_name', 'Mortgagee full name', 'text'),
-      question('mortgagee.relation_type', 'Mortgagee relation type', 'select', ['required'], relationOptions),
-      question('mortgagee.relation_name', 'Mortgagee relation name', 'text'),
+      question('mortgagee.title', 'Salutation', 'select', ['required'], titleOptions),
+      question('mortgagee.full_name', 'Full name', 'text'),
+      question('mortgagee.relation_type', 'Relation type', 'select', ['required'], relationOptions),
+      question('mortgagee.relation_name', "Relative's name", 'text'),
       question('mortgagee.occupation', 'Mortgagee occupation', 'text'),
       question('mortgagee.age_years', 'Mortgagee age (years)', 'number', ['required', 'positive_integer']),
       question('mortgagee.address', 'Mortgagee address', 'textarea'),
@@ -330,6 +333,13 @@ export function validateMortgageWizardState(state: MortgageWizardState): Mortgag
   const dayText = state.execution.day.trim();
   const monthNumber = parseExecutionMonth(state.execution.month);
   const yearText = state.execution.year.trim();
+  if (!state.execution.month.trim()) issues.push(issue('execution.month', 'required', 'Execution month is required.'));
+  else if (monthNumber === null) issues.push(issue('execution.month', 'invalid_execution_month', 'Enter a month number, full English month name, or common English month abbreviation.'));
+  if (!yearText) issues.push(issue('execution.year', 'required', 'Execution year is required.'));
+  else if (!/^\d{4}$/.test(yearText) || Number(yearText) < 1) issues.push(issue('execution.year', 'invalid_execution_year', 'Execution year must contain four digits and be greater than zero.'));
+  if (dayText && (!/^\d{1,2}$/.test(dayText) || Number(dayText) < 1 || Number(dayText) > 31)) {
+    issues.push(issue('execution.day', 'invalid_execution_day', 'Execution date must form a valid calendar date.'));
+  }
   if (dayText && monthNumber !== null && yearText && /^\d{4}$/.test(yearText) && /^\d{1,2}$/.test(dayText)) {
     const day = Number(dayText);
     const year = Number(yearText);

@@ -18,6 +18,8 @@ export type AgreementOfSaleTabId =
 
 export type PaymentMethod = 'cheque' | 'dd' | 'neft' | 'cash';
 
+export type AgreementOfSaleClauseLayout = import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
+
 export interface PaymentInstallment {
   id: string;
   paymentMethod: PaymentMethod;
@@ -40,6 +42,8 @@ export const DEFAULT_PAYMENT_INSTALLMENT: PaymentInstallment = {
 };
 
 export interface AgreementOfSaleWizardState {
+  /** Persisted preview clause operations; original legal wording stays in the compiler template. */
+  clauseLayout?: AgreementOfSaleClauseLayout;
   // TAB 1: Parties
   executionDate: string;
   executionCity: string;
@@ -101,6 +105,7 @@ export interface AgreementOfSaleWizardState {
   witness1Address: string;
   witness2Name: string;
   witness2Address: string;
+  stampPaperSpace: 'yes' | 'no';
   requiresEsign: boolean;
   esignMethod: 'aadhaar_mock' | 'manual';
 }
@@ -161,6 +166,7 @@ export const DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE: AgreementOfSaleWizardState 
   witness1Address: '',
   witness2Name: '',
   witness2Address: '',
+  stampPaperSpace: 'no',
   requiresEsign: false,
   esignMethod: 'manual',
 };

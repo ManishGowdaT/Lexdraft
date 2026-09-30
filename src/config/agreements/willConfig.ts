@@ -61,6 +61,7 @@ export interface WillBeneficiaryRowField {
   control: WillControl;
   required: boolean;
   helpText?: string;
+  options?: ReadonlyArray<{ value: string; label: string }>;
   /** Guardian row fields are shown only for the current row when it is minor. */
   showWhen?: 'rowIsMinor';
   sourceFields: readonly string[];
@@ -125,6 +126,7 @@ const rowField = (
   sourceFields: readonly string[],
   helpText?: string,
   showWhen?: WillBeneficiaryRowField['showWhen'],
+  options?: WillBeneficiaryRowField['options'],
 ): WillBeneficiaryRowField => ({
   id,
   path,
@@ -134,7 +136,11 @@ const rowField = (
   sourceFields,
   ...(helpText ? { helpText } : {}),
   ...(showWhen ? { showWhen } : {}),
+  ...(options ? { options } : {}),
 });
+
+const PARTY_HONORIFIC_OPTIONS = ['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'].map(value => ({ value, label: value }));
+const PARTY_RELATION_OPTIONS = ['S/o', 'W/o', 'D/o', 'C/o'].map(value => ({ value, label: value }));
 
 /** Pure state predicate for the optional, minor-dependent recital field. */
 export const hasMinorBeneficiary = (state: WillWizardState): boolean =>
@@ -166,9 +172,10 @@ export const WILL_BENEFICIARY_REPEATER: WillBeneficiaryRepeater = {
     rowField('beneficiary-relationship', 'relationshipLine', 'Relationship to the testator', 'text', true, ['beneficiary.0.relation_line']),
     rowField('beneficiary-age', 'ageYears', 'Age in years', 'text', true, ['beneficiary.0.age_years']),
     rowField('beneficiary-minor', 'isMinor', 'Is this beneficiary a minor?', 'checkbox', false, ['beneficiary.0.minor_status'], 'Enter minor status explicitly; it is not inferred from age.'),
-    rowField('guardian-title', 'guardian.title', 'Guardian title', 'text', false, ['beneficiary.0.guardian.identity_line'], undefined, 'rowIsMinor'),
+    rowField('guardian-title', 'guardian.title', 'Salutation', 'select', false, ['beneficiary.0.guardian.identity_line'], undefined, 'rowIsMinor', PARTY_HONORIFIC_OPTIONS),
     rowField('guardian-name', 'guardian.fullName', 'Guardian full name', 'text', false, ['beneficiary.0.guardian.identity_line'], undefined, 'rowIsMinor'),
-    rowField('guardian-relationship-type', 'guardian.relationshipType', 'Guardian relationship type', 'text', false, ['beneficiary.0.guardian.identity_line'], undefined, 'rowIsMinor'),
+    rowField('guardian-relationship-type', 'guardian.relationshipType', 'Relation type', 'select', false, ['beneficiary.0.guardian.identity_line'], undefined, 'rowIsMinor', PARTY_RELATION_OPTIONS),
+    rowField('guardian-relationship-name', 'guardian.relationshipName', "Relative's name", 'text', false, ['beneficiary.0.guardian.identity_line'], undefined, 'rowIsMinor'),
     rowField('guardian-address', 'guardian.address', 'Guardian address', 'textarea', false, ['beneficiary.0.guardian.address'], undefined, 'rowIsMinor'),
     rowField('guardian-relationship-to-testator', 'guardian.relationshipToTestator', 'Guardian relationship to the testator', 'text', false, ['beneficiary.0.guardian.relationship_text'], undefined, 'rowIsMinor'),
   ],
@@ -195,27 +202,12 @@ export const WILL_WIZARD_TABS: readonly WillWizardTab[] = [
     label: 'Testator',
     groups: [
       group('testator-identity', 'Testator identity', [
-        field('testator-title', 'testator.title', 'Title', 'text', true, ['testator.identity_line']),
+        field('testator-title', 'testator.title', 'Salutation', 'select', true, ['testator.identity_line'], PARTY_HONORIFIC_OPTIONS),
         field('testator-name', 'testator.fullName', 'Full name', 'text', true, ['testator.identity_line']),
-        field('testator-relationship-type', 'testator.relationshipType', 'Relationship type', 'text', true, ['testator.identity_line']),
-        field('testator-relationship-name', 'testator.relationshipName', 'Relationship name', 'text', true, ['testator.identity_line']),
+        field('testator-relationship-type', 'testator.relationshipType', 'Relation type', 'select', true, ['testator.identity_line'], PARTY_RELATION_OPTIONS),
+        field('testator-relationship-name', 'testator.relationshipName', "Relative's name", 'text', true, ['testator.identity_line']),
         field('testator-age', 'testator.ageYears', 'Age in years', 'text', true, ['testator.age_years']),
         field('testator-address', 'testator.address', 'Full address', 'textarea', true, ['testator.address']),
-      ]),
-      group('testator-pronouns', 'Document wording', [
-        field(
-          'testator-pronoun-profile',
-          'testator.pronounProfile',
-          'Pronoun wording for the testator',
-          'select',
-          true,
-          ['derived.testator_pronoun_1', 'derived.testator_pronoun_2', 'derived.testator_pronoun_3'],
-          [
-            { value: 'female', label: 'She / her' },
-            { value: 'male', label: 'He / his' },
-          ],
-          'This selection controls the derived wording in the attestation; pronouns are not edited separately.',
-        ),
       ]),
     ],
   },

@@ -56,6 +56,8 @@ export interface MortgageWitnesses {
 }
 
 export interface MortgageWizardState {
+  /** Persisted operative-clause ordering and inserted text for preview/export. */
+  clauseLayout?: import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
   execution: MortgageExecution;
   mortgagor: MortgageParty;
   mortgagee: MortgageParty;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   compileAgreementOfSale,
+  getAgreementOfSaleClauseOrder,
   wizardStateToVariables,
 } from '../../src/utils/AgreementOfSaleCompiler';
 import { DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE } from '../../src/types/agreementOfSaleWizardTypes';
@@ -50,6 +51,105 @@ describe('Agreement of Sale compiler', () => {
     expect(typeof variables.paymentInstallments).toBe('string');
     expect(JSON.parse(String(variables.paymentInstallments))).toHaveLength(1);
     expect(variables.executionCity).toBe('Bangalore');
+  });
+
+  it('reserves the optional blank stamp-paper area before the title in English and Kannada', () => {
+    const question = AGREEMENT_OF_SALE_WIZARD_TABS.find(tab => tab.id === 'witnessesSigning')
+      ?.groups.flatMap(group => group.questions).find(item => item.id === 'stampPaperSpace');
+    expect(question?.type).toBe('yesno');
+    expect(DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE.stampPaperSpace).toBe('no');
+
+    const defaultHtml = compileAgreementOfSale(DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE);
+    expect(defaultHtml).not.toContain('class="stamp-paper-space"');
+    expect(defaultHtml).toContain('<p class="title" data-field="stampPaperSpace">');
+
+    for (const language of [DocumentLanguage.EN, DocumentLanguage.KN]) {
+      const state = { ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE, stampPaperSpace: 'yes' };
+      const version = language === DocumentLanguage.KN ? '1.0' : 'default';
+      const preview = compileAgreementOfSale(state, language, {}, version, { interactive: true });
+      const exported = compileAgreementOfSale(state, language, {}, version);
+      const previewStamp = preview.match(/<div data-field="stampPaperSpace"[\s\S]*?<\/div>/)?.[0];
+      const exportedStamp = exported.match(/<div data-field="stampPaperSpace"[\s\S]*?<\/div>/)?.[0];
+
+      expect(previewStamp).toContain('SPACE FOR STAMP PAPER');
+      expect(exportedStamp).toBeTruthy();
+      expect(exportedStamp).not.toContain('SPACE FOR STAMP PAPER');
+      expect(exportedStamp).not.toMatch(/<img\b|data:image\//i);
+      expect(exported).toContain('.stamp-paper-space { display:flex; align-items:center; justify-content:center; width:100%; aspect-ratio:763 / 321; margin:0 0 24pt;');
+      expect(preview.indexOf('data-field="stampPaperSpace"')).toBeLessThan(preview.indexOf('<p class="title">'));
+      expect((preview.match(/data-field="stampPaperSpace"/g) || [])).toHaveLength(1);
+    }
+  });
+
+  it('renders clause controls only in the preview and preserves the original 12 operative terms in export', () => {
+    const preview = compileAgreementOfSale(DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE, DocumentLanguage.EN, {}, 'default', { interactive: true });
+    const exported = compileAgreementOfSale(DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE);
+
+    expect(preview.match(/aria-label="Insert clause after this clause"/g)).toHaveLength(12);
+    expect(preview.match(/aria-label="Delete this clause"/g)).toHaveLength(12);
+    expect(preview).toContain('min-width:44px;min-height:44px');
+    expect(exported).not.toContain('data-clause-action');
+    expect(exported).not.toContain('data-control-clause');
+    expect(exported).not.toContain('contenteditable');
+    expect(exported).not.toContain('preview-clause:');
+    expect(exported).toContain('1. The sale consideration has been fixed at');
+    expect(exported).toContain('2. The Vendor has received a total sale consideration of');
+    expect(exported).toContain('as on the date of executing this agreement of sale, towards the earnest money');
+    expect(exported).toContain('12. Time is not the essence of the contract.');
+  });
+
+  it('inserts after the selected term, derives numbering, deletes a split term as one clause, and saves the same text', () => {
+    const ids = getAgreementOfSaleClauseOrder();
+    const insertedId = 'agreement-clause-test';
+    const layout = {
+      order: [...ids.slice(0, 3), insertedId, ...ids.slice(3)],
+      inserted: [{ id: insertedId, text: 'The parties will complete registration promptly.' }],
+      deleted: [],
+    };
+    const state = { ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE, clauseLayout: layout };
+    const exported = compileAgreementOfSale(state);
+    const preview = compileAgreementOfSale(state, DocumentLanguage.EN, {}, 'default', { interactive: true });
+
+    expect(exported).toContain('4. <span>The parties will complete registration promptly.</span>');
+    expect(exported).toContain('5. The Vendor further promises and assures');
+    expect(preview).toContain('contenteditable="plaintext-only"');
+    expect(JSON.parse(String(wizardStateToVariables(state).clauseLayout))).toEqual(layout);
+
+    const deletedSplitClause = {
+      ...layout,
+      order: layout.order.filter(id => id !== 'agreement-term-2'),
+      deleted: ['agreement-term-2'],
+    };
+    const deletedHtml = compileAgreementOfSale({ ...state, clauseLayout: deletedSplitClause });
+    expect(deletedHtml).not.toContain('The Vendor has received a total sale consideration of');
+    expect(deletedHtml).not.toContain('as on the date of executing this agreement of sale, towards the earnest money');
+    expect(deletedHtml).toContain('2. The Vendor hereby assures the purchaser');
+  });
+
+  it('adds preview clause controls to the approved Kannada operative terms too', () => {
+    const html = compileAgreementOfSale(DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE, DocumentLanguage.KN, {}, '1.0', { interactive: true });
+    expect(html).toContain('ಎರಡೂ ಪಕ್ಷಗಳ ಒಪ್ಪಿಗೆಯ ಮೇರೆಗೆ ಮಾರಾಟದ ಪ್ರತಿಫಲವನ್ನು');
+    expect(html.match(/aria-label="Insert clause after this clause"/g)).toHaveLength(12);
+    expect(html).toContain('12. ಈ ಒಪ್ಪಂದದಲ್ಲಿ ಸಮಯವನ್ನು');
+  });
+
+  it('keeps preview auto-scroll anchors and exact indexed payment targets in English and Kannada output', () => {
+    const paymentInstallments = [
+      { ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE.paymentInstallments[0], amount: 1000, paymentMethod: 'cash' as const },
+      { ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE.paymentInstallments[0], id: 'payment-second', amount: 2000, paymentMethod: 'cash' as const },
+    ];
+    const state = { ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE, paymentInstallments };
+    for (const language of [DocumentLanguage.EN, DocumentLanguage.KN]) {
+      const html = compileAgreementOfSale(state, language, {}, language === DocumentLanguage.KN ? '1.0' : 'default');
+      expect(html).toContain('data-field="paymentInstallments.1.amount"');
+      expect(html).toContain('var activeTargetKey = \'lexdraft_agreement_of_sale_active_target\'');
+      expect(html).toContain('var scrollPositionKey = \'lexdraft_agreement_of_sale_preview_scroll_y\'');
+      expect(html).toContain('window.addEventListener(\'message\'');
+      expect(html).toContain('if (moved && command.fieldKey)');
+      expect(html).toContain('scrollToTarget(parsed.targetId, parsed.targetText, parsed.fieldKey, false, false)');
+      expect(html).toContain('data-field="paymentInstallments.1.amount"');
+      expect(html).toContain('if (!matches.length) matches = [target]');
+    }
   });
 
   it('starts with source red content blank and never leaks the DOCX sample values', () => {

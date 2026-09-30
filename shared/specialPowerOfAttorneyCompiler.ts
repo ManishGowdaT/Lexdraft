@@ -1,4 +1,28 @@
 import { composeSpecialPowerOfAttorneyValues, type SpecialPowerOfAttorneyFormState } from './specialPowerOfAttorney';
+import type { PreviewClauseLayout } from '../src/types/previewClauses';
+import { PREVIEW_CLAUSE_BRIDGE_SCRIPT, renderInlineClauseControls } from './previewClauseBridge';
+
+export type SpecialPowerOfAttorneyClauseLayout = PreviewClauseLayout<{ id: string; text: string }>;
+export const SPECIAL_POWER_OF_ATTORNEY_CLAUSE_IDS = Array.from({ length: 10 }, (_, index) => `spa-power-${String(index + 1).padStart(2, '0')}`);
+const previewControlsCss = '.preview-clause-actions{display:inline-flex;vertical-align:middle;margin-left:6px;gap:2px;font-family:Arial,sans-serif}.preview-clause-actions button{box-sizing:border-box;min-width:44px;min-height:44px;padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;font:600 11px Arial,sans-serif;cursor:pointer}.preview-clause-actions button:first-child{color:#047857;font-size:18px}.preview-clause-actions button:last-child{color:#b91c1c}.preview-clause-actions button:focus-visible,.preview-inserted-text:focus-visible{outline:2px solid #059669;outline-offset:2px}.preview-inserted-text{white-space:pre-wrap;outline:none}';
+
+export function getSpecialPowerOfAttorneyClauseOrder(layout?: SpecialPowerOfAttorneyClauseLayout): string[] {
+  const deleted = new Set(layout?.deleted || []);
+  const source = SPECIAL_POWER_OF_ATTORNEY_CLAUSE_IDS.filter(id => !deleted.has(id));
+  const inserted = (layout?.inserted || []).map(clause => clause.id);
+  const available = new Set([...source, ...inserted]);
+  const order = (layout?.order || []).filter(id => available.has(id));
+  source.forEach((id, index) => {
+    if (order.includes(id)) return;
+    const next = source.slice(index + 1).find(candidate => order.includes(candidate));
+    const previous = source.slice(0, index).reverse().find(candidate => order.includes(candidate));
+    if (next) order.splice(order.indexOf(next), 0, id);
+    else if (previous) order.splice(order.indexOf(previous) + 1, 0, id);
+    else order.push(id);
+  });
+  inserted.forEach(id => { if (!order.includes(id)) order.push(id); });
+  return order;
+}
 
 const text = (value: unknown): string => String(value ?? '').trim();
 const escapeHtml = (value: unknown): string => text(value)
@@ -25,7 +49,14 @@ p{margin:0}.title{text-align:center;font-weight:700;text-decoration:underline;ma
 @page{size:A4;margin:20mm}@media print{html{background:#fff;padding:0}.page{width:auto;max-width:none;min-height:0;margin:0;padding:0;box-shadow:none}}
 `;
 
-const scrollScript = `<script>(function(){function report(){window.parent.postMessage({type:'lexdraft-iframe-height',height:document.documentElement.scrollHeight},'*')}window.addEventListener('load',report);new MutationObserver(report).observe(document.body,{childList:true,subtree:true,characterData:true});window.addEventListener('message',function(e){if(e.source!==window.parent||e.data?.type!=='lexdraft-scroll-to')return;var k=String(e.data.fieldKey||'').replace(/"/g,'\\"');var t=document.querySelector('[data-field="'+k+'"]');if(!t)return;document.querySelectorAll('.field-active').forEach(function(n){n.classList.remove('field-active')});document.querySelectorAll('[data-field="'+k+'"]').forEach(function(n){n.classList.add('field-active')});t.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){document.querySelectorAll('.field-active').forEach(function(n){n.classList.remove('field-active')})},1400)});})();</script>`;
+const scrollScript = String.raw`<script>(function(){
+  var programmatic=false,scrollTimer;
+  function findField(key){return Array.prototype.slice.call(document.querySelectorAll('[data-field]')).find(function(n){return n.getAttribute('data-field')===key;});}
+  function clearActive(){document.querySelectorAll('.field-active').forEach(function(n){n.classList.remove('field-active');});}
+  function scrollTo(data){var node=data.fieldKey&&findField(data.fieldKey);if(!node)return;clearActive();if(data.flash!==false){node.classList.add('field-active');setTimeout(function(){node.classList.remove('field-active');},1200);}programmatic=true;node.scrollIntoView({behavior:data.smooth===false?'auto':'smooth',block:'center'});clearTimeout(scrollTimer);scrollTimer=setTimeout(function(){programmatic=false;},500);}
+  window.addEventListener('message',function(e){if(e.source!==window.parent||!e.data)return;if(e.data.type==='lexdraft-scroll-to')scrollTo(e.data);else if(e.data.type==='lexdraft-restore-scroll'){programmatic=true;window.scrollTo(0,Number(e.data.scrollY)||0);clearTimeout(scrollTimer);scrollTimer=setTimeout(function(){programmatic=false;},500);}});
+  window.addEventListener('scroll',function(){if(!programmatic)window.parent.postMessage({type:'lexdraft-preview-scroll-position',scrollY:window.scrollY||window.pageYOffset||0},'*');},{passive:true});
+})();</script>`;
 
 const powers = (values: Record<string, string>): string[] => [
   `To engage any Advocate/s, pleader, Vakil to Act and plead whenever my attorney thinks proper to do so.`,
@@ -41,10 +72,29 @@ const powers = (values: Record<string, string>): string[] => [
 ];
 
 /** Deterministic, code-authored SPA HTML compiler shared by client preview and server validation. */
-export function compileSpecialPowerOfAttorney(state: SpecialPowerOfAttorneyFormState): string {
+export function compileSpecialPowerOfAttorney(state: SpecialPowerOfAttorneyFormState, options: { interactive?: boolean; clauseLayout?: SpecialPowerOfAttorneyClauseLayout } = {}): string {
   const values = composeSpecialPowerOfAttorneyValues(state);
   const date = `${values['execution.day_number']}${values['execution.day_suffix']}`;
-  const powersHtml = powers(values).map((copy, index) => `<p class="power"><span class="power-number">${index + 1}.</span><span>${copy}</span></p>`).join('\n');
+  const sourcePowers = powers(values);
+  const layout = options.clauseLayout ?? state.clauseLayout;
+  const inserted = new Map((layout?.inserted || []).map(clause => [clause.id, clause.text]));
+  const powersById = new Map(SPECIAL_POWER_OF_ATTORNEY_CLAUSE_IDS.map((id, index) => [id, sourcePowers[index]]));
+  const powersHtml = getSpecialPowerOfAttorneyClauseOrder(layout).map((id, index) => {
+    const source = powersById.get(id);
+    const isInserted = inserted.has(id);
+    if (source === undefined && !isInserted) return '';
+    const content = isInserted
+      ? options.interactive
+        ? `<span class="preview-inserted-text" data-control-clause="${escapeHtml(id)}" contenteditable="plaintext-only" spellcheck="true">${escapeHtml(inserted.get(id) || '')}</span>`
+        : escapeHtml(inserted.get(id) || '')
+      : source;
+    const previewId = options.interactive ? ` data-spa-clause="${escapeHtml(id)}"` : '';
+    const actions = options.interactive ? renderInlineClauseControls(id) : '';
+    return `<p class="power"${previewId}><span class="power-number">${index + 1}.</span><span class="power-text">${content}${actions}</span></p>`;
+  }).join('\n');
+  const interactiveCss = options.interactive
+    ? `${previewControlsCss}.power-text{min-width:0}.preview-inserted-text{display:inline-block;min-width:8ch}`
+    : '';
   const body = `
 <main class="page" data-special-power-of-attorney="v1">
   <h1 class="title">SPECIAL POWER OF ATTORNEY</h1>
@@ -79,5 +129,5 @@ export function compileSpecialPowerOfAttorney(state: SpecialPowerOfAttorneyFormS
   <p class="closing">In witnesses whereof, I have executed this Special Power of Attorney out of my own free will and wish and volition, on this Day month and year first above mentioned.</p>
   <div class="signing"><p class="signature-label">Specimen Signature of the<br>Attorney Holder</p><div class="signature-rule" aria-hidden="true"></div><p class="witnesses"><u>WITNESSES :</u></p><p class="witness-line">1. ${field('witnesses.witness_1_name', state.witness1Name)}</p><div class="signature-rule" aria-hidden="true"></div><p class="witness-line">2. ${field('witnesses.witness_2_name', state.witness2Name)}</p><div class="signature-rule" aria-hidden="true"></div></div>
 </main>`;
-  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="special-power-of-attorney-version" content="1.0"><title>Special Power of Attorney</title><style>${css}</style></head><body>${body}${scrollScript}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="special-power-of-attorney-version" content="1.0"><title>Special Power of Attorney</title><style>${css}${interactiveCss}</style></head><body>${body}${options.interactive ? scrollScript : ''}${options.interactive ? PREVIEW_CLAUSE_BRIDGE_SCRIPT : ''}</body></html>`;
 }

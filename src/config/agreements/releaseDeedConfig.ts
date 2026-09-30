@@ -74,6 +74,22 @@ const partyText = (
   placeholder?: string,
 ): WizardQuestion<ReleaseDeedWizardState> => text(id, label, required, placeholder);
 
+const partySelect = (
+  id: keyof ReleaseDeedWizardState,
+  label: string,
+  options: string[],
+  required = false,
+): WizardQuestion<ReleaseDeedWizardState> => ({
+  id,
+  label,
+  type: 'select',
+  required,
+  options: options.map(value => ({ value, label: value })),
+});
+
+export const RELEASE_DEED_HONORIFIC_OPTIONS = ['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'];
+export const RELEASE_DEED_RELATION_PREFIX_OPTIONS = ['S/o', 'W/o', 'D/o', 'C/o'];
+
 export const RELEASE_DEED_WIZARD_TABS: WizardTab<ReleaseDeedWizardState, ReleaseDeedTabId>[] = [
   {
     id: 'parties',
@@ -93,9 +109,9 @@ export const RELEASE_DEED_WIZARD_TABS: WizardTab<ReleaseDeedWizardState, Release
         },
       ]),
       group('releasee', 'Releasee', [
-        partyText('releaseeSalutation', 'Releasee salutation', false, 'e.g. Sri / Smt. / Mr.'),
+        partySelect('releaseeSalutation', 'Salutation', RELEASE_DEED_HONORIFIC_OPTIONS),
         partyText('releaseeName', 'Releasee full name'),
-        partyText('releaseeRelationPrefix', 'Releasee relation type', true, 'e.g. S/o, W/o, D/o'),
+        partySelect('releaseeRelationPrefix', 'Relation type', RELEASE_DEED_RELATION_PREFIX_OPTIONS, true),
         partyText('releaseeRelativeName', "Releasee's relative full name"),
         partyText('releaseeAge', 'Releasee age', true, 'e.g. 45'),
         textarea('releaseeAddress', 'Releasee full residential address', true),
@@ -240,9 +256,10 @@ export const RELEASE_DEED_WIZARD_TABS: WizardTab<ReleaseDeedWizardState, Release
       group('signing', 'Document Presentation', [
         {
           id: 'includeStampPaper',
-          label: 'Include stamp-paper presentation',
+          label: 'Is there stamp paper space needed for execution?',
           type: 'yesno',
           required: false,
+          helpText: 'When Yes, reserves a blank stamp-paper space at the top of Page 1.',
         },
         {
           id: 'requiresEsign',

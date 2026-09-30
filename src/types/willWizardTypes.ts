@@ -30,6 +30,7 @@ export interface WillGuardian {
   title: string;
   fullName: string;
   relationshipType: string;
+  relationshipName: string;
   address: string;
   relationshipToTestator: string;
 }
@@ -67,6 +68,8 @@ export interface WillWitnesses {
 }
 
 export interface WillWizardState {
+  /** Persisted ordering and inserted provisions shown in the Will preview. */
+  clauseLayout?: import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
   execution: WillExecution;
   testator: WillTestator;
   beneficiaries: WillBeneficiary[];

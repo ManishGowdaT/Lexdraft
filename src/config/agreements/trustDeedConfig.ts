@@ -69,8 +69,11 @@ const q = (
   required = true,
   placeholder?: string,
   helpText?: string,
-  extra: Pick<TrustQuestion, 'staticText' | 'readOnly'> = {},
+  extra: Pick<TrustQuestion, 'staticText' | 'readOnly' | 'options'> = {},
 ): TrustQuestion => ({ id, label, type, required, placeholder, helpText, ...extra });
+
+const PARTY_HONORIFIC_OPTIONS = ['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'].map(value => ({ value, label: value }));
+const PARTY_RELATION_OPTIONS = ['S/o.', 'W/o.', 'D/o.', 'C/o.'].map(value => ({ value, label: value }));
 
 const group = (id: string, title: string, questions: TrustQuestion[]): TrustWizardGroup => ({
   id,
@@ -94,17 +97,17 @@ export const TRUST_DEED_WIZARD_TABS: TrustWizardTab[] = [
     label: 'Authors of the Trust',
     groups: [
       group('author1', 'Author 1', [
-        q('author1.title', 'Author 1 title / honorific'),
-        q('author1.fullName', 'Author 1 full name'),
-        q('author1.relationType', 'Author 1 relationship prefix'),
-        q('author1.relationName', 'Author 1 relation name'),
+        q('author1.title', 'Salutation', 'select', true, undefined, undefined, { options: PARTY_HONORIFIC_OPTIONS }),
+        q('author1.fullName', 'Full name'),
+        q('author1.relationType', 'Relation type', 'select', true, undefined, undefined, { options: PARTY_RELATION_OPTIONS }),
+        q('author1.relationName', "Relative's name"),
         q('author1.address', 'Author 1 address', 'textarea'),
       ]),
       group('author2', 'Author 2', [
-        q('author2.title', 'Author 2 title / honorific'),
-        q('author2.fullName', 'Author 2 full name'),
-        q('author2.relationType', 'Author 2 relationship prefix'),
-        q('author2.relationName', 'Author 2 relation name'),
+        q('author2.title', 'Salutation', 'select', true, undefined, undefined, { options: PARTY_HONORIFIC_OPTIONS }),
+        q('author2.fullName', 'Full name'),
+        q('author2.relationType', 'Relation type', 'select', true, undefined, undefined, { options: PARTY_RELATION_OPTIONS }),
+        q('author2.relationName', "Relative's name"),
         q('author2.address', 'Author 2 address', 'textarea'),
       ]),
     ],

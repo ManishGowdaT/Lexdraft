@@ -1,5 +1,11 @@
 import type { TrustWizardState } from '../types/trustDeedWizardTypes';
 import { TRUST_DEED_CSS } from '../../shared/trustDeedStyles';
+import type { PreviewClauseLayout } from '../types/previewClauses';
+import { PREVIEW_CLAUSE_BRIDGE_SCRIPT, renderInlineClauseControls } from './previewClauseBridge';
+
+export type TrustDeedClauseLayout = PreviewClauseLayout<{ id: string; text: string }>;
+export const TRUST_DEED_CLAUSE_IDS = Array.from({ length: 20 }, (_, index) => `trust-clause-${String(index + 1).padStart(2, '0')}`);
+const previewControlsCss = '.field-active{background:rgba(99,102,241,.15);outline:2px solid rgba(99,102,241,.35);border-radius:2px}.preview-clause-actions{display:inline-flex;vertical-align:middle;margin-left:6px;gap:2px}.preview-clause-actions button{box-sizing:border-box;min-width:44px;min-height:44px;padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;font:600 11px Arial,sans-serif;cursor:pointer}.preview-clause-actions button:first-child{color:#047857;font-size:18px}.preview-clause-actions button:last-child{color:#b91c1c}.preview-clause-actions button:focus-visible,.preview-inserted-text:focus-visible{outline:2px solid #059669;outline-offset:2px}.preview-inserted-text{white-space:pre-wrap;outline:none}';
 
 export interface TrustDeedCompileIssue {
   field: 'accountingPeriod.useStandardPeriod';
@@ -72,7 +78,72 @@ const trusteeNameLine = (state: TrustWizardState, slot: 1 | 2 | 3 | 4 | 5): stri
 const witnessNameLine = (state: TrustWizardState, slot: 1 | 2): string =>
   `<p class="signature-line"><span class="line-number">${slot}.</span>${field(`witness_${slot}.name`, fixedSlotName(state.witnesses, slot))}</p>`;
 
-const scrollScript = `<script>(function(){function report(){window.parent.postMessage({type:'lexdraft-iframe-height',height:document.documentElement.scrollHeight},'*')}window.addEventListener('load',report);new MutationObserver(report).observe(document.body,{childList:true,subtree:true,characterData:true});})();</script>`;
+const scrollScript = String.raw`<script>(function(){
+  var ACTIVE_KEY='lexdraft_trust_deed_active_target';
+  var POSITION_KEY='lexdraft_trust_deed_preview_scroll_y';
+  var programmatic=false;
+  var explicitTargetReceived=false;
+  var restoreRequested=false;
+  function report(){window.parent.postMessage({type:'lexdraft-iframe-height',height:document.documentElement.scrollHeight},'*');}
+  function resolve(data){
+    var node=data.targetId&&document.getElementById(data.targetId);
+    if(!node&&data.fieldKey)node=Array.prototype.slice.call(document.querySelectorAll('[data-field]')).find(function(item){return item.getAttribute('data-field')===data.fieldKey;});
+    if(!node&&data.section)node=Array.prototype.slice.call(document.querySelectorAll('[data-section]')).find(function(item){return item.getAttribute('data-section')===data.section;});
+    if(!node&&data.targetText){var wanted=String(data.targetText).toLowerCase();node=Array.prototype.slice.call(document.querySelectorAll('.section-heading,.clause,.static-clause,.party-name,.lead,p')).find(function(item){return String(item.textContent||'').toLowerCase().indexOf(wanted)>=0;});}
+    return node;
+  }
+  function focus(data){
+    var node=resolve(data);if(!node)return;
+    try{sessionStorage.setItem(ACTIVE_KEY,JSON.stringify(data));}catch(e){}
+    document.querySelectorAll('.field-active').forEach(function(item){item.classList.remove('field-active');});
+    if(data.flash!==false){node.classList.add('field-active');setTimeout(function(){node.classList.remove('field-active');},1200);}
+    programmatic=true;
+    try{node.scrollIntoView({behavior:data.smooth===false?'auto':'smooth',block:'center',inline:'nearest'});}catch(e){node.scrollIntoView();}
+    setTimeout(function(){programmatic=false;},350);
+  }
+  window.addEventListener('message',function(event){
+    var data=event&&event.data;if(event.source!==window.parent||!data)return;
+    if(data.type==='lexdraft-scroll-to'){explicitTargetReceived=true;focus(data);}
+    else if(data.type==='lexdraft-restore-scroll'){restore();}
+  });
+  window.addEventListener('scroll',function(){
+    if(programmatic)return;
+    try{sessionStorage.removeItem(ACTIVE_KEY);sessionStorage.setItem(POSITION_KEY,String(window.scrollY||window.pageYOffset||0));}catch(e){}
+  },{passive:true});
+  function restore(){
+    if(restoreRequested)return;restoreRequested=true;
+    setTimeout(function(){
+      try{
+        if(explicitTargetReceived)return;
+        var active=sessionStorage.getItem(ACTIVE_KEY);
+        if(active){var data=JSON.parse(active);data.smooth=false;data.flash=false;focus(data);return;}
+        var y=sessionStorage.getItem(POSITION_KEY);
+        if(y!==null){programmatic=true;window.scrollTo(0,Number(y)||0);setTimeout(function(){programmatic=false;},350);}
+      }catch(e){}
+    },80);
+  }
+  document.addEventListener('DOMContentLoaded',restore);
+  window.addEventListener('load',function(){report();setTimeout(restore,0);setTimeout(report,100);});
+  new MutationObserver(report).observe(document.body,{childList:true,subtree:true,characterData:true});
+})();</script>`;
+
+export function getTrustDeedClauseOrder(layout?: TrustDeedClauseLayout): string[] {
+  const deleted = new Set(layout?.deleted || []);
+  const source = TRUST_DEED_CLAUSE_IDS.filter(id => !deleted.has(id));
+  const inserted = (layout?.inserted || []).map(clause => clause.id);
+  const available = new Set([...source, ...inserted]);
+  const order = (layout?.order || []).filter(id => available.has(id));
+  source.forEach((id, index) => {
+    if (order.includes(id)) return;
+    const next = source.slice(index + 1).find(candidate => order.includes(candidate));
+    const previous = source.slice(0, index).reverse().find(candidate => order.includes(candidate));
+    if (next) order.splice(order.indexOf(next), 0, id);
+    else if (previous) order.splice(order.indexOf(previous) + 1, 0, id);
+    else order.push(id);
+  });
+  inserted.forEach(id => { if (!order.includes(id)) order.push(id); });
+  return order;
+}
 
 /** Prevents the compiler from silently substituting unapproved clause text. */
 export function getTrustDeedCompileIssues(state: TrustWizardState): TrustDeedCompileIssue[] {
@@ -91,12 +162,12 @@ const opening = (state: TrustWizardState): string => `
 <p class="lead">THIS DEED OF TRUST made on this ${dateDayField(state)} day of ${dateMonthYearField(state)}</p>
 <p class="by-label">by</p>
 <p class="party-number first-author-number">(1)</p>
-<p class="party-name">${field('author_1.title', state.author1.title)}${field('author_1.full_name', state.author1.fullName)}</p>
-<p class="party-detail author-one-relation">${field('author_1.relation_type', state.author1.relationType)}${field('author_1.relation_name', state.author1.relationName)}</p>
+<p class="party-name">${field('author_1.title', state.author1.title)} ${field('author_1.full_name', state.author1.fullName)}</p>
+<p class="party-detail author-one-relation">${field('author_1.relation_type', state.author1.relationType)} ${field('author_1.relation_name', state.author1.relationName)}</p>
 <p class="party-detail author-one-address">R/o.${field('author_1.address', state.author1.address, 'author-address-one')}</p>
 <p class="party-number">(2)</p>
-<p class="party-name">${field('author_2.title', state.author2.title)}${field('author_2.full_name', state.author2.fullName)}</p>
-<p class="party-detail">${field('author_2.relation_type', state.author2.relationType)}${field('author_2.relation_name', state.author2.relationName)}</p>
+<p class="party-name">${field('author_2.title', state.author2.title)} ${field('author_2.full_name', state.author2.fullName)}</p>
+<p class="party-detail">${field('author_2.relation_type', state.author2.relationType)} ${field('author_2.relation_name', state.author2.relationName)}</p>
 <p class="party-detail author-two-address">R/o.${field('author_2.address', state.author2.address, 'author-address-two')} hereinafter called the Author of the Trust which expression unless repugnant to the context or meaning thereof includes their heirs, executors, and administrators, etc., whereas Authors of the Trust are possessed of and otherwise well and sufficiently entitled to the sum of</p>
 <p class="recital">Rs.${amountField(state)} (Rupees ${field('corpus.amount_words', state.corpus.amountWords)} only) hereinafter referred to as said property. Whereas the Authors of the Trust desire to irrevocably endowing the said founds upon trust for public, educational, and cultural, purposes, as hereinafter expressed and contained in this presents and in pursuance of such desire have already transferred paid and handed over the said property to the trustees mentioned below.</p>
 <p class="recital">WHEREAS it is the desire of the Authors of the Trust that the Corpus of the Trust may be further augmented from time to time by flow of funds and other assets including moveable and immovable and any other kind by way of Gifts, or Donations, acquisitions, allotments, grant exchange or otherwise etc.,</p>
@@ -173,7 +244,7 @@ const endingClauses = (state: TrustWizardState): string => `
 <p class="clause">15.BOOK ACCOUNT:<br>(i) The Board of Trustees may open such Bank Account or Accounts in any of the Banks in the name of ${field('trust.name', state.trust.name)} Trust such accounts shall be jointly operated by the President and Managing Trustee.</p>
 <p class="static-clause">${staticText('(ii) The trust may open Bank Account/s in the name of institution/organisation founded by the Trust. Such Bank Accounts shall be operated by such persons as authorised by the board of trustees from time to time.')}</p>
 <p class="static-clause">${staticText('16. APPLICATION OF THE PROPERTIES OF THE TRUST:\nThe properties and funds of the Trust shall be applied only for the purpose of the Trust and for the due administration of its business affairs and properties provided however that this shall not preclude payment of any remuneration or allowance or giving of residential accommodation or any perquisites to any trustee in connection with the work carried out by him/her for the purpose of the Trust.')}</p>
-<p class="clause">17. ACCOUNTS:<br>The Trustees shall maintain a true and correct record of the receipts, payments incomes and expenses and transactions of the Trust. The Books of Account of the trust shall be audited by a qualified auditor or a Chartered Accountant every year i.e., commencing from ${staticText('1 st April to the 31st March of next year')}.</p>
+<p class="clause">17. ACCOUNTS:<br>The Trustees shall maintain a true and correct record of the receipts, payments incomes and expenses and transactions of the Trust. The Books of Account of the trust shall be audited by a qualified auditor or a Chartered Accountant every year i.e., commencing from <span data-field="accounting.period">${staticText('1 st April to the 31st March of next year')}</span>.</p>
 <p class="static-clause">${staticText('18. DEFECTS OF PROCEDURE IMMATERIAL:\nNo act of Trustees shall be invalidated by reason only of any vacancy in the Board of Trustees or any irregularity in the proceedings of the Board of Trustees or any Committee thereof.\n19.AMENDMENTS:\nNo amendments to the Trust Deed shall be made which may prove to be repugnant to the provisions of Section 2(15), 11, 12 and 13 and 80G of the Income Tax Act, 1961 as amended from time to time.\n20. DISSOLUTION:\nIn the event of dissolution of winding up of the Trust the assets of the trust remaining on the date of dissolution shall under no circumstance be distributed among the Trustees, but the same shall transferred to other Trust, Society, Association or Institution whose objects are similar to those of this Trust.')}</p>
 <p class="clause">IN WITNESS WHEREOF THE AUTHOR OF THESE AND TRUSTEES HERETO HAVE SET THERE RESPECTIVE HANDS THE DAY AND YEAR FIRST HEREIN ABOVE WRITTEN.</p>
 <p class="signature-heading">WITNESS:</p>
@@ -187,16 +258,70 @@ ${([1, 2, 3, 4, 5] as const).map(slot => trusteeNameLine(state, slot)).join('\n'
 `;
 
 /** Complete HTML-compiled Trust Deed. User values are escaped; source clauses remain fixed. */
-export function compileTrustDeed(state: TrustWizardState): string {
+export function compileTrustDeed(state: TrustWizardState, options: { interactive?: boolean; clauseLayout?: TrustDeedClauseLayout } = {}): string {
   const issues = getTrustDeedCompileIssues(state);
   if (issues.length) throw new Error(issues.map(issue => issue.message).join(' '));
 
-  const body = `${opening(state)}
+  const originalBody = `${opening(state)}
 ${trustIntroClauses(state)}
 <p class="static-clause">${staticText(objectsClause)}</p>
 ${governanceClauses(state)}
 <p class="static-clause">${staticText(votingAndPowers)}</p>
 ${endingClauses(state)}`;
 
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trust Deed</title><style>${TRUST_DEED_CSS}</style></head><body><div class="page" data-trust-deed-template="trust-deed">${body}</div>${scrollScript}</body></html>`;
+  const layout = options.clauseLayout ?? state.clauseLayout;
+  const order = getTrustDeedClauseOrder(layout);
+  const inserted = new Map((layout?.inserted || []).map(clause => [clause.id, clause.text]));
+  const operativeStart = originalBody.indexOf('<p class="clause">1.NAME:');
+  const operativeEnd = originalBody.indexOf('<p class="clause">IN WITNESS WHEREOF');
+  const before = originalBody.slice(0, operativeStart);
+  const after = originalBody.slice(operativeEnd);
+  const operativeSource = originalBody.slice(operativeStart, operativeEnd);
+  const sourceClauses = new Map<string, string>();
+  const clauseParagraph = /<p class="(?:clause|static-clause)">(.*?)<\/p>/gs;
+  let match: RegExpExecArray | null;
+  while ((match = clauseParagraph.exec(operativeSource))) {
+    // Split only at top-level clause headings. Internal lettered and roman-numbered
+    // legal subparagraphs remain part of their original clause.
+    const pieces = match[1].split(/<br>(?=(?:[5-9]|1[3-6]|1[89]|20)\.?\s*[A-Z])/);
+    for (const piece of pieces) {
+      const numbered = piece.match(/^(\d{1,2})\.\s*(.*)$/s);
+      if (numbered) {
+        const id = TRUST_DEED_CLAUSE_IDS[Number(numbered[1]) - 1];
+        if (id) sourceClauses.set(id, numbered[2]);
+      } else if (piece.includes('The Trustees shall ordinarily meet once')) {
+        sourceClauses.set(TRUST_DEED_CLAUSE_IDS[9], piece);
+      } else if (piece.includes('A minute book shall be kept')) {
+        const quorumId = TRUST_DEED_CLAUSE_IDS[11];
+        sourceClauses.set(quorumId, `${sourceClauses.get(quorumId) || ''}<br>${piece}`);
+      } else if (piece.includes('(ii) The trust may open Bank Account')) {
+        const accountId = TRUST_DEED_CLAUSE_IDS[14];
+        sourceClauses.set(accountId, `${sourceClauses.get(accountId) || ''}<br>${piece}`);
+      }
+    }
+  }
+  const trusteeCountClause = sourceClauses.get(TRUST_DEED_CLAUSE_IDS[3]);
+  if (trusteeCountClause) {
+    const trusteeClauseIndex = order.indexOf(TRUST_DEED_CLAUSE_IDS[3]);
+    const currentNumber = trusteeClauseIndex >= 0 ? trusteeClauseIndex + 1 : 4;
+    sourceClauses.set(TRUST_DEED_CLAUSE_IDS[5], (sourceClauses.get(TRUST_DEED_CLAUSE_IDS[5]) || '').replace(/para\s*\(4\)/gi, `para (${currentNumber})`));
+    sourceClauses.set(TRUST_DEED_CLAUSE_IDS[6], (sourceClauses.get(TRUST_DEED_CLAUSE_IDS[6]) || '').replace(/para\s*\(4\)/gi, `para (${currentNumber})`));
+    sourceClauses.set(TRUST_DEED_CLAUSE_IDS[7], (sourceClauses.get(TRUST_DEED_CLAUSE_IDS[7]) || '').replace(/para\s*\(4\)/gi, `para (${currentNumber})`));
+    sourceClauses.set(TRUST_DEED_CLAUSE_IDS[8], (sourceClauses.get(TRUST_DEED_CLAUSE_IDS[8]) || '').replace(/para\s*\(4\)/gi, `para (${currentNumber})`));
+  }
+  const clausesHtml = order.map((id, index) => {
+    const source = sourceClauses.get(id);
+    const isInserted = inserted.has(id);
+    if (source === undefined && !isInserted) return '';
+    const content = isInserted
+      ? options.interactive
+        ? `<span class="preview-inserted-text" data-control-clause="${escapeHtml(id)}" contenteditable="plaintext-only" spellcheck="true">${escapeHtml(inserted.get(id) || '')}</span>`
+        : escapeHtml(inserted.get(id) || '')
+      : source;
+    const sectionHeading = id === TRUST_DEED_CLAUSE_IDS[9] ? '<p class="section-heading">MEETING AND PROCEEDINGS OF THE TRUSTEES:</p>' : '';
+    return `${sectionHeading}<p class="clause"${options.interactive ? ` data-trust-deed-clause="${escapeHtml(id)}"` : ''}><span class="clause-number">${index + 1}.</span> ${content}${options.interactive ? renderInlineClauseControls(id) : ''}</p>`;
+  }).join('\n');
+  const renderedBody = `${before}${clausesHtml}${after}`;
+
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trust Deed</title><style>${TRUST_DEED_CSS}${options.interactive ? previewControlsCss : ''}</style></head><body><div class="page" data-trust-deed-template="trust-deed">${renderedBody}</div>${options.interactive ? `${scrollScript}${PREVIEW_CLAUSE_BRIDGE_SCRIPT}` : ''}</body></html>`;
 }

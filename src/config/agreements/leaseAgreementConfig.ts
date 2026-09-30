@@ -13,7 +13,11 @@ const q = (
   required = true,
   placeholder?: string,
   helpText?: string,
-): LeaseQuestion => ({ id, label, type, required, placeholder, helpText });
+  options?: LeaseQuestion['options'],
+): LeaseQuestion => ({ id, label, type, required, placeholder, helpText, options });
+
+const PARTY_HONORIFIC_OPTIONS = ['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'].map(value => ({ value, label: value }));
+const PARTY_RELATION_OPTIONS = ['S/o', 'W/o', 'D/o', 'C/o'].map(value => ({ value, label: value }));
 
 const group = (id: string, title: string, questions: LeaseQuestion[]): WizardGroup<LeaseWizardState> => ({ id, title, questions });
 
@@ -33,9 +37,10 @@ export const LEASE_AGREEMENT_WIZARD_TABS: WizardTab<LeaseWizardState, LeaseAgree
     label: 'Lessor Details',
     groups: [
       group('lessor', 'Lessor details', [
+        q('lessor.salutation', 'Salutation', 'select', false, undefined, undefined, PARTY_HONORIFIC_OPTIONS),
         q('lessor.fullName', 'Lessor full legal name'),
-        // The implementation plan makes this optional; the field map labels it required.
-        q('lessor.relationLine', 'Lessor relationship line (optional)', 'text', false, undefined, 'For example, a parent or spouse relationship line.'),
+        q('lessor.relationType', 'Relation type', 'select', false, undefined, undefined, PARTY_RELATION_OPTIONS),
+        q('lessor.relationName', "Relative's name", 'text', false),
         q('lessor.age', 'Lessor age'),
         q('lessor.address', 'Lessor address', 'textarea'),
         q('lessor.mobile', 'Lessor mobile number (optional)', 'text', false),
@@ -47,8 +52,10 @@ export const LEASE_AGREEMENT_WIZARD_TABS: WizardTab<LeaseWizardState, LeaseAgree
     label: 'Lessee Details',
     groups: [
       group('lessee', 'Lessee details', [
+        q('lessee.salutation', 'Salutation', 'select', false, undefined, undefined, PARTY_HONORIFIC_OPTIONS),
         q('lessee.fullName', 'Lessee full legal name'),
-        q('lessee.relationLine', 'Lessee relationship line (optional)', 'text', false),
+        q('lessee.relationType', 'Relation type', 'select', false, undefined, undefined, PARTY_RELATION_OPTIONS),
+        q('lessee.relationName', "Relative's name", 'text', false),
         q('lessee.age', 'Lessee age'),
         q('lessee.address', 'Lessee address', 'textarea'),
         q('lessee.mobile', 'Lessee mobile number (optional)', 'text', false),

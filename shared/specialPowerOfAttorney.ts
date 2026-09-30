@@ -1,4 +1,6 @@
 /** Approved, sample-free SPA master and source-line replacement contract. */
+import type { PreviewClauseLayout } from '../src/types/previewClauses';
+
 export const SPECIAL_POWER_OF_ATTORNEY = {
   documentType: 'special_power_of_attorney',
   templateKey: 'builtin-special-power-of-attorney-v1',
@@ -82,6 +84,8 @@ export const SPECIAL_POWER_OF_ATTORNEY_FILL_FIELDS: SpecialPowerOfAttorneyFillFi
 ];
 
 export interface SpecialPowerOfAttorneyFormState {
+  /** Persisted ordering and inserted powers shown in the live HTML preview. */
+  clauseLayout?: PreviewClauseLayout<{ id: string; text: string }>;
   executionDate: string;
   executionPlace: string;
   principalTitle: string;
@@ -214,9 +218,9 @@ export function validateSpecialPowerOfAttorneyMapping(): string[] {
   return errors;
 }
 
-export function validateSpecialPowerOfAttorneyState(state: SpecialPowerOfAttorneyFormState): Partial<Record<keyof SpecialPowerOfAttorneyFormState, string>> {
-  const errors: Partial<Record<keyof SpecialPowerOfAttorneyFormState, string>> = {};
-  const required: Array<keyof SpecialPowerOfAttorneyFormState> = [
+export function validateSpecialPowerOfAttorneyState(state: SpecialPowerOfAttorneyFormState): Partial<Record<Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout'>, string>> {
+  const errors: Partial<Record<Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout'>, string>> = {};
+  const required: Array<Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout'>> = [
     'executionDate','executionPlace','principalName','principalRelationType','principalRelationName','principalAge','principalAddressLine1','principalAddressLine2','attorneyName','attorneyRelationType','attorneyRelationName','attorneyAge','attorneyAddressLine1','attorneyAddressLine2','appellantName','appealNumber','authorityName','authorityShortName','authorityLocation','respondentOrdinal','absenceReason','propertyNumber','measurement','boundaryEast','boundaryWest','boundarySouth','boundaryNorth','witness1Name','witness2Name',
   ];
   for (const key of required) if (!state[key].trim()) errors[key] = 'This field is required.';
@@ -226,7 +230,7 @@ export function validateSpecialPowerOfAttorneyState(state: SpecialPowerOfAttorne
     if (!date || date.toISOString().slice(0, 10) !== state.executionDate) errors.executionDate = 'Enter a valid execution date.';
   }
   for (const key of ['principalAge', 'attorneyAge'] as const) if (state[key] && (!/^\d{1,3}$/.test(state[key]) || Number(state[key]) < 1 || Number(state[key]) > 120)) errors[key] = 'Enter a whole age between 1 and 120.';
-  for (const [key, value] of Object.entries(state)) if (value.length > 160) errors[key as keyof SpecialPowerOfAttorneyFormState] = 'Use 160 characters or fewer.';
+  for (const [key, value] of Object.entries(state)) if (typeof value === 'string' && value.length > 160) errors[key as Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout'>] = 'Use 160 characters or fewer.';
   for (const key of ['witness1Name', 'witness2Name'] as const) if (state[key].length > 70) errors[key] = 'Use 70 characters or fewer.';
   if (!/^(?:[1-9]|[1-9]\d)(?:st|nd|rd|th)$/i.test(state.respondentOrdinal.trim())) errors.respondentOrdinal = 'Enter a respondent ordinal such as 1st or 2nd.';
   if (!/^(\d{4})-(\d{2})-(\d{2})$/.test(state.executionDate) || !displayDate(state.executionDate)) errors.executionDate = 'Enter a valid execution date.';

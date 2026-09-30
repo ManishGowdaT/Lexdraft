@@ -3,16 +3,21 @@ export type GiftDeedTabId = 'parties' | 'titleHistory' | 'transaction' | 'proper
 export type GiftDeedGenderProfile = 'female' | 'male' | 'neutral' | '';
 export type GiftDeedYesNo = 'yes' | 'no' | '';
 export type GiftDeedWitnessCount = '0' | '1' | '2';
+export type GiftDeedClauseLayout = import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
 
 export interface GiftDeedWizardState {
+  /** Persisted operative-clause ordering and inserted text for preview/export. */
+  clauseLayout?: GiftDeedClauseLayout;
   executionDate: string;
   executionCity: string;
+  donorSalutation: string;
   donorName: string;
   donorGender: GiftDeedGenderProfile;
   donorParentRelation: string;
   donorParentName: string;
   donorAge: string;
   donorAddress: string;
+  doneeSalutation: string;
   doneeName: string;
   doneeGender: GiftDeedGenderProfile;
   doneeRelationPrefix: string;
@@ -60,7 +65,9 @@ export interface GiftDeedWizardState {
 /** No client/property sample values are used as wizard defaults. */
 export const DEFAULT_GIFT_DEED_WIZARD_STATE: GiftDeedWizardState = {
   executionDate: '', executionCity: '',
+  donorSalutation: '',
   donorName: '', donorGender: '', donorParentRelation: '', donorParentName: '', donorAge: '', donorAddress: '',
+  doneeSalutation: '',
   doneeName: '', doneeGender: '', doneeRelationPrefix: '', doneeRelationPersonName: '', doneeAge: '', doneeAddress: '',
   includeRelationshipRecital: false, relationshipToDonor: '',
   includePropertyNatureRecital: false, propertyNatureRecital: '',

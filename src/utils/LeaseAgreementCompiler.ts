@@ -1,5 +1,7 @@
-import type { LeaseParty, LeaseWizardState, PaymentInstallment } from '../types/leaseAgreementWizardTypes';
+import type { LeaseClauseLayout, LeaseParty, LeaseWizardState, PaymentInstallment } from '../types/leaseAgreementWizardTypes';
 import { LEASE_AGREEMENT_CSS } from '../../shared/leaseAgreementStyles';
+import { PREVIEW_CLAUSE_BRIDGE_SCRIPT, renderInlineClauseControls } from './previewClauseBridge';
+import { formatLongLegalDate } from '../../shared/legalDate';
 
 const raw = (value: unknown): string => String(value ?? '').trim();
 
@@ -17,34 +19,7 @@ const fieldSpan = (key: string, value: unknown, extraClass = ''): string => {
   return `<span data-field="${escapeHtml(key)}" class="draft-var${content ? '' : ' field-empty'}${extraClass ? ` ${extraClass}` : ''}">${content || '&nbsp;'}</span>`;
 };
 
-const ordinalDay = (day: number): string => {
-  const suffix = day >= 11 && day <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[day % 10] || 'th');
-  return `${day}${suffix}`;
-};
-
-const parseIsoDate = (value: string): { day: number; month: number; year: number } | null => {
-  const text = raw(value);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
-  const [year, month, day] = text.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (Number.isNaN(date.getTime()) || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-  return { day, month, year };
-};
-
-/** Source-style opening date using ordinal day, abbreviated month, and year. */
-const formatExecutionDate = (value: string): string => {
-  const parts = parseIsoDate(value);
-  if (!parts) return raw(value);
-  const month = new Intl.DateTimeFormat('en-IN', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(parts.year, parts.month - 1, parts.day)));
-  return `${ordinalDay(parts.day)} ${month} ${parts.year}`;
-};
-
-/** Source-style occupation and installment date using day/month/year. */
-const formatSlashDate = (value: string): string => {
-  const parts = parseIsoDate(value);
-  if (!parts) return raw(value);
-  return `${parts.day}/${String(parts.month).padStart(2, '0')}/${parts.year}`;
-};
+const formatLeaseDate = (value: string): string => formatLongLegalDate(value) || raw(value);
 
 /** Indian digit grouping without a symbol; fixed sentence text supplies "Rs" and "/-". */
 const formatLeaseAmount = (value: number | ''): string => {
@@ -59,11 +34,14 @@ const addressBlock = (key: string, value: string): string => {
 };
 
 const partyBlock = (role: 'lessor' | 'lessee', party: LeaseParty): string => {
-  const relation = raw(party.relationLine)
-    ? `<p class="party-detail">${fieldSpan(`${role}.relationLine`, party.relationLine)}</p>`
-    : '';
+  const relation = raw(party.relationType) || raw(party.relationName)
+    ? `<p class="party-detail">${fieldSpan(`${role}.relationType`, party.relationType)} ${fieldSpan(`${role}.relationName`, party.relationName)}</p>`
+    : raw(party.relationLine)
+      ? `<p class="party-detail">${fieldSpan(`${role}.relationLine`, party.relationLine)}</p>`
+      : '';
+  const salutation = raw(party.salutation) ? `${fieldSpan(`${role}.salutation`, party.salutation)} ` : '';
   return `
-<p class="party-name">${fieldSpan(`${role}.fullName`, party.fullName)}</p>
+<p class="party-name">${salutation}${fieldSpan(`${role}.fullName`, party.fullName)}</p>
 ${relation}
 <p class="party-detail">Aged about ${fieldSpan(`${role}.age`, party.age)} years,</p>
 ${addressBlock(`${role}.address`, party.address)}
@@ -73,11 +51,11 @@ ${addressBlock(`${role}.address`, party.address)}
 const paymentClause = (payment: PaymentInstallment, index: number): string => {
   const base = `financials.payments.${payment.id}`;
   const amount = formatLeaseAmount(payment.amount);
-  return `<p class="payment-line">${index + 1}. A Sum of Rs ${fieldSpan(`${base}.amount`, amount)}/- by way of ${fieldSpan(`${base}.method`, payment.method)} on ${fieldSpan(`${base}.date`, formatSlashDate(payment.date))}.</p>`;
+  return `<p class="payment-line">${index + 1}. A Sum of Rs ${fieldSpan(`${base}.amount`, amount)}/- by way of ${fieldSpan(`${base}.method`, payment.method)} on ${fieldSpan(`${base}.date`, formatLeaseDate(payment.date))}.</p>`;
 };
 
-const numberedClause = (number: number, content: string): string =>
-  `<p class="clause"><span class="clause-number">${number}.</span> ${content}</p>`;
+const numberedClause = (id: string, number: number, content: string, interactive: boolean, editable = false): string =>
+  `<p class="clause"${interactive ? ` data-lease-clause="${escapeHtml(id)}"` : ''}><span class="clause-number">${number}.</span> ${editable ? `<span class="preview-inserted-text" data-control-clause="${escapeHtml(id)}" contenteditable="plaintext-only" spellcheck="true">${content}</span>` : content}${interactive ? renderInlineClauseControls(id) : ''}</p>`;
 
 const staticClauses = [
   'The Lessee shall keep the premises, its fittings and fixtures in good and tenantable conditions and shall not cause any damages to the same.',
@@ -93,41 +71,108 @@ const staticClauses = [
   'The Lessors have right to deduct all the repair charges, painting and other damages caused to the building out of the lease amount.',
 ];
 
-const heightScript = `<script>(function(){function report(){window.parent.postMessage({type:'lexdraft-iframe-height',height:document.documentElement.scrollHeight},'*')}window.addEventListener('load',report);new MutationObserver(report).observe(document.body,{childList:true,subtree:true,characterData:true});})();</script>`;
+const scrollScript = String.raw`<script>(function(){
+  var programmatic=false;
+  var scrollTimer;
+  function findField(key){return Array.prototype.slice.call(document.querySelectorAll('[data-field]')).find(function(item){return item.getAttribute('data-field')===key;});}
+  function findText(text){
+    if(!text)return null;
+    var needle=String(text).toLowerCase();
+    return Array.prototype.slice.call(document.querySelectorAll('.doc-title,.lead,.party-name,.whereas,.section-heading,.clause,.schedule-title,.schedule-desc,.witness-label,.witness-item'))
+      .find(function(item){return String(item.textContent||'').toLowerCase().indexOf(needle)>=0;})||null;
+  }
+  function scrollTarget(data){
+    var node=data.targetId&&document.getElementById(data.targetId);
+    if(!node&&data.fieldKey)node=findField(data.fieldKey);
+    if(!node)node=findText(data.targetText);
+    if(!node)return;
+    document.querySelectorAll('.field-active').forEach(function(item){item.classList.remove('field-active');});
+    if(data.flash!==false){node.classList.add('field-active');setTimeout(function(){node.classList.remove('field-active');},1200);}
+    programmatic=true;
+    try{node.scrollIntoView({behavior:data.smooth===false?'auto':'smooth',block:'center',inline:'nearest'});}catch(e){node.scrollIntoView();}
+    clearTimeout(scrollTimer);scrollTimer=setTimeout(function(){programmatic=false;},500);
+  }
+  window.addEventListener('message',function(event){
+    var data=event&&event.data;if(event.source!==window.parent||!data)return;
+    if(data.type==='lexdraft-scroll-to')scrollTarget(data);
+    else if(data.type==='lexdraft-restore-scroll'){
+      programmatic=true;window.scrollTo(0,Number(data.scrollY)||0);clearTimeout(scrollTimer);scrollTimer=setTimeout(function(){programmatic=false;},500);
+    }
+  });
+  window.addEventListener('scroll',function(){
+    if(programmatic)return;
+    window.parent.postMessage({type:'lexdraft-preview-scroll-position',scrollY:window.scrollY||window.pageYOffset||0},'*');
+  },{passive:true});
+})();</script>`;
+
+const defaultClauseOrder = (hasUtilities: boolean, customIds: string[]): string[] => [
+  'lease-clause-1', 'lease-clause-2', 'lease-clause-3',
+  ...(hasUtilities ? ['lease-clause-utilities'] : []),
+  ...customIds.map(id => `custom-${id}`),
+  ...staticClauses.slice(0, 9).map((_, index) => `lease-clause-static-${index + 1}`),
+  'lease-clause-refund',
+  ...staticClauses.slice(9).map((_, index) => `lease-clause-static-${index + 10}`),
+];
+
+const getClauseOrder = (layout: LeaseClauseLayout | undefined, activeIds: string[]): string[] => {
+  const deleted = new Set(layout?.deleted || []);
+  const active = activeIds.filter(id => !deleted.has(id));
+  const insertedIds = (layout?.inserted || []).map(clause => clause.id);
+  const available = new Set([...active, ...insertedIds]);
+  const saved = (layout?.order || []).filter(id => available.has(id));
+  const merged = [...saved];
+  active.forEach((id, index) => {
+    if (merged.includes(id)) return;
+    const nextActive = active.slice(index + 1).find(candidate => merged.includes(candidate));
+    if (nextActive) {
+      merged.splice(merged.indexOf(nextActive), 0, id);
+      return;
+    }
+    const previousActive = active.slice(0, index).reverse().find(candidate => merged.includes(candidate));
+    if (previousActive) merged.splice(merged.indexOf(previousActive) + 1, 0, id);
+    else merged.push(id);
+  });
+  insertedIds.forEach(id => { if (!merged.includes(id)) merged.push(id); });
+  return merged;
+};
+
+export function getLeaseClauseOrder(state: LeaseWizardState): string[] {
+  return getClauseOrder(state.clauseLayout, defaultClauseOrder(
+    state.utilities.useStandardUtilitiesClause,
+    (state.utilities.additionalClauses || []).filter(clause => raw(clause.text)).map(clause => clause.id),
+  ));
+}
 
 /** Deterministically compiles Lease Agreement state to the preview/persistence HTML. */
-export function compileLeaseAgreement(state: LeaseWizardState): string {
+export function compileLeaseAgreement(state: LeaseWizardState, options: { interactive?: boolean; clauseLayout?: LeaseClauseLayout } = {}): string {
+  const interactive = options.interactive === true;
+  const clauseLayout = options.clauseLayout ?? state.clauseLayout;
   const words = raw(state.financials.totalLeaseAmountWords);
   const totalAmount = formatLeaseAmount(state.financials.totalLeaseAmount);
   const payments = state.financials.payments.map(paymentClause).join('\n');
 
-  const clauseThree = `
-<p class="clause"><span class="clause-number">3.</span> That the lessee has paid a sum of ${fieldSpan('financials.totalLeaseAmountWords', words)} in the following manner.</p>
-${payments}
-<p class="clause">Thus the lessor have received a total sum of Rs, ${fieldSpan('financials.totalLeaseAmount', totalAmount)}/-(${fieldSpan('financials.totalLeaseAmountWords', words)} only) towards the lease amount and acknowledge receipt of the said amount. And on receipt of the said amount, the lessors have permitted that lessee to occupy the schedule premises and accordingly the lessee have occupied the premises and have been in physical possession and enjoyment of the schedule premises.</p>`;
-
-  const utilitiesClause = state.utilities.useStandardUtilitiesClause
-    ? numberedClause(4, 'The lessee agreed to pay the electricity and the water charges as per the meter reading regularly and also one bore attached motor charges having common meters, hence the lessee agreed to pay motor charges by dividing both lessor and lessee.')
-    : '';
-
-  const customClauses = (state.utilities.additionalClauses || [])
-    .filter(clause => raw(clause.text))
-    .map((clause, index) => numberedClause(
-      (state.utilities.useStandardUtilitiesClause ? 5 : 4) + index,
-      fieldSpan(`utilities.additionalClauses.${clause.id}.text`, clause.text, 'custom-clause-text'),
-    ));
-  const customClauseCount = customClauses.length;
-
-  const laterClauses = staticClauses.map((content, index) => {
-    // The source clause list skips the mixed-span Clause 14 here; handled below.
-    const sourceNumber = index < 9 ? index + 5 : index + 6;
-    const displayNumber = sourceNumber + customClauseCount - (state.utilities.useStandardUtilitiesClause ? 0 : 1);
-    return numberedClause(displayNumber, content);
-  });
-
-  const clauseFourteenNumber = (state.utilities.useStandardUtilitiesClause ? 14 : 13) + customClauseCount;
-  const clauseFourteen = numberedClause(clauseFourteenNumber,
-    `The land lord /lessors shall re-fund the leased amount of Rs ${fieldSpan('financials.totalLeaseAmount', totalAmount)}/-(${fieldSpan('financials.totalLeaseAmountWords', words)}) to the lessee at the time vacating the schedule premises without any interest. The lessee shall use the schedule premises only for residential purpose.`);
+  const activeSourceIds = defaultClauseOrder(state.utilities.useStandardUtilitiesClause, (state.utilities.additionalClauses || []).filter(clause => raw(clause.text)).map(clause => clause.id));
+  const order = getClauseOrder(clauseLayout, activeSourceIds);
+  const insertedById = new Map((clauseLayout?.inserted || []).map(clause => [clause.id, clause.text]));
+  const customById = new Map((state.utilities.additionalClauses || []).map(clause => [`custom-${clause.id}`, clause]));
+  const clauseContent = new Map<string, string>();
+  clauseContent.set('lease-clause-1', `That term of lease is for a period of ${fieldSpan('term.termYears', state.term.termYears)} years from the date of occupation of the premises. The second party occupied the vacant possession of the premises on ${fieldSpan('term.occupationDate', formatLeaseDate(state.term.occupationDate))}. The scheduled premises situated in the ground floor of the main building described in the schedule to this lease agreement.`);
+  clauseContent.set('lease-clause-2', 'The duration of the lease period may be extended with the mutual consent of both parties on execution of a new lease agreement with fresh terms and conditions.');
+  clauseContent.set('lease-clause-3', `<span data-clause-part="start">That the lessee has paid a sum of ${fieldSpan('financials.totalLeaseAmountWords', words)} in the following manner.</span>${payments ? `<span class="lease-payments">${payments}</span>` : ''}<span data-clause-part="end">Thus the lessor have received a total sum of Rs, ${fieldSpan('financials.totalLeaseAmount', totalAmount)}/-(${fieldSpan('financials.totalLeaseAmountWords', words)} only) towards the lease amount and acknowledge receipt of the said amount. And on receipt of the said amount, the lessors have permitted that lessee to occupy the schedule premises and accordingly the lessee have occupied the premises and have been in physical possession and enjoyment of the schedule premises.</span>`);
+  if (state.utilities.useStandardUtilitiesClause) clauseContent.set('lease-clause-utilities', 'The lessee agreed to pay the electricity and the water charges as per the meter reading regularly and also one bore attached motor charges having common meters, hence the lessee agreed to pay motor charges by dividing both lessor and lessee.');
+  for (const [id, custom] of customById) if (raw(custom.text)) clauseContent.set(id, fieldSpan(`utilities.additionalClauses.${custom.id}.text`, custom.text, 'custom-clause-text'));
+  staticClauses.forEach((text, index) => clauseContent.set(`lease-clause-static-${index + 1}`, text));
+  clauseContent.set('lease-clause-refund', `The land lord /lessors shall re-fund the leased amount of Rs ${fieldSpan('financials.totalLeaseAmount', totalAmount)}/-(${fieldSpan('financials.totalLeaseAmountWords', words)}) to the lessee at the time vacating the schedule premises without any interest. The lessee shall use the schedule premises only for residential purpose.`);
+  const terms = order.map((id, index) => {
+    const sourceContent = clauseContent.get(id);
+    const isInserted = insertedById.has(id);
+    const text = isInserted ? escapeHtml(insertedById.get(id)) : sourceContent;
+    if (text === undefined) return '';
+    if (id === 'lease-clause-3') {
+      return `<div class="lease-clause-group"${interactive ? ` data-lease-clause="${escapeHtml(id)}"` : ''}><p class="clause"><span class="clause-number">${index + 1}.</span> That the lessee has paid a sum of ${fieldSpan('financials.totalLeaseAmountWords', words)} in the following manner.</p>${payments}<p class="clause">Thus the lessor have received a total sum of Rs, ${fieldSpan('financials.totalLeaseAmount', totalAmount)}/-(${fieldSpan('financials.totalLeaseAmountWords', words)} only) towards the lease amount and acknowledge receipt of the said amount. And on receipt of the said amount, the lessors have permitted that lessee to occupy the schedule premises and accordingly the lessee have occupied the premises and have been in physical possession and enjoyment of the schedule premises.${interactive ? renderInlineClauseControls(id) : ''}</p></div>`;
+    }
+    return numberedClause(id, index + 1, text, interactive, isInserted);
+  }).join('\n');
 
   const witnessLine = (slot: number): string => {
     const witness = state.witnesses[slot - 1];
@@ -139,7 +184,7 @@ ${payments}
 
   const body = `
 <p class="doc-title">LEASE AGREEMENT</p>
-<p class="lead">THIS LEASE AGREEMENT is made and executed on ${fieldSpan('execution.executionDate', formatExecutionDate(state.execution.executionDate))} between –</p>
+<p class="lead">THIS LEASE AGREEMENT is made and executed on ${fieldSpan('execution.executionDate', formatLeaseDate(state.execution.executionDate))} between –</p>
 ${partyBlock('lessor', state.lessor)}
 <p class="hereinafter">Hereinafter called as party of the FIRST PART (which expression shall wherever the context so requires or admits mean and include its successors in interest executors, administrators, assignees, etc.)</p>
 <p class="party-divider">AND:</p>
@@ -149,14 +194,7 @@ ${partyBlock('lessee', state.lessee)}
 <p class="whereas">WHEREAS, the first party are the owners and the landlords of the property/premises described in the schedule here under, have offered to lease the same on the lease basis to the intending lessees.</p>
 <p class="whereas">WHEREAS, the second party has agreed to be the lessee of the scheduled premises. Hence both parties have mutually agreed to enter into this lease agreement with the following terms and conditions.</p>
 <p class="section-heading">TERMS AND CONDITIONS OF THIS RENTAL AGREEMENT:</p>
-${numberedClause(1, `That term of lease is for a period of ${fieldSpan('term.termYears', state.term.termYears)} years from the date of occupation of the premises. The second party occupied the vacant possession of the premises on ${fieldSpan('term.occupationDate', formatSlashDate(state.term.occupationDate))}. The scheduled premises situated in the ground floor of the main building described in the schedule to this lease agreement.`)}
-${numberedClause(2, 'The duration of the lease period may be extended with the mutual consent of both parties on execution of a new lease agreement with fresh terms and conditions.')}
-${clauseThree}
-${utilitiesClause}
-${customClauses.join('\n')}
-${laterClauses.slice(0, 9).join('\n')}
-${clauseFourteen}
-${laterClauses.slice(9).join('\n')}
+<div id="lease-terms">${terms}</div>
 <p class="schedule-title">SCHEDULE</p>
 <p class="schedule-desc">All that piece and parcel of the house premises situated in ${fieldSpan('premises.premisesAddress', state.premises.premisesAddress)} measuring East to West ${fieldSpan('schedule.eastWestMeasurement', state.schedule.eastWestMeasurement)} and North to South ${fieldSpan('schedule.northSouthMeasurement', state.schedule.northSouthMeasurement)} consists of ${fieldSpan('schedule.buildingDescription', state.schedule.buildingDescription)}, bounded as follows:</p>
 <p class="schedule-boundary">East by: ${fieldSpan('schedule.boundaryEast', state.schedule.boundaryEast)}</p>
@@ -171,5 +209,6 @@ ${witnessLine(2)}
 <p class="signature-heading">LESSEE</p><p class="signature-line">______________________________</p>
 `;
 
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lease Agreement</title><style>${LEASE_AGREEMENT_CSS}</style></head><body><div class="page" data-lease-agreement-template="lease-agreement">${body}</div>${heightScript}</body></html>`;
+  const controlsCss = interactive ? `<style>.field-active{background:rgba(99,102,241,.15);outline:2px solid rgba(99,102,241,.35);border-radius:2px}.preview-clause-actions{display:inline-flex;vertical-align:middle;margin-left:5px;gap:2px;font-family:Arial,sans-serif}.preview-clause-actions button{box-sizing:border-box;min-width:44px;min-height:44px;padding:4px 7px;border:1px solid #0f766e;border-radius:5px;background:#fff;color:#0f766e;font-size:11px;font-weight:700;cursor:pointer}.preview-clause-actions button[data-clause-action="delete"]{border-color:#be123c;color:#be123c}.preview-clause-actions button:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}.preview-inserted-text:focus{outline:1px dashed #0f766e;background:#f0fdfa}.preview-inserted-text:empty{display:inline-block;min-width:8ch;min-height:1em;border-bottom:1px dashed #0f766e}.preview-inserted-text:empty::before{content:'Type clause';color:#64748b;font-style:italic}.lease-payments{display:block;padding-left:.35in}.lease-payments .payment-line{margin-left:0}</style>` : '';
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lease Agreement</title><style>${LEASE_AGREEMENT_CSS}</style>${controlsCss}</head><body><div class="page" data-lease-agreement-template="lease-agreement">${body}</div>${interactive ? `${scrollScript}${PREVIEW_CLAUSE_BRIDGE_SCRIPT}` : ''}</body></html>`;
 }

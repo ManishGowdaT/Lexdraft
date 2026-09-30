@@ -1,11 +1,12 @@
 import type { TemplateVariable } from '../types';
-import type { AgreementOfSaleWizardState, PaymentInstallment } from '../types/agreementOfSaleWizardTypes';
+import type { AgreementOfSaleClauseLayout, AgreementOfSaleWizardState, PaymentInstallment } from '../types/agreementOfSaleWizardTypes';
 import { DocumentLanguage } from '../../shared/localization/types';
 import {
   getAgreementOfSaleKannadaContent,
   type ApprovedAgreementOfSaleKannadaContent,
 } from '../../shared/localization/agreementOfSale';
 import agreementOfSaleTemplate from '../templates/agreement-of-sale/agreement-of-sale.html?raw';
+import { PREVIEW_CLAUSE_BRIDGE_SCRIPT, renderInlineClauseControls } from './previewClauseBridge';
 
 const escapeHtml = (value: unknown): string => String(value ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -421,11 +422,65 @@ const computeWhereasOrder = (state: AgreementOfSaleWizardState): Record<string, 
   return isFirst;
 };
 
+const AGREEMENT_TERM_IDS = Array.from({ length: 12 }, (_, index) => `agreement-term-${index + 1}`);
+
+export function getAgreementOfSaleClauseOrder(layout?: AgreementOfSaleClauseLayout): string[] {
+  const deleted = new Set(layout?.deleted || []);
+  const active = AGREEMENT_TERM_IDS.filter(id => !deleted.has(id));
+  const insertedIds = (layout?.inserted || []).map(clause => clause.id);
+  const available = new Set([...active, ...insertedIds]);
+  const merged = (layout?.order || []).filter(id => available.has(id));
+  active.forEach((id, index) => {
+    if (merged.includes(id)) return;
+    const next = active.slice(index + 1).find(candidate => merged.includes(candidate));
+    if (next) merged.splice(merged.indexOf(next), 0, id);
+    else {
+      const previous = active.slice(0, index).reverse().find(candidate => merged.includes(candidate));
+      if (previous) merged.splice(merged.indexOf(previous) + 1, 0, id);
+      else merged.push(id);
+    }
+  });
+  insertedIds.forEach(id => { if (!merged.includes(id)) merged.push(id); });
+  return merged;
+}
+
+function renderAgreementOfSaleTerms(html: string, layout: AgreementOfSaleClauseLayout | undefined, interactive: boolean): string {
+  const sectionMatch = html.match(/<!-- preview-clauses:start -->([\s\S]*?)<!-- preview-clauses:end -->/);
+  if (!sectionMatch || sectionMatch.index === undefined) throw new Error('Agreement of Sale terms section markers are missing.');
+  const sourceClauses = new Map<string, string>();
+  const section = sectionMatch[1].replace(/<!-- preview-clause:(agreement-term-\d+):start -->([\s\S]*?)<!-- preview-clause:\1:end -->/g, (_match, id: string, content: string) => {
+    sourceClauses.set(id, content.trim());
+    return '';
+  });
+  if (sourceClauses.size !== AGREEMENT_TERM_IDS.length) throw new Error('Agreement of Sale terms section is incomplete.');
+
+  const insertedById = new Map((layout?.inserted || []).map(clause => [clause.id, clause.text]));
+  const order = getAgreementOfSaleClauseOrder(layout);
+  const clauses = order.map((id, index) => {
+    const number = index + 1;
+    const original = sourceClauses.get(id);
+    if (original !== undefined) {
+      let markup = original.replace(/(<p\b[^>]*>\s*)\d+\.\s*/, (_match, prefix: string) => `${prefix}${number}. `);
+      if (interactive) {
+        const closingParagraph = markup.lastIndexOf('</p>');
+        if (closingParagraph < 0) throw new Error(`Agreement of Sale clause ${id} has invalid paragraph markup.`);
+        markup = `${markup.slice(0, closingParagraph)}${renderInlineClauseControls(id)}${markup.slice(closingParagraph)}`;
+      }
+      return markup;
+    }
+    if (!insertedById.has(id)) return '';
+    const text = escapeHtml(insertedById.get(id));
+    return `<p class="p clause preview-inserted-clause">${number}. <span${interactive ? ` class="preview-inserted-text" data-control-clause="${escapeHtml(id)}" contenteditable="plaintext-only" spellcheck="true"` : ''}>${text}</span>${interactive ? renderInlineClauseControls(id) : ''}</p>`;
+  }).join('\n');
+  return html.replace(sectionMatch[0], clauses || section.trim());
+}
+
 export function compileAgreementOfSale(
   state: AgreementOfSaleWizardState,
   language: DocumentLanguage = DocumentLanguage.EN,
   translatedValues: Record<string, string> = {},
   templateVersion = 'default',
+  options: { interactive?: boolean; clauseLayout?: AgreementOfSaleClauseLayout } = {},
 ): string {
   const kannadaContent = language === DocumentLanguage.KN
     ? getAgreementOfSaleKannadaContent(templateVersion)
@@ -438,6 +493,14 @@ export function compileAgreementOfSale(
     '<div data-field="historicalPaymentSchedule"></div>',
     historicalPaymentSchedule(state, language, translatedValues, kannadaContent),
   );
+
+  const titleMarker = '<p class="title">';
+  if (!html.includes(titleMarker)) throw new Error('Agreement of Sale title marker is missing.');
+  if (state.stampPaperSpace === 'yes') {
+    const previewLabel = options.interactive ? 'SPACE FOR STAMP PAPER' : '';
+    const stampSpace = `<div data-field="stampPaperSpace" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${previewLabel}</div>`;
+    html = html.replace(titleMarker, `${stampSpace}${titleMarker}`);
+  } else html = html.replace(titleMarker, '<p class="title" data-field="stampPaperSpace">');
 
   // ── Step 2: replace each optional WHEREAS comment placeholder ─────────────
   // Template uses:  <!-- optional-whereas:fieldKey -->
@@ -466,6 +529,12 @@ export function compileAgreementOfSale(
     return `<span data-field="${field}" class="field${empty ? ' field-empty' : ''}"${geometry}>${raw}</span>`;
   });
 
+  const clauseLayout = options.clauseLayout ?? state.clauseLayout;
+  html = renderAgreementOfSaleTerms(html, clauseLayout, options.interactive === true);
+  if (options.interactive) {
+    const controlsCss = `<style>.preview-clause-actions{display:inline-flex;vertical-align:middle;margin-left:5px;gap:2px;font-family:Arial,sans-serif}.preview-clause-actions button{box-sizing:border-box;min-width:44px;min-height:44px;padding:4px 7px;border:1px solid #1d4ed8;border-radius:5px;background:#fff;color:#1d4ed8;font-size:11px;font-weight:700;cursor:pointer}.preview-clause-actions button[data-clause-action="delete"]{border-color:#be123c;color:#be123c}.preview-clause-actions button:focus-visible{outline:2px solid #0f766e;outline-offset:2px}.preview-inserted-text:focus{outline:1px dashed #1d4ed8;background:#eff6ff}.preview-inserted-text:empty{display:inline-block;min-width:8ch;min-height:1em;border-bottom:1px dashed #1d4ed8}.preview-inserted-text:empty::before{content:'Type clause';color:#64748b;font-style:italic}</style>`;
+    html = html.replace('</head>', `${controlsCss}</head>`).replace('</body>', `${PREVIEW_CLAUSE_BRIDGE_SCRIPT}</body>`);
+  }
   return html;
 }
 

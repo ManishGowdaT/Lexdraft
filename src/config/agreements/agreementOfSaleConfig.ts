@@ -24,6 +24,17 @@ const text = (id: keyof AgreementOfSaleWizardState, label: string, required = fa
   id, label, type: 'text', required, placeholder,
 });
 
+const partyIdentitySelect = (id: keyof AgreementOfSaleWizardState, label: string, options: string[]): WizardQuestion<AgreementOfSaleWizardState> => ({
+  id,
+  label,
+  type: 'select',
+  required: true,
+  options: options.map(value => ({ value, label: value })),
+});
+
+const PARTY_HONORIFIC_OPTIONS = ['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'];
+const PARTY_RELATION_PREFIX_OPTIONS = ['S/o', 'W/o', 'D/o', 'C/o'];
+
 const textarea = (
   id: keyof AgreementOfSaleWizardState,
   label: string,
@@ -63,19 +74,19 @@ export const AGREEMENT_OF_SALE_WIZARD_TABS: WizardTab<AgreementOfSaleWizardState
         text('executionCity', 'City where agreement is executed', true, 'e.g. Bangalore'),
       ]),
       partyGroup('vendor', 'Vendor', [
-        text('vendorSalutation', 'Vendor salutation', true, 'e.g. Smt. / Sri / Mr.'),
-        text('vendorName', 'Vendor full name', true, 'e.g. Hanumakka @ Hanumamma'),
-        { ...text('vendorRelationPrefix', 'Vendor relation type', true, 'e.g. W/o, S/o, D/o'), helpText: 'Use W/o, S/o, D/o, or C/o. Enter she, he, or they in the Vendor pronoun field below.' },
-        text('vendorRelativeName', "Vendor's relative full name", true, 'e.g. ThimmeGowda'),
+        partyIdentitySelect('vendorSalutation', 'Salutation', PARTY_HONORIFIC_OPTIONS),
+        text('vendorName', 'Full name', true, 'e.g. Hanumakka @ Hanumamma'),
+        partyIdentitySelect('vendorRelationPrefix', 'Relation type', PARTY_RELATION_PREFIX_OPTIONS),
+        text('vendorRelativeName', "Relative's name", true, 'e.g. ThimmeGowda'),
         { id: 'vendorAge', label: 'Vendor age (years)', type: 'number', required: true },
         text('vendorPronoun', 'Vendor pronoun (used in clauses)', true, 'e.g. she / he / they'),
         textarea('vendorAddress', 'Vendor full residential address', true),
       ]),
       partyGroup('purchaser', 'Purchaser', [
-        text('purchaserSalutation', 'Purchaser salutation', true, 'e.g. Sri / Mr. / Smt.'),
-        text('purchaserName', 'Purchaser full name', true, 'e.g. T. Govindappa'),
-        text('purchaserRelationPrefix', 'Purchaser relation type', true, 'e.g. S/o, D/o, W/o'),
-        text('purchaserRelativeName', "Purchaser's relative full name", true, 'e.g. Late Thimmegowda'),
+        partyIdentitySelect('purchaserSalutation', 'Salutation', PARTY_HONORIFIC_OPTIONS),
+        text('purchaserName', 'Full name', true, 'e.g. T. Govindappa'),
+        partyIdentitySelect('purchaserRelationPrefix', 'Relation type', PARTY_RELATION_PREFIX_OPTIONS),
+        text('purchaserRelativeName', "Relative's name", true, 'e.g. Late Thimmegowda'),
         { id: 'purchaserAge', label: 'Purchaser age (years)', type: 'number', required: true },
         text('purchaserPronoun', 'Purchaser possessive pronoun (used in clauses)', true, 'e.g. his / her / their'),
         textarea('purchaserAddress', 'Purchaser full residential address', true),
@@ -206,6 +217,12 @@ export const AGREEMENT_OF_SALE_WIZARD_TABS: WizardTab<AgreementOfSaleWizardState
         textarea('witness1Address', 'Witness 1 \u2014 Full residential address'),
         text('witness2Name', 'Witness 2 \u2014 Full name'),
         textarea('witness2Address', 'Witness 2 \u2014 Full residential address'),
+        {
+          id: 'stampPaperSpace',
+          label: 'Is there stamp paper space needed for execution?',
+          type: 'yesno',
+          helpText: 'When Yes, reserves a blank stamp-paper space at the top of Page 1.',
+        },
         {
           id: 'requiresEsign',
           label: 'E-Sign Agreement Required',

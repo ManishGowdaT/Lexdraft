@@ -18,6 +18,8 @@ export type ReleaseDeedAcquisitionType =
 export type ReleaseDeedModeOfDeath = 'intestate' | 'testate';
 export type ReleaseDeedYesNo = 'yes' | 'no';
 
+export type ReleaseDeedClauseLayout = import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
+
 export interface ReleasorMember {
   id: string;
   salutation: string;
@@ -43,6 +45,8 @@ export const DEFAULT_RELEASOR: ReleasorMember = {
 };
 
 export interface ReleaseDeedWizardState {
+  /** Persisted preview clause operations; source wording remains compiler-owned. */
+  clauseLayout?: ReleaseDeedClauseLayout;
   // TAB 1: Parties
   executionDate: string;
   executionCity: string;
