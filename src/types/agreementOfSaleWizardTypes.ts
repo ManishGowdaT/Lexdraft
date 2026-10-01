@@ -18,11 +18,14 @@ export type AgreementOfSaleTabId =
 
 export type PaymentMethod = 'cheque' | 'dd' | 'neft' | 'cash';
 
+export type AgreementOfSaleClauseLayout = import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
+
 export interface PaymentInstallment {
   id: string;
   paymentMethod: PaymentMethod;
   amount: number;
   amountInWords: string;
+  amountInWordsByLanguage?: Partial<Record<'en' | 'kn', string>>;
   /** Cheque No. / DD No. / UTR / Transaction Ref — not used for cash */
   instrumentNumber: string;
   date: string;
@@ -40,6 +43,8 @@ export const DEFAULT_PAYMENT_INSTALLMENT: PaymentInstallment = {
 };
 
 export interface AgreementOfSaleWizardState {
+  /** Persisted preview clause operations; original legal wording stays in the compiler template. */
+  clauseLayout?: AgreementOfSaleClauseLayout;
   // TAB 1: Parties
   executionDate: string;
   executionCity: string;
@@ -80,8 +85,10 @@ export interface AgreementOfSaleWizardState {
   // TAB 3: Sale Consideration & Payment Schedule
   totalSaleConsideration: number;
   totalSaleConsiderationInWords: string;
+  totalSaleConsiderationInWordsByLanguage?: Partial<Record<'en' | 'kn', string>>;
   advanceReceivedToDate: number;
   advanceReceivedInWords: string;
+  advanceReceivedInWordsByLanguage?: Partial<Record<'en' | 'kn', string>>;
   paymentInstallments: PaymentInstallment[];
 
   // TAB 4: Schedule Property
@@ -101,6 +108,7 @@ export interface AgreementOfSaleWizardState {
   witness1Address: string;
   witness2Name: string;
   witness2Address: string;
+  stampPaperSpace: 'yes' | 'no';
   requiresEsign: boolean;
   esignMethod: 'aadhaar_mock' | 'manual';
 }
@@ -161,6 +169,7 @@ export const DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE: AgreementOfSaleWizardState 
   witness1Address: '',
   witness2Name: '',
   witness2Address: '',
+  stampPaperSpace: 'no',
   requiresEsign: false,
   esignMethod: 'manual',
 };

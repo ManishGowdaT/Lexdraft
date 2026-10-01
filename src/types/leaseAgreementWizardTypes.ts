@@ -10,12 +10,17 @@ export type LeaseAgreementTabId =
 
 export interface LeaseExecution {
   executionDate: string;
+  stampPaperSpace: 'yes' | 'no';
 }
 
 export interface LeaseParty {
+  /** Optional direct honorific selection; kept optional for older saved drafts. */
+  salutation?: string;
   fullName: string;
-  /** Optional in the HTML wizard plan; the lessee source sample omits it. */
+  /** Legacy combined relationship field retained for previously saved drafts. */
   relationLine?: string;
+  relationType?: string;
+  relationName?: string;
   age: string;
   address: string;
   mobile?: string;
@@ -73,6 +78,9 @@ export interface LeaseWitness {
   name: string;
 }
 
+/** Persisted preview clause ordering. Original legal text remains compiler-owned. */
+export type LeaseClauseLayout = import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
+
 export interface LeaseWizardState {
   execution: LeaseExecution;
   lessor: LeaseParty;
@@ -84,13 +92,15 @@ export interface LeaseWizardState {
   schedule: LeaseSchedule;
   /** The planned wizard supports zero, one, or two witnesses. */
   witnesses: LeaseWitness[];
+  /** Optional for backward compatibility with drafts created before preview editing. */
+  clauseLayout?: LeaseClauseLayout;
 }
 
 /** All input values begin empty; no source-sample parties, amounts, dates, or addresses. */
 export const DEFAULT_LEASE_STATE: LeaseWizardState = {
-  execution: { executionDate: '' },
-  lessor: { fullName: '', relationLine: '', age: '', address: '', mobile: '' },
-  lessee: { fullName: '', relationLine: '', age: '', address: '', mobile: '' },
+  execution: { executionDate: '', stampPaperSpace: 'no' },
+  lessor: { salutation: '', fullName: '', relationLine: '', relationType: '', relationName: '', age: '', address: '', mobile: '' },
+  lessee: { salutation: '', fullName: '', relationLine: '', relationType: '', relationName: '', age: '', address: '', mobile: '' },
   premises: { premisesAddress: '', premisesComposition: '' },
   term: { termYears: '', occupationDate: '' },
   financials: { totalLeaseAmount: '', totalLeaseAmountWords: '', payments: [] },

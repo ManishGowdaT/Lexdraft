@@ -28,6 +28,8 @@ import { DocumentLanguage } from '../../shared/localization/types';
 import { getHouseRentalStrings } from '../../shared/localization/houseRental';
 import { isFieldTranslatable } from '../../shared/localization/fieldMetadata';
 import { getSectionId } from '../../shared/localization/sections';
+import { PREVIEW_CLAUSE_BRIDGE_SCRIPT, renderInlineClauseControls } from '../../shared/previewClauseBridge';
+import type { PreviewClauseLayout } from '../types/previewClauses';
 
 
 // ─── Utility helpers ──────────────────────────────────────────────────────────
@@ -107,7 +109,7 @@ function formatFurnishingDetails(details: HouseWizardState['furnishingDetails'])
 /** Auto-incrementing clause number: 1., 2., 3., … */
 function makeCounter() {
   let n = 0;
-  return () => `${++n}.`;
+  return (stableId?: string) => `${++n}.${stableId ? `<!--house-clause:${stableId}-->` : ''}`;
 }
 
 /** Auto-lettered subclause: a., b., c., … */
@@ -119,8 +121,10 @@ function makeLetterCounter() {
 
 /** Numbered main clause paragraph with optional data-id */
 function clause(num: string, text: string, id?: string): string {
-  const idAttr = id ? ` id="clause-${id}" data-section="${id}"` : '';
-  return `<div class="clause"${idAttr}><span class="cnum">${num}</span><span class="cbody">${text}</span></div>`;
+  const match = num.match(/<!--house-clause:([a-z0-9-]+)-->/i);
+  const stableId = id || match?.[1];
+  const idAttr = stableId ? ` data-house-clause-source-id="${stableId}"` : '';
+  return `<div class="clause"${idAttr}><span class="cnum">${num.replace(/<!--house-clause:[\s\S]*?-->/, '')}</span><span class="cbody">${text}</span></div>`;
 }
 
 /** Lettered subclause (indented, 13pt) */
@@ -140,13 +144,77 @@ function continuation(text: string): string {
   return `<p class="continuation">${text}</p>`;
 }
 
+export interface HouseClauseCompileOptions {
+  interactive?: boolean;
+  clauseLayout?: PreviewClauseLayout<{ id: string; text: string }>;
+  deferClauseLayout?: boolean;
+}
+
+const escapeHouseHtml = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+export function getHouseClauseIds(html: string): string[] {
+  return Array.from(html.matchAll(/data-house-clause(?:-source-id)?="([^"]+)"/g), match => match[1]);
+}
+
+function renderHouseClauseLayout(html: string, layout: HouseClauseCompileOptions['clauseLayout'], interactive: boolean): string {
+  const sourceIds = getHouseClauseIds(html);
+  const sourceSet = new Set(sourceIds);
+  const deleted = new Set(layout?.deleted || []);
+  const insertedById = new Map((layout?.inserted || []).map(item => [item.id, item]));
+  const previousOrder = layout?.order || sourceIds;
+  const insertionAnchor = (candidate: string): string | undefined => {
+    const at = previousOrder.indexOf(candidate);
+    for (let i = at - 1; i >= 0; i--) if (sourceSet.has(previousOrder[i]) && !deleted.has(previousOrder[i])) return previousOrder[i];
+    return sourceIds.filter(id => !deleted.has(id)).at(-1);
+  };
+  const ordered: string[] = [];
+  sourceIds.forEach(id => {
+    if (!deleted.has(id)) ordered.push(id);
+    previousOrder.forEach(candidate => {
+      if (insertedById.has(candidate) && !ordered.includes(candidate) && insertionAnchor(candidate) === id) ordered.push(candidate);
+    });
+  });
+  (layout?.inserted || []).forEach(item => { if (!ordered.includes(item.id)) ordered.push(item.id); });
+
+  const insertedAfter = new Map<string, string[]>();
+  let nextNumber = 0;
+  let rendered = html.replace(/<div class="clause" data-house-clause-source-id="([^"]+)"><span class="cnum">[\s\S]*?<\/span><span class="cbody">[\s\S]*?<\/span><\/div>/g, (whole, id: string) => {
+    if (deleted.has(id)) return '';
+    const number = ordered.indexOf(id) + 1;
+    nextNumber = Math.max(nextNumber, number);
+    const bodyStart = whole.indexOf('<span class="cbody">') + '<span class="cbody">'.length;
+    const bodyEnd = whole.lastIndexOf('</span></div>');
+    let body = whole.slice(bodyStart, bodyEnd);
+    if (interactive) body += renderInlineClauseControls(id);
+    const clauseHtml = `<div class="clause" data-house-render-id="${id}"${interactive ? ` data-house-clause="${id}"` : ''}><span class="cnum">${number}.</span><span class="cbody">${body}</span></div>`;
+    const childIds = ordered.slice(number).filter(candidate => insertedById.has(candidate) && insertionAnchor(candidate) === id);
+    if (childIds.length) insertedAfter.set(id, childIds);
+    return clauseHtml;
+  });
+  // The source clauses retain their document position; inserted clauses are rendered adjacent to their anchor.
+  rendered = rendered.replace(/<div class="clause" data-house-render-id="([^"]+)"[^>]*>[\s\S]*?<\/div>/g, (match, id: string) => {
+    if (!id || !insertedAfter.has(id)) return match;
+    const index = ordered.indexOf(id);
+    const extra = (insertedAfter.get(id) || []).map(childId => {
+      const item = insertedById.get(childId)!;
+      const number = ordered.indexOf(childId) + 1;
+      const editable = interactive ? `<span class="preview-inserted-text" data-control-clause="${escapeHouseHtml(childId)}" contenteditable="plaintext-only" spellcheck="true">${escapeHouseHtml(item.text)}</span>` : escapeHouseHtml(item.text);
+      return `<div class="clause" data-house-render-id="${escapeHouseHtml(childId)}"${interactive ? ` data-house-clause="${escapeHouseHtml(childId)}"` : ''}><span class="cnum">${number}.</span><span class="cbody">${editable}${interactive ? renderInlineClauseControls(childId) : ''}</span></div>`;
+    }).join('');
+    return match + extra;
+  });
+  // Inserted clauses after the final source clause are handled as well by the normal anchor replacement above.
+  return rendered.replace(/ data-house-clause-source-id="[^"]+"/g, '').replace(/ data-house-render-id="[^"]+"/g, '').replace(/<!--house-clause:[\s\S]*?-->/g, '');
+}
+
 // ─── Main compiler function ───────────────────────────────────────────────────
 
 export function compileHouseAgreement(
   state: HouseWizardState,
   language: DocumentLanguage = DocumentLanguage.EN,
   templateVersion?: string,
-  translatedValues?: Record<string, string>
+  translatedValues?: Record<string, string>,
+  options: HouseClauseCompileOptions = {}
 ): string {
   // ── Setup
   const t  = getHouseRentalStrings(language, templateVersion);
@@ -233,67 +301,67 @@ export function compileHouseAgreement(
   html.push(heading(t.headingLeasedProperty, 'leased-property'));
 
   // Clause 1 — Property description (always present)
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-001'),
     `${t.clausePropertyDescription.replace('{address}', v('propertyAddress', `<strong>${tval('propertyAddress', safe(state.propertyAddress))}</strong>` ))}`
   ));
   if (state.propertyType || state.bhkType) {
     const type = PROPERTY_TYPE_LABELS[state.propertyType] || state.propertyType;
     const bhk = BHK_TYPE_LABELS[state.bhkType] || state.bhkType;
     const details = [type && `Property Type: <strong>${type}</strong>`, bhk && `BHK Type: <strong>${bhk}</strong>`].filter(Boolean).join('; ');
-    html.push(clause(n(), v('propertyType', details)));
+    html.push(clause(n('house-clause-002'), v('propertyType', details)));
   }
 
   if (state.propertyPhoto === 'yes') {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-003'),
       `${t.clausePropertyPhoto}`
     ));
   }
 
   if (state.furtherDescribe === 'yes' && state.describeProperty.trim()) {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-004'),
       `The Property is further described as follows: ${v('describeProperty', `<strong>${tval('describeProperty', state.describeProperty.trim())}</strong>`)}.`
     ));
   }
 
   // Clause 2 — Occupants (conditional)
   if (state.otherOccupants === 'yes' && state.otherOccupantsList.trim()) {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-005'),
       `${t.clauseOtherOccupants.replace('{list}', v('otherOccupantsList', `<strong>${tval('otherOccupantsList', safe(state.otherOccupantsList))}</strong>`))}`
     ));
   } else {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-006'),
       v('otherOccupants', t.clauseNoOtherOccupants)
     ));
   }
 
   // Clause 3 — FIXED STATUTORY: Guests (no user input — always present)
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-007'),
     `${t.clauseGuests}`
   ));
 
   // Clause 4 — Pets (conditional on user selection)
   if (state.pets === 'yes') {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-008'),
       v('pets', t.clausePetsAllowed)
     ));
   } else if (state.pets === 'withconsent') {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-009'),
       v('pets', t.clausePetsWithConsent)
     ));
   } else {
     // pets === 'no'
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-010'),
       v('pets', t.clausePetsNone)
     ));
   }
 
   // Clause 5 — Smoking (conditional)
   if (state.smoking === 'yes') {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-011'),
       v('smoking', t.clauseSmokingAllowed)
     ));
   } else {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-012'),
       v('smoking', t.clauseSmokingNone)
     ));
   }
@@ -306,7 +374,7 @@ export function compileHouseAgreement(
       : '(as agreed between the Parties prior to possession)';
     const quantityList = formatFurnishingDetails(state.furnishingDetails);
     const displayList = tval('furnishedList', quantityList || rawList);
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-013'),
       `${v('furnished', t.clauseFurnished.replace('{level}', level).replace('{list}', ''))} ${v('furnishedList', `<strong>${displayList}</strong>`)}.`
     ));
   }
@@ -318,7 +386,7 @@ export function compileHouseAgreement(
 
   // Clause 7 — Lease dates (conditional: fixed or periodic)
   if (state.leaseTermType === 'fixedTerm') {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-014'),
       `${t.clauseLeaseFixed.replace('{startDate}', v('leaseStartDate', `<strong>${fmtDateShort(state.leaseStartDate)}</strong>`)).replace('{endDate}', v('fixedEndDateEnd', `<strong>${fmtDateShort(state.fixedEndDateEnd)}</strong>`))}`
     ));
   } else {
@@ -329,26 +397,26 @@ export function compileHouseAgreement(
     const renewLabel = state.renewalTermType === 'other'
       ? safe(state.renewalTermOther)
       : (renewLabels[state.renewalTermType] || '___________');
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-015'),
       `${t.clauseLeasePeriodic.replace('{startDate}', v('leaseStartDate', `<strong>${fmtDateShort(state.leaseStartDate)}</strong>`)).replace('{renewLabel}', v('renewalTermOther', `<strong>${renewLabel}</strong>`))}`
     ));
   }
 
   // Clause 8 — FIXED STATUTORY: Breach/termination right (always present per PDF)
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-016'),
     `${t.clauseBreach}`
   ));
 
   // Clause — Termination notice (only if user selected 'yes')
   if (state.terminationNotice === 'yes') {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-017'),
       `${t.clauseTerminationNotice.replace('{noticeNum}', v('terminationNotice', `<strong>${state.noticeNumber}</strong>`)).replace('{noticeUnit}', `<strong>${state.noticePeriodUnit}</strong>`)}`
     ));
   }
 
   // Clause — Entry notice (only if user selected 'yes')
   if (state.noticeToEnter === 'yes') {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-018'),
       `${t.clauseEntryNotice.replace('{time}', v('noticeToEnter', `<strong>${state.terminationNoticeTime}</strong>`)).replace('{timeUnit}', `<strong>${state.terminationNoticeTimeUnit}</strong>`)}`
     ));
   }
@@ -362,7 +430,7 @@ export function compileHouseAgreement(
     : state.rentPaymentPeriod === 'daily' ? 'day' : 'month';
 
   // Clause 9 — Rent amount (always present)
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-019'),
     `${t.clauseRentAmount.replace('{amount}', v('rent', `<strong>${fmtINR(state.rent)}</strong>`)).replace('{period}', v('rentPaymentPeriod', periodWord))}`
   ));
 
@@ -380,13 +448,13 @@ export function compileHouseAgreement(
     methods.push(state.rentPaidByOtherDescription.trim());
   const methodStr = methods.length ? ` by ${v('rentPaidByOtherDescription', `<strong>${methods.join(', ')}</strong>`)}` : '';
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-020'),
     `${t.clauseRentPayment.replace('{day}', v('rentPayDay', `<strong>${payDayOrdinal(state.rentPayDay)}</strong>`)).replace('{period}', v('rentPaymentPeriod', periodWord)).replace('{methods}', methodStr).replace('{address}', v('rentAddress', `<strong>${payAddress}</strong>`))}`
   ));
 
   // Clause — Bank transfer details (only if bank transfer selected)
   if (state.rentPaidByBank && (state.bankAccountName.trim() || state.bankAccountNumber.trim())) {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-021'),
       `${t.clauseBankDetails.replace('{accountName}', v('bankAccountName', `<strong>${safe(state.bankAccountName)}</strong>`)).replace('{accountNumber}', v('bankAccountNumber', `<strong>${safe(state.bankAccountNumber)}</strong>`))}`
     ));
   }
@@ -398,19 +466,19 @@ export function compileHouseAgreement(
     html.push(heading(t.headingRentalDeposit, 'rental-deposit'));
 
     // Clause 11 — Deposit amount
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-022'),
       `${t.clauseDepositAmount.replace('{amount}', v('securityDepositAmount', `<strong>${fmtINR(state.securityDepositAmount)}</strong>`))}`
     ));
 
     // Clause 12 — Return of deposit (FIXED STATUTORY: references the Act)
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-023'),
       `${t.clauseDepositReturn.replace('{stateName}', `<strong>${stateName}</strong>`)}`
     ));
 
     // Clause 13 — Deductions list (FIXED STATUTORY: subclauses a–j)
     {
       const dl = makeLetterCounter();
-      html.push(clause(n(),
+      html.push(clause(n('house-clause-024'),
         `${t.clauseDepositDeductions}`
       ));
       html.push(sub(dl(), `${t.subDepositA}`));
@@ -426,7 +494,7 @@ export function compileHouseAgreement(
     }
 
     // Clause 14 — FIXED STATUTORY: Cannot use deposit as rent
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-025'),
       `${t.clauseDepositNoRent}`
     ));
 
@@ -436,7 +504,7 @@ export function compileHouseAgreement(
       : '30 Days';
     const returnAddr = (state.tenantCurrentAddress || state.tenantNoticeAddress || (state as any).tenantAddress || '').trim()
       || safe(state.propertyAddress, 'the Property address');
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-026'),
       `${t.clauseDepositDeadline.replace('{deadline}', v('specifySecurityDepositDeadline', `<strong>${deadline}</strong>`))}`
     ));
   }
@@ -446,7 +514,7 @@ export function compileHouseAgreement(
   // ══════════════════════════════════════════════════════════════════════════
   html.push(heading(t.headingQuietEnjoyment, 'quiet-enjoyment'));
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-027'),
     `${t.clauseQuietEnjoyment}`
   ));
 
@@ -455,7 +523,7 @@ export function compileHouseAgreement(
   // ══════════════════════════════════════════════════════════════════════════
   if (state.landlordImprovements === 'yes' && state.listLandlordImprovements.trim()) {
     html.push(heading(t.headingLandlordImprovements, 'landlord-improvements'));
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-028'),
       `${t.clauseLandlordImprovements.replace('{list}', v('listLandlordImprovements', `<strong>${tval('listLandlordImprovements', state.listLandlordImprovements.trim())}</strong>`))}`
     ));
   }
@@ -466,7 +534,7 @@ export function compileHouseAgreement(
   html.push(heading(t.headingTenantImprovements, 'tenant-improvements'));
   {
     const tl = makeLetterCounter();
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-029'),
       `${t.clauseTenantImprovements}`
     ));
     html.push(sub(tl(), `${t.subTenantImproveA}`));
@@ -482,7 +550,7 @@ export function compileHouseAgreement(
   // ══════════════════════════════════════════════════════════════════════════
   html.push(heading(t.headingAttorneyFees, 'attorney-fees'));
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-030'),
     `${t.clauseAttorneyFees}`
   ));
 
@@ -491,7 +559,7 @@ export function compileHouseAgreement(
   // ══════════════════════════════════════════════════════════════════════════
   html.push(heading(t.headingGoverningLaw, 'governing-law'));
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-031'),
     `${t.clauseGoverningLaw.replace('{stateName}', v('governingLaw', `<strong>${stateName}</strong>`)).replace('{courtCity}', `<strong>${courtCity}</strong>`)}`
   ));
 
@@ -500,11 +568,11 @@ export function compileHouseAgreement(
   // ══════════════════════════════════════════════════════════════════════════
   html.push(heading(t.headingSeverability, 'severability'));
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-032'),
     `${t.clauseSeverabilityAct}`
   ));
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-033'),
     `${t.clauseSeverabilityInvalid}`
   ));
 
@@ -513,7 +581,7 @@ export function compileHouseAgreement(
   // ══════════════════════════════════════════════════════════════════════════
   html.push(heading(t.headingAmendmentOfLease, 'amendment-of-lease'));
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-034'),
     `${t.clauseAmendment}`
   ));
 
@@ -523,11 +591,11 @@ export function compileHouseAgreement(
   html.push(heading(t.headingAssignmentAndSubletting, 'assignment-and-subletting'));
 
   if (state.subletting === 'yes') {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-035'),
       v('subletting', t.clauseSublettingYes)
     ));
   } else {
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-036'),
       v('subletting', t.clauseSublettingNo)
     ));
   }
@@ -537,11 +605,11 @@ export function compileHouseAgreement(
   // ══════════════════════════════════════════════════════════════════════════
   html.push(heading(t.headingMaintenance, 'maintenance'));
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-037'),
     `${t.clauseMaintenanceTenant}`
   ));
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-038'),
     `${t.clauseMaintenanceLandlord}`
   ));
 
@@ -550,31 +618,31 @@ export function compileHouseAgreement(
   // ══════════════════════════════════════════════════════════════════════════
   html.push(heading(t.headingCareAndUse, 'care-and-use'));
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-039'),
     `${t.clauseCareNotify}`
   ));
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-040'),
     `${t.clauseCareIllegal}`
   ));
 
   // FIXED STATUTORY: Health/safety compliance
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-041'),
     `${t.clauseCareHealth}`
   ));
 
   // FIXED STATUTORY: Absence arrangement
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-042'),
     `${t.clauseCareAbsence}`
   ));
 
   // FIXED STATUTORY: Surrender in good condition
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-043'),
     `${t.clauseCareSurrender}`
   ));
 
   // FIXED STATUTORY: Lock replacement charges
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-044'),
     `${t.clauseCareLocks}`
   ));
 
@@ -583,7 +651,7 @@ export function compileHouseAgreement(
   // ══════════════════════════════════════════════════════════════════════════
   html.push(heading(t.headingRulesAndRegulations, 'rules-and-regulations'));
 
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-045'),
     `${t.clauseRulesAndRegs}`
   ));
 
@@ -608,7 +676,7 @@ export function compileHouseAgreement(
   if (utilEntries.length > 0) {
     html.push(heading(t.headingAdditionalCharges, 'additional-charges'));
     const ul = makeLetterCounter();
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-046'),
       `${t.clauseAdditionalCharges}`
     ));
     utilEntries.forEach(u => {
@@ -622,7 +690,7 @@ export function compileHouseAgreement(
   if (state.propertyManager === 'yes' && state.propertyManagerName.trim()) {
     html.push(heading(t.headingPropertyManager, 'property-manager'));
     const managerDisplayName = state.propertyManagerName.trim();
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-047'),
       `${t.clausePropertyManager.replace('{managerName}', v('propertyManagerName', `<strong>${managerDisplayName}</strong>`))}`
     ));
   }
@@ -635,7 +703,7 @@ export function compileHouseAgreement(
     const basisText = state.securityDeposit === 'yes'
       ? t.clauseInspectionBasisDeposit
       : t.clauseInspectionBasisCondition;
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-048'),
       v('inspectionReport', t.clauseInspectionReport.replace('{basisText}', basisText))
     ));
   }
@@ -648,7 +716,7 @@ export function compileHouseAgreement(
     const gAddr = state.guarantorAddress.trim()
       ? `, of ${v('guarantorAddress', `<strong>${tval('guarantorAddress', state.guarantorAddress.trim())}</strong>`)},`
       : '';
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-049'),
       `${t.clauseGuarantor.replace('{name}', v('guarantorName', `<strong>${state.guarantorName.trim()}</strong>`)).replace('{address}', gAddr)}`
     ));
   }
@@ -665,7 +733,7 @@ export function compileHouseAgreement(
     const postTermAddr = rawTenantAddr
       ? tval('tenantCurrentAddress', tval('tenantNoticeAddress', rawTenantAddr))
       : '___________';
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-050'),
       `${t.clauseNoticesTenant}`
     ));
     html.push(sub(tl(), `${t.subNoticeName} ${v('tenants', `<strong>${tval('tenants', tval('tenantName', tenantStr))}</strong>`)}.`));
@@ -686,7 +754,7 @@ export function compileHouseAgreement(
         || tval('landlordAddress', state.landlordAddress.trim())
         || '___________'
     );
-    html.push(clause(n(),
+    html.push(clause(n('house-clause-051'),
       `${t.clauseNoticesLandlord}`
     ));
     html.push(sub(ll(), `${t.subNoticeName} ${v('landlords', `<strong>${tval('landlords', tval('landlordName', landlordStr))}</strong>`)}.`));
@@ -705,62 +773,62 @@ export function compileHouseAgreement(
   html.push(heading(t.headingGeneralProvisions, 'general-provisions'));
 
   // 36 — Indian rupee
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-052'),
     `${t.clauseGeneralCurrency}`
   ));
 
   // 37 — Waiver
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-053'),
     `${t.clauseGeneralWaiver || t.clauseGeneralBothParties}`
   ));
 
   // 38 — Heirs and assigns
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-054'),
     `${t.clauseGeneralHeirs}`
   ));
 
   // 39 — Additional rent
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-055'),
     `${t.clauseGeneralAdditionalRent}`
   ));
 
   // 40 — Locks
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-056'),
     `${t.clauseGeneralLocks}`
   ));
 
   // 41 — Interpretation / headings
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-057'),
     `${t.clauseGeneralInterpretation || t.clauseGeneralHeadings}`
   ));
 
   // 42 — Counterparts
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-058'),
     `${t.clauseGeneralCounterparts}`
   ));
 
   // 43 — Entire agreement
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-059'),
     `${t.clauseGeneralEntireAgreement}`
   ));
 
   // 44 — Indemnification
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-060'),
     `${t.clauseGeneralIndemnification}`
   ));
 
   // 45 — Landlord liability exclusion
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-061'),
     `${t.clauseGeneralLandlordLiability}`
   ));
 
   // 46 — Guest responsibility
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-062'),
     `${t.clauseGeneralGuestResponsibility}`
   ));
 
   // 47 — Time is of essence
-  html.push(clause(n(),
+  html.push(clause(n('house-clause-063'),
     `${t.clauseGeneralTime}`
   ));
 
@@ -776,7 +844,7 @@ export function compileHouseAgreement(
     customClauses.forEach((c, i) => {
       // Use indexed key e.g. additionalClausesList__0 for translation lookup.
       const displayText = tval(`additionalClausesList__${i}`, c.trim());
-      html.push(clause(n(), displayText));
+      html.push(clause(n('house-clause-064'), displayText, `house-additional-${i}`));
     });
   }
 
@@ -810,7 +878,8 @@ export function compileHouseAgreement(
   </div>` : ''}
 </div>`);
 
-  return wrapDocument(html.join('\n'), language);
+  const body = options.deferClauseLayout ? html.join('\n') : renderHouseClauseLayout(html.join('\n'), options.clauseLayout, !!options.interactive);
+  return wrapDocument(body, language, !!options.interactive);
 }
 
 // ─── Document wrapper ─────────────────────────────────────────────────────────
@@ -821,7 +890,7 @@ export function compileHouseAgreement(
 //   Spacing: 1.5 line-height
 //   Headings: 14pt Bold Underline; Title: 18pt Bold Centered
 
-export function wrapDocument(body: string, language: DocumentLanguage = DocumentLanguage.EN): string {
+export function wrapDocument(body: string, language: DocumentLanguage = DocumentLanguage.EN, interactive = false): string {
   return `<!DOCTYPE html>
 <html lang="${language}">
 <head>
@@ -1139,6 +1208,7 @@ body { background: transparent; margin: 0; padding: 0; }
     }
   }
 }
+${interactive ? '.preview-clause-actions{display:inline-flex;vertical-align:middle;margin:0 0 0 6px;gap:2px}.preview-clause-actions button{min-width:44px;min-height:44px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;font:600 11px Arial,sans-serif;cursor:pointer}.preview-clause-actions button:first-child{color:#047857;font-size:18px}.preview-clause-actions button:last-child{color:#b91c1c}.preview-clause-actions button:focus-visible,.preview-inserted-text:focus-visible{outline:2px solid #059669;outline-offset:2px}.preview-inserted-text{white-space:pre-wrap;outline:none}' : ''}
 </style>
 </head>
 <body>
@@ -1311,6 +1381,7 @@ ${body}
   });
 })();
 </script>
+${interactive ? PREVIEW_CLAUSE_BRIDGE_SCRIPT : ''}
 </body>
 </html>`;
 }
@@ -1507,10 +1578,11 @@ export function insertClause(
 }
 
 /** Wraps a raw paragraph/clause text in standard numbered clause markup if it is not already wrapped. */
-export function formatAsNumberedClause(clauseText: string): string {
+export function formatAsNumberedClause(clauseText: string, sourceId?: string): string {
   const trimmed = clauseText.trim();
   if (trimmed.includes('class="clause"') || trimmed.includes("class='clause'")) {
-    return trimmed;
+    if (!sourceId || /data-house-clause-source-id=/.test(trimmed)) return trimmed;
+    return trimmed.replace(/<div\b[^>]*class=(['"])clause\1/i, match => `${match} data-house-clause-source-id="${escapeHouseHtml(sourceId)}"`);
   }
   
   let innerText = trimmed;
@@ -1518,7 +1590,7 @@ export function formatAsNumberedClause(clauseText: string): string {
     innerText = innerText.substring(3, innerText.length - 4).trim();
   }
   
-  return `<div class="clause"><span class="cnum"></span><span class="cbody">${innerText}</span></div>`;
+  return `<div class="clause"${sourceId ? ` data-house-clause-source-id="${escapeHouseHtml(sourceId)}"` : ''}><span class="cnum"></span><span class="cbody">${innerText}</span></div>`;
 }
 
 /** Scans the final HTML document and dynamically re-numbers all main clauses sequentially. */
@@ -1535,9 +1607,10 @@ export function compileHouseAgreementWithCustomVariables(
   customVariables: TemplateVariable[],
   language: DocumentLanguage = DocumentLanguage.EN,
   templateVersion?: string,
-  translatedValues?: Record<string, string>
+  translatedValues?: Record<string, string>,
+  options: HouseClauseCompileOptions = {}
 ): string {
-  let html = compileHouseAgreement(state, language, templateVersion, translatedValues);
+  let html = compileHouseAgreement(state, language, templateVersion, translatedValues, { ...options, deferClauseLayout: true });
 
   // Process clause insertions for custom variables of the selected version
   customVariables.forEach((v: TemplateVariable) => {
@@ -1555,7 +1628,7 @@ export function compileHouseAgreementWithCustomVariables(
       }
 
       const resolvedClause = rawClause.replace(new RegExp(`{{\\s*${v.key}\\s*}}`, 'g'), wrappedVal);
-      const formattedClause = formatAsNumberedClause(resolvedClause);
+      const formattedClause = formatAsNumberedClause(resolvedClause, `house-custom-${v.key.replace(/[^a-z0-9-]/gi, '-')}`);
       
       const strategy = v.insertionStrategy || 'SECTION_ANCHOR';
       const target = v.insertionTarget || 'Rent';
@@ -1583,6 +1656,6 @@ export function compileHouseAgreementWithCustomVariables(
       console.warn('Clause insertion preview warning for variable:', v.key, e);
     }
   });
-  return renumberClauses(html);
+  return renderHouseClauseLayout(html, options.clauseLayout, !!options.interactive);
 }
 

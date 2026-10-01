@@ -10,6 +10,7 @@ const showRelationship = (state: GiftDeedWizardState) => state.includeRelationsh
 const showPropertyNature = (state: GiftDeedWizardState) => state.includePropertyNatureRecital;
 const showWitness1 = (state: GiftDeedWizardState) => state.witnessCount !== '0';
 const showWitness2 = (state: GiftDeedWizardState) => state.witnessCount === '2';
+const PARTY_HONORIFIC_OPTIONS = ['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'];
 
 const q = (
   id: keyof GiftDeedWizardState,
@@ -31,23 +32,19 @@ export const GIFT_DEED_WIZARD_TABS: WizardTab<GiftDeedWizardState, GiftDeedTabId
         q('executionDate', 'Execution date', 'date'), q('executionCity', 'Place of execution'),
       ]),
       group('donor', 'Donor', [
+        q('donorSalutation', 'Salutation', 'select', true, undefined, undefined, PARTY_HONORIFIC_OPTIONS.map(value => ({ value, label: value }))),
         q('donorName', 'Donor full name'),
-        q('donorGender', 'Donor grammar profile', 'select', true, undefined, undefined, [
-          { value: 'female', label: 'Female (she / her)' }, { value: 'male', label: 'Male (he / his)' }, { value: 'neutral', label: 'Gender-neutral (they / their)' },
-        ]),
-        q('donorParentRelation', 'Donor parent relationship prefix', 'select', true, undefined, undefined, [
-          { value: 'S/o', label: 'Son of (S/o)' }, { value: 'D/o', label: 'Daughter of (D/o)' }, { value: 'W/o', label: 'Wife of (W/o)' },
+        q('donorParentRelation', 'Relation type', 'select', true, undefined, undefined, [
+          { value: 'S/o', label: 'Son of (S/o)' }, { value: 'D/o', label: 'Daughter of (D/o)' }, { value: 'W/o', label: 'Wife of (W/o)' }, { value: 'C/o', label: 'Care of (C/o)' },
         ]),
         q('donorParentName', 'Donor parent / relation-person name'),
         q('donorAge', 'Donor age'), q('donorAddress', 'Donor full address', 'textarea'),
       ]),
       group('donee', 'Donee', [
+        q('doneeSalutation', 'Salutation', 'select', true, undefined, undefined, PARTY_HONORIFIC_OPTIONS.map(value => ({ value, label: value }))),
         q('doneeName', 'Donee full name'),
-        q('doneeGender', 'Donee grammar profile', 'select', true, undefined, undefined, [
-          { value: 'female', label: 'Female (she / her)' }, { value: 'male', label: 'Male (he / his)' }, { value: 'neutral', label: 'Gender-neutral (they / their)' },
-        ]),
-        q('doneeRelationPrefix', 'Donee relationship prefix (optional)', 'select', false, undefined, undefined, [
-          { value: 'S/o', label: 'Son of (S/o)' }, { value: 'D/o', label: 'Daughter of (D/o)' }, { value: 'W/o', label: 'Wife of (W/o)' }, { value: 'H/o', label: 'Husband of (H/o)' },
+        q('doneeRelationPrefix', 'Relation type', 'select', false, undefined, undefined, [
+          { value: 'S/o', label: 'Son of (S/o)' }, { value: 'D/o', label: 'Daughter of (D/o)' }, { value: 'W/o', label: 'Wife of (W/o)' }, { value: 'C/o', label: 'Care of (C/o)' }, { value: 'H/o', label: 'Husband of (H/o)' },
         ]),
         q('doneeRelationPersonName', 'Donee relation-person name', 'text', false),
         q('doneeAge', 'Donee age'), q('doneeAddress', 'Donee full address', 'textarea'),
@@ -110,6 +107,11 @@ export const GIFT_DEED_WIZARD_TABS: WizardTab<GiftDeedWizardState, GiftDeedTabId
         q('witness2Name', 'Witness 2 name', 'text', false, undefined, showWitness2),
         q('witness2Address', 'Witness 2 address', 'textarea', false, undefined, showWitness2),
         q('draftedBy', 'Drafted by (optional)', 'text', false),
+      ]),
+      group('stampPaper', 'Execution', [
+        q('stampPaperSpace', 'Is there stamp paper space needed for execution?', 'yesno', false, undefined, undefined, [
+          { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' },
+        ]),
       ]),
     ],
   },

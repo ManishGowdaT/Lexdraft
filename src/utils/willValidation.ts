@@ -42,10 +42,6 @@ export function validateWillState(state: WillWizardState): WillValidationIssue[]
     issues.push({ path: 'testator.ageYears', tabId: 'testator', message: 'Enter the testator’s age as a whole number greater than zero.' });
   }
   required('testator.address', 'testator', 'Testator address', state.testator.address);
-  if (!state.testator.pronounProfile) {
-    issues.push({ path: 'testator.pronounProfile', tabId: 'testator', message: 'Choose the pronoun wording used in the attestation.' });
-  }
-
   if (state.beneficiaries.length === 0) {
     issues.push({ path: 'beneficiaries', tabId: 'beneficiaries', message: 'Add at least one beneficiary.' });
   }

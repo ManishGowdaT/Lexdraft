@@ -212,14 +212,6 @@ export async function createSignatureRequest(params: {
   if (!doc) throw new AppError('Legal document not found.', 404);
   await ensureTaskMatchesDocument({ task, document: doc });
 
-  // Auto-approve document if Boss initiates signing process
-  if (doc.status !== 'approved') {
-    await prisma.legalDocument.update({
-      where: { id: doc.id },
-      data: { status: 'approved' }
-    });
-  }
-
   // 4. Ensure we have an exact DocumentVersion snapshot
   let latestVersion = doc.versions[0];
   if (!latestVersion) {
@@ -283,6 +275,14 @@ export async function createSignatureRequest(params: {
   if (clientIds.length) {
     const matchingClients = await prisma.client.count({ where: { id: { in: clientIds }, organizationId } });
     if (matchingClients !== new Set(clientIds).size) throw new AppError('A client signer does not belong to this organization.', 422);
+    if (clientIds.some((clientId) => clientId !== task.clientId)) {
+      throw new AppError('An existing-client signer must be the client linked to this workflow task.', 422);
+    }
+  }
+
+  // Auto-approve only after the request and every signer have passed validation.
+  if (doc.status !== 'approved') {
+    await prisma.legalDocument.update({ where: { id: doc.id }, data: { status: 'approved' } });
   }
 
   const expiresAt = new Date();

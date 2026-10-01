@@ -24,12 +24,21 @@ describe('Gift Deed guided template', () => {
   it('compiles source clause order, binds dynamic values, escapes user input and emits canonical marker', () => {
     const html = compileGiftDeed({ ...DEFAULT_GIFT_DEED_WIZARD_STATE, executionDate: '2026-01-04', executionCity: 'Bengaluru', donorName: '<Donor>', donorGender: 'female', doneeName: 'Recipient', doneeGender: 'female', donorParentRelation: 'D/o', donorParentName: 'Parent', donorAge: '40', donorAddress: 'Address', doneeRelationPrefix: 'D/o', doneeRelationPersonName: 'Parent', doneeAge: '30', doneeAddress: 'Address', priorSaleDeedDate: '2020-01-01', priorRegistrationDate: '2020-01-02', priorDocumentNumber: '1', priorBookNumber: '1', priorPageNumbers: '1-2', priorVolumeNumber: '1', priorSubRegistrarOffice: 'Office', siteNumbers: '1', propertyVillage: 'Village', propertyHobli: 'Hobli', propertyTaluk: 'Taluk', propertyDistrictCity: 'District', eastWestMeasurement: '30 ft', northSouthMeasurement: '40 ft', totalArea: '1200 sq ft', boundaryEast: 'Road', boundaryWest: 'Site', boundaryNorth: 'Site', boundarySouth: 'Site', possessionHandedOver: 'yes', originalDocumentsHandedOver: 'yes' });
     expect(html).toContain('data-gift-deed-template="gift-deed"');
-    expect(html).toContain('FOURTH DAY OF JANUARY 2026 (04.01.2026)');
+    expect(html).toContain('data-field="executionDate" class="draft-var">4th day of January, 2026</span>');
+    expect(html).toContain('data-field="priorSaleDeedDate" class="draft-var">1st day of January, 2020</span>');
+    expect(html).toContain('data-field="priorRegistrationDate" class="draft-var">2nd day of January, 2020</span>');
     expect(html).toContain('&lt;Donor&gt;');
     expect(html).toContain('minor&rsquo;s claim');
     expect(html).toContain('Bhruhat Bengaluru Mahanagara Palike');
     expect(html.indexOf('class="clause-number">1)')).toBeLessThan(html.indexOf('class="clause-number">12)'));
     expect(html).not.toContain('Manish');
+  });
+
+  it('renders the selected execution date as a long ordinal date and keeps invalid values unformatted', () => {
+    const valid = compileGiftDeed({ ...DEFAULT_GIFT_DEED_WIZARD_STATE, executionDate: '2026-09-25' });
+    const invalid = compileGiftDeed({ ...DEFAULT_GIFT_DEED_WIZARD_STATE, executionDate: '2026-02-30' });
+    expect(valid).toContain('data-field="executionDate" class="draft-var">25th day of September, 2026</span>');
+    expect(invalid).toContain('data-field="executionDate" class="draft-var">2026-02-30</span>');
   });
 
   it('does not state that possession or original documents were handed over when the user answers no', () => {
@@ -38,5 +47,16 @@ describe('Gift Deed guided template', () => {
     expect(html).not.toContain('handed over all the original documents');
     expect(html).toContain('The Donee has accepted the gift made by the Donor.');
     expect(html).not.toContain('has taken possession of the schedule property');
+  });
+
+  it('adds stable preview scroll targeting and retains the target across preview reloads', () => {
+    const html = compileGiftDeed(DEFAULT_GIFT_DEED_WIZARD_STATE, { interactive: true });
+    expect(html).toContain("data.type==='lexdraft-scroll-to'");
+    expect(html).toContain("item.getAttribute('data-field')===data.fieldKey");
+    expect(html).toContain('lexdraft_gift_deed_active_target');
+    expect(html).toContain('data.smooth=false;data.flash=false');
+    expect(html).toContain('sessionStorage.removeItem(ACTIVE_KEY)');
+    expect(html).toContain('var programmatic=false');
+    expect(html).toContain('data-field="executionDate"');
   });
 });

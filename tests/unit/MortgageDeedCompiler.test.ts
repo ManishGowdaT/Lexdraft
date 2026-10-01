@@ -35,6 +35,17 @@ describe('Mortgage Deed HTML compiler', () => {
     expect(html).toContain('theMortgagee will be entitled');
   });
 
+  it('renders execution and repayment dates in long ordinal form while keeping canonical field markers', () => {
+    const state = populatedState();
+    state.execution = { day: '25', month: 'September', year: '2026' };
+    state.repayment.dueDate = '2026-09-25';
+    const html = compileMortgageDeed(state);
+    expect(html).toContain('data-field="execution.day">25th</span> day of');
+    expect(html).toContain('data-field="execution.month">September</span>,');
+    expect(html).toContain('data-field="execution.year">2026</span> by');
+    expect(html).toContain('data-field="repayment.due_date">25th day of September, 2026</span>');
+  });
+
   it('represents all 37 canonical fields in the compiled document', () => {
     const html = compileMortgageDeed(populatedState());
     for (const id of MORTGAGE_CANONICAL_FIELD_IDS) {

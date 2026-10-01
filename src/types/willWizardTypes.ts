@@ -30,6 +30,7 @@ export interface WillGuardian {
   title: string;
   fullName: string;
   relationshipType: string;
+  relationshipName: string;
   address: string;
   relationshipToTestator: string;
 }
@@ -64,9 +65,12 @@ export interface WillSchedule {
 export interface WillWitnesses {
   witness1Name: string;
   witness2Name: string;
+  stampPaperSpace: 'yes' | 'no';
 }
 
 export interface WillWizardState {
+  /** Persisted ordering and inserted provisions shown in the Will preview. */
+  clauseLayout?: import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
   execution: WillExecution;
   testator: WillTestator;
   beneficiaries: WillBeneficiary[];
@@ -107,5 +111,6 @@ export const DEFAULT_WILL_STATE: WillWizardState = {
   witnesses: {
     witness1Name: '',
     witness2Name: '',
+    stampPaperSpace: 'no',
   },
 };

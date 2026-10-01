@@ -61,4 +61,19 @@ describe('Special Power of Attorney HTML compiler', () => {
     expect(saved).toContain('.page{');
     expect(saved).not.toContain('<script');
   });
+
+  it('shows stamp guidance only in preview and preserves a blank full-size slot on save', () => {
+    const state = { ...fixture, stampPaperSpace: 'yes' as const };
+    const preview = compileSpecialPowerOfAttorney(state, { interactive: true });
+    const saved = sanitizeSpecialPowerOfAttorneyHtml(compileSpecialPowerOfAttorney(state));
+    const slot = (html: string) => html.match(/<div data-field="stampPaperSpace"[^>]*>([\s\S]*?)<\/div>/)?.[0] || '';
+
+    expect(DEFAULT_SPECIAL_POWER_OF_ATTORNEY_STATE.stampPaperSpace).toBe('no');
+    expect(slot(preview)).toContain('SPACE FOR STAMP PAPER');
+    expect(slot(saved)).toBeTruthy();
+    expect(slot(saved)).not.toContain('SPACE FOR STAMP PAPER');
+    expect(saved).toContain('aspect-ratio:763 / 321;margin:0 0 24pt');
+    expect(saved.indexOf('class="stamp-paper-space"')).toBeLessThan(saved.indexOf('<h1 class="title">'));
+    expect(saved).not.toMatch(/<img\b|data:image\//i);
+  });
 });

@@ -13,6 +13,7 @@ import {
   X
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSummary';
 import {
   HouseWizardState,
   WizardQuestion,
@@ -36,8 +37,10 @@ import { canInviteClients } from '../../utils/permissions';
 import { NumericInput } from '../common/NumericInput';
 import {
   compileHouseAgreementWithCustomVariables,
+  getHouseClauseIds,
   wizardStateToVariables
 } from '../../utils/HouseAgreementCompiler';
+import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
 import {
   useTranslatedDocumentValues,
 } from '../../hooks/useTranslatedDocumentValues';
@@ -519,6 +522,7 @@ export const HouseRentalWizard: React.FC = () => {
   } = useApp();
 
   const isDark = theme === 'dark';
+  const assignedTask = selectedTaskId ? tasks.find(task => task.id === selectedTaskId) : undefined;
 
   const selectedTemplate = templates.find(t => t.id === 'tpl_house_rental') || templates.find(t => t.id === 'tpl_rental') || templates[0];
 
@@ -526,6 +530,8 @@ export const HouseRentalWizard: React.FC = () => {
   const [language, setLanguage] = useState<DocumentLanguage>(DocumentLanguage.EN);
 
   const [state, setState] = useState<HouseWizardState>(DEFAULT_HOUSE_WIZARD_STATE);
+  const stateRef = useRef(state);
+  const pendingClauseFocusRef = useRef<string | null>(null);
 
   // ── Translation pipeline ──────────────────────────────────────────────────
   // Fetches translated values for non-English languages.
@@ -704,12 +710,47 @@ export const HouseRentalWizard: React.FC = () => {
       customVariables,
       language,
       selectedVersion === 'latest' ? undefined : selectedVersion,
-      translatedValues
+      translatedValues,
+      { interactive: true, clauseLayout: stateRef.current.clauseLayout ?? state.clauseLayout }
     );
   }, [state, customVariables, language, selectedVersion, translatedValues]);
 
+  stateRef.current = state.clauseLayout === stateRef.current.clauseLayout
+    ? state
+    : { ...state, clauseLayout: stateRef.current.clauseLayout ?? state.clauseLayout };
+
+  useEffect(() => {
+    const listener = (event: MessageEvent) => {
+      if (event.source !== previewIframeRef.current?.contentWindow) return;
+      const action = event.data?.type === 'preview-clause-action' ? event.data.action : event.data?.type === 'preview-clause-edit' ? 'edit' : null;
+      const clauseId = event.data?.clauseId;
+      if (!['insert', 'delete', 'edit'].includes(action) || typeof clauseId !== 'string') return;
+      const activeIds = getHouseClauseIds(compiledHtml);
+      if (!activeIds.includes(clauseId) && !stateRef.current.clauseLayout?.inserted.some(item => item.id === clauseId)) return;
+      const current = stateRef.current;
+      const baseLayout = { ...(current.clauseLayout || { inserted: [], deleted: [] }), order: activeIds };
+      let clauseLayout = baseLayout;
+      if (action === 'insert') {
+        const newId = `house-rental-clause-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+        pendingClauseFocusRef.current = newId;
+        clauseLayout = reducePreviewClauseLayout(baseLayout, { type: 'insert-after', clauseId, newId });
+      } else if (action === 'delete') {
+        clauseLayout = reducePreviewClauseLayout(baseLayout, { type: 'delete', clauseId });
+      } else if (baseLayout.inserted.some(item => item.id === clauseId) && typeof event.data?.text === 'string') {
+        clauseLayout = reducePreviewClauseLayout(baseLayout, { type: 'edit', clauseId, text: event.data.text });
+      } else return;
+      const next = { ...current, clauseLayout };
+      stateRef.current = next;
+      if (action !== 'edit' || event.data?.commit === true) setState(next);
+    };
+    window.addEventListener('message', listener);
+    return () => window.removeEventListener('message', listener);
+  }, [compiledHtml]);
+
   const updateState = useCallback((updates: Partial<HouseWizardState>) => {
-    setState(prev => ({ ...prev, ...updates }));
+    const next = { ...stateRef.current, ...updates };
+    stateRef.current = next;
+    setState(next);
     setErrors(prev => {
       const copy = { ...prev };
       Object.keys(updates).forEach(k => {
@@ -834,6 +875,14 @@ export const HouseRentalWizard: React.FC = () => {
   };
 
   const handleSaveToVault = async (submit = false) => {
+    if (selectedTaskId && !assignedTask) {
+      showToast('The assigned task is still loading. Refresh the task list before saving.', 'error');
+      return;
+    }
+    if (assignedTask && (selectedClientId !== assignedTask.clientId || selectedMatterId !== assignedTask.matterId)) {
+      showToast('This agreement must use the client and matter assigned to its task.', 'error');
+      return;
+    }
     if (!selectedClientId) {
       showToast('Please select a client before saving.', 'error');
       return;
@@ -857,11 +906,18 @@ export const HouseRentalWizard: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const variables = wizardStateToVariables(state);
-      // Pass the compiled agreement HTML so the server's {{__content__}} placeholder is filled.
-      variables['__content__'] = compiledHtml;
+      const saveState = stateRef.current;
+      const variables = wizardStateToVariables(saveState);
+      // Persist control-free HTML generated from the same normalized clause layout as the preview.
+      variables['__content__'] = compileHouseAgreementWithCustomVariables(
+        saveState,
+        customVariables,
+        language,
+        selectedVersion === 'latest' ? undefined : selectedVersion,
+        translatedValues
+      );
 
-      const activeTask = selectedTaskId ? tasks.find(t => t.id === selectedTaskId) : null;
+      const activeTask = assignedTask;
 
       const doc = await generateDocument(
         selectedTemplate.id,
@@ -1110,6 +1166,7 @@ export const HouseRentalWizard: React.FC = () => {
                   Save to Document Vault
                 </h3>
 
+                {selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} className="mb-4" /> : <>
                 {/* Client selector */}
                 <div className="mb-4">
                   <div className="flex items-center justify-between mb-1">
@@ -1135,7 +1192,6 @@ export const HouseRentalWizard: React.FC = () => {
                     {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
-
                 {/* Matter selector */}
                 <div className="mb-4">
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Matter</label>
@@ -1148,6 +1204,7 @@ export const HouseRentalWizard: React.FC = () => {
                     {availableMatters.map(m => <option key={m.id} value={m.id}>{m.title} ({m.matterCode})</option>)}
                   </select>
                 </div>
+                </>}
 
                 {/* Translation status indicator (non-English only) */}
                 {language !== 'en' && (
@@ -1266,7 +1323,13 @@ export const HouseRentalWizard: React.FC = () => {
                   srcDoc={compiledHtml}
                   title="Live Agreement Preview"
                   className="w-full h-full border-0 bg-transparent flex-1"
+                  sandbox="allow-scripts"
                   onLoad={() => {
+                    if (pendingClauseFocusRef.current) {
+                      previewIframeRef.current?.contentWindow?.postMessage({ type: 'preview-clause-focus', clauseId: pendingClauseFocusRef.current }, '*');
+                      pendingClauseFocusRef.current = null;
+                      return;
+                    }
                     if (lastFocusedFieldRef.current) {
                       scrollToFieldInPreview(lastFocusedFieldRef.current, false, false);
                     }
@@ -1283,7 +1346,7 @@ export const HouseRentalWizard: React.FC = () => {
       </div>
 
       <CreateClientModal
-        isOpen={isCreateModalOpen}
+        isOpen={isCreateModalOpen && !selectedTaskId}
         onClose={() => setIsCreateModalOpen(false)}
         onCreated={(client, matter) => {
           setSelectedClientId(client.id);

@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSummary';
 import { CreateClientModal } from '../common/CreateClientModal';
 import { NumericInput } from '../common/NumericInput';
 import {
@@ -30,7 +31,8 @@ import type {
   PaymentMethod,
   AgreementOfSaleWizardState,
 } from '../../types/agreementOfSaleWizardTypes';
-import { compileAgreementOfSale } from '../../utils/AgreementOfSaleCompiler';
+import { compileAgreementOfSale, getAgreementOfSaleClauseOrder } from '../../utils/AgreementOfSaleCompiler';
+import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
 import {
   agreementOfSalePaymentTranslationVariables,
   agreementOfSaleTranslationValues,
@@ -40,8 +42,17 @@ import { canInviteClients } from '../../utils/permissions';
 import { DocumentLanguage } from '../../../shared/localization/types';
 import { hasApprovedAgreementOfSaleKannadaContent } from '../../../shared/localization/agreementOfSale';
 import { useTranslatedDocumentValues } from '../../hooks/useTranslatedDocumentValues';
+import { amountToWords } from '../../../shared/amountToWords';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
+const PARTY_IDENTITY_PAIR_BY_SELECT_ID: Record<string, string> = {
+  vendorSalutation: 'vendorName',
+  vendorRelationPrefix: 'vendorRelativeName',
+  purchaserSalutation: 'purchaserName',
+  purchaserRelationPrefix: 'purchaserRelativeName',
+};
+const PARTY_IDENTITY_NAME_FIELD_IDS = new Set(Object.values(PARTY_IDENTITY_PAIR_BY_SELECT_ID));
+const createClauseId = (): string => `agreement-clause-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 
 const hasPaymentData = (payment: PaymentInstallment): boolean => Boolean(
   payment.amount || payment.amountInWords.trim() || payment.instrumentNumber.trim() || payment.date || payment.bank.trim(),
@@ -118,11 +129,18 @@ const useAutoGrow = (value: string) => {
 
 const PaymentInstallmentRepeater: React.FC<{
   values: PaymentInstallment[];
+  language: DocumentLanguage;
   onChange: (values: PaymentInstallment[]) => void;
   onFocusField: (field: string) => void;
-}> = ({ values, onChange, onFocusField }) => {
+}> = ({ values, language, onChange, onFocusField }) => {
   const update = (index: number, updates: Partial<PaymentInstallment>) => {
-    onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, ...updates } : row));
+    onChange(values.map((row, rowIndex) => {
+      if (rowIndex !== index) return row;
+      if (Object.prototype.hasOwnProperty.call(updates, 'amount')) {
+        return { ...row, ...updates, amountInWords: amountToWords(updates.amount ?? 0), amountInWordsByLanguage: { en: amountToWords(updates.amount ?? 0, 'en'), kn: amountToWords(updates.amount ?? 0, 'kn') } };
+      }
+      return { ...row, ...updates };
+    }));
   };
 
   return (
@@ -176,7 +194,7 @@ const PaymentInstallmentRepeater: React.FC<{
                 <NumericInput value={row.amount} min={0} onFocus={() => onFocusField(`paymentInstallments.${index}.amount`)} onClick={() => onFocusField(`paymentInstallments.${index}.amount`)} onChange={value => update(index, { amount: value === '' ? 0 : value })} className={`${inputClass} mt-1`} />
               </label>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Amount in Words <span className="font-normal text-slate-400">(optional)</span>
-                <input value={row.amountInWords} onFocus={() => onFocusField(`paymentInstallments.${index}.amountInWords`)} onClick={() => onFocusField(`paymentInstallments.${index}.amountInWords`)} onChange={event => update(index, { amountInWords: event.target.value })} className={`${inputClass} mt-1`} placeholder="Rupees Three Lakhs only" />
+                <input value={row.amountInWordsByLanguage?.[language] ?? row.amountInWords} onFocus={() => onFocusField(`paymentInstallments.${index}.amountInWords`)} onClick={() => onFocusField(`paymentInstallments.${index}.amountInWords`)} onChange={event => update(index, { amountInWords: language === DocumentLanguage.EN ? event.target.value : row.amountInWords, amountInWordsByLanguage: { ...row.amountInWordsByLanguage, [language]: event.target.value } })} className={`${inputClass} mt-1`} placeholder="Rupees Three Lakhs only" />
               </label>
             </div>
 
@@ -227,15 +245,22 @@ const Field: React.FC<{
   error?: string;
   onUpdate: (updates: Partial<AgreementOfSaleWizardState>) => void;
   onFocusField: (field: string) => void;
-}> = ({ question, state, error, onUpdate, onFocusField }) => {
+  language: DocumentLanguage;
+}> = ({ question, state, error, onUpdate, onFocusField, language }) => {
   const key = question.id as keyof AgreementOfSaleWizardState;
+  const controlId = `agreement-of-sale-${String(question.id)}`;
   const rawValue = state[key];
-  const value = typeof rawValue === 'string' || typeof rawValue === 'number' ? rawValue : '';
+  const localizedRaw = key === 'totalSaleConsiderationInWords'
+    ? state.totalSaleConsiderationInWordsByLanguage?.[language] ?? rawValue
+    : key === 'advanceReceivedInWords'
+      ? state.advanceReceivedInWordsByLanguage?.[language] ?? rawValue
+      : rawValue;
+  const value = typeof localizedRaw === 'string' || typeof localizedRaw === 'number' ? localizedRaw : '';
   const textValue = String(value);
   const textareaRef = useAutoGrow(textValue);
 
   if (question.id === 'paymentInstallments') {
-    return <PaymentInstallmentRepeater values={state.paymentInstallments} onChange={paymentInstallments => onUpdate({ paymentInstallments })} onFocusField={onFocusField} />;
+    return <PaymentInstallmentRepeater values={state.paymentInstallments} language={language} onChange={paymentInstallments => onUpdate({ paymentInstallments })} onFocusField={onFocusField} />;
   }
 
   if (question.type === 'checkbox') {
@@ -267,19 +292,42 @@ const Field: React.FC<{
     );
   }
 
+  if (question.type === 'yesno') {
+    const selected = textValue === 'yes' || textValue === 'no' ? textValue : '';
+    return <div id={controlId} role="group" aria-label={question.label} className="flex flex-wrap gap-2" onFocus={() => onFocusField(String(question.id))}>
+      {(['yes', 'no'] as const).map(option => <button
+        key={option}
+        type="button"
+        aria-pressed={selected === option}
+        onClick={() => { onFocusField(String(question.id)); onUpdate({ [key]: option } as Partial<AgreementOfSaleWizardState>); }}
+        className={`min-w-16 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors ${selected === option ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300'}`}
+      >{option === 'yes' ? 'Yes' : 'No'}</button>)}
+    </div>;
+  }
+
   if (question.type === 'textarea') {
-    return <textarea ref={textareaRef} value={textValue} onFocus={() => onFocusField(String(question.id))} onClick={() => onFocusField(String(question.id))} onChange={event => onUpdate({ [key]: event.target.value } as Partial<AgreementOfSaleWizardState>)} placeholder={question.placeholder} rows={4} className={`${inputClass} resize-none overflow-hidden ${error ? 'border-rose-500' : ''}`} aria-invalid={Boolean(error)} />;
+    return <textarea id={controlId} ref={textareaRef} value={textValue} onFocus={() => onFocusField(String(question.id))} onClick={() => onFocusField(String(question.id))} onChange={event => onUpdate({ [key]: event.target.value } as Partial<AgreementOfSaleWizardState>)} placeholder={question.placeholder} rows={4} className={`${inputClass} resize-none overflow-hidden ${error ? 'border-rose-500' : ''}`} aria-invalid={Boolean(error)} />;
   }
 
   if (question.type === 'date') {
-    return <input type="date" value={textValue} onFocus={() => onFocusField(String(question.id))} onClick={() => onFocusField(String(question.id))} onChange={event => onUpdate({ [key]: event.target.value } as Partial<AgreementOfSaleWizardState>)} className={`${inputClass} ${error ? 'border-rose-500' : ''}`} aria-invalid={Boolean(error)} />;
+    return <input id={controlId} type="date" value={textValue} onFocus={() => onFocusField(String(question.id))} onClick={() => onFocusField(String(question.id))} onChange={event => onUpdate({ [key]: event.target.value } as Partial<AgreementOfSaleWizardState>)} className={`${inputClass} ${error ? 'border-rose-500' : ''}`} aria-invalid={Boolean(error)} />;
+  }
+
+  if (question.type === 'select') {
+    const options = question.options || [];
+    const hasCurrentOption = options.some(option => option.value === textValue);
+    return <select id={controlId} value={textValue} onFocus={() => onFocusField(String(question.id))} onClick={() => onFocusField(String(question.id))} onChange={event => onUpdate({ [key]: event.target.value } as Partial<AgreementOfSaleWizardState>)} className={`${inputClass} ${error ? 'border-rose-500' : ''}`} aria-invalid={Boolean(error)}>
+      <option value="">Select…</option>
+      {textValue && !hasCurrentOption && <option value={textValue}>Existing value: {textValue}</option>}
+      {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>;
   }
 
   if (question.type === 'number') {
     return <NumericInput value={typeof rawValue === 'number' ? rawValue : ''} min={0} onFocus={() => onFocusField(String(question.id))} onClick={() => onFocusField(String(question.id))} onChange={next => onUpdate({ [key]: next === '' ? 0 : next } as Partial<AgreementOfSaleWizardState>)} className={`${inputClass} ${error ? 'border-rose-500' : ''}`} placeholder={question.placeholder} />;
   }
 
-  return <input type="text" value={textValue} onFocus={() => onFocusField(String(question.id))} onClick={() => onFocusField(String(question.id))} onChange={event => onUpdate({ [key]: event.target.value } as Partial<AgreementOfSaleWizardState>)} placeholder={question.placeholder} className={`${inputClass} ${error ? 'border-rose-500' : ''}`} aria-invalid={Boolean(error)} />;
+  return <input id={controlId} type="text" value={textValue} onFocus={() => onFocusField(String(question.id))} onClick={() => onFocusField(String(question.id))} onChange={event => onUpdate({ [key]: event.target.value } as Partial<AgreementOfSaleWizardState>)} placeholder={question.placeholder} className={`${inputClass} ${error ? 'border-rose-500' : ''}`} aria-invalid={Boolean(error)} />;
 };
 
 export const AgreementOfSaleWizard: React.FC = () => {
@@ -317,12 +365,13 @@ export const AgreementOfSaleWizard: React.FC = () => {
   const [showPreview, setShowPreview] = useState(true);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const lastGoodCompiledHtmlRef = useRef<{ language: DocumentLanguage; html: string } | null>(null);
+  const lastGoodCompiledHtmlRef = useRef<{ language: DocumentLanguage; html: string; exportHtml: string } | null>(null);
   const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || '');
   const [selectedMatterId, setSelectedMatterId] = useState('');
-  const [previewHeight, setPreviewHeight] = useState(1100);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const lastFocusedFieldRef = useRef<string | null>(null);
+  const pendingClauseFocusRef = useRef<string | null>(null);
+  const formScrollRef = useRef<HTMLDivElement>(null);
 
   const kannadaStaticTextReady = hasApprovedAgreementOfSaleKannadaContent(templateVersion);
   const translationFieldValues = useMemo(() => agreementOfSaleTranslationValues(state), [state]);
@@ -342,13 +391,16 @@ export const AgreementOfSaleWizard: React.FC = () => {
   });
 
   const currentTab = AGREEMENT_OF_SALE_WIZARD_TABS[currentTabIndex];
+  const assignedTask = selectedTaskId ? tasks.find(task => task.id === selectedTaskId) : undefined;
   const availableMatters = useMemo(() => matters.filter(matter => matter.clientId === selectedClientId && matter.status === 'active'), [matters, selectedClientId]);
   const compilation = useMemo(() => {
     try {
-      const html = compileAgreementOfSale(state, language, translatedValues, templateVersion);
-      lastGoodCompiledHtmlRef.current = { language, html };
+      const html = compileAgreementOfSale(state, language, translatedValues, templateVersion, { interactive: true });
+      const exportHtml = compileAgreementOfSale(state, language, translatedValues, templateVersion);
+      lastGoodCompiledHtmlRef.current = { language, html, exportHtml };
       return {
         html,
+        exportHtml,
         error: null as string | null,
       };
     } catch (error) {
@@ -357,6 +409,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
         html: lastGoodCompiledHtmlRef.current?.language === language
           ? lastGoodCompiledHtmlRef.current.html
           : '<!doctype html><html><head><meta charset="UTF-8"><style>body{font-family:Arial,sans-serif;background:#f8fafc;color:#334155;padding:32px;line-height:1.6}main{max-width:640px;margin:10vh auto;background:white;border:1px solid #cbd5e1;border-radius:12px;padding:24px}h1{font-size:20px;margin:0 0 12px}</style></head><body><main><h1>Kannada preview is temporarily unavailable</h1><p>Complete the required Kannada content setup before generating this Agreement of Sale.</p></main></body></html>',
+        exportHtml: lastGoodCompiledHtmlRef.current?.language === language ? lastGoodCompiledHtmlRef.current.exportHtml : '',
         error: error instanceof Error ? error.message : 'Kannada compilation is unavailable.',
       };
     }
@@ -367,26 +420,68 @@ export const AgreementOfSaleWizard: React.FC = () => {
   );
 
   useEffect(() => {
+    if (assignedTask) {
+      setSelectedClientId(assignedTask.clientId);
+      setSelectedMatterId(assignedTask.matterId);
+      return;
+    }
+    if (selectedTaskId) return;
     if (!selectedClientId && clients[0]?.id) setSelectedClientId(clients[0].id);
-  }, [clients, selectedClientId]);
+  }, [assignedTask?.id, assignedTask?.clientId, assignedTask?.matterId, selectedTaskId, clients, selectedClientId]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
-      if (event.data?.type === 'lexdraft-iframe-height' && Number.isFinite(event.data.height)) setPreviewHeight(Math.max(700, Number(event.data.height)));
+      const action = event.data?.type === 'preview-clause-action' ? event.data.action : event.data?.type === 'preview-clause-edit' ? 'edit' : null;
+      const clauseId = event.data?.clauseId;
+      if (!['insert', 'delete', 'edit'].includes(action) || typeof clauseId !== 'string') return;
+      const current = stateRef.current;
+      const known = getAgreementOfSaleClauseOrder(current.clauseLayout);
+      if (!known.includes(clauseId)) return;
+      const baseLayout = { ...(current.clauseLayout || { inserted: [], deleted: [] }), order: known };
+      let clauseLayout = baseLayout;
+      if (action === 'insert') {
+        const newId = createClauseId();
+        pendingClauseFocusRef.current = newId;
+        clauseLayout = reducePreviewClauseLayout(baseLayout, { type: 'insert-after', clauseId, newId });
+      }
+      else if (action === 'delete') clauseLayout = reducePreviewClauseLayout(baseLayout, { type: 'delete', clauseId });
+      else if (baseLayout.inserted.some(clause => clause.id === clauseId) && typeof event.data?.text === 'string') {
+        clauseLayout = reducePreviewClauseLayout(baseLayout, { type: 'edit', clauseId, text: event.data.text });
+      } else return;
+      const next = { ...current, clauseLayout };
+      stateRef.current = next;
+      if (action !== 'edit') setState(next);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
   const updateState = useCallback((updates: Partial<AgreementOfSaleWizardState>) => {
-    setState(previous => ({ ...previous, ...updates }));
+    let normalized = { ...updates };
+    const pairs = [
+      ['totalSaleConsideration', 'totalSaleConsiderationInWords', 'totalSaleConsiderationInWordsByLanguage'],
+      ['advanceReceivedToDate', 'advanceReceivedInWords', 'advanceReceivedInWordsByLanguage'],
+    ] as const;
+    for (const [amountKey, wordsKey, languageKey] of pairs) {
+      if (Object.prototype.hasOwnProperty.call(updates, amountKey)) {
+        const amount = updates[amountKey] as number;
+        normalized = { ...normalized, [wordsKey]: amountToWords(amount), [languageKey]: { en: amountToWords(amount, 'en'), kn: amountToWords(amount, 'kn') } };
+      } else if (Object.prototype.hasOwnProperty.call(updates, wordsKey)) {
+        const value = updates[wordsKey] as string;
+        const current = stateRef.current[languageKey] || {};
+        normalized = { ...normalized, [languageKey]: { ...current, [language]: value }, [wordsKey]: language === DocumentLanguage.EN ? value : stateRef.current[wordsKey] };
+      }
+    }
+    const next = { ...stateRef.current, ...normalized };
+    stateRef.current = next;
+    setState(next);
     setErrors(previous => {
       const next = { ...previous };
       Object.keys(updates).forEach(key => delete next[key]);
       return next;
     });
-  }, []);
+  }, [language]);
 
   const scrollToFieldInPreview = useCallback((field: string, smooth = true, flash = true) => {
     lastFocusedFieldRef.current = field;
@@ -394,7 +489,12 @@ export const AgreementOfSaleWizard: React.FC = () => {
   }, []);
 
   const stateRef = useRef(state);
-  stateRef.current = state;
+  stateRef.current = state.clauseLayout === stateRef.current.clauseLayout
+    ? state
+    : { ...state, clauseLayout: stateRef.current.clauseLayout ?? state.clauseLayout };
+  const flushClauseEdits = () => {
+    if (stateRef.current !== state) setState(stateRef.current);
+  };
   const firstPreviewFieldForTab = useCallback((tabIndex: number): string => {
     const currentState = stateRef.current;
     const tab = AGREEMENT_OF_SALE_WIZARD_TABS[tabIndex];
@@ -431,11 +531,26 @@ export const AgreementOfSaleWizard: React.FC = () => {
     }
     if (previousTabIndexRef.current === currentTabIndex) return;
     previousTabIndexRef.current = currentTabIndex;
+    const invalidQuestion = currentTab.groups.flatMap(group => group.questions).find(question => errors[question.id]);
+    const invalidScrollTimer = window.setTimeout(() => {
+      const container = formScrollRef.current;
+      const target = invalidQuestion
+        ? Array.from(container?.querySelectorAll<HTMLElement>('[data-question-id]') || [])
+            .find(element => element.dataset.questionId === invalidQuestion.id) || null
+        : null;
+      if (container && target) {
+        const containerRect = container.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        container.scrollTo({ top: container.scrollTop + targetRect.top - containerRect.top - 24, behavior: 'smooth' });
+      } else {
+        container?.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 0);
     const timer = window.setTimeout(() => {
       scrollToFieldInPreview(firstPreviewFieldForTab(currentTabIndex));
     }, 50);
-    return () => window.clearTimeout(timer);
-  }, [currentTabIndex, firstPreviewFieldForTab, scrollToFieldInPreview]);
+    return () => { window.clearTimeout(timer); window.clearTimeout(invalidScrollTimer); };
+  }, [currentTabIndex, currentTab, errors, firstPreviewFieldForTab, scrollToFieldInPreview]);
 
   const collectValidationErrors = (tabs: typeof AGREEMENT_OF_SALE_WIZARD_TABS): Record<string, string> => {
     const validationErrors: Record<string, string> = {};
@@ -465,7 +580,20 @@ export const AgreementOfSaleWizard: React.FC = () => {
     return allErrors;
   };
 
+  const scrollFormToQuestion = (questionId: string) => {
+    window.setTimeout(() => {
+      const container = formScrollRef.current;
+      const target = Array.from(container?.querySelectorAll<HTMLElement>('[data-question-id]') || [])
+        .find(element => element.dataset.questionId === questionId);
+      if (!container || !target) return;
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      container.scrollTo({ top: container.scrollTop + targetRect.top - containerRect.top - 24, behavior: 'smooth' });
+    }, 0);
+  };
+
   const navigateToTab = (targetIndex: number) => {
+    flushClauseEdits();
     if (targetIndex <= currentTabIndex) {
       setCurrentTabIndex(targetIndex);
       return;
@@ -474,7 +602,15 @@ export const AgreementOfSaleWizard: React.FC = () => {
     if (Object.keys(errorsBeforeTarget).length > 0) {
       setErrors(errorsBeforeTarget);
       const firstInvalidTab = AGREEMENT_OF_SALE_WIZARD_TABS.findIndex(tab => tab.groups.some(group => group.questions.some(question => errorsBeforeTarget[question.id])));
-      if (firstInvalidTab >= 0) setCurrentTabIndex(firstInvalidTab);
+      if (firstInvalidTab >= 0) {
+        setCurrentTabIndex(firstInvalidTab);
+        if (firstInvalidTab === currentTabIndex) {
+          const firstInvalidQuestion = AGREEMENT_OF_SALE_WIZARD_TABS[firstInvalidTab].groups
+            .flatMap(group => group.questions)
+            .find(question => errorsBeforeTarget[question.id]);
+          if (firstInvalidQuestion) scrollFormToQuestion(firstInvalidQuestion.id);
+        }
+      }
       showToast('Please complete the earlier required fields before opening this step.', 'error');
       return;
     }
@@ -482,7 +618,11 @@ export const AgreementOfSaleWizard: React.FC = () => {
   };
 
   const goNext = () => {
+    flushClauseEdits();
     if (!validateCurrentTab()) {
+      const currentErrors = collectValidationErrors([currentTab]);
+      const firstInvalid = currentTab.groups.flatMap(group => group.questions).find(question => currentErrors[question.id]);
+      if (firstInvalid) scrollFormToQuestion(firstInvalid.id);
       showToast('Please fill all required fields before proceeding.', 'error');
       return;
     }
@@ -509,13 +649,17 @@ export const AgreementOfSaleWizard: React.FC = () => {
       showToast('Please complete all required fields before saving.', 'error');
       return;
     }
+    if (selectedTaskId && !assignedTask) return showToast('The assigned task is still loading. Refresh the task list before saving.', 'error');
     if (!selectedClientId) return showToast('Please select a client before saving.', 'error');
     const matterId = selectedMatterId || availableMatters[0]?.id;
     if (!matterId) return showToast('Please select a matter for this document.', 'error');
+    if (assignedTask && (selectedClientId !== assignedTask.clientId || matterId !== assignedTask.matterId)) return showToast('This agreement must use the client and matter assigned to its task.', 'error');
     setIsSubmitting(true);
     try {
-      const variables = Object.fromEntries(Object.entries({ ...state, __content__: compiledHtml }).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]));
-      Object.assign(variables, agreementOfSalePaymentTranslationVariables(state));
+      const saveState = stateRef.current;
+      const exportHtml = compileAgreementOfSale(saveState, language, translatedValues, templateVersion);
+      const variables = Object.fromEntries(Object.entries({ ...saveState, __content__: exportHtml }).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]));
+      Object.assign(variables, agreementOfSalePaymentTranslationVariables(saveState));
       const task = selectedTaskId ? tasks.find(candidate => candidate.id === selectedTaskId) : undefined;
       const document = await generateDocument(
         AGREEMENT_OF_SALE_TEMPLATE_ID,
@@ -553,14 +697,14 @@ export const AgreementOfSaleWizard: React.FC = () => {
               <span>Language</span>
               <select
                 value={language}
-                onChange={event => setLanguage(event.target.value as DocumentLanguage)}
+                onChange={event => { flushClauseEdits(); setLanguage(event.target.value as DocumentLanguage); }}
                 className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
               >
                 <option value={DocumentLanguage.EN}>English</option>
                 <option value={DocumentLanguage.KN}>ಕನ್ನಡ (Kannada)</option>
               </select>
             </label>
-            <button type="button" onClick={() => setShowPreview(value => !value)} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"><Eye size={13} /> {showPreview ? 'Hide Preview' : 'Show Preview'}</button><button type="button" onClick={() => { setActiveTab('document_generator'); }} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"><X size={13} /> Exit Wizard</button>
+            <button type="button" onClick={() => { flushClauseEdits(); setShowPreview(value => !value); }} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"><Eye size={13} /> {showPreview ? 'Hide Preview' : 'Show Preview'}</button><button type="button" onClick={() => { flushClauseEdits(); setActiveTab('document_generator'); }} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"><X size={13} /> Exit Wizard</button>
           </div>
         </div>
         {language === DocumentLanguage.KN && <div role="status" className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-6 py-2.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -578,60 +722,107 @@ export const AgreementOfSaleWizard: React.FC = () => {
         <div className="flex items-stretch overflow-x-auto px-6">
           {AGREEMENT_OF_SALE_WIZARD_TABS.map((tab, index) => <button type="button" key={tab.id} onClick={() => navigateToTab(index)} className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-5 py-3 text-sm font-semibold ${index === currentTabIndex ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-400' : index < currentTabIndex ? 'border-transparent text-blue-600' : 'border-transparent text-slate-500'}`}>{index < currentTabIndex && <CheckCircle2 size={14} />}{tab.label}</button>)}
         </div>
+        <div className="flex border-b border-slate-200 px-4 py-2 lg:hidden dark:border-slate-800">
+          <button type="button" onClick={() => setShowPreview(false)} aria-pressed={!showPreview} className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold ${!showPreview ? 'bg-blue-700 text-white' : 'text-slate-600 dark:text-slate-300'}`}>Form</button>
+          <button type="button" onClick={() => setShowPreview(true)} aria-pressed={showPreview} className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold ${showPreview ? 'bg-blue-700 text-white' : 'text-slate-600 dark:text-slate-300'}`}>Preview</button>
+        </div>
         <div className="h-1 bg-slate-200 dark:bg-slate-900"><div className="h-full bg-blue-600 transition-all" style={{ width: `${((currentTabIndex + 1) / AGREEMENT_OF_SALE_WIZARD_TABS.length) * 100}%` }} /></div>
       </div>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className={`${showPreview ? 'w-[480px] lg:w-[540px] xl:w-[580px]' : 'mx-auto w-full max-w-3xl'} shrink-0 overflow-y-auto`}>
+        <div ref={formScrollRef} className={`${showPreview ? 'w-[480px] lg:w-[540px] xl:w-[580px]' : 'mx-auto w-full max-w-3xl'} ${showPreview ? 'hidden lg:block' : 'block'} shrink-0 overflow-y-auto`}>
           <div className="px-8 py-8">
-            <div className="mb-8"><p className="mb-2 text-xs font-bold uppercase tracking-widest text-blue-600">Step {currentTabIndex + 1} of {AGREEMENT_OF_SALE_WIZARD_TABS.length}</p><h2 className="text-xl font-bold">{currentTab.label}</h2></div>
+            <div className="mb-6">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">Step {currentTabIndex + 1} of {AGREEMENT_OF_SALE_WIZARD_TABS.length}</span>
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{Math.round(((currentTabIndex + 1) / AGREEMENT_OF_SALE_WIZARD_TABS.length) * 100)}% Complete</span>
+              </div>
+              <div className="mb-3 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${AGREEMENT_OF_SALE_WIZARD_TABS.length}, minmax(0, 1fr))` }} aria-hidden="true">
+                {AGREEMENT_OF_SALE_WIZARD_TABS.map((tab, index) => <div key={tab.id} className={`h-1.5 rounded-full transition-all duration-300 ${index < currentTabIndex ? 'bg-emerald-500 dark:bg-emerald-400' : index === currentTabIndex ? 'bg-blue-600 shadow-sm dark:bg-blue-400' : 'bg-slate-200 dark:bg-slate-800'}`} title={`${index + 1}. ${tab.label}`} />)}
+              </div>
+              <h2 className="text-xl font-bold">{currentTab.label}</h2>
+            </div>
             {currentTab.groups.map(group => <div key={group.id} className="mb-8">
               <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-800"><h3 className="text-base font-bold text-slate-700 dark:text-slate-200">{group.title}</h3><button type="button" onClick={() => setActiveFaqKey(activeFaqKey === group.id ? null : group.id)} className="flex items-center gap-1 text-xs font-medium text-blue-600"><HelpCircle size={14} /> FAQ</button></div>
               {activeFaqKey === group.id && <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-relaxed text-blue-900 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200" dangerouslySetInnerHTML={{ __html: AGREEMENT_OF_SALE_FAQ_CONTENT[currentTab.id === 'considerationPayment' ? 'consideration' : currentTab.id === 'scheduleProperty' ? 'property' : currentTab.id] || AGREEMENT_OF_SALE_FAQ_CONTENT.parties }} />}
               {group.questions.map(question => {
                 // Respect showIf — skip rendering if the condition is false
                 if (question.showIf && !question.showIf(state)) return null;
+                const questionId = String(question.id);
 
-                // Checkbox type: render as a toggle row with no wrapping <label>
-                if (question.type === 'checkbox') {
+                if (PARTY_IDENTITY_NAME_FIELD_IDS.has(questionId)) return null;
+
+                const pairedNameId = PARTY_IDENTITY_PAIR_BY_SELECT_ID[questionId];
+                if (pairedNameId) {
+                  const pairedNameQuestion = group.questions.find(candidate => String(candidate.id) === pairedNameId);
+                  if (pairedNameQuestion && (!pairedNameQuestion.showIf || pairedNameQuestion.showIf(state))) {
+                    const pairQuestions = [question, pairedNameQuestion];
+                    return (
+                      <div key={`identity-pair-${questionId}`} className="mb-5 grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
+                        {pairQuestions.map(pairedQuestion => {
+                          const pairedId = String(pairedQuestion.id);
+                          const pairedError = errors[pairedId];
+                          return <div key={pairedId} data-question-id={pairedId} className="min-w-0">
+                            <label htmlFor={`agreement-of-sale-${pairedId}`} className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{pairedQuestion.label}{pairedQuestion.required && <span className="ml-1 text-rose-500">*</span>}</label>
+                            {pairedQuestion.helpText && <p className="mb-2 text-xs leading-relaxed text-slate-500">{pairedQuestion.helpText}</p>}
+                            <Field question={pairedQuestion} state={state} language={language} error={pairedError} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
+                            {pairedError && <p className="mt-1 text-xs text-rose-500">{pairedError}</p>}
+                          </div>;
+                        })}
+                      </div>
+                    );
+                  }
+                }
+
+                // Button-based controls render as a labeled row without a wrapping <label>.
+                if (question.type === 'checkbox' || question.type === 'yesno') {
                   return (
-                    <div key={String(question.id)} className="mb-3">
-                      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{question.label}</p>
-                      <Field question={question} state={state} error={errors[String(question.id)]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
+                    <div key={String(question.id)} data-question-id={String(question.id)} className="mb-5">
+                      <p className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}</p>
+                      {question.helpText && <p className="mb-2 text-xs leading-relaxed text-slate-500">{question.helpText}</p>}
+                      <Field question={question} state={state} language={language} error={errors[String(question.id)]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
                     </div>
                   );
                 }
 
                 return (
-                  <div key={String(question.id)} className="mb-5">
-                    <label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}{question.required && <span className="ml-1 text-rose-500">*</span>}</label>
+                  <div key={String(question.id)} data-question-id={String(question.id)} className="mb-5">
+                    <label htmlFor={`agreement-of-sale-${questionId}`} className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}{question.required && <span className="ml-1 text-rose-500">*</span>}</label>
                     {question.helpText && <p className="mb-2 text-xs leading-relaxed text-slate-500">{question.helpText}</p>}
-                    <Field question={question} state={state} error={errors[String(question.id)]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
+                    <Field question={question} state={state} language={language} error={errors[String(question.id)]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
                     {errors[String(question.id)] && <p className="mt-1 text-xs text-rose-500">{errors[String(question.id)]}</p>}
                   </div>
                 );
               })}
             </div>)}
 
-            {currentTabIndex === AGREEMENT_OF_SALE_WIZARD_TABS.length - 1 && <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80"><h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-600" /> Save to Document Vault</h3><label className="mb-4 block text-sm font-semibold">Client<select value={selectedClientId} onChange={event => { setSelectedClientId(event.target.value); setSelectedMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><div className="mb-4 flex justify-end"><button type="button" onClick={() => setIsCreateModalOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-blue-600 disabled:opacity-40">+ Create New Client</button></div><label className="block text-sm font-semibold">Matter<select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={event => setSelectedMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label><div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => handleSaveToVault(false)} disabled={isSubmitting || isKannadaGenerationBlocked} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} /> Save Draft to Vault</button><button type="button" onClick={() => handleSaveToVault(true)} disabled={isSubmitting || isKannadaGenerationBlocked} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} /> {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}</button></div></div>}
+            {currentTabIndex === AGREEMENT_OF_SALE_WIZARD_TABS.length - 1 && <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80"><h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-600" /> Save to Document Vault</h3>{selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} className="mb-4" /> : <><label className="mb-4 block text-sm font-semibold">Client<select value={selectedClientId} onChange={event => { setSelectedClientId(event.target.value); setSelectedMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><div className="mb-4 flex justify-end"><button type="button" onClick={() => setIsCreateModalOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-blue-600 disabled:opacity-40">+ Create New Client</button></div><label className="block text-sm font-semibold">Matter<select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={event => setSelectedMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label></>}<div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => handleSaveToVault(false)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} /> Save Draft to Vault</button><button type="button" onClick={() => handleSaveToVault(true)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} /> {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}</button></div></div>}
 
-            <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-6 dark:border-slate-800"><button type="button" onClick={() => setCurrentTabIndex(index => Math.max(0, index - 1))} disabled={currentTabIndex === 0} className="flex items-center gap-2 rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold disabled:opacity-40 dark:border-slate-800"><ChevronLeft size={16} /> Back</button>{currentTabIndex < AGREEMENT_OF_SALE_WIZARD_TABS.length - 1 && <button type="button" onClick={goNext} className="flex items-center gap-2 rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white"><span>Save and Continue</span><ChevronRight size={16} /></button>}</div>
+            <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-6 dark:border-slate-800"><button type="button" onClick={() => { flushClauseEdits(); setCurrentTabIndex(index => Math.max(0, index - 1)); }} disabled={currentTabIndex === 0} className="flex items-center gap-2 rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold disabled:opacity-40 dark:border-slate-800"><ChevronLeft size={16} /> Back</button>{currentTabIndex < AGREEMENT_OF_SALE_WIZARD_TABS.length - 1 && <button type="button" onClick={goNext} className="flex items-center gap-2 rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white"><span>Save and Continue</span><ChevronRight size={16} /></button>}</div>
           </div>
         </div>
-        {showPreview && <div className="flex min-w-0 flex-1 flex-col overflow-hidden border-l border-slate-200 dark:border-slate-800">
+        {showPreview && <div className="flex min-w-[500px] flex-1 flex-col overflow-hidden border-l border-slate-200 dark:border-slate-800">
           <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-[#F7F5F2] px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Live Agreement Preview</span>
+              <span className="rounded-full bg-[#dbeaff] px-2.5 py-0.5 text-[11px] font-medium text-[#1e40af] dark:bg-blue-950 dark:text-blue-300">Auto-scroll Sync</span>
               {language === DocumentLanguage.KN && <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${compilation.error || translationStatus === 'failed' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' : translationStatus === 'ready' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'}`}>
                 {compilation.error ? 'Kannada unavailable' : translationStatus === 'failed' ? 'Translation error' : translationStatus === 'ready' ? 'Translated' : translationStatus === 'loading' ? 'Translating…' : 'Pending'}
               </span>}
             </div>
-            <button type="button" onClick={() => setShowPreview(false)} className="flex items-center gap-1 text-xs text-slate-500"><Eye size={14} /> Hide</button>
+            <div className="flex items-center gap-3">
+              <span className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-600 dark:bg-emerald-400" />Real-time</span>
+              <button type="button" onClick={() => { flushClauseEdits(); setShowPreview(false); }} className="flex items-center gap-1 text-xs text-slate-500"><Eye size={14} /> Hide</button>
+            </div>
           </div>
-                      <div className="min-h-0 flex-1 overflow-y-auto bg-[#e8e6e3] p-6 dark:bg-[#121316]"><iframe ref={iframeRef} srcDoc={compiledHtml} title="Live Agreement Preview" className="w-full border-0 bg-white" style={{ height: `${previewHeight}px`, minHeight: '700px' }} onLoad={() => { const focusedField = lastFocusedFieldRef.current; if (focusedField) window.setTimeout(() => scrollToFieldInPreview(focusedField, false, false), 40); }} /></div>
+          <div className="flex flex-1 justify-center overflow-y-auto bg-[#e8e6e3] p-6 dark:bg-[#121316]">
+            <div className="flex min-h-full w-full max-w-[850px] flex-col overflow-hidden rounded-sm border border-slate-200/80 bg-white shadow-[0_10px_15px_-3px_rgba(0,0,0,0.1),0_4px_6px_-4px_rgba(0,0,0,0.1)] dark:border-slate-800 dark:bg-slate-900">
+              <iframe ref={iframeRef} srcDoc={compiledHtml} title="Live Agreement Preview" className="h-full min-h-0 w-full flex-1 border-0 bg-white dark:bg-slate-900" style={{ height: '100%' }} onLoad={() => { const clauseId = pendingClauseFocusRef.current; if (clauseId) { pendingClauseFocusRef.current = null; iframeRef.current?.contentWindow?.postMessage({ type: 'preview-clause-focus', clauseId }, '*'); return; } const focusedField = lastFocusedFieldRef.current; if (focusedField) window.setTimeout(() => scrollToFieldInPreview(focusedField, false, false), 40); }} />
+            </div>
+          </div>
         </div>}
       </div>
-      <CreateClientModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setSelectedClientId(client.id); setSelectedMatterId(matter.id); }} />
+      <CreateClientModal isOpen={isCreateModalOpen && !selectedTaskId} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setSelectedClientId(client.id); setSelectedMatterId(matter.id); }} />
     </div>
   );
 };

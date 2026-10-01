@@ -12,6 +12,8 @@
  */
 
 import type { ReleaseDeedWizardState, ReleasorMember } from '../types/releaseDeedWizardTypes';
+import type { ReleaseDeedClauseLayout } from '../types/releaseDeedWizardTypes';
+import { PREVIEW_CLAUSE_BRIDGE_SCRIPT, renderInlineClauseControls } from './previewClauseBridge';
 import { DocumentLanguage } from '../../shared/localization/types';
 import { isFieldTranslatable } from '../../shared/localization/fieldMetadata';
 import {
@@ -252,6 +254,32 @@ const OPERATIVE_CLAUSES = [
   'The Releasee has this day accepted the release of the Schedule property released in his favour by the Releasors. The releasors have delivered physical possession of the schedule property to the releasee and handed over the key of the residential house existing in the schedule property. The release is at liberty to change the katha in his name and the releasors do not have any objection for the same.',
 ];
 
+const RELEASE_DEED_CLAUSE_IDS = OPERATIVE_CLAUSES.map((_, index) => `clause-${String(index + 1).padStart(2, '0')}`);
+
+const mergeClauseOrder = (layout: ReleaseDeedClauseLayout | undefined): string[] => {
+  const deleted = new Set(layout?.deleted || []);
+  const active = RELEASE_DEED_CLAUSE_IDS.filter(id => !deleted.has(id));
+  const inserted = (layout?.inserted || []).map(clause => clause.id);
+  const available = new Set([...active, ...inserted]);
+  const order = (layout?.order || []).filter(id => available.has(id));
+  active.forEach((id, index) => {
+    if (order.includes(id)) return;
+    const next = active.slice(index + 1).find(candidate => order.includes(candidate));
+    if (next) order.splice(order.indexOf(next), 0, id);
+    else {
+      const previous = active.slice(0, index).reverse().find(candidate => order.includes(candidate));
+      if (previous) order.splice(order.indexOf(previous) + 1, 0, id);
+      else order.push(id);
+    }
+  });
+  inserted.forEach(id => { if (!order.includes(id)) order.push(id); });
+  return order;
+};
+
+export function getReleaseDeedClauseOrder(layout?: ReleaseDeedClauseLayout): string[] {
+  return mergeClauseOrder(layout);
+}
+
 // ─── Schedule Property section ────────────────────────────────────────────────
 
 const scheduleSection = (state: ReleaseDeedWizardState): string => {
@@ -322,9 +350,11 @@ ${releasorSigs}
 
 
 const SCROLL_SCRIPT = String.raw`<script>(function(){
-  var ACTIVE_KEY='lexdraft_active_target';
-  var POSITION_KEY='lexdraft_preview_scroll_y';
+  var ACTIVE_KEY='lexdraft_release_deed_active_target';
+  var POSITION_KEY='lexdraft_release_deed_preview_scroll_y';
   var programmatic=false;
+  var explicitTargetReceived=false;
+  var restoreRequested=false;
   function report(){window.parent.postMessage({type:'lexdraft-iframe-height',height:document.documentElement.scrollHeight},'*');}
   function fieldElements(fieldKey,root){
     var scope=root||document;
@@ -359,7 +389,8 @@ const SCROLL_SCRIPT = String.raw`<script>(function(){
   }
   window.addEventListener('message',function(event){
     var data=event&&event.data;
-    if(!data||data.type!=='lexdraft-scroll-to')return;
+    if(event.source!==window.parent||!data||data.type!=='lexdraft-scroll-to')return;
+    explicitTargetReceived=true;
     focusTarget({targetId:data.targetId||'',targetText:data.targetText||'',fieldKey:data.fieldKey||'',smooth:data.smooth!==false,flash:data.flash!==false});
   });
   window.addEventListener('scroll',function(){
@@ -367,12 +398,17 @@ const SCROLL_SCRIPT = String.raw`<script>(function(){
     try{sessionStorage.removeItem(ACTIVE_KEY);sessionStorage.setItem(POSITION_KEY,String(window.scrollY||window.pageYOffset||0));}catch(e){}
   },{passive:true});
   function restore(){
+    if(restoreRequested)return;
+    restoreRequested=true;
+    window.setTimeout(function(){
     try{
+      if(explicitTargetReceived)return;
       var active=sessionStorage.getItem(ACTIVE_KEY);
       if(active){focusTarget(JSON.parse(active));return;}
       var y=sessionStorage.getItem(POSITION_KEY);
-      if(y!==null)window.scrollTo(0,Number(y)||0);
+      if(y!==null){programmatic=true;window.scrollTo(0,Number(y)||0);window.setTimeout(function(){programmatic=false;},350);}
     }catch(e){}
+    },80);
   }
   window.addEventListener('load',function(){report();window.setTimeout(restore,0);window.setTimeout(report,100);});
   document.addEventListener('DOMContentLoaded',restore);
@@ -385,15 +421,16 @@ const RELEASE_DEED_CSS = `
 html{background:#d0d0d0;padding:24px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;background:transparent}
 .page{width:8.268in;max-width:8.268in;min-height:11.693in;margin:0 auto;padding:.793in .784in .805in .787in;background:#fff;box-shadow:0 2px 18px rgba(0,0,0,.18);font-family:"Bookman Old Style","Book Antiqua",Georgia,serif;font-size:12pt;color:#000;line-height:1.85}
+.stamp-paper-space{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:763 / 321;margin:0 0 24pt;border:1px solid #c8d0d8;color:#666;font:600 10pt Cambria,serif;text-align:center;page-break-inside:avoid;break-inside:avoid}
 p{margin:0}.doc-title{text-align:center;font-size:12pt;font-weight:700;text-decoration:underline;margin-bottom:.133in;line-height:1.85}.lead,.whereas,.hereinafter-cont,.clause,.schedule-desc{ text-align:justify;text-justify:inter-word;line-height:1.817;margin-bottom:6pt}.by-label,.in-favour,.hereinafter,.witness-label{line-height:1.85;margin-bottom:.133in}.party-name{margin-left:1.970in;margin-right:.703in;text-align:left;font-weight:700;line-height:1.85;margin-bottom:2pt}.party-number{display:inline-block;min-width:.24in;font-weight:700}.party-detail{margin-left:2.008in;text-align:justify;text-justify:inter-word;line-height:1.85;margin-bottom:2pt}.now-heading,.schedule-title{font-weight:700;line-height:1.85;margin-top:.133in;margin-bottom:.133in}.schedule-title{text-decoration:underline}.schedule-item,.schedule-boundary,.witness-item,.sig-name{line-height:1.85;margin-bottom:4pt}.witness-intro{text-align:justify;text-justify:inter-word;text-indent:.5in;line-height:1.799;margin-top:.133in;margin-bottom:.021in}.sig-heading{font-weight:700;line-height:1.85;margin-top:.133in;margin-bottom:4pt}.sig-name{text-align:center;margin-left:.817in}.draft-var{font-weight:700}.draft-var.field-empty{display:inline-block;min-width:.55in;border-bottom:1px solid #aaa;font-weight:normal}.field-active{background:rgba(99,102,241,.15);outline:2px solid rgba(99,102,241,.35);border-radius:2px}@media print{html,body{background:#fff;padding:0}.page{box-shadow:none;margin:0}}
 `;
 
-const wrapReleaseDeed = (body: string): string =>
-  `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release Deed</title><style>${RELEASE_DEED_CSS}</style></head><body><div class="page" data-release-deed-template="release-deed">${body}</div>${SCROLL_SCRIPT}</body></html>`;
+const wrapReleaseDeed = (body: string, interactive = false): string =>
+  `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release Deed</title><style>${RELEASE_DEED_CSS}${interactive ? '.clause-number{display:inline-block;min-width:24px}.preview-clause-actions{display:inline-flex;vertical-align:middle;margin-left:6px;gap:2px}.preview-clause-actions button{min-width:44px;min-height:44px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;font:600 11px Arial,sans-serif;cursor:pointer}.preview-clause-actions button:first-child{color:#047857;font-size:18px}.preview-clause-actions button:last-child{color:#b91c1c}.preview-clause-actions button:focus-visible,.preview-inserted-text:focus-visible{outline:2px solid #059669;outline-offset:2px}.preview-inserted-text{white-space:pre-wrap;outline:none}' : ''}</style></head><body><div class="page" data-release-deed-template="release-deed">${body}</div>${SCROLL_SCRIPT}${interactive ? PREVIEW_CLAUSE_BRIDGE_SCRIPT : ''}</body></html>`;
 
 // ─── Main compiler export ─────────────────────────────────────────────────────
 
-function compileReleaseDeedEnglish(state: ReleaseDeedWizardState): string {
+function compileReleaseDeedEnglish(state: ReleaseDeedWizardState, interactive = false): string {
   const releasors =
     state.releasors.length > 0
       ? state.releasors
@@ -413,6 +450,7 @@ function compileReleaseDeedEnglish(state: ReleaseDeedWizardState): string {
 
   // ── Title + lead para ────────────────────────────────────────────────────
   const titleBlock = `
+${state.includeStampPaper === 'yes' ? `<div data-field="includeStampPaper" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${interactive ? 'SPACE FOR STAMP PAPER' : ''}</div>` : ''}
 <p class="doc-title">RELEASE DEED</p>
 <p class="lead">THIS DEED OF RELEASE IS MADE AND EXECUTED ON THIS THE ${fld('executionDate', formatDate(state.executionDate))} AT ${fld('executionCity', state.executionCity)}</p>
 `;
@@ -441,10 +479,21 @@ ${releaseeBlock(state)}
   const nowHeading = `<p class="now-heading">NOW THIS DEED OF RELEASE WITNESSTH AS FOLLOWS:-</p>`;
 
   // ── Operative clauses ─────────────────────────────────────────────────────
-  const clausesHtml = OPERATIVE_CLAUSES.map(
-    (text, i) =>
-      `<p class="clause" data-section="clause-${String(i + 1).padStart(2, '0')}">${esc(text)}</p>`,
-  ).join('\n');
+  const clauseLayout = state.clauseLayout;
+  const insertedById = new Map((clauseLayout?.inserted || []).map(clause => [clause.id, clause.text]));
+  const sourceTextById = new Map(RELEASE_DEED_CLAUSE_IDS.map((id, index) => [id, OPERATIVE_CLAUSES[index]]));
+  const clausesHtml = mergeClauseOrder(clauseLayout).map((id, index) => {
+    const sourceText = sourceTextById.get(id);
+    const insertedText = insertedById.get(id);
+    if (sourceText === undefined && insertedText === undefined) return '';
+    const content = sourceText !== undefined
+      ? esc(sourceText)
+      : interactive
+        ? `<span class="preview-inserted-text" data-control-clause="${esc(id)}" contenteditable="plaintext-only" spellcheck="true">${esc(insertedText)}</span>`
+        : esc(insertedText);
+    const sectionMarker = sourceText !== undefined ? ` data-section="${id}"` : '';
+    return `<p class="clause"${sectionMarker}${interactive ? ` data-release-deed-clause="${esc(id)}"` : ''}><span class="clause-number">${index + 1}.</span> ${content}${interactive ? renderInlineClauseControls(id) : ''}</p>`;
+  }).join('\n');
 
   // ── Schedule Property ────────────────────────────────────────────────────
   const scheduleHtml = scheduleSection(state);
@@ -469,13 +518,15 @@ ${clausesHtml}
 <div id="section-signing" data-section="witnessesSigning">${signingHtml}</div>
 `;
 
-  return wrapReleaseDeed(body);
+  return wrapReleaseDeed(body, interactive);
 }
 
 export interface ReleaseDeedCompileOptions {
   language?: DocumentLanguage;
   translatedValues?: Record<string, string>;
   staticContentVersion?: string;
+  interactive?: boolean;
+  clauseLayout?: ReleaseDeedClauseLayout;
 }
 
 const translatedValueForField = (
@@ -555,8 +606,8 @@ export function compileReleaseDeed(
     throw new Error('Approved Kannada Release Deed static content is unavailable.');
   }
 
-  const localizedState = applyTranslatedValues(state, language, options.translatedValues ?? {});
-  const html = compileReleaseDeedEnglish(localizedState);
+  const localizedState = applyTranslatedValues({ ...state, clauseLayout: options.clauseLayout ?? state.clauseLayout }, language, options.translatedValues ?? {});
+  const html = compileReleaseDeedEnglish(localizedState, options.interactive === true);
   return language === DocumentLanguage.KN ? localizeStaticReleaseDeedHtml(html) : html;
 }
 

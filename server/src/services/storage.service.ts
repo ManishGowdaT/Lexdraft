@@ -213,7 +213,11 @@ function contentTypeFor(filename: string): string {
  */
 export class DatabaseStorageProvider implements StorageProvider {
   private parse(filename: string): { templateId: string; filename: string } {
-    const safeFilename = path.basename(filename);
+    const normalized = filename.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    const nestedMatch = /^templates\/([0-9a-f-]{36})\/(master|masked)\.pdf$/i.exec(normalized);
+    const safeFilename = nestedMatch
+      ? `template_${nestedMatch[1]}_${nestedMatch[2]}.pdf`
+      : path.basename(normalized);
     const match = /^template_([0-9a-f-]{36})_(.+)$/.exec(safeFilename);
     if (!match) throw new Error('Database storage filenames must be template-scoped master PDFs.');
     return { templateId: match[1], filename: safeFilename };
