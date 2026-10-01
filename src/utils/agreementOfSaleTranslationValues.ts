@@ -4,7 +4,13 @@ import type { AgreementOfSaleWizardState } from '../types/agreementOfSaleWizardT
 export function agreementOfSaleTranslationValues(
   state: AgreementOfSaleWizardState,
 ): Record<string, string | number | boolean | null | undefined> {
-  const { paymentInstallments, clauseLayout: _clauseLayout, ...scalarFields } = state;
+  const {
+    paymentInstallments,
+    clauseLayout: _clauseLayout,
+    totalSaleConsiderationInWordsByLanguage: _localizedWords,
+    advanceReceivedInWordsByLanguage: _localizedAdvanceWords,
+    ...scalarFields
+  } = state;
   const fields: Record<string, string | number | boolean | null | undefined> = scalarFields;
 
   paymentInstallments.forEach((payment, index) => {

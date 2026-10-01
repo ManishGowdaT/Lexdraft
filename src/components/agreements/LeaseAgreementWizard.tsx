@@ -277,7 +277,7 @@ export const LeaseAgreementWizard: React.FC = () => {
     setState(previous => {
       const updated = setLeaseValue(previous, path, value);
       return path === 'financials.totalLeaseAmount'
-        ? setLeaseValue(updated, 'financials.totalLeaseAmountWords', amountToWords(value))
+        ? setLeaseValue(updated, 'financials.totalLeaseAmountWords', amountToWords(typeof value === 'boolean' ? '' : value))
         : updated;
     });
     clearIssuesFor(path);
