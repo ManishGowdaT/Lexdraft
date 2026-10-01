@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, FileText, Save } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSummary';
 import { MORTGAGE_DEED_TEMPLATE_ID, MORTGAGE_WIZARD_SECTIONS, validateMortgageWizardState, type MortgageQuestion, type MortgageWizardSection } from '../../config/agreements/mortgageDeedConfig';
 import type { MortgageWizardFieldId, MortgageWizardState, MortgageWizardStatePath } from '../../types/mortgageDeedWizardTypes';
 import { compileMortgageDeed, getMortgageDeedClauseOrder } from '../../utils/MortgageDeedCompiler';
@@ -380,7 +381,7 @@ export const MortgageDeedWizard: React.FC = () => {
           </dl>
           <div className="mt-8 rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80">
             <h3 className="mb-4 flex items-center gap-2 font-bold"><FileText size={16} aria-hidden="true"/>Save to Document Vault</h3>
-            {assignedTask ? <div className="space-y-2 text-sm"><p><strong>Client:</strong> {clients.find(client => client.id === assignedTask.clientId)?.name || 'Assigned client'}</p><p><strong>Matter:</strong> {matters.find(matter => matter.id === assignedTask.matterId)?.title || 'Assigned matter'}</p><p className="text-xs text-slate-500">This assigned task’s client, matter, priority, and due date will be kept.</p></div> : <>
+            {selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} /> : <>
               <label className="mb-3 block text-sm font-semibold">Client<select value={clientId} onChange={event => { setClientId(event.target.value); setMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
               <label className="block text-sm font-semibold">Matter<select value={matterId || availableMatters[0]?.id || ''} onChange={event => setMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label>
             </>}

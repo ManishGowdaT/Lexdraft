@@ -58,7 +58,7 @@ export const getTask = async (
  * Creates and assigns a new workflow task.
  * Validates:
  *   - The client belongs to this organization.
- *   - The assignee must be an EMPLOYEE (BOSS cannot be assigned tasks — validated via DB query).
+ *   - The assignee must be an EMPLOYEE or the assigning BOSS themself.
  * Initial status is always 'assigned'.
  * Sends TASK_ASSIGNED transactional email to client (non-blocking).
  */
@@ -79,6 +79,9 @@ export const createTask = async (
   });
   if (!assignee) {
     throw new AppError('Assignee not found in this organization.', 404);
+  }
+  if (assignee.role === 'BOSS' && assignee.id !== assignedById) {
+    throw new AppError('A Partner may assign a task to themself or to an associate lawyer.', 422);
   }
 
   // Verify template exists in this organization

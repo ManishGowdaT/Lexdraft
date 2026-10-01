@@ -84,6 +84,7 @@ export const WorkflowKanban: React.FC = () => {
     (t.documentType === 'manual_docx' && t.status !== 'inactive' && t.processingStatus === 'review_ready')
   ), [templates]);
   const assignableLawyers = useMemo(() => users.filter(user => user.role === 'employee'), [users]);
+  const canAssignToSelf = users.some(user => user.id === currentUser.id && user.role === 'boss');
 
   // Template and user lists can arrive after this screen mounts. Keep the
   // controlled selects bound to real options instead of letting the browser
@@ -95,10 +96,10 @@ export const WorkflowKanban: React.FC = () => {
   }, [assignableTemplates, templateId]);
 
   useEffect(() => {
-    if (!assignableLawyers.some(lawyer => lawyer.id === assigneeId)) {
-      setAssigneeId(assignableLawyers[0]?.id || '');
+    if (!assignableLawyers.some(lawyer => lawyer.id === assigneeId) && !(canAssignToSelf && assigneeId === currentUser.id)) {
+      setAssigneeId(assignableLawyers[0]?.id || (canAssignToSelf ? currentUser.id : ''));
     }
-  }, [assignableLawyers, assigneeId]);
+  }, [assignableLawyers, assigneeId, canAssignToSelf, currentUser.id]);
 
   useEffect(() => {
     if (!showAssignModal) return;
@@ -232,7 +233,7 @@ export const WorkflowKanban: React.FC = () => {
     if (!assignableTemplates.some(template => template.id === templateId)) missingSelections.push('template');
     if (!clients.some(client => client.id === clientId)) missingSelections.push('client');
     if (!matters.some(matter => matter.id === matterId && matter.clientId === clientId && matter.status === 'active')) missingSelections.push('active matter');
-    if (!assignableLawyers.some(lawyer => lawyer.id === assigneeId)) missingSelections.push('associate lawyer');
+    if (!assignableLawyers.some(lawyer => lawyer.id === assigneeId) && !(canAssignToSelf && assigneeId === currentUser.id)) missingSelections.push('assignee');
     if (missingSelections.length) {
       showToast(`Choose a valid ${missingSelections.join(', ')} before assigning the task.`, 'warning');
       return;
@@ -369,7 +370,7 @@ export const WorkflowKanban: React.FC = () => {
                         </div>
                         <div className="flex items-center space-x-1.5">
                           <User className="w-3.5 h-3.5 text-slate-400" />
-                          <span>Lawyer: <span className="font-normal text-slate-700 dark:text-slate-300">{t.assigneeName}</span></span>
+                          <span>{t.assigneeId === t.assignedById && t.assigneeId === currentUser.id ? 'Handled by you' : 'Assignee'}: <span className="font-normal text-slate-700 dark:text-slate-300">{t.assigneeName}</span></span>
                         </div>
                         <div className="flex items-center space-x-1.5">
                           <Calendar className="w-3.5 h-3.5 text-slate-400" />
@@ -765,13 +766,14 @@ export const WorkflowKanban: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Associate Lawyer</label>
+                  <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Assign To</label>
                   <select
                     value={assigneeId}
                     onChange={(e) => setAssigneeId(e.target.value)}
                     className="w-full input-composer text-sm py-2"
                   >
                     <option value="">-- Choose Associate Lawyer --</option>
+                    {canAssignToSelf && <option value={currentUser.id}>Handle myself — {currentUser.name}</option>}
                     {assignableLawyers.map(u => (
                       <option key={u.id} value={u.id}>{u.name} ({u.title})</option>
                     ))}

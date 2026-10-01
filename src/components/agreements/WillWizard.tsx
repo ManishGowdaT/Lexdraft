@@ -98,7 +98,7 @@ const getRowValue = (beneficiary: WillBeneficiary, path: WillBeneficiaryRowField
 export const WillWizard: React.FC = () => {
   const {
     clients, matters, tasks, templates, currentUser, selectedTaskId, setSelectedTaskId,
-    generateDocument, submitDocumentForReview, setSelectedDocumentId, setActiveTab, showToast,
+    generateDocument, submitDocumentForReview, sendAgreementToClient, setSelectedDocumentId, setActiveTab, showToast,
   } = useApp();
   const [state, setState] = useState<WillWizardState>(createInitialState);
   const stateRef = useRef(state);
@@ -309,8 +309,9 @@ export const WillWizard: React.FC = () => {
       showToast('The Will template is unavailable. Refresh templates and try again.', 'error');
       return;
     }
-    if (submitForReview && isPartner) {
-      showToast('Only the assigned lawyer can submit this Will for Partner review.', 'error');
+    const partnerOwnTask = isPartner && assignedTask?.assigneeId === currentUser.id;
+    if (submitForReview && isPartner && !partnerOwnTask) {
+      showToast('A Partner can send directly to the client only for a task assigned to themself.', 'error');
       return;
     }
 
@@ -335,11 +336,15 @@ export const WillWizard: React.FC = () => {
       }
 
       if (submitForReview) {
-        const submitted = await submitDocumentForReview(documentId);
-        if (!submitted) {
-          // A draft was already persisted and linked to the task. Keep this
-          // wizard state and document ID so retrying cannot create duplicates.
-          return;
+        if (partnerOwnTask && assignedTask) {
+          await sendAgreementToClient(assignedTask.id, documentId);
+        } else {
+          const submitted = await submitDocumentForReview(documentId);
+          if (!submitted) {
+            // A draft was already persisted and linked to the task. Keep this
+            // wizard state and document ID so retrying cannot create duplicates.
+            return;
+          }
         }
       }
 
@@ -347,7 +352,7 @@ export const WillWizard: React.FC = () => {
       setSelectedTaskId(null);
       setActiveTab('document_editor');
       showToast(
-        submitForReview ? 'Will saved and submitted for Partner review.' : 'Will draft saved to the Document Vault.',
+        submitForReview ? (partnerOwnTask ? 'Will sent to the client for review.' : 'Will saved and submitted for Partner review.') : 'Will draft saved to the Document Vault.',
         'success',
       );
     } catch (error) {
@@ -579,6 +584,7 @@ export const WillWizard: React.FC = () => {
             </> : <>
               <button type="button" disabled={saving || Boolean(selectedTaskId && !assignedTask)} onClick={() => void saveDocument(false)} className="inline-flex items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} />{saving ? 'Saving…' : 'Save Draft to Vault'}</button>
               {!isPartner && <button type="button" disabled={saving || Boolean(selectedTaskId && !assignedTask)} onClick={() => void saveDocument(true)} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} />{saving ? 'Saving…' : 'Save & Submit for Partner Review'}</button>}
+              {isPartner && assignedTask?.assigneeId === currentUser.id && <button type="button" disabled={saving} onClick={() => void saveDocument(true)} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} />{saving ? 'Saving…' : 'Save & Send to Client'}</button>}
             </>}
           </div>}
         </footer>

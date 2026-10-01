@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSummary';
 import { CreateClientModal } from '../common/CreateClientModal';
 import { NumericInput } from '../common/NumericInput';
 import {
@@ -390,6 +391,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
   });
 
   const currentTab = AGREEMENT_OF_SALE_WIZARD_TABS[currentTabIndex];
+  const assignedTask = selectedTaskId ? tasks.find(task => task.id === selectedTaskId) : undefined;
   const availableMatters = useMemo(() => matters.filter(matter => matter.clientId === selectedClientId && matter.status === 'active'), [matters, selectedClientId]);
   const compilation = useMemo(() => {
     try {
@@ -418,8 +420,14 @@ export const AgreementOfSaleWizard: React.FC = () => {
   );
 
   useEffect(() => {
+    if (assignedTask) {
+      setSelectedClientId(assignedTask.clientId);
+      setSelectedMatterId(assignedTask.matterId);
+      return;
+    }
+    if (selectedTaskId) return;
     if (!selectedClientId && clients[0]?.id) setSelectedClientId(clients[0].id);
-  }, [clients, selectedClientId]);
+  }, [assignedTask?.id, assignedTask?.clientId, assignedTask?.matterId, selectedTaskId, clients, selectedClientId]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -641,9 +649,11 @@ export const AgreementOfSaleWizard: React.FC = () => {
       showToast('Please complete all required fields before saving.', 'error');
       return;
     }
+    if (selectedTaskId && !assignedTask) return showToast('The assigned task is still loading. Refresh the task list before saving.', 'error');
     if (!selectedClientId) return showToast('Please select a client before saving.', 'error');
     const matterId = selectedMatterId || availableMatters[0]?.id;
     if (!matterId) return showToast('Please select a matter for this document.', 'error');
+    if (assignedTask && (selectedClientId !== assignedTask.clientId || matterId !== assignedTask.matterId)) return showToast('This agreement must use the client and matter assigned to its task.', 'error');
     setIsSubmitting(true);
     try {
       const saveState = stateRef.current;
@@ -786,7 +796,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
               })}
             </div>)}
 
-            {currentTabIndex === AGREEMENT_OF_SALE_WIZARD_TABS.length - 1 && <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80"><h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-600" /> Save to Document Vault</h3><label className="mb-4 block text-sm font-semibold">Client<select value={selectedClientId} onChange={event => { setSelectedClientId(event.target.value); setSelectedMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><div className="mb-4 flex justify-end"><button type="button" onClick={() => setIsCreateModalOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-blue-600 disabled:opacity-40">+ Create New Client</button></div><label className="block text-sm font-semibold">Matter<select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={event => setSelectedMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label><div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => handleSaveToVault(false)} disabled={isSubmitting || isKannadaGenerationBlocked} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} /> Save Draft to Vault</button><button type="button" onClick={() => handleSaveToVault(true)} disabled={isSubmitting || isKannadaGenerationBlocked} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} /> {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}</button></div></div>}
+            {currentTabIndex === AGREEMENT_OF_SALE_WIZARD_TABS.length - 1 && <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80"><h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-600" /> Save to Document Vault</h3>{selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} className="mb-4" /> : <><label className="mb-4 block text-sm font-semibold">Client<select value={selectedClientId} onChange={event => { setSelectedClientId(event.target.value); setSelectedMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><div className="mb-4 flex justify-end"><button type="button" onClick={() => setIsCreateModalOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-blue-600 disabled:opacity-40">+ Create New Client</button></div><label className="block text-sm font-semibold">Matter<select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={event => setSelectedMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label></>}<div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => handleSaveToVault(false)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} /> Save Draft to Vault</button><button type="button" onClick={() => handleSaveToVault(true)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} /> {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}</button></div></div>}
 
             <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-6 dark:border-slate-800"><button type="button" onClick={() => { flushClauseEdits(); setCurrentTabIndex(index => Math.max(0, index - 1)); }} disabled={currentTabIndex === 0} className="flex items-center gap-2 rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold disabled:opacity-40 dark:border-slate-800"><ChevronLeft size={16} /> Back</button>{currentTabIndex < AGREEMENT_OF_SALE_WIZARD_TABS.length - 1 && <button type="button" onClick={goNext} className="flex items-center gap-2 rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white"><span>Save and Continue</span><ChevronRight size={16} /></button>}</div>
           </div>
@@ -812,7 +822,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
           </div>
         </div>}
       </div>
-      <CreateClientModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setSelectedClientId(client.id); setSelectedMatterId(matter.id); }} />
+      <CreateClientModal isOpen={isCreateModalOpen && !selectedTaskId} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setSelectedClientId(client.id); setSelectedMatterId(matter.id); }} />
     </div>
   );
 };

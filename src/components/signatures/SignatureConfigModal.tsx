@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { CreateSignerInput, SignerType, User, Client } from '../../types';
 import { dataRepository } from '../../services/dataRepository';
 import { validateEmailSyntax } from '../../utils/validation';
+import { getSigningParties } from '../../config/signingProfiles';
 import {
   PenTool,
   Globe,
@@ -28,22 +29,6 @@ interface SignatureConfigModalProps {
 }
 
 // ─── Role constants ─────────────────────────────────────────────────────────
-
-const COMMON_ROLES = [
-  'Owner',
-  'Tenant',
-  'Landlord',
-  'Lessor',
-  'Lessee',
-  'Manager',
-  'Property Manager',
-  'Lawyer',
-  'Senior Partner',
-  'Client',
-  'Witness',
-  'Co-Signer',
-  'Guarantor'
-];
 
 const ROLE_GROUPS = [
   {
@@ -74,16 +59,6 @@ export function extractRolesFromHtml(html: string): string[] {
     const cleanRole = match[1].replace(/<[^>]+>/g, '').trim();
     if (cleanRole && !foundRoles.includes(cleanRole)) {
       foundRoles.push(cleanRole);
-    }
-  }
-
-  // Fallback: search for known legal role keywords in content
-  if (foundRoles.length === 0) {
-    for (const role of COMMON_ROLES) {
-      const reg = new RegExp(`\\b${role}\\b`, 'i');
-      if (reg.test(html) && !foundRoles.includes(role)) {
-        foundRoles.push(role);
-      }
     }
   }
 
@@ -179,6 +154,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
 }) => {
   const [signers, setSigners] = useState<CreateSignerInput[]>([]);
   const [detectedRoles, setDetectedRoles] = useState<string[]>([]);
+  const [availableRoles, setAvailableRoles] = useState<string[]>([]);
   const [isLoadingDoc, setIsLoadingDoc] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -186,32 +162,26 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
     let isMounted = true;
     async function loadDocAndDetectRoles() {
       setIsLoadingDoc(true);
+      setSigners([]);
+      setDetectedRoles([]);
+      setAvailableRoles([]);
       try {
         const doc = await dataRepository.getDocumentById(documentId);
-        const roles = doc?.content ? extractRolesFromHtml(doc.content) : [];
+        const templateParties = doc ? getSigningParties(doc.templateId, doc.variables) : [];
+        const explicitRoles = doc?.content ? extractRolesFromHtml(doc.content) : [];
+        const parties = templateParties.length ? templateParties : explicitRoles.map((role) => ({ role, name: '' }));
+        const roles = parties.map((party) => party.role);
 
         if (isMounted) {
           setDetectedRoles(roles);
-          if (roles.length > 0) {
-            const initial = roles.map((role, idx) => buildSignerForRole(role, idx + 1, client, users));
+          setAvailableRoles([...new Set(roles)]);
+          if (parties.length > 0) {
+            const initial = parties.map(({ role, name }, idx) => ({ ...buildSignerForRole(role, idx + 1, client, users), ...(name ? { signerName: name } : {}) }));
             setSigners(initial);
-          } else {
-            // Default setup: Lawyer + Client + Witness
-            const defaultList: CreateSignerInput[] = [
-              buildSignerForRole('Lawyer', 1, client, users),
-              buildSignerForRole('Client', 2, client, users),
-              buildSignerForRole('Witness', 3, client, users)
-            ];
-            setSigners(defaultList);
           }
         }
       } catch {
-        if (isMounted) {
-          setSigners([
-            buildSignerForRole('Lawyer', 1, client, users),
-            buildSignerForRole('Client', 2, client, users)
-          ]);
-        }
+        if (isMounted) setSigners([]);
       } finally {
         if (isMounted) setIsLoadingDoc(false);
       }
@@ -308,9 +278,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
     }
   };
 
-  const displayedRoles = detectedRoles.length > 0
-    ? detectedRoles
-    : ['Owner', 'Tenant', 'Manager', 'Lawyer', 'Witness'];
+  const displayedRoles = availableRoles;
 
   return (
     <div
@@ -580,6 +548,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
                 signer={signer}
                 users={users}
                 signerCount={signers.length}
+                availableRoles={availableRoles}
                 onRemove={() => removeSigner(index)}
                 onTypeChange={(type) => handleTypeChange(index, type)}
                 onUserSelect={(userId) => handleUserSelect(index, userId)}
@@ -593,7 +562,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
             <button
               type="button"
               className="sig-add-btn"
-              onClick={() => addSignerWithRole('Witness')}
+              onClick={() => addSignerWithRole(availableRoles[0] || 'Signer')}
               style={{
                 width: '100%',
                 padding: '12px',
@@ -677,6 +646,7 @@ interface SignerCardProps {
   signer: CreateSignerInput;
   users: User[];
   signerCount: number;
+  availableRoles: string[];
   onRemove: () => void;
   onTypeChange: (type: SignerType) => void;
   onUserSelect: (userId: string) => void;
@@ -694,6 +664,7 @@ const SignerCard: React.FC<SignerCardProps> = ({
   signer,
   users,
   signerCount,
+  availableRoles,
   onRemove,
   onTypeChange,
   onUserSelect,
@@ -908,7 +879,7 @@ const SignerCard: React.FC<SignerCardProps> = ({
           flexDirection: 'column',
           gap: '10px',
         }}>
-          {ROLE_GROUPS.map((group) => (
+          {ROLE_GROUPS.map((group) => ({ ...group, roles: group.roles.filter((role) => availableRoles.includes(role)) })).filter((group) => group.roles.length > 0).map((group) => (
             <div key={group.group}>
               <p style={{
                 margin: '0 0 6px',

@@ -26,6 +26,7 @@ import { PageHeader } from '../common/PageHeader';
 import { canInviteClients } from '../../utils/permissions';
 import { dataRepository } from '../../services/dataRepository';
 import { PdfTemplateGenerator } from './PdfTemplateGenerator';
+import { AssignedTaskClientMatterSummary } from '../agreements/AssignedTaskClientMatterSummary';
 import { renderDocxHtml } from '../templates/ManualDocxTemplateCreator';
 import { RELEASE_DEED_TEMPLATE_ID } from '../../config/agreements/releaseDeedConfig';
 import { LEASE_AGREEMENT_TEMPLATE_ID } from '../../config/agreements/leaseAgreementConfig';
@@ -99,6 +100,7 @@ export const DocumentGenerator: React.FC = () => {
     : (step >= 2 ? (listedTemplate || null) : null);
   const isManualDocxTemplate = selectedTemplate?.documentType === 'manual_docx'
     || Boolean(selectedTemplate?.manualDocxModel?.blocks?.length);
+  const assignedTask = selectedTaskId ? tasks.find(task => task.id === selectedTaskId) : undefined;
   const isPartner = currentUser.role === 'boss';
   const isGeneratorTemplate = (template: LegalTemplate) =>
     template.status === 'active' || (isPartner && template.documentType === 'manual_docx' && template.status !== 'inactive');
@@ -354,6 +356,14 @@ export const DocumentGenerator: React.FC = () => {
   };
 
   const handleGenerate = async () => {
+    if (selectedTaskId && !assignedTask) {
+      showToast('The assigned task is still loading. Refresh the task list before saving.', 'error');
+      return;
+    }
+    if (assignedTask && (clientId !== assignedTask.clientId || matterId !== assignedTask.matterId || assignedTask.templateId !== selectedTemplate?.id)) {
+      showToast('This document must use the client, matter, and template assigned to its task.', 'error');
+      return;
+    }
     if (!selectedTemplate || !clientId || !matterId) {
       showToast('Please select a client and matter.', 'warning');
       return;
@@ -464,6 +474,10 @@ export const DocumentGenerator: React.FC = () => {
     }
   };
 
+  if (selectedTaskId && !assignedTask) {
+    return <div role="status" className="flex h-full items-center justify-center p-8 text-sm text-slate-600">Loading the assigned task and its client/matter…</div>;
+  }
+
   if (selectedTemplateId && !selectedTemplate) {
     return <div className="h-full flex items-center justify-center text-sm text-slate-500">Loading activated template…</div>;
   }
@@ -479,8 +493,8 @@ export const DocumentGenerator: React.FC = () => {
       setActiveTab={setActiveTab}
       setSelectedDocumentId={setSelectedDocumentId}
       showToast={showToast}
-      initialClientId={clientId}
-      initialMatterId={matterId}
+      initialClientId={assignedTask?.clientId || clientId}
+      initialMatterId={assignedTask?.matterId || matterId}
       lockClientMatter={Boolean(selectedTaskId)}
       taskId={selectedTaskId || undefined}
       onBack={() => {
@@ -554,10 +568,10 @@ export const DocumentGenerator: React.FC = () => {
               ) : (
                 <div className="mt-8 p-6 border-2 border-blue-200 dark:border-blue-900/50 bg-blue-50/70 dark:bg-slate-900/80 rounded-2xl">
                   <h3 className="text-base font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2"><FileText size={16} className="text-blue-600 dark:text-blue-400" />Save to Document Vault</h3>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Client</label>
+                  {selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} className="mb-4" /> : <><label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Client</label>
                   <select value={clientId} onChange={(event) => { setClientId(event.target.value); setMatterId(matters.find((matter) => matter.clientId === event.target.value && matter.status === 'active')?.id || ''); }} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 rounded-lg text-sm bg-white dark:bg-slate-900 mb-4">{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select>
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Matter</label>
-                  <select value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 rounded-lg text-sm bg-white dark:bg-slate-900">{matters.filter((matter) => matter.clientId === clientId && matter.status === 'active').map((matter) => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select>
+                  <select value={matterId} onChange={(event) => setMatterId(event.target.value)} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-800 rounded-lg text-sm bg-white dark:bg-slate-900">{matters.filter((matter) => matter.clientId === clientId && matter.status === 'active').map((matter) => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></>}
                 </div>
               )}
 
@@ -567,7 +581,7 @@ export const DocumentGenerator: React.FC = () => {
 
           <div className="flex-1 min-w-0 flex flex-col bg-[#e7e5e2] dark:bg-slate-800 border-l border-[#e5e5e5] dark:border-slate-700"><div className="px-5 py-4 bg-white dark:bg-slate-950 border-b border-[#e5e5e5] dark:border-slate-800 flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wider text-slate-500">Live Agreement Preview</span><span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-semibold">● Real-time</span></div><div className="flex-1 overflow-auto p-8"><div className="mx-auto legal-document-paper shadow-2xl text-sm leading-relaxed text-slate-900 dark:text-slate-100 [&_p]:my-3 [&_span]:whitespace-pre-wrap" style={{ width: `${Number(previewConfig.width) || 793.7}px`, minHeight: `${Number(previewConfig.height) || 1122.5}px`, padding: `${Number(previewConfig.top) || 96}px ${Number(previewConfig.right) || 96}px ${Number(previewConfig.bottom) || 96}px ${Number(previewConfig.left) || 96}px`, boxSizing: 'border-box' }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(selectedTemplate.manualDocxModel.blocks.map((block) => renderDocxHtml(block.html, variablesToRender as any, formValues)).join('')) }} /></div></div>
         </div>
-        <CreateClientModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setClientId(client.id); setMatterId(matter.id); }} />
+        <CreateClientModal isOpen={isCreateModalOpen && !selectedTaskId} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setClientId(client.id); setMatterId(matter.id); }} />
       </div>
     );
   }
@@ -717,7 +731,7 @@ export const DocumentGenerator: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Client</label>
-                  {!selectedTaskId && (
+                    {!selectedTaskId && (
                     <button
                       type="button"
                       onClick={() => setIsCreateModalOpen(true)}
@@ -730,7 +744,7 @@ export const DocumentGenerator: React.FC = () => {
                 </div>
                 <select
                   disabled={!!selectedTaskId}
-                  value={clientId}
+                  value={assignedTask?.clientId || clientId}
                   onChange={(e) => {
                     const cId = e.target.value;
                     setClientId(cId);
@@ -749,7 +763,7 @@ export const DocumentGenerator: React.FC = () => {
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Matter</label>
                 <select
                   disabled={!!selectedTaskId}
-                  value={matterId}
+                  value={assignedTask?.matterId || matterId}
                   onChange={(e) => setMatterId(e.target.value)}
                   className={`w-full input-composer text-xs py-2 ${selectedTaskId ? 'opacity-70 cursor-not-allowed' : ''}`}
                 >
@@ -954,7 +968,7 @@ export const DocumentGenerator: React.FC = () => {
       )}
 
       <CreateClientModal
-        isOpen={isCreateModalOpen}
+        isOpen={isCreateModalOpen && !selectedTaskId}
         onClose={() => setIsCreateModalOpen(false)}
         onCreated={(client, matter) => {
           setClientId(client.id);

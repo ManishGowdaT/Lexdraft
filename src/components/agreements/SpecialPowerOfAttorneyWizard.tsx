@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Eye, FileText, Save, Send, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSummary';
 import { CreateClientModal } from '../common/CreateClientModal';
 import { canInviteClients } from '../../utils/permissions';
 import {
@@ -112,7 +113,7 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
   const availableMatters = useMemo(() => matters.filter(matter => matter.clientId === clientId && matter.status === 'active'), [matters, clientId]);
   const step = steps[stepIndex];
   const isDark = theme === 'dark';
-  const isAssigned = Boolean(assignedTask);
+  const isAssigned = Boolean(selectedTaskId);
   const assignedClientId = assignedTask?.clientId;
   const assignedMatterId = assignedTask?.matterId;
   const html = useMemo(() => compileSpecialPowerOfAttorney({ ...state, clauseLayout: stateRef.current.clauseLayout ?? state.clauseLayout }, { interactive: true }), [state]);
@@ -318,9 +319,9 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
           </div>
           {stepIndex === steps.length - 1 && <div aria-label="Save to Document Vault" className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80">
             <h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-600"/>Save to Document Vault</h3>
-            <label className="mb-4 block text-sm font-semibold text-slate-700 dark:text-slate-300">Client<select aria-label="Document client" disabled={isAssigned} value={clientId} onChange={event => { setClientId(event.target.value); setMatterId(''); }} className={`${inputClass} mt-1 disabled:opacity-70`}><option value="">Select a client…</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+            {isAssigned ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} className="mb-4" /> : <label className="mb-4 block text-sm font-semibold text-slate-700 dark:text-slate-300">Client<select aria-label="Document client" value={clientId} onChange={event => { setClientId(event.target.value); setMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select a client…</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>}
             {!isAssigned && <div className="mb-4 flex justify-end"><button type="button" onClick={() => setCreateClientOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-blue-700 disabled:opacity-40 dark:text-blue-300">+ Create New Client</button></div>}
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Matter<select aria-label="Document matter" disabled={isAssigned} value={matterId || availableMatters[0]?.id || ''} onChange={event => setMatterId(event.target.value)} className={`${inputClass} mt-1 disabled:opacity-70`}><option value="">Select an active matter…</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label>
+            {!isAssigned && <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Matter<select aria-label="Document matter" value={matterId || availableMatters[0]?.id || ''} onChange={event => setMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select an active matter…</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label>}
             <div className="mt-5 flex flex-wrap gap-3"><button type="button" disabled={saving} onClick={() => void saveDocument(false)} className="inline-flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14}/>{saving ? 'Saving…' : 'Save Draft to Vault'}</button><button type="button" disabled={saving} onClick={() => void saveDocument(true)} className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14}/>{saving ? 'Saving…' : 'Save & Submit for Partner Review'}</button></div>
           </div>}
           <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-6 dark:border-slate-800">
@@ -334,6 +335,6 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
         <div className="flex min-h-0 flex-1 justify-center overflow-y-auto p-3 sm:p-6"><div className="flex min-h-full w-full max-w-[850px] flex-col overflow-hidden rounded-sm border border-slate-200/80 bg-white shadow-[0_10px_15px_-3px_rgba(0,0,0,0.1),0_4px_6px_-4px_rgba(0,0,0,0.1)] dark:border-slate-800 dark:bg-slate-900"><iframe ref={iframeRef} onLoad={handlePreviewLoad} srcDoc={html} title="Live Special Power of Attorney Preview" sandbox="allow-scripts" className="h-full min-h-0 w-full flex-1 border-0 bg-white dark:bg-slate-900" /></div></div>
       </aside>
     </div>
-    <CreateClientModal isOpen={createClientOpen} onClose={() => setCreateClientOpen(false)} onCreated={(client, matter) => { setClientId(client.id); setMatterId(matter.id); }}/>
+    <CreateClientModal isOpen={createClientOpen && !selectedTaskId} onClose={() => setCreateClientOpen(false)} onCreated={(client, matter) => { setClientId(client.id); setMatterId(matter.id); }}/>
   </div>;
 };

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSummary';
 import { CreateClientModal } from '../common/CreateClientModal';
 import { canInviteClients } from '../../utils/permissions';
 import {
@@ -183,6 +184,7 @@ export const ReleaseDeedWizard: React.FC = () => {
   const previousFormTabIndexRef = useRef(currentTabIndex);
   const autoRelationshipRef = useRef('');
   const currentTab = RELEASE_DEED_WIZARD_TABS[currentTabIndex];
+  const assignedTask = selectedTaskId ? tasks.find(task => task.id === selectedTaskId) : undefined;
   const availableMatters = useMemo(() => matters.filter(matter => matter.clientId === selectedClientId && matter.status === 'active'), [matters, selectedClientId]);
   const translationValues = useMemo(() => releaseDeedTranslationValues(state), [state]);
   const kannadaStaticTextReady = hasApprovedReleaseDeedKannadaContent(RELEASE_DEED_STATIC_CONTENT_VERSION);
@@ -220,7 +222,12 @@ export const ReleaseDeedWizard: React.FC = () => {
     snapshot.status !== 'complete'
   );
 
-  useEffect(() => { if (!selectedClientId && clients[0]?.id) setSelectedClientId(clients[0].id); }, [clients, selectedClientId]);
+  useEffect(() => {
+    if (assignedTask) {
+      setSelectedClientId(assignedTask.clientId);
+      setSelectedMatterId(assignedTask.matterId);
+    } else if (!selectedTaskId && !selectedClientId && clients[0]?.id) setSelectedClientId(clients[0].id);
+  }, [assignedTask?.id, assignedTask?.clientId, assignedTask?.matterId, selectedTaskId, clients, selectedClientId]);
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
@@ -376,6 +383,8 @@ export const ReleaseDeedWizard: React.FC = () => {
   };
 
   const handleSaveToVault = async (submit = false) => {
+    const task = selectedTaskId ? tasks.find(candidate => candidate.id === selectedTaskId) : undefined;
+    if (selectedTaskId && !task) return showToast('The assigned task is still loading. Refresh the task list before saving.', 'error');
     if (isKannadaGenerationBlocked) {
       showToast('Kannada Release Deed generation is unavailable until approved static legal text and a complete translation snapshot are ready.', 'error');
       return;
@@ -395,15 +404,15 @@ export const ReleaseDeedWizard: React.FC = () => {
       return;
     }
     if (!selectedClientId) return showToast('Please select a client before saving.', 'error');
-    const matterId = selectedMatterId || availableMatters[0]?.id;
+    const matterId = task?.matterId || selectedMatterId || availableMatters[0]?.id;
     if (!matterId) return showToast('Please select a matter before saving.', 'error');
+    if (task && selectedClientId !== task.clientId) return showToast('This Release Deed must use the client assigned to its task.', 'error');
     setIsSubmitting(true);
     try {
       const saveState = stateRef.current;
       const exportHtml = compileReleaseDeed(saveState, { language, translatedValues, staticContentVersion: RELEASE_DEED_STATIC_CONTENT_VERSION });
       const variables = Object.fromEntries(Object.entries({ ...saveState, ...releaseDeedTranslationValues(saveState), __content__: exportHtml }).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]));
-      const task = selectedTaskId ? tasks.find(candidate => candidate.id === selectedTaskId) : undefined;
-      const document = await generateDocument('tpl_release_deed', selectedClientId, matterId, variables, task?.priority || 'high', task?.dueDate, selectedTaskId || undefined, RELEASE_DEED_STATIC_CONTENT_VERSION, language, language === DocumentLanguage.KN ? snapshot : undefined);
+      const document = await generateDocument('tpl_release_deed', task?.clientId || selectedClientId, matterId, variables, task?.priority || 'high', task?.dueDate, selectedTaskId || undefined, RELEASE_DEED_STATIC_CONTENT_VERSION, language, language === DocumentLanguage.KN ? snapshot : undefined);
       if (!document) return;
       if (submit) await submitDocumentForReview(document.id);
       setSelectedDocumentId(document.id);
@@ -438,7 +447,7 @@ export const ReleaseDeedWizard: React.FC = () => {
             <h2 className="text-xl font-bold">{currentTab.label}</h2>
             {language === DocumentLanguage.KN && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Kannada generation is blocked until approved static legal text is available.{statusMessage && <span className="mt-1 block">{statusMessage}</span>}<button type="button" onClick={() => { if (kannadaStaticTextReady) retranslate(); }} disabled={!kannadaStaticTextReady} className="mt-2 font-semibold underline disabled:cursor-not-allowed disabled:opacity-50">Retry translation</button></div>}
           </div>
-          {(currentTab.id === 'parties' || currentTabIndex === 0) && <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"><p className="mb-2 text-sm font-bold">Client + Matter</p><select value={selectedClientId} onChange={e => { setSelectedClientId(e.target.value); setSelectedMatterId(''); }} className={`${inputClass} mb-2`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select><select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={e => setSelectedMatterId(e.target.value)} className={inputClass}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></div>}
+          {(currentTab.id === 'parties' || currentTabIndex === 0) && <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"><p className="mb-2 text-sm font-bold">Client + Matter</p>{selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} /> : <><select value={selectedClientId} onChange={e => { setSelectedClientId(e.target.value); setSelectedMatterId(''); }} className={`${inputClass} mb-2`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select><select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={e => setSelectedMatterId(e.target.value)} className={inputClass}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></>}</div>}
           {currentTab.groups.map(currentGroup => <div key={currentGroup.id} className="mb-8"><h3 className="mb-4 border-b border-slate-200 pb-2 text-base font-bold dark:border-slate-800">{currentGroup.title}</h3>{currentGroup.questions.map(question => {
             if (question.showIf && !question.showIf(state)) return null;
             const questionKey = String(question.id);
@@ -463,7 +472,7 @@ export const ReleaseDeedWizard: React.FC = () => {
             if (question.type === 'checkbox') return <div key={questionKey} data-question-id={questionKey} className="mb-5"><p className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}</p><Field question={question} state={state} error={errors[questionKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} /></div>;
             return <div key={questionKey} data-question-id={questionKey} className="mb-5"><label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}{question.required && <span className="ml-1 text-rose-500">*</span>}</label>{question.helpText && <p className="mb-2 text-xs text-slate-500">{question.helpText}</p>}<Field question={question} state={state} error={errors[questionKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />{errors[questionKey] && <p className="mt-1 text-xs text-rose-500">{errors[questionKey]}</p>}</div>;
           })}</div>)}
-          {currentTabIndex === RELEASE_DEED_WIZARD_TABS.length - 1 && <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80"><h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-600" /> Save to Document Vault</h3><label className="mb-4 block text-sm font-semibold">Client<select value={selectedClientId} onChange={event => { setSelectedClientId(event.target.value); setSelectedMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><div className="mb-4 flex justify-end"><button type="button" onClick={() => setIsCreateModalOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-blue-600 disabled:opacity-40">+ Create New Client</button></div><label className="block text-sm font-semibold">Matter<select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={event => setSelectedMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label><div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => handleSaveToVault(false)} disabled={isSubmitting || isKannadaGenerationBlocked} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} /> Save Draft to Vault</button><button type="button" onClick={() => handleSaveToVault(true)} disabled={isSubmitting || isKannadaGenerationBlocked} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} /> {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}</button></div></div>}
+          {currentTabIndex === RELEASE_DEED_WIZARD_TABS.length - 1 && <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80"><h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-600" /> Save to Document Vault</h3>{selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} className="mb-4" /> : <><label className="mb-4 block text-sm font-semibold">Client<select value={selectedClientId} onChange={event => { setSelectedClientId(event.target.value); setSelectedMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><div className="mb-4 flex justify-end"><button type="button" onClick={() => setIsCreateModalOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-blue-600 disabled:opacity-40">+ Create New Client</button></div><label className="block text-sm font-semibold">Matter<select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={event => setSelectedMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label></>}<div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => handleSaveToVault(false)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} /> Save Draft to Vault</button><button type="button" onClick={() => handleSaveToVault(true)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} /> {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}</button></div></div>}
           <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-6 dark:border-slate-800"><button type="button" onClick={() => { flushClauseEdits(); setCurrentTabIndex(index => Math.max(0, index - 1)); }} disabled={currentTabIndex === 0} className="flex items-center gap-2 rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold disabled:opacity-40"><ChevronLeft size={16} /> Back</button>{currentTabIndex < RELEASE_DEED_WIZARD_TABS.length - 1 && <button type="button" onClick={goNext} className="flex items-center gap-2 rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white">Save and Continue <ChevronRight size={16} /></button>}</div>
         </div></div>
         {showPreview && <div className="flex min-w-[500px] flex-1 flex-col overflow-hidden border-l border-slate-200 dark:border-slate-800">
@@ -478,7 +487,7 @@ export const ReleaseDeedWizard: React.FC = () => {
           </div>
         </div>}
       </div>
-      <CreateClientModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setSelectedClientId(client.id); setSelectedMatterId(matter.id); }} />
+      <CreateClientModal isOpen={isCreateModalOpen && !selectedTaskId} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setSelectedClientId(client.id); setSelectedMatterId(matter.id); }} />
     </div>
   );
 };

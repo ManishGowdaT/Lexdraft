@@ -13,6 +13,7 @@ import {
   X
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSummary';
 import {
   HouseWizardState,
   WizardQuestion,
@@ -521,6 +522,7 @@ export const HouseRentalWizard: React.FC = () => {
   } = useApp();
 
   const isDark = theme === 'dark';
+  const assignedTask = selectedTaskId ? tasks.find(task => task.id === selectedTaskId) : undefined;
 
   const selectedTemplate = templates.find(t => t.id === 'tpl_house_rental') || templates.find(t => t.id === 'tpl_rental') || templates[0];
 
@@ -873,6 +875,14 @@ export const HouseRentalWizard: React.FC = () => {
   };
 
   const handleSaveToVault = async (submit = false) => {
+    if (selectedTaskId && !assignedTask) {
+      showToast('The assigned task is still loading. Refresh the task list before saving.', 'error');
+      return;
+    }
+    if (assignedTask && (selectedClientId !== assignedTask.clientId || selectedMatterId !== assignedTask.matterId)) {
+      showToast('This agreement must use the client and matter assigned to its task.', 'error');
+      return;
+    }
     if (!selectedClientId) {
       showToast('Please select a client before saving.', 'error');
       return;
@@ -907,7 +917,7 @@ export const HouseRentalWizard: React.FC = () => {
         translatedValues
       );
 
-      const activeTask = selectedTaskId ? tasks.find(t => t.id === selectedTaskId) : null;
+      const activeTask = assignedTask;
 
       const doc = await generateDocument(
         selectedTemplate.id,
@@ -1156,6 +1166,7 @@ export const HouseRentalWizard: React.FC = () => {
                   Save to Document Vault
                 </h3>
 
+                {selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} className="mb-4" /> : <>
                 {/* Client selector */}
                 <div className="mb-4">
                   <div className="flex items-center justify-between mb-1">
@@ -1181,7 +1192,6 @@ export const HouseRentalWizard: React.FC = () => {
                     {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
-
                 {/* Matter selector */}
                 <div className="mb-4">
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Matter</label>
@@ -1194,6 +1204,7 @@ export const HouseRentalWizard: React.FC = () => {
                     {availableMatters.map(m => <option key={m.id} value={m.id}>{m.title} ({m.matterCode})</option>)}
                   </select>
                 </div>
+                </>}
 
                 {/* Translation status indicator (non-English only) */}
                 {language !== 'en' && (
@@ -1335,7 +1346,7 @@ export const HouseRentalWizard: React.FC = () => {
       </div>
 
       <CreateClientModal
-        isOpen={isCreateModalOpen}
+        isOpen={isCreateModalOpen && !selectedTaskId}
         onClose={() => setIsCreateModalOpen(false)}
         onCreated={(client, matter) => {
           setSelectedClientId(client.id);

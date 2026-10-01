@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSummary';
 import { CreateClientModal } from '../common/CreateClientModal';
 import { canInviteClients } from '../../utils/permissions';
 import { LEASE_AGREEMENT_TEMPLATE_ID, LEASE_AGREEMENT_WIZARD_TABS, validateLeaseAgreementState } from '../../config/agreements/leaseAgreementConfig';
@@ -641,9 +642,9 @@ export const LeaseAgreementWizard: React.FC = () => {
 
               <section className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80">
                 <h3 className="mb-4 flex items-center gap-2 font-bold"><FileText size={16} /> Save to Document Vault</h3>
-                <label htmlFor="lease-client" className="mb-1 block text-sm font-semibold">Client<select id="lease-client" value={clientId} onChange={event => { setClientId(event.target.value); setMatterId(''); }} disabled={Boolean(assignedTask)} className={`${inputClass} mt-1 disabled:opacity-60`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
-                <div className="mb-3 flex justify-end"><button type="button" disabled={!canInviteClients(currentUser) || Boolean(assignedTask)} onClick={() => setCreateClientOpen(true)} className="text-xs font-bold text-blue-700 disabled:opacity-50">+ Create New Client</button></div>
-                <label htmlFor="lease-matter" className="block text-sm font-semibold">Matter<select id="lease-matter" value={matterId || availableMatters[0]?.id || ''} onChange={event => setMatterId(event.target.value)} disabled={Boolean(assignedTask)} className={`${inputClass} mt-1 disabled:opacity-60`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label>
+                {selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} /> : <><label htmlFor="lease-client" className="mb-1 block text-sm font-semibold">Client<select id="lease-client" value={clientId} onChange={event => { setClientId(event.target.value); setMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
+                <div className="mb-3 flex justify-end"><button type="button" disabled={!canInviteClients(currentUser)} onClick={() => setCreateClientOpen(true)} className="text-xs font-bold text-blue-700 disabled:opacity-50">+ Create New Client</button></div>
+                <label htmlFor="lease-matter" className="block text-sm font-semibold">Matter<select id="lease-matter" value={matterId || availableMatters[0]?.id || ''} onChange={event => setMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label></>}
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button type="button" disabled={saving} onClick={() => void save(false)} className="inline-flex items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Save size={15} /> Save Draft</button>
                   <button type="button" disabled={saving} onClick={() => void save(true)} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Send size={15} />{saving ? 'Saving...' : 'Save & Submit for Review'}</button>
@@ -666,7 +667,7 @@ export const LeaseAgreementWizard: React.FC = () => {
           {showPreview && <div className="hidden min-h-0 flex-1 justify-center overflow-y-auto p-6 lg:flex"><div className="flex min-h-full w-full max-w-[850px] flex-col overflow-hidden rounded-sm border border-slate-200/80 bg-white shadow-[0_10px_15px_-3px_rgba(0,0,0,0.1),0_4px_6px_-4px_rgba(0,0,0,0.1)]"><iframe ref={desktopIframeRef} srcDoc={html} title="Live Lease Agreement Preview" onLoad={event => restorePreviewPosition(event.currentTarget, false)} className="h-full min-h-0 w-full flex-1 border-0 bg-white" /></div></div>}
         </aside>
       </div>
-      <CreateClientModal isOpen={createClientOpen} onClose={() => setCreateClientOpen(false)} onCreated={(client, matter) => { setClientId(client.id); setMatterId(matter.id); }} />
+      <CreateClientModal isOpen={createClientOpen && !selectedTaskId} onClose={() => setCreateClientOpen(false)} onCreated={(client, matter) => { setClientId(client.id); setMatterId(matter.id); }} />
     </div>
   );
 };

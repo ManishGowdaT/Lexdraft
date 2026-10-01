@@ -182,7 +182,7 @@ const QuestionControl: React.FC<{
 export const TrustDeedWizard: React.FC = () => {
   const {
     clients, matters, tasks, templates, currentUser, selectedTaskId, setSelectedTaskId,
-    generateDocument, saveDocumentDraft, submitDocumentForReview, setSelectedDocumentId,
+    generateDocument, saveDocumentDraft, submitDocumentForReview, sendAgreementToClient, setSelectedDocumentId,
     setActiveTab, showToast,
   } = useApp();
   const [state, setState] = useState<TrustWizardState>(cloneDefaultState);
@@ -368,8 +368,9 @@ export const TrustDeedWizard: React.FC = () => {
       showToast('The Trust Deed template is unavailable. Refresh templates and try again.', 'error');
       return;
     }
-    if (submit && isPartner) {
-      showToast('Only the assigned lawyer can submit this Trust Deed for Partner review.', 'error');
+    const partnerOwnTask = isPartner && assignedTask?.assigneeId === currentUser.id;
+    if (submit && isPartner && !partnerOwnTask) {
+      showToast('A Partner can send directly to the client only for a task assigned to themself.', 'error');
       return;
     }
 
@@ -399,11 +400,14 @@ export const TrustDeedWizard: React.FC = () => {
         setGeneratedDocumentId(documentId);
       }
 
-      if (submit && !(await submitDocumentForReview(documentId))) return;
+      if (submit) {
+        if (partnerOwnTask && assignedTask) await sendAgreementToClient(assignedTask.id, documentId);
+        else if (!(await submitDocumentForReview(documentId))) return;
+      }
       setSelectedDocumentId(documentId);
       setSelectedTaskId(null);
       setActiveTab('document_editor');
-      showToast(submit ? 'Trust Deed saved and submitted for Partner review.' : 'Trust Deed draft saved to the Document Vault.', 'success');
+      showToast(submit ? (partnerOwnTask ? 'Trust Deed sent to the client for review.' : 'Trust Deed saved and submitted for Partner review.') : 'Trust Deed draft saved to the Document Vault.', 'success');
     } catch (error) {
       console.error('Trust Deed save failed:', error);
       showToast('Could not save the Trust Deed. Your entered details are still available; please try again.', 'error');
@@ -445,9 +449,9 @@ export const TrustDeedWizard: React.FC = () => {
               </>}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" disabled={saving || isPartner} onClick={() => void save(false)} className="inline-flex items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"><Save size={15} />{saving ? 'Saving...' : 'Save Draft'}</button>
-              <button type="button" disabled={saving || isPartner} onClick={() => void save(true)} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"><Send size={15} />Save & Submit for Review</button>
-              {isPartner && <p className="w-full text-xs text-slate-600">Partner accounts can review submitted Trust Deeds; only the assigned lawyer can submit for review.</p>}
+              <button type="button" disabled={saving || (isPartner && assignedTask?.assigneeId !== currentUser.id)} onClick={() => void save(false)} className="inline-flex items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"><Save size={15} />{saving ? 'Saving...' : 'Save Draft'}</button>
+              <button type="button" disabled={saving || Boolean(isPartner && assignedTask?.assigneeId !== currentUser.id) || Boolean(isPartner && !assignedTask)} onClick={() => void save(true)} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"><Send size={15} />{isPartner ? 'Save & Send to Client' : 'Save & Submit for Review'}</button>
+              {isPartner && <p className="w-full text-xs text-slate-600">A Partner can save and send this Trust Deed directly to the client when the task is assigned to themself.</p>}
             </div>
           </div>}
           {activeTab.groups.map(group => <div key={group.id} className="mb-8">
