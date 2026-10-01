@@ -10,6 +10,9 @@ const ALLOWED_TRANSITIONS: Record<DeliveryStatus, DeliveryStatus[]> = {
   PAID: ['SCHEDULED', 'CANCELLED'],
   SCHEDULED: ['OUT_FOR_DELIVERY', 'CANCELLED'],
   OUT_FOR_DELIVERY: ['DELIVERED'],
+  PICKUP_REQUESTED: ['READY_FOR_PICKUP', 'CANCELLED'],
+  READY_FOR_PICKUP: ['COLLECTED', 'CANCELLED'],
+  COLLECTED: [],
   DELIVERED: [],
   CANCELLED: []
 };
@@ -91,6 +94,8 @@ export async function advanceMockDeliveryStatus(params: {
     deliveryOption: delivery.option,
     recipientName: delivery.recipientName,
     address: typeof delivery.address === 'object' && delivery.address ? String((delivery.address as { formatted?: string }).formatted || '') : null,
+    addressLabel: delivery.option === 'SELF_PICKUP' ? 'Pickup location' : undefined,
+    ...(delivery.option === 'SELF_PICKUP' ? { address: delivery.pickupAddress, recipientName: delivery.pickupContactName } : {}),
     amountPaise: delivery.pricePaise,
     taskId: delivery.taskId,
     documentId: delivery.documentId

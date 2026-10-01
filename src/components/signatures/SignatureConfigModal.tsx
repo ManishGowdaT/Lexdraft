@@ -26,6 +26,8 @@ interface SignatureConfigModalProps {
   onClose: () => void;
   onSuccess: (taskId?: string, documentId?: string) => void;
   showToast: (message: string, type?: 'success' | 'info' | 'warning' | 'error') => void;
+  initialSigningMode?: 'DIGITAL' | 'MANUAL';
+  hideSigningModeSelector?: boolean;
 }
 
 // ─── Role constants ─────────────────────────────────────────────────────────
@@ -150,13 +152,16 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
   client,
   onClose,
   onSuccess,
-  showToast
+  showToast,
+  initialSigningMode = 'DIGITAL',
+  hideSigningModeSelector = false
 }) => {
   const [signers, setSigners] = useState<CreateSignerInput[]>([]);
   const [detectedRoles, setDetectedRoles] = useState<string[]>([]);
   const [availableRoles, setAvailableRoles] = useState<string[]>([]);
   const [isLoadingDoc, setIsLoadingDoc] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [signingMode, setSigningMode] = useState<'DIGITAL' | 'MANUAL'>(initialSigningMode);
 
   useEffect(() => {
     let isMounted = true;
@@ -255,7 +260,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
         showToast(`Signer ${i + 1} (${s.signerRole}): Name is required.`, 'error');
         return;
       }
-      if (!s.signerEmail.trim() || !validateEmailSyntax(s.signerEmail)) {
+      if (signingMode === 'DIGITAL' && (!s.signerEmail.trim() || !validateEmailSyntax(s.signerEmail))) {
         showToast(`Signer ${i + 1} (${s.signerRole}): Valid email address is required.`, 'error');
         return;
       }
@@ -267,8 +272,10 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      await dataRepository.createSignatureRequest({ taskId, documentId, signers });
-      showToast('Signing process started! First signer has been notified by email.', 'success');
+      await dataRepository.createSignatureRequest({ taskId, documentId, signers, signingMode });
+      showToast(signingMode === 'DIGITAL'
+        ? 'Digital signing process started! First signer has been notified by email.'
+        : 'Manual signing process started. No signer emails were sent.', 'success');
       onSuccess(taskId, documentId);
       onClose();
     } catch (err: any) {
@@ -422,6 +429,26 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
           </button>
         </div>
 
+        {/* ── Signing Mode ── */}
+        {!hideSigningModeSelector && <div style={{ background: 'var(--color-pure-white)', borderBottom: '1px solid var(--color-stone-border)', padding: '14px 24px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            {([
+              { mode: 'DIGITAL' as const, label: 'Digital Signature', help: 'Signers receive secure email links and sign online.' },
+              { mode: 'MANUAL' as const, label: 'Manual Signature', help: 'Use the same signer names and signing layout. No signing email is sent; the Partner records completed offline signatures.' }
+            ]).map((option) => {
+              const selected = signingMode === option.mode;
+              return (
+                <button key={option.mode} type="button" onClick={() => setSigningMode(option.mode)}
+                  aria-pressed={selected}
+                  style={{ flex: '1 1 240px', textAlign: 'left', padding: '10px 12px', borderRadius: '9px', border: selected ? '1.5px solid var(--color-cyan-signal)' : '1px solid var(--color-stone-border)', background: selected ? 'rgba(45,143,212,0.06)' : 'var(--color-pure-white)', cursor: 'pointer' }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: 600, color: selected ? 'var(--color-cyan-signal)' : 'var(--color-ink-black)' }}>{option.label}</div>
+                  <div style={{ fontSize: '12px', lineHeight: 1.4, color: 'var(--color-warm-gray)', marginTop: '3px' }}>{option.help}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>}
+
         {/* ── Detected Roles Banner ── */}
         <div style={{
           background: 'var(--color-pure-white)',
@@ -508,7 +535,9 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
             lineHeight: 1.4,
           }}>
             <ChevronRight size={12} color="var(--color-cyan-signal)" strokeWidth={2.5} style={{ flexShrink: 0 }} />
-            Signers are executed sequentially (1 → 2 → 3). The next signer is notified only after the previous one signs.
+            {signingMode === 'DIGITAL'
+              ? 'Signers are executed sequentially (1 → 2 → 3). The next signer is notified only after the previous one signs.'
+              : 'The Partner records each offline signature here. No signing links or emails are sent to signers.'}
           </p>
         </div>
 
@@ -546,6 +575,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
                 key={index}
                 index={index}
                 signer={signer}
+                signingMode={signingMode}
                 users={users}
                 signerCount={signers.length}
                 availableRoles={availableRoles}
@@ -629,7 +659,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
             ) : (
               <>
                 <Check size={14} strokeWidth={2.5} />
-                Start Signing Process
+                {signingMode === 'DIGITAL' ? 'Start Digital Signing' : 'Start Manual Signing'}
               </>
             )}
           </button>
@@ -644,6 +674,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
 interface SignerCardProps {
   index: number;
   signer: CreateSignerInput;
+  signingMode: 'DIGITAL' | 'MANUAL';
   users: User[];
   signerCount: number;
   availableRoles: string[];
@@ -662,6 +693,7 @@ const SIGNER_TYPE_OPTIONS: { type: SignerType; label: string; sub: string; icon:
 const SignerCard: React.FC<SignerCardProps> = ({
   index,
   signer,
+  signingMode,
   users,
   signerCount,
   availableRoles,
@@ -837,7 +869,7 @@ const SignerCard: React.FC<SignerCardProps> = ({
       )}
 
       {/* Name + Email row */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: signingMode === 'DIGITAL' ? '1fr 1fr' : '1fr', gap: '14px' }}>
         <div>
           <label style={css.label}>Full Name *</label>
           <input
@@ -850,7 +882,7 @@ const SignerCard: React.FC<SignerCardProps> = ({
             readOnly={signer.signerType === 'INTERNAL_USER' && !!signer.userId}
           />
         </div>
-        <div>
+        {signingMode === 'DIGITAL' ? <div>
           <label style={css.label}>Email Address *</label>
           <input
             className="sig-input"
@@ -861,7 +893,7 @@ const SignerCard: React.FC<SignerCardProps> = ({
             style={css.input}
             readOnly={signer.signerType === 'INTERNAL_USER' && !!signer.userId}
           />
-        </div>
+        </div> : <div style={{ fontSize: '12.5px', color: 'var(--color-warm-gray)', alignSelf: 'center' }}>Email is not required for manual signing. No signer email will be sent.</div>}
       </div>
 
       {/* Role / Capacity */}

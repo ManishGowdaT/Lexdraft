@@ -48,6 +48,10 @@ const documentListInclude = {
       pricePaise: true,
       status: true,
       recipientName: true,
+      pickupAddress: true,
+      pickupContactName: true,
+      pickupContactPhone: true,
+      pickupInstructions: true,
       address: true,
       updatedAt: true
     }

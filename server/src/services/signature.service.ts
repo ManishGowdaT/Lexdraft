@@ -186,12 +186,18 @@ export async function createSignatureRequest(params: {
   requestingUserRole: string;
   organizationId: string;
   signers: CreateSignerInput[];
+  signingMode?: 'DIGITAL' | 'MANUAL';
 }) {
   const { taskId, documentId, requestingUserId, requestingUserRole, organizationId, signers } = params;
+  const signingMode = params.signingMode || 'DIGITAL';
 
   // 1. RBAC: only BOSS may start a signing process
   if (requestingUserRole !== 'BOSS') {
     throw new AppError('Only Senior Partners can initiate a signing process.', 403);
+  }
+
+  if (signingMode !== 'DIGITAL' && signingMode !== 'MANUAL') {
+    throw new AppError('Signing mode must be DIGITAL or MANUAL.', 422);
   }
 
   if (!signers || signers.length === 0) {
@@ -295,7 +301,8 @@ export async function createSignatureRequest(params: {
         taskId,
         documentId,
         documentVersionId: latestVersion.id,
-        status: SignatureRequestStatus.PENDING,
+        status: signingMode === 'MANUAL' ? SignatureRequestStatus.IN_PROGRESS : SignatureRequestStatus.PENDING,
+        signingMode,
         createdById: requestingUserId,
         expiresAt
       }
@@ -310,7 +317,7 @@ export async function createSignatureRequest(params: {
           userId: signer.userId || null,
           clientId: signer.clientId || null,
           signerName: signer.signerName,
-          signerEmail: signer.signerEmail,
+          signerEmail: (signer.signerEmail || '').trim(),
           signerRole: signer.signerRole,
           signerType: signer.signerType as SignerType,
           signingOrder: signer.signingOrder,
@@ -336,9 +343,11 @@ export async function createSignatureRequest(params: {
   });
 
   // 9. Activate the first signer (lowest signingOrder)
-  await activateNextSigner(signatureRequest.id, organizationId, requestingUserId, doc.id);
+  if (signingMode === 'DIGITAL') {
+    await activateNextSigner(signatureRequest.id, organizationId, requestingUserId, doc.id);
+  }
 
-  return signatureRequest;
+  return { ...signatureRequest, signingMode };
 }
 
 /** Creates and completes a deterministic, clearly marked mock Aadhaar signing request. */
@@ -670,7 +679,173 @@ export async function declineSignature(params: {
 }
 
 /**
- * Called when all signers have signed. Builds the final signed PDF and notifies all parties.
+ * Records a Partner's confirmation that one signer completed an offline/manual signature.
+ * This route never issues a signing token or sends email.
+ */
+export async function completeManualSigner(params: {
+  signatureRequestId: string;
+  signerId: string;
+  requestingUserId: string;
+  requestingUserRole: string;
+  organizationId: string;
+}) {
+  if (params.requestingUserRole !== 'BOSS') {
+    throw new AppError('Only Senior Partners can record manual signatures.', 403);
+  }
+
+  const req = await prisma.signatureRequest.findUnique({
+    where: { id: params.signatureRequestId },
+    include: {
+      document: true,
+      documentVersion: true,
+      signers: { orderBy: { signingOrder: 'asc' } }
+    }
+  });
+  if (!req) throw new AppError('Signature request not found.', 404);
+  if (req.document.organizationId !== params.organizationId) {
+    throw new AppError('Access denied: Document belongs to a different organization.', 403);
+  }
+  if (req.signingMode !== 'MANUAL') {
+    throw new AppError('Only manual signing requests can be completed this way.', 409);
+  }
+  if (req.status === SignatureRequestStatus.COMPLETED) {
+    throw new AppError('This manual signing process is already completed.', 409);
+  }
+  if (req.status !== SignatureRequestStatus.IN_PROGRESS) {
+    throw new AppError('This manual signing process is not active.', 409);
+  }
+
+  const signer = req.signers.find((item) => item.id === params.signerId);
+  if (!signer) throw new AppError('Signer not found in this signing request.', 404);
+  const alreadyRecordedOffline = signer.status === SignerStatus.SIGNED && signer.method === 'offline_manual';
+  if (signer.status !== SignerStatus.PENDING && !alreadyRecordedOffline) {
+    throw new AppError('This signer has already been recorded or is not awaiting manual confirmation.', 409);
+  }
+
+  if (!alreadyRecordedOffline) {
+    const updated = await prisma.$transaction(async (tx) => {
+      const result = await tx.documentSigner.updateMany({
+        where: { id: signer.id, signatureRequestId: req.id, status: SignerStatus.PENDING },
+        data: { status: SignerStatus.SIGNED, signedAt: new Date(), method: 'offline_manual' }
+      });
+      if (result.count === 1) {
+        await tx.activityLog.create({
+          data: {
+            userId: params.requestingUserId,
+            action: 'MANUAL_SIGNATURE_RECORDED',
+            entityType: EntityType.document,
+            entityId: req.document.id,
+            entityName: req.document.title,
+            details: `Partner recorded an offline signature for ${signer.signerName} (${signer.signerRole}) on document v${req.documentVersion.versionNumber}.`,
+            organizationId: params.organizationId
+          }
+        });
+      }
+      return result.count;
+    });
+    if (updated !== 1) throw new AppError('This signer was updated by another action. Refresh and try again.', 409);
+  }
+
+  const updatedRequest = await prisma.signatureRequest.findUnique({
+    where: { id: req.id },
+    include: { signers: { orderBy: { signingOrder: 'asc' } } }
+  });
+  if (!updatedRequest) throw new AppError('Signature request not found.', 404);
+  const allRecorded = updatedRequest.signers.length > 0 && updatedRequest.signers.every((item) => item.status === SignerStatus.SIGNED);
+  if (allRecorded) {
+    await completeManualSignatureRequest(req.id, params.organizationId, params.requestingUserId, req.document, req.documentVersion);
+  }
+
+  return { signatureRequestId: req.id, signerId: signer.id, completed: allRecorded };
+}
+
+/** Finalizes a manual request without fabricating digital signatures or notifying signers. */
+async function completeManualSignatureRequest(
+  signatureRequestId: string,
+  organizationId: string,
+  triggeredByUserId: string,
+  doc: any,
+  docVersion: any
+) {
+  const req = await prisma.signatureRequest.findUnique({
+    where: { id: signatureRequestId },
+    include: { signers: { orderBy: { signingOrder: 'asc' } } }
+  });
+  if (!req || req.status === SignatureRequestStatus.COMPLETED) return;
+  if (req.signingMode !== 'MANUAL' || req.signers.length === 0 || req.signers.some((signer) => signer.status !== SignerStatus.SIGNED || signer.method !== 'offline_manual')) {
+    throw new AppError('Every signer must have a Partner-recorded offline signature before completion.', 409);
+  }
+
+  const finalHtml = injectSignaturesIntoHtml(
+    docVersion.content,
+    req.signers.map((signer) => ({
+      signerName: signer.signerName,
+      signerRole: signer.signerRole,
+      signatureData: null,
+      signedAt: null,
+      signingOrder: signer.signingOrder,
+      isMock: false
+    }))
+  );
+
+  let pdfBuffer: Buffer;
+  try {
+    pdfBuffer = await buildPdfBufferFromVersion(finalHtml, doc.title, doc.pageSetup as any);
+  } catch (error) {
+    console.error('Failed to build manually executed PDF:', error);
+    throw new AppError('Failed to generate the manually executed agreement PDF.', 500);
+  }
+  if (!pdfBuffer?.length) throw new AppError('Generated PDF is empty or invalid.', 500);
+
+  const sealedKey = storageKeys.documentSealed(doc.id);
+  try {
+    await storage.saveFile(sealedKey, pdfBuffer);
+  } catch (error) {
+    console.error('Failed to store manually executed PDF:', error);
+    throw new AppError('Failed to store the manually executed agreement PDF.', 500);
+  }
+
+  const pdfUrl = `/exports/doc_${doc.id}_sealed.pdf`;
+  await prisma.$transaction(async (tx) => {
+    const requestUpdated = await tx.signatureRequest.updateMany({
+      where: { id: signatureRequestId, status: SignatureRequestStatus.IN_PROGRESS, signingMode: 'MANUAL' },
+      data: { status: SignatureRequestStatus.COMPLETED }
+    });
+    if (requestUpdated.count !== 1) return;
+
+    await tx.legalDocument.update({
+      where: { id: doc.id },
+      data: { status: DocumentStatus.approved, lockedAt: new Date(), pdfExportUrl: pdfUrl, content: finalHtml }
+    });
+    await tx.documentVersion.update({ where: { id: docVersion.id }, data: { content: finalHtml } });
+    await tx.workflowTask.updateMany({ where: { documentId: doc.id }, data: { status: 'completed' } });
+    await tx.activityLog.create({
+      data: {
+        userId: triggeredByUserId,
+        action: 'MANUAL_SIGNATURE_COMPLETED',
+        entityType: EntityType.document,
+        entityId: doc.id,
+        entityName: doc.title,
+        details: `Partner confirmed all ${req.signers.length} offline signature(s) for document v${docVersion.versionNumber}. No signer emails were sent.`,
+        organizationId
+      }
+    });
+    await tx.activityLog.create({
+      data: {
+        userId: triggeredByUserId,
+        action: 'MANUAL_EXECUTED_PDF_STORED',
+        entityType: EntityType.document,
+        entityId: doc.id,
+        entityName: doc.title,
+        details: `Manual execution PDF stored at ${pdfUrl}; signature names and placement were preserved without fabricating digital signature images.`,
+        organizationId
+      }
+    });
+  });
+}
+
+/**
+ * Called when all digital signers have signed. Builds the final signed PDF and notifies all parties.
  */
 async function completeSignatureRequest(
   signatureRequestId: string,

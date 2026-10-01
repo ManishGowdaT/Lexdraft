@@ -11,6 +11,9 @@ const statusLabels: Record<DeliveryStatus, string> = {
   SCHEDULED: 'Scheduled',
   OUT_FOR_DELIVERY: 'Out for delivery',
   DELIVERED: 'Delivered',
+  PICKUP_REQUESTED: 'Pickup requested',
+  READY_FOR_PICKUP: 'Ready for pickup',
+  COLLECTED: 'Collected',
   CANCELLED: 'Cancelled',
 };
 
@@ -21,6 +24,9 @@ const statusClasses: Record<DeliveryStatus, string> = {
   SCHEDULED: 'bg-blue-100 text-blue-800',
   OUT_FOR_DELIVERY: 'bg-violet-100 text-violet-800',
   DELIVERED: 'bg-green-100 text-green-800',
+  PICKUP_REQUESTED: 'bg-blue-100 text-blue-800',
+  READY_FOR_PICKUP: 'bg-violet-100 text-violet-800',
+  COLLECTED: 'bg-green-100 text-green-800',
   CANCELLED: 'bg-rose-100 text-rose-800',
 };
 
@@ -28,6 +34,7 @@ const optionLabels = {
   SAME_DAY: 'Same day',
   STANDARD: 'Standard',
   NEXT_DAY: 'Next day',
+  SELF_PICKUP: 'Self-pickup',
 } as const;
 
 const nextStatus: Partial<Record<DeliveryStatus, DeliveryStatus>> = {
@@ -35,6 +42,10 @@ const nextStatus: Partial<Record<DeliveryStatus, DeliveryStatus>> = {
   SCHEDULED: 'OUT_FOR_DELIVERY',
   OUT_FOR_DELIVERY: 'DELIVERED',
 };
+
+const nextStatusFor = (delivery: NonNullable<LoadedDeliveryDetails['delivery']>) => delivery.option === 'SELF_PICKUP'
+  ? ({ PICKUP_REQUESTED: 'READY_FOR_PICKUP', READY_FOR_PICKUP: 'COLLECTED' } as Partial<Record<DeliveryStatus, DeliveryStatus>>)[delivery.status]
+  : nextStatus[delivery.status];
 
 type LoadedDeliveryDetails = Omit<DocumentDeliveryDetails, 'delivery'> & {
   delivery: NonNullable<DocumentDeliveryDetails['delivery']>;
@@ -110,6 +121,7 @@ export const PaymentsDeliveryPage: React.FC = () => {
     { label: 'Paid', value: countByStatus('PAID'), icon: CreditCard },
     { label: 'In delivery', value: countByStatus('SCHEDULED') + countByStatus('OUT_FOR_DELIVERY'), icon: Truck },
     { label: 'Delivered', value: countByStatus('DELIVERED'), icon: PackageCheck },
+    { label: 'Pickup requested', value: countByStatus('PICKUP_REQUESTED') + countByStatus('READY_FOR_PICKUP'), icon: MapPin },
   ];
 
   return (
@@ -127,7 +139,7 @@ export const PaymentsDeliveryPage: React.FC = () => {
         </header>
         {detailsError && <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700" role="alert">{detailsError}</div>}
 
-        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Payment and delivery summary">
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" aria-label="Payment and delivery summary">
           {summary.map(({ label, value, icon: Icon }) => (
             <div key={label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950">
               <div className="flex items-center justify-between text-slate-500"><span className="text-xs font-medium">{label}</span><Icon className="h-4 w-4" /></div>
@@ -178,7 +190,7 @@ export const PaymentsDeliveryPage: React.FC = () => {
                         <td className="px-5 py-4"><div className="font-semibold text-slate-900 dark:text-white">{document.title}</div><div className="mt-1 text-xs text-slate-500">v{document.currentVersion}</div></td>
                         <td className="px-5 py-4 text-slate-700 dark:text-slate-300">{clients.find(client => client.id === document.clientId)?.name || 'Unknown client'}</td>
                         <td className="px-5 py-4 text-slate-600 dark:text-slate-400">{templates.find(template => template.id === document.templateId)?.name || document.category}</td>
-                        <td className="px-5 py-4"><div className="font-semibold text-slate-800 dark:text-slate-200">{formatAmount(delivery.pricePaise)}</div><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${status === 'PAYMENT_PENDING' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>{status === 'PAYMENT_PENDING' ? 'Pending' : 'Recorded'}</span></td>
+                        <td className="px-5 py-4"><div className="font-semibold text-slate-800 dark:text-slate-200">{delivery.option === 'SELF_PICKUP' ? 'No delivery charge' : formatAmount(delivery.pricePaise)}</div><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${status === 'PAYMENT_PENDING' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>{delivery.option === 'SELF_PICKUP' ? 'Payment not required' : status === 'PAYMENT_PENDING' ? 'Pending' : 'Recorded'}</span></td>
                         <td className="px-5 py-4"><div className="flex items-center gap-1 text-slate-700 dark:text-slate-300"><MapPin className="h-3.5 w-3.5" />{optionLabels[delivery.option]}</div><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusClasses[status]}`}>{statusLabels[status]}</span></td>
                         <td className="px-5 py-4 text-xs text-slate-500"><div>{new Date(delivery.updatedAt).toLocaleString('en-IN')}</div><button type="button" className="mt-2 text-xs font-semibold text-blue-600 hover:underline" onClick={event => { event.stopPropagation(); void openDetails(document.id); }}>View details</button></td>
                       </tr>
@@ -194,7 +206,7 @@ export const PaymentsDeliveryPage: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="presentation" onClick={() => setSelectedDocumentId(null)}>
           <section className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-950" role="dialog" aria-modal="true" aria-labelledby="delivery-detail-heading" onClick={event => event.stopPropagation()}>
             <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">DEMO / MOCK record</p><h2 id="delivery-detail-heading" className="mt-1 text-xl font-bold text-slate-900 dark:text-white">{selectedDocument?.title || 'Delivery details'}</h2>{details && <p className="mt-1 text-xs text-slate-500">{details.notifications.length} mock client notification(s) recorded</p>}</div><button type="button" aria-label="Close delivery details" onClick={() => setSelectedDocumentId(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button></div>
-            {isLoadingDetails ? <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading delivery details…</div> : details?.delivery ? <div className="mt-6 space-y-5 text-sm"><div className="grid gap-4 sm:grid-cols-2"><div><span className="text-xs text-slate-500">Client</span><p className="font-semibold">{clients.find(client => client.id === selectedDocument?.clientId)?.name || 'Unknown client'}</p></div><div><span className="text-xs text-slate-500">Delivery status</span><p className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${statusClasses[details.delivery.status]}`}>{statusLabels[details.delivery.status]}</p></div><div><span className="text-xs text-slate-500">Delivery option</span><p className="font-semibold">{optionLabels[details.delivery.option]}</p></div><div><span className="text-xs text-slate-500">Payment</span><p className="font-semibold">{details.payment?.status || 'Not paid'} · {formatAmount(details.payment?.amountPaise || details.delivery.pricePaise)}</p></div></div><div><span className="text-xs text-slate-500">Recipient</span><p className="font-semibold">{details.delivery.recipientName || 'Not provided'}{details.delivery.recipientPhone ? ` · ${details.delivery.recipientPhone}` : ''}</p></div><div><span className="text-xs text-slate-500">Address</span><p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 dark:bg-slate-900">{details.delivery.address?.formatted || 'Not provided'}</p></div>{details.delivery.instructions && <div><span className="text-xs text-slate-500">Instructions</span><p className="whitespace-pre-wrap">{details.delivery.instructions}</p></div>}{currentUser.role === 'boss' && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-bold uppercase tracking-wide text-amber-800">DEMO / MOCK controls</p><div className="mt-3 flex flex-wrap gap-2">{nextStatus[details.delivery.status] && <button type="button" disabled={isUpdating} onClick={() => void updateStatus(nextStatus[details.delivery.status]!)} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{isUpdating ? 'Updating…' : `Mark ${statusLabels[nextStatus[details.delivery.status]!]}`}</button>}{['ADDRESS_REQUIRED', 'PAYMENT_PENDING', 'PAID', 'SCHEDULED'].includes(details.delivery.status) && <button type="button" disabled={isUpdating} onClick={() => void updateStatus('CANCELLED')} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">Cancel delivery</button>}</div>{actionError && <p className="mt-2 text-xs font-medium text-rose-700" role="alert">{actionError}</p>}</div>}<div><h3 className="font-semibold">Status history</h3><div className="mt-2 space-y-2">{details.delivery.events.length ? details.delivery.events.map(event => <div key={event.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-800"><div className="flex justify-between gap-3"><span className="font-medium">{event.fromStatus ? `${statusLabels[event.fromStatus]} → ` : ''}{statusLabels[event.toStatus]}</span><time className="text-xs text-slate-500">{new Date(event.createdAt).toLocaleString('en-IN')}</time></div>{event.note && <p className="mt-1 text-xs text-slate-500">{event.note}</p>}</div>) : <p className="text-xs text-slate-500">No status events recorded yet.</p>}</div></div></div> : <p className="py-12 text-center text-sm text-slate-500">No delivery request exists for this document.</p>}
+            {isLoadingDetails ? <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading delivery details…</div> : details?.delivery ? <div className="mt-6 space-y-5 text-sm"><div className="grid gap-4 sm:grid-cols-2"><div><span className="text-xs text-slate-500">Client</span><p className="font-semibold">{clients.find(client => client.id === selectedDocument?.clientId)?.name || 'Unknown client'}</p></div><div><span className="text-xs text-slate-500">Fulfillment status</span><p className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${statusClasses[details.delivery.status]}`}>{statusLabels[details.delivery.status]}</p></div><div><span className="text-xs text-slate-500">Fulfillment option</span><p className="font-semibold">{optionLabels[details.delivery.option]}</p></div><div><span className="text-xs text-slate-500">Payment</span><p className="font-semibold">{details.delivery.option === 'SELF_PICKUP' ? 'Not required' : `${details.payment?.status || 'Not paid'} · ${formatAmount(details.payment?.amountPaise || details.delivery.pricePaise)}`}</p></div></div><div><span className="text-xs text-slate-500">{details.delivery.option === 'SELF_PICKUP' ? 'Pickup contact' : 'Recipient'}</span><p className="font-semibold">{details.delivery.option === 'SELF_PICKUP' ? details.delivery.pickupContactName || 'Not provided' : details.delivery.recipientName || 'Not provided'}{details.delivery.option === 'SELF_PICKUP' ? details.delivery.pickupContactPhone ? ` · ${details.delivery.pickupContactPhone}` : '' : details.delivery.recipientPhone ? ` · ${details.delivery.recipientPhone}` : ''}</p></div><div><span className="text-xs text-slate-500">{details.delivery.option === 'SELF_PICKUP' ? 'Pickup location' : 'Delivery address'}</span><p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 dark:bg-slate-900">{details.delivery.option === 'SELF_PICKUP' ? details.delivery.pickupAddress || 'Not provided' : details.delivery.address?.formatted || 'Not provided'}</p></div>{(details.delivery.option === 'SELF_PICKUP' ? details.delivery.pickupInstructions : details.delivery.instructions) && <div><span className="text-xs text-slate-500">Instructions</span><p className="whitespace-pre-wrap">{details.delivery.option === 'SELF_PICKUP' ? details.delivery.pickupInstructions : details.delivery.instructions}</p></div>}{currentUser.role === 'boss' && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-bold uppercase tracking-wide text-amber-800">DEMO / MOCK controls</p><div className="mt-3 flex flex-wrap gap-2">{nextStatusFor(details.delivery) && <button type="button" disabled={isUpdating} onClick={() => void updateStatus(nextStatusFor(details.delivery)!)} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{isUpdating ? 'Updating…' : `Mark ${statusLabels[nextStatusFor(details.delivery)!]}`}</button>}{['ADDRESS_REQUIRED', 'PAYMENT_PENDING', 'PAID', 'SCHEDULED', 'PICKUP_REQUESTED', 'READY_FOR_PICKUP'].includes(details.delivery.status) && <button type="button" disabled={isUpdating} onClick={() => void updateStatus('CANCELLED')} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">Cancel request</button>}</div>{actionError && <p className="mt-2 text-xs font-medium text-rose-700" role="alert">{actionError}</p>}</div>}<div><h3 className="font-semibold">Status history</h3><div className="mt-2 space-y-2">{details.delivery.events.length ? details.delivery.events.map(event => <div key={event.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-800"><div className="flex justify-between gap-3"><span className="font-medium">{event.fromStatus ? `${statusLabels[event.fromStatus]} → ` : ''}{statusLabels[event.toStatus]}</span><time className="text-xs text-slate-500">{new Date(event.createdAt).toLocaleString('en-IN')}</time></div>{event.note && <p className="mt-1 text-xs text-slate-500">{event.note}</p>}</div>) : <p className="text-xs text-slate-500">No status events recorded yet.</p>}</div></div></div> : <p className="py-12 text-center text-sm text-slate-500">No delivery request exists for this document.</p>}
           </section>
         </div>
       )}

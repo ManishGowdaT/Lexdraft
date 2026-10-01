@@ -38,6 +38,7 @@ import { NumericInput } from '../common/NumericInput';
 import {
   compileHouseAgreementWithCustomVariables,
   getHouseClauseIds,
+  getHouseSubclauseIds,
   wizardStateToVariables
 } from '../../utils/HouseAgreementCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
@@ -722,6 +723,39 @@ export const HouseRentalWizard: React.FC = () => {
   useEffect(() => {
     const listener = (event: MessageEvent) => {
       if (event.source !== previewIframeRef.current?.contentWindow) return;
+      if (event.data?.type === 'preview-subclause-action' || event.data?.type === 'preview-subclause-edit') {
+        const action = event.data.type === 'preview-subclause-edit' ? 'edit' : event.data.action;
+        const subclauseId = event.data?.subclauseId;
+        const parentClauseId = event.data?.parentClauseId;
+        if (!['insert', 'delete', 'edit'].includes(action) || typeof subclauseId !== 'string' || typeof parentClauseId !== 'string') return;
+        const current = stateRef.current;
+        const existingInserted = current.clauseLayout?.subclauses?.inserted.find(item => item.id === subclauseId);
+        const isActiveSource = getHouseSubclauseIds(compiledHtml).includes(subclauseId) && subclauseId.startsWith(`${parentClauseId}-sub-`);
+        if (!isActiveSource && existingInserted?.parentId !== parentClauseId) return;
+
+        const activeSubclauseIds = getHouseSubclauseIds(compiledHtml);
+        const currentSubclauses = current.clauseLayout?.subclauses || { order: activeSubclauseIds, inserted: [], deleted: [] };
+        const baseSubclauses = { ...currentSubclauses, order: activeSubclauseIds };
+        let subclauses = baseSubclauses;
+        if (action === 'insert') {
+          const newId = `house-rental-subclause-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+          pendingClauseFocusRef.current = newId;
+          const nextLayout = reducePreviewClauseLayout(baseSubclauses, { type: 'insert-after', clauseId: subclauseId, newId });
+          subclauses = {
+            ...nextLayout,
+            inserted: nextLayout.inserted.map(item => item.id === newId ? { ...item, parentId: parentClauseId } : item)
+          };
+        } else if (action === 'delete') {
+          subclauses = reducePreviewClauseLayout(baseSubclauses, { type: 'delete', clauseId: subclauseId });
+        } else if (existingInserted && typeof event.data?.text === 'string') {
+          subclauses = reducePreviewClauseLayout(baseSubclauses, { type: 'edit', clauseId: subclauseId, text: event.data.text });
+        } else return;
+
+        const next = { ...current, clauseLayout: { ...(current.clauseLayout || { order: [], inserted: [], deleted: [] }), subclauses } };
+        stateRef.current = next;
+        if (action !== 'edit' || event.data?.commit === true) setState(next);
+        return;
+      }
       const action = event.data?.type === 'preview-clause-action' ? event.data.action : event.data?.type === 'preview-clause-edit' ? 'edit' : null;
       const clauseId = event.data?.clauseId;
       if (!['insert', 'delete', 'edit'].includes(action) || typeof clauseId !== 'string') return;

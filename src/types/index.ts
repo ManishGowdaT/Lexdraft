@@ -171,13 +171,19 @@ export interface LegalDocument {
   updatedAt: string;
   delivery?: {
     id: string;
-    option: 'SAME_DAY' | 'STANDARD' | 'NEXT_DAY';
+    option: 'SAME_DAY' | 'STANDARD' | 'NEXT_DAY' | 'SELF_PICKUP';
     pricePaise: number;
     isMock: boolean;
     provider: string;
     status: DeliveryStatus;
     recipientName?: string | null;
+    recipientPhone?: string | null;
     address?: { formatted?: string } | null;
+    instructions?: string | null;
+    pickupAddress?: string | null;
+    pickupContactName?: string | null;
+    pickupContactPhone?: string | null;
+    pickupInstructions?: string | null;
     updatedAt: string;
   } | null;
 }
@@ -189,6 +195,9 @@ export type DeliveryStatus =
   | 'SCHEDULED'
   | 'OUT_FOR_DELIVERY'
   | 'DELIVERED'
+  | 'PICKUP_REQUESTED'
+  | 'READY_FOR_PICKUP'
+  | 'COLLECTED'
   | 'CANCELLED';
 
 export interface DocumentDeliveryDetails {
@@ -197,7 +206,7 @@ export interface DocumentDeliveryDetails {
     documentId: string;
     taskId?: string | null;
     clientId: string;
-    option: 'SAME_DAY' | 'STANDARD' | 'NEXT_DAY';
+    option: 'SAME_DAY' | 'STANDARD' | 'NEXT_DAY' | 'SELF_PICKUP';
     pricePaise: number;
     status: DeliveryStatus;
     estimatedDate?: string | null;
@@ -205,6 +214,10 @@ export interface DocumentDeliveryDetails {
     recipientPhone?: string | null;
     address?: { formatted?: string } | null;
     instructions?: string | null;
+    pickupAddress?: string | null;
+    pickupContactName?: string | null;
+    pickupContactPhone?: string | null;
+    pickupInstructions?: string | null;
     updatedAt: string;
     events: Array<{
       id: string;
@@ -335,6 +348,7 @@ export interface SignatureRequest {
   documentId: string;
   documentVersionId: string;
   status: SignatureRequestStatus;
+  signingMode?: 'DIGITAL' | 'MANUAL';
   isMock?: boolean;
   method?: string;
   mockReference?: string | null;

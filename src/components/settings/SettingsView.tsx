@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
-import { Settings, Shield, Users, Building, Plus, Briefcase, Mail, Phone, CheckCircle2, UserX, Clock, Check, RefreshCw, UserPlus, Edit3 } from 'lucide-react';
+import { Settings, Shield, Users, Building, Plus, Briefcase, Mail, Phone, CheckCircle2, UserX, Clock, Check, RefreshCw, UserPlus, Edit3, MapPin } from 'lucide-react';
 import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/validation';
 import { PageHeader } from '../common/PageHeader';
 
@@ -10,10 +10,67 @@ export const SettingsView: React.FC = () => {
   const isDark = theme === 'dark';
   const [lawyerLimit, setLawyerLimit] = useState(String(organization.lawyerLimit ?? 10));
   const [isSavingLawyerLimit, setIsSavingLawyerLimit] = useState(false);
+  const [pickupLocation, setPickupLocation] = useState({ pickupAddress: '', pickupContactName: '', pickupContactPhone: '', pickupInstructions: '' });
+  const [savedPickupLocation, setSavedPickupLocation] = useState({ pickupAddress: '', pickupContactName: '', pickupContactPhone: '', pickupInstructions: '' });
+  const [isEditingPickupLocation, setIsEditingPickupLocation] = useState(false);
+  const [isLoadingPickupLocation, setIsLoadingPickupLocation] = useState(false);
+  const [isSavingPickupLocation, setIsSavingPickupLocation] = useState(false);
 
   useEffect(() => {
     setLawyerLimit(String(organization.lawyerLimit ?? 10));
   }, [organization.lawyerLimit]);
+
+  useEffect(() => {
+    if (currentUser.role !== 'boss') return;
+    let active = true;
+    setIsLoadingPickupLocation(true);
+    api.get('/auth/organization/pickup-location')
+      .then((response) => {
+        if (active) {
+          const saved = {
+            pickupAddress: response.data.pickupLocation.pickupAddress || '',
+            pickupContactName: response.data.pickupLocation.pickupContactName || '',
+            pickupContactPhone: response.data.pickupLocation.pickupContactPhone || '',
+            pickupInstructions: response.data.pickupLocation.pickupInstructions || '',
+          };
+          setPickupLocation(saved);
+          setSavedPickupLocation(saved);
+          setIsEditingPickupLocation(!(saved.pickupAddress && saved.pickupContactName && saved.pickupContactPhone));
+        }
+      })
+      .catch((error: any) => { if (active) showToast(error.message || 'Unable to load pickup details.', 'error'); })
+      .finally(() => { if (active) setIsLoadingPickupLocation(false); });
+    return () => { active = false; };
+  }, [currentUser.role, showToast]);
+
+  const savePickupLocation = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const hasAnyValue = Object.values(pickupLocation).some((value) => value.trim());
+    if (hasAnyValue) {
+      if (pickupLocation.pickupAddress.trim().length < 10) { showToast('Enter the complete firm pickup address.', 'warning'); return; }
+      if (pickupLocation.pickupContactName.trim().length < 2) { showToast('Enter the pickup contact name.', 'warning'); return; }
+      if (!validatePhone(pickupLocation.pickupContactPhone)) { showToast('Enter a valid pickup contact phone number.', 'warning'); return; }
+      if (pickupLocation.pickupInstructions.length > 500) { showToast('Pickup instructions cannot exceed 500 characters.', 'warning'); return; }
+    }
+    setIsSavingPickupLocation(true);
+    try {
+      const response = await api.patch('/auth/organization/pickup-location', pickupLocation);
+      const saved = {
+        pickupAddress: response.data.pickupLocation.pickupAddress || '',
+        pickupContactName: response.data.pickupLocation.pickupContactName || '',
+        pickupContactPhone: response.data.pickupLocation.pickupContactPhone || '',
+        pickupInstructions: response.data.pickupLocation.pickupInstructions || '',
+      };
+      setPickupLocation(saved);
+      setSavedPickupLocation(saved);
+      setIsEditingPickupLocation(!(saved.pickupAddress && saved.pickupContactName && saved.pickupContactPhone));
+      showToast(hasAnyValue ? 'Firm pickup details saved.' : 'Self-pickup has been disabled.', 'success');
+    } catch (error: any) {
+      showToast(error.message || 'Unable to save pickup details.', 'error');
+    } finally {
+      setIsSavingPickupLocation(false);
+    }
+  };
 
   const saveLawyerLimit = async (event?: React.FormEvent) => {
     event?.preventDefault();
@@ -266,6 +323,54 @@ export const SettingsView: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {currentUser.role === 'boss' && (
+            <form onSubmit={savePickupLocation} className="floating-artifact space-y-4">
+              <h3 className="text-lg serif-heading font-normal text-ink-black dark:text-paper-white flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-slate-450" /> Firm self-pickup location
+              </h3>
+              <p className="text-xs text-slate-500">These saved firm details are shown to clients after they verify their agreement review link.</p>
+              {isLoadingPickupLocation ? <p className="text-xs text-slate-500">Loading pickup details…</p> : <>
+                {!isEditingPickupLocation && savedPickupLocation.pickupAddress ? <>
+                  <div className="rounded-xl border border-slate-200 bg-white/70 p-4 dark:border-slate-700 dark:bg-slate-900/50">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Pickup location saved</p>
+                        <p className="mt-3 whitespace-pre-wrap text-sm font-medium text-slate-800 dark:text-slate-100">{savedPickupLocation.pickupAddress}</p>
+                        <p className="mt-3 text-xs text-slate-500">Pickup contact</p>
+                        <p className="mt-1 text-sm font-medium text-slate-800 dark:text-slate-100">{savedPickupLocation.pickupContactName} · {savedPickupLocation.pickupContactPhone}</p>
+                        {savedPickupLocation.pickupInstructions && <><p className="mt-3 text-xs text-slate-500">Pickup instructions</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{savedPickupLocation.pickupInstructions}</p></>}
+                      </div>
+                      <button type="button" onClick={() => { setPickupLocation(savedPickupLocation); setIsEditingPickupLocation(true); }} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
+                        <Edit3 className="h-3.5 w-3.5" /> Edit
+                      </button>
+                    </div>
+                  </div>
+                </> : <>
+                  <label className="block text-xs font-semibold">Pickup address
+                    <textarea maxLength={1000} value={pickupLocation.pickupAddress} onChange={(event) => setPickupLocation((previous) => ({ ...previous, pickupAddress: event.target.value }))} className="input-composer mt-1 min-h-20 w-full text-sm" placeholder="Office name, building, street, locality, city, state and PIN code" />
+                  </label>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-xs font-semibold">Pickup contact name
+                      <input maxLength={120} value={pickupLocation.pickupContactName} onChange={(event) => setPickupLocation((previous) => ({ ...previous, pickupContactName: event.target.value }))} className="input-composer mt-1 w-full text-sm" />
+                    </label>
+                    <label className="block text-xs font-semibold">Pickup contact phone
+                      <input maxLength={15} type="tel" value={pickupLocation.pickupContactPhone} onChange={(event) => setPickupLocation((previous) => ({ ...previous, pickupContactPhone: event.target.value }))} className="input-composer mt-1 w-full text-sm" />
+                    </label>
+                  </div>
+                  <label className="block text-xs font-semibold">Pickup instructions (optional)
+                    <textarea maxLength={500} value={pickupLocation.pickupInstructions} onChange={(event) => setPickupLocation((previous) => ({ ...previous, pickupInstructions: event.target.value }))} className="input-composer mt-1 min-h-16 w-full text-sm" placeholder="Office hours, floor, reception instructions" />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="submit" disabled={isSavingPickupLocation} className="btn-filled rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-50">
+                      {isSavingPickupLocation ? 'Saving…' : pickupLocation.pickupAddress ? 'Save pickup details' : 'Save / disable self-pickup'}
+                    </button>
+                    {savedPickupLocation.pickupAddress && <button type="button" disabled={isSavingPickupLocation} onClick={() => { setPickupLocation(savedPickupLocation); setIsEditingPickupLocation(false); }} className="rounded-full border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Cancel</button>}
+                  </div>
+                </>}
+              </>}
+            </form>
+          )}
 
           {/* Invitation Form */}
           <div className="floating-artifact space-y-6">

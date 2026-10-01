@@ -200,6 +200,47 @@ export const patchOrganizationLawyerLimit = async (
   } catch (err) { next(err); }
 };
 
+/** GET /api/auth/organization/pickup-location - Partner-only firm pickup settings. */
+export const getOrganizationPickupLocation = async (
+  req: Request, res: Response, next: NextFunction
+): Promise<void> => {
+  try {
+    const organization = await prisma.organization.findUnique({
+      where: { id: req.user!.organizationId },
+      select: { pickupAddress: true, pickupContactName: true, pickupContactPhone: true, pickupInstructions: true }
+    });
+    if (!organization) throw new AppError('Organization not found.', 404);
+    res.status(200).json({ status: 'success', data: { pickupLocation: organization } });
+  } catch (err) { next(err); }
+};
+
+/** PATCH /api/auth/organization/pickup-location - configure or disable client self-pickup. */
+export const patchOrganizationPickupLocation = async (
+  req: Request, res: Response, next: NextFunction
+): Promise<void> => {
+  try {
+    const address = typeof req.body?.pickupAddress === 'string' ? req.body.pickupAddress.trim() : '';
+    const contactName = typeof req.body?.pickupContactName === 'string' ? req.body.pickupContactName.trim() : '';
+    const contactPhone = typeof req.body?.pickupContactPhone === 'string' ? req.body.pickupContactPhone.trim() : '';
+    const instructions = typeof req.body?.pickupInstructions === 'string' ? req.body.pickupInstructions.trim() : '';
+    const empty = !address && !contactName && !contactPhone && !instructions;
+    if (!empty) {
+      if (address.length < 10 || address.length > 1000) throw new AppError('Enter a complete pickup address (10 to 1000 characters).', 422);
+      if (contactName.length < 2 || contactName.length > 120) throw new AppError('Enter a pickup contact name.', 422);
+      if (!/^[0-9+()\-\s]{7,15}$/.test(contactPhone)) throw new AppError('Enter a valid pickup contact phone number.', 422);
+      if (instructions.length > 500) throw new AppError('Pickup instructions cannot exceed 500 characters.', 422);
+    }
+    const organization = await prisma.organization.update({
+      where: { id: req.user!.organizationId },
+      data: empty
+        ? { pickupAddress: null, pickupContactName: null, pickupContactPhone: null, pickupInstructions: null }
+        : { pickupAddress: address, pickupContactName: contactName, pickupContactPhone: contactPhone, pickupInstructions: instructions || null },
+      select: { pickupAddress: true, pickupContactName: true, pickupContactPhone: true, pickupInstructions: true }
+    });
+    res.status(200).json({ status: 'success', data: { pickupLocation: organization } });
+  } catch (err) { next(err); }
+};
+
 /** DELETE /api/auth/users/:id — safely removes a lawyer from the workspace. */
 export const deleteOrganizationLawyer = async (
   req: Request,

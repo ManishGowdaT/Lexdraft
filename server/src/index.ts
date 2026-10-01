@@ -16,6 +16,19 @@ async function startServer() {
     await prisma.$connect();
     logger.info('Database connection successfully established.');
 
+    // Fail before accepting requests if the deployment skipped or could not
+    // apply the additive self-pickup migration. This avoids serving document
+    // queries whose generated Prisma client expects columns the DB lacks.
+    try {
+      await prisma.$queryRaw`SELECT "pickupAddress", "pickupContactName", "pickupContactPhone", "pickupInstructions" FROM "DocumentDelivery" LIMIT 0`;
+      await prisma.$queryRaw`SELECT "pickupAddress", "pickupContactName", "pickupContactPhone", "pickupInstructions" FROM "Organization" LIMIT 0`;
+      await prisma.$queryRaw`SELECT "signingMode" FROM "SignatureRequest" LIMIT 0`;
+    } catch (migrationError) {
+      logger.error('Database schema is missing a required self-pickup or signing-mode migration. Start the server with "npm start" so prisma migrate deploy runs before the API.', migrationError);
+      process.exit(1);
+      return;
+    }
+
     if (env.RUN_TEMPLATE_WORKER === 'true') {
       templateWorker = createTemplateProcessingWorker();
       const recovered = await recoverPendingTemplateJobs();

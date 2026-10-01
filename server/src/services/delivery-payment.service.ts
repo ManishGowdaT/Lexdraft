@@ -40,6 +40,11 @@ export async function createRazorpayTestOrder(params: { rawToken: string; quoteI
   });
   if (!quote) throw new AppError('The payment quote is invalid or has expired.', 422);
   if (quote.totalPaise <= 0) throw new AppError('The payment quote amount is invalid.', 422);
+  const delivery = await prisma.documentDelivery.findUnique({ where: { documentId: approval.documentId }, select: { option: true } });
+  const quoteItems = Array.isArray(quote.lineItems) ? quote.lineItems as Array<{ code?: string }> : [];
+  if (!delivery || delivery.option === 'SELF_PICKUP' || !quoteItems.some((item) => item.code === `DELIVERY_${delivery.option}`)) {
+    throw new AppError('This quote no longer matches the selected fulfillment option. Request an updated summary.', 409);
+  }
 
   const idempotencyKey = crypto.createHash('sha256').update(`${params.rawToken}:${quote.id}`).digest('hex');
   const existing = await prisma.paymentOrder.findUnique({ where: { idempotencyKey } });
@@ -89,8 +94,13 @@ export async function verifyRazorpayTestPayment(params: {
     include: { quote: true }
   });
   if (!order) throw new AppError('Payment order not found.', 404);
-  if (order.status === PaymentStatus.PAID) return { paymentOrderId: order.id, status: order.status, mock: false };
   if (order.provider !== 'razorpay_test') throw new AppError('Unsupported payment provider.', 422);
+  const deliverySelection = await prisma.documentDelivery.findUnique({ where: { documentId: order.documentId }, select: { option: true } });
+  const quotedItems = Array.isArray(order.quote.lineItems) ? order.quote.lineItems as Array<{ code?: string }> : [];
+  if (!deliverySelection || deliverySelection.option === 'SELF_PICKUP' || !quotedItems.some((item) => item.code === `DELIVERY_${deliverySelection.option}`)) {
+    throw new AppError('This payment order no longer matches the selected fulfillment option.', 409);
+  }
+  if (order.status === PaymentStatus.PAID) return { paymentOrderId: order.id, status: order.status, mock: false };
   if (!verifyCheckoutSignature(order.providerOrderId, params.razorpayPaymentId, params.razorpaySignature)) throw new AppError('Payment signature verification failed.', 400);
 
   const payment = await fetchTestPayment(params.razorpayPaymentId);

@@ -22,6 +22,10 @@ function readCookie(req: Request, name: string): string | undefined {
   return entry ? decodeURIComponent(entry.slice(name.length + 1)) : undefined;
 }
 
+function escapeClientHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] || character);
+}
+
 function securityCodePage(token: string): string {
   return `
 <!DOCTYPE html>
@@ -87,10 +91,17 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
 
     const deliveryNotifications = await getClientDeliveryNotifications(token);
     const deliveryStatus = await getClientDeliveryStatus(token);
-    const deliveryAddress = deliveryStatus.delivery?.address && typeof deliveryStatus.delivery.address === 'object' ? String((deliveryStatus.delivery.address as { formatted?: string }).formatted || '') : '';
-    const deliveryStatusMarkup = `<section class="status-panel" aria-labelledby="delivery-status-heading"><h2 class="delivery-heading" id="delivery-status-heading">Delivery status</h2><div class="status-grid"><div><span class="label">Request</span><strong id="client-delivery-status">${deliveryStatus.delivery ? deliveryStatus.delivery.status.replace(/_/g, ' ') : 'Not requested'}</strong></div><div><span class="label">Payment</span><strong id="client-payment-status">${deliveryStatus.payment?.status || 'Not paid'}</strong></div></div>${deliveryStatus.delivery ? `<div class="delivery-summary"><div><span class="label">Delivery option</span><strong>${deliveryStatus.delivery.option.replace(/_/g, ' ')}</strong></div><div><span class="label">Recipient</span><strong>${deliveryStatus.delivery.recipientName || 'Not provided'}${deliveryStatus.delivery.recipientPhone ? ` · ${deliveryStatus.delivery.recipientPhone}` : ''}</strong></div><div class="delivery-summary-address"><span class="label">Delivery address</span><strong>${deliveryAddress || 'Not provided'}</strong></div></div>` : ''}<p id="client-delivery-updated" class="status-updated">${deliveryStatus.delivery ? `Last updated ${new Date(deliveryStatus.delivery.updatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Choose delivery above to see its status.'}</p><p class="mock-label">DEMO / MOCK delivery tracking</p></section>`;
+    const delivery = deliveryStatus.delivery;
+    const pickup = deliveryStatus.pickupLocation;
+    const pickupAvailable = pickup.available;
+    const selectedOption = delivery?.option || 'STANDARD';
+    const fulfillmentAddress = delivery?.option === 'SELF_PICKUP'
+      ? delivery.pickupAddress || ''
+      : delivery?.address && typeof delivery.address === 'object' ? String((delivery.address as { formatted?: string }).formatted || '') : '';
+    const pickupOptionMarkup = `<div class="delivery-option"><input id="delivery-pickup" type="radio" name="deliveryOption" value="SELF_PICKUP" ${selectedOption === 'SELF_PICKUP' ? 'checked' : ''} ${pickupAvailable ? '' : 'disabled'}/><label for="delivery-pickup"><span class="delivery-name">Self-pickup</span><span class="delivery-price">No delivery charge</span><span class="delivery-eta">Collect from the firm office</span></label></div>`;
+    const deliveryStatusMarkup = `<section class="status-panel" aria-labelledby="delivery-status-heading"><h2 class="delivery-heading" id="delivery-status-heading">Fulfillment status</h2><div class="status-grid"><div><span class="label">Request</span><strong id="client-delivery-status">${escapeClientHtml(delivery ? delivery.status.replace(/_/g, ' ') : 'Not requested')}</strong></div><div><span class="label">Payment</span><strong id="client-payment-status">${escapeClientHtml(deliveryStatus.payment?.status === 'NOT_REQUIRED' ? 'Not required' : deliveryStatus.payment?.status || 'Not paid')}</strong></div></div>${delivery ? `<div class="delivery-summary"><div><span class="label">Option</span><strong id="client-fulfillment-option">${escapeClientHtml(delivery.option === 'SELF_PICKUP' ? 'Self-pickup' : delivery.option.replace(/_/g, ' '))}</strong></div><div><span class="label">${delivery.option === 'SELF_PICKUP' ? 'Pickup contact' : 'Recipient'}</span><strong>${escapeClientHtml(delivery.option === 'SELF_PICKUP' ? delivery.pickupContactName || '' : delivery.recipientName || 'Not provided')}${delivery.option === 'SELF_PICKUP' ? delivery.pickupContactPhone ? ` · ${escapeClientHtml(delivery.pickupContactPhone)}` : '' : delivery.recipientPhone ? ` · ${escapeClientHtml(delivery.recipientPhone)}` : ''}</strong></div><div class="delivery-summary-address"><span class="label">${delivery.option === 'SELF_PICKUP' ? 'Pickup location' : 'Delivery address'}</span><strong>${escapeClientHtml(fulfillmentAddress || 'Not provided')}</strong></div>${delivery.option === 'SELF_PICKUP' && delivery.pickupInstructions ? `<div><span class="label">Pickup instructions</span><strong>${escapeClientHtml(delivery.pickupInstructions)}</strong></div>` : ''}</div>` : ''}<p id="client-delivery-updated" class="status-updated">${delivery ? `Last updated ${new Date(delivery.updatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Choose an option above to see its status.'}</p><p class="mock-label">DEMO / MOCK fulfillment tracking</p></section>`;
     const notificationMarkup = deliveryNotifications.length > 0
-      ? `<section class="notification-panel" aria-labelledby="notification-heading"><h2 class="delivery-heading" id="notification-heading">Delivery notifications</h2><p class="delivery-help">These updates are part of the LexDraft demo workflow.</p>${deliveryNotifications.map((notification) => `<div class="notification-item"><strong>${notification.title}</strong><span>${notification.message}</span><time>${new Date(notification.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</time></div>`).join('')}</section>`
+      ? `<section class="notification-panel" aria-labelledby="notification-heading"><h2 class="delivery-heading" id="notification-heading">Delivery notifications</h2><p class="delivery-help">These updates are part of the LexDraft demo workflow.</p>${deliveryNotifications.map((notification) => `<div class="notification-item"><strong>${escapeClientHtml(notification.title)}</strong><span>${escapeClientHtml(notification.message)}</span><time>${new Date(notification.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</time></div>`).join('')}</section>`
       : '';
 
     return res.status(200).send(`
@@ -101,8 +112,11 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>LexDraft — Agreement Review</title>
   <style>
-    body { margin: 0; padding: 40px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; color: #1e293b; display: flex; justify-content: center; align-items: center; min-height: 80vh; }
-    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; max-width: 500px; width: 100%; padding: 32px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+    body { margin: 0; padding: 22px clamp(12px, 2.5vw, 40px); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; color: #1e293b; min-height: 100vh; box-sizing: border-box; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 1480px; width: 100%; margin: 0 auto; padding: 24px clamp(16px, 2vw, 30px); box-shadow: 0 4px 16px -4px rgba(15,23,42,.08); box-sizing: border-box; }
+    .review-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(360px, .8fr); gap: 20px; align-items: start; }
+    .agreement-column { position: sticky; top: 12px; min-width: 0; }
+    .action-column { max-height: calc(100vh - 225px); overflow-y: auto; padding: 0 5px 8px 0; min-width: 0; }
     .header { font-size: 14px; font-weight: 700; color: #0f172a; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 20px; }
     .title { font-size: 18px; font-weight: 600; color: #0f172a; margin-bottom: 12px; }
     .meta { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; margin-bottom: 20px; font-size: 13px; }
@@ -121,8 +135,8 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     .reject-panel[open] summary { display: none; }
     .reason-box { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; margin-bottom: 16px; box-sizing: border-box; font-family: inherit; resize: vertical; }
     .footer { font-size: 12px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding-top: 16px; margin-top: 24px; text-align: center; }
-    .document-viewer { border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; margin-bottom: 20px; background: #f8fafc; min-height: 560px; position: relative; }
-    .document-loader { align-items: center; color: #475569; display: flex; flex-direction: column; font-size: 13px; gap: 10px; justify-content: center; min-height: 560px; padding: 24px; text-align: center; box-sizing: border-box; }
+    .document-viewer { border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #f8fafc; height: min(760px, calc(100vh - 260px)); min-height: 480px; position: relative; }
+    .document-loader { align-items: center; color: #475569; display: flex; flex-direction: column; font-size: 13px; gap: 10px; justify-content: center; height: 100%; min-height: 480px; padding: 24px; text-align: center; box-sizing: border-box; }
     .document-loader.hidden { display: none; }
     .spinner { width: 26px; height: 26px; border: 3px solid #dbeafe; border-top-color: #2563eb; border-radius: 50%; animation: spin .8s linear infinite; }
     .document-fallback { display: none; padding: 0 16px 16px; text-align: center; font-size: 13px; color: #475569; }
@@ -146,17 +160,21 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     .mock-label { color: #4338ca; font-size: 11px; font-weight: 700; margin: 10px 0 0; }
     .delivery-heading { font-size: 15px; font-weight: 700; color: #0f172a; margin: 0 0 4px; }
     .delivery-help { font-size: 13px; color: #64748b; margin: 0 0 14px; line-height: 1.5; }
-    .delivery-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+    .delivery-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
     .delivery-option { position: relative; }
     .delivery-option input { position: absolute; opacity: 0; pointer-events: none; }
     .delivery-option label { display: block; height: 100%; box-sizing: border-box; padding: 11px; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer; }
     .delivery-option input:checked + label { border-color: #2563eb; box-shadow: 0 0 0 2px #dbeafe; background: #eff6ff; }
+    .delivery-option input:focus-visible + label { outline: 3px solid #93c5fd; outline-offset: 2px; }
     .delivery-option input:disabled + label { background: #f8fafc; color: #94a3b8; cursor: not-allowed; }
     .delivery-name { display: block; font-size: 12px; font-weight: 700; color: #0f172a; }
     .delivery-option input:disabled + label .delivery-name { color: #64748b; }
     .delivery-price { display: block; margin-top: 5px; font-size: 13px; font-weight: 700; color: #334155; }
     .delivery-eta { display: block; margin-top: 3px; font-size: 11px; color: #64748b; line-height: 1.35; }
     .delivery-cutoff { display: block; margin-top: 4px; font-size: 10px; color: #b45309; line-height: 1.35; }
+    .pickup-location-card, .pickup-unavailable { border: 1px solid #bfdbfe; border-radius: 6px; padding: 12px; margin: 0 0 14px; background: #eff6ff; color: #1e3a8a; font-size: 12px; line-height: 1.45; }
+    .pickup-location-card p { margin: 6px 0 0; white-space: pre-wrap; }
+    .pickup-unavailable { border-color: #fde68a; background: #fffbeb; color: #92400e; }
     .delivery-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .delivery-field { display: flex; flex-direction: column; gap: 5px; }
     .delivery-field.full { grid-column: 1 / -1; }
@@ -165,10 +183,11 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     .delivery-field textarea { min-height: 72px; resize: vertical; }
     .delivery-error { display: none; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 5px; padding: 9px 10px; margin-top: 12px; font-size: 12px; line-height: 1.4; }
     .delivery-error.visible { display: block; }
-    @media (max-width: 560px) { .delivery-options, .delivery-fields { grid-template-columns: 1fr; } .delivery-field.full { grid-column: auto; } }
+    @media (max-width: 920px) { body { padding: 12px; } .review-grid { grid-template-columns: minmax(0, 1fr); } .agreement-column { position: static; } .action-column { max-height: none; overflow: visible; padding-right: 0; } .document-viewer { height: min(620px, 72vh); min-height: 360px; } }
+    @media (max-width: 560px) { .delivery-options, .delivery-fields { grid-template-columns: 1fr; } .delivery-field.full { grid-column: auto; } .card { padding: 16px 12px; } }
     .mobile-document { display: none; min-height: 260px; align-items: center; justify-content: center; padding: 24px; text-align: center; box-sizing: border-box; color: #475569; font-size: 14px; line-height: 1.5; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    @media (max-width: 767px) { body { padding: 20px 12px; align-items: flex-start; } .card { padding: 20px; } .document-viewer { min-height: 260px; } .mobile-document { display: flex; } .document-loader, .desktop-document { display: none; } }
+    @media (max-width: 767px) { .document-viewer { min-height: 260px; height: 320px; } .mobile-document { display: flex; } .document-loader, .desktop-document { display: none; } }
   </style>
 </head>
 <body>
@@ -177,12 +196,14 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
     <div class="title">Review Agreement</div>
     
     <div class="meta">
-      <div class="meta-row"><span class="label">Client:</span><span class="val">${details.clientName}</span></div>
-      <div class="meta-row"><span class="label">Matter:</span><span class="val">${details.matterTitle}</span></div>
-      <div class="meta-row"><span class="label">Assigned Lawyer:</span><span class="val">${details.lawyerName}</span></div>
+      <div class="meta-row"><span class="label">Client:</span><span class="val">${escapeClientHtml(details.clientName)}</span></div>
+      <div class="meta-row"><span class="label">Matter:</span><span class="val">${escapeClientHtml(details.matterTitle)}</span></div>
+      <div class="meta-row"><span class="label">Assigned Lawyer:</span><span class="val">${escapeClientHtml(details.lawyerName)}</span></div>
       <div class="meta-row"><span class="label">Agreement Version:</span><span class="val">v${details.versionNumber}</span></div>
     </div>
 
+    <div class="review-grid">
+    <main class="agreement-column" aria-label="Agreement document">
     <div class="document-viewer" id="agreement-viewer" data-pdf-url="/api/client-actions/review/${encodeURIComponent(token)}/pdf">
       <div class="document-loader" id="document-loader" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span>Loading your secure agreement…</span></div>
       <div class="desktop-document" id="desktop-document"></div>
@@ -190,19 +211,24 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       <div class="document-fallback" id="document-fallback">The embedded viewer is taking longer than expected.<br/><a class="document-link" href="/api/client-actions/review/${encodeURIComponent(token)}/pdf" target="_blank" rel="noopener">Open Agreement</a></div>
     </div>
 
-    <section class="delivery-panel" aria-labelledby="delivery-heading">
-      <h2 class="delivery-heading" id="delivery-heading">Delivery details</h2>
-      <p class="delivery-help">Choose how you would like to receive the completed agreement and provide the delivery address. Payment details will be shown before checkout.</p>
+    </main>
+    <aside class="action-column" aria-label="Review and fulfillment actions">
+
+    <section class="delivery-panel" aria-labelledby="delivery-heading" data-pickup-available="${pickupAvailable ? 'true' : 'false'}">
+      <h2 class="delivery-heading" id="delivery-heading">How would you like to receive the agreement?</h2>
+      <p class="delivery-help" id="delivery-help">Choose delivery and provide a shipping address, or select self-pickup. Payment details will be shown before checkout.</p>
       <div class="delivery-options" role="radiogroup" aria-label="Delivery option">
-        <div class="delivery-option"><input id="delivery-standard" type="radio" name="deliveryOption" value="STANDARD" checked/><label for="delivery-standard"><span class="delivery-name">Standard Delivery</span><span class="delivery-price">₹149</span><span class="delivery-eta">4–5 working days</span></label></div>
-        <div class="delivery-option"><input id="delivery-next-day" type="radio" name="deliveryOption" value="NEXT_DAY"/><label for="delivery-next-day"><span class="delivery-name">Next Day Delivery</span><span class="delivery-price">₹399</span><span class="delivery-eta">Delivered next day</span></label></div>
-        <div class="delivery-option"><input id="delivery-same-day" type="radio" name="deliveryOption" value="SAME_DAY" ${new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour12: false, hour: '2-digit', minute: '2-digit' }) <= '15:00' ? '' : 'disabled'}/><label for="delivery-same-day"><span class="delivery-name">Same Day Delivery</span><span class="delivery-price">₹499</span><span class="delivery-eta">Delivered today</span><span class="delivery-cutoff">Available before 3:00 PM IST</span></label></div>
+        <div class="delivery-option"><input id="delivery-standard" type="radio" name="deliveryOption" value="STANDARD" ${selectedOption === 'STANDARD' ? 'checked' : ''}/><label for="delivery-standard"><span class="delivery-name">Standard Delivery</span><span class="delivery-price">₹149</span><span class="delivery-eta">4–5 working days</span></label></div>
+        <div class="delivery-option"><input id="delivery-next-day" type="radio" name="deliveryOption" value="NEXT_DAY" ${selectedOption === 'NEXT_DAY' ? 'checked' : ''}/><label for="delivery-next-day"><span class="delivery-name">Next Day Delivery</span><span class="delivery-price">₹399</span><span class="delivery-eta">Delivered next day</span></label></div>
+        <div class="delivery-option"><input id="delivery-same-day" type="radio" name="deliveryOption" value="SAME_DAY" ${selectedOption === 'SAME_DAY' ? 'checked' : ''} ${new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour12: false, hour: '2-digit', minute: '2-digit' }) <= '15:00' ? '' : 'disabled'}/><label for="delivery-same-day"><span class="delivery-name">Same Day Delivery</span><span class="delivery-price">₹499</span><span class="delivery-eta">Delivered today</span><span class="delivery-cutoff">Available before 3:00 PM IST</span></label></div>
+        ${pickupOptionMarkup}
       </div>
+      ${pickupAvailable ? `<div id="pickup-location-card" class="pickup-location-card" ${selectedOption === 'SELF_PICKUP' ? '' : 'hidden'}><strong>Firm pickup location</strong><p>${escapeClientHtml(pickup.firmName)}</p><p>${escapeClientHtml(pickup.address)}</p><p>Contact: ${escapeClientHtml(pickup.contactName)} · ${escapeClientHtml(pickup.contactPhone)}</p>${pickup.instructions ? `<p>${escapeClientHtml(pickup.instructions)}</p>` : ''}</div>` : `<p class="pickup-unavailable">Self-pickup is not available yet. The firm has not configured its pickup address and contact details.</p>`}
       <div class="delivery-fields">
-        <div class="delivery-field"><label for="delivery-recipient">Recipient name *</label><input id="delivery-recipient" name="recipientName" autocomplete="name" maxlength="120" required/></div>
-        <div class="delivery-field"><label for="delivery-phone">Mobile number *</label><input id="delivery-phone" name="recipientPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="15" required/></div>
-        <div class="delivery-field full"><label for="delivery-address">Complete delivery address *</label><textarea id="delivery-address" name="address" autocomplete="street-address" maxlength="1000" required placeholder="House/flat, street, locality, city, state and PIN code"></textarea></div>
-        <div class="delivery-field full"><label for="delivery-instructions">Delivery instructions (optional)</label><textarea id="delivery-instructions" name="instructions" maxlength="500" placeholder="Optional instructions for delivery"></textarea></div>
+        <div class="delivery-field"><label for="delivery-recipient" id="recipient-label">Recipient name *</label><input id="delivery-recipient" name="recipientName" autocomplete="name" maxlength="120" value="${escapeClientHtml(delivery?.option === 'SELF_PICKUP' ? '' : delivery?.recipientName || '')}"/></div>
+        <div class="delivery-field"><label for="delivery-phone" id="phone-label">Mobile number *</label><input id="delivery-phone" name="recipientPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="15" value="${escapeClientHtml(delivery?.option === 'SELF_PICKUP' ? '' : delivery?.recipientPhone || '')}"/></div>
+        <div class="delivery-field full" id="delivery-address-field"><label for="delivery-address">Complete delivery address *</label><textarea id="delivery-address" name="address" autocomplete="street-address" maxlength="1000" placeholder="House/flat, street, locality, city, state and PIN code">${escapeClientHtml(delivery?.option === 'SELF_PICKUP' ? '' : fulfillmentAddress)}</textarea></div>
+        <div class="delivery-field full" id="delivery-instructions-field"><label for="delivery-instructions">Delivery instructions (optional)</label><textarea id="delivery-instructions" name="instructions" maxlength="500" placeholder="Optional instructions for delivery">${escapeClientHtml(delivery?.option === 'SELF_PICKUP' ? '' : delivery?.instructions || '')}</textarea></div>
       </div>
       <div id="delivery-error" class="delivery-error" role="alert"></div>
       <button id="get-quote" type="button" class="btn" style="margin-top:12px;background:#2563eb">View Payment Summary</button>
@@ -231,6 +257,8 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
         </form>
       </details>
 
+    </aside>
+    </div>
     <div class="footer">Zero-Login Secure Agreement Action • Single-Use Link</div>
   </div>
   <script nonce="${scriptNonce}">
@@ -243,6 +271,14 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       var deliveryStatusElement = document.getElementById('client-delivery-status');
       var paymentStatusElement = document.getElementById('client-payment-status');
       var deliveryUpdatedElement = document.getElementById('client-delivery-updated');
+      var deliveryPanel = document.querySelector('.delivery-panel');
+      var pickupAvailable = !!deliveryPanel && deliveryPanel.getAttribute('data-pickup-available') === 'true';
+      var pickupCard = document.getElementById('pickup-location-card');
+      var addressField = document.getElementById('delivery-address-field');
+      var instructionsField = document.getElementById('delivery-instructions-field');
+      var recipientLabel = document.getElementById('recipient-label');
+      var phoneLabel = document.getElementById('phone-label');
+      var helpText = document.getElementById('delivery-help');
       var currentQuoteId = '';
       var currentQuote = null;
       var clientReviewToken = ${JSON.stringify(token)};
@@ -252,8 +288,10 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
           .then(function (response) { return response.json().then(function (body) { if (!response.ok) throw new Error(body.message || 'Unable to refresh delivery status.'); return body.data; }); })
           .then(function (data) {
             if (deliveryStatusElement) deliveryStatusElement.textContent = data.delivery ? data.delivery.status.replace(/_/g, ' ') : 'Not requested';
-            if (paymentStatusElement) paymentStatusElement.textContent = data.payment ? data.payment.status : 'Not paid';
+            if (paymentStatusElement) paymentStatusElement.textContent = data.payment ? data.payment.status === 'NOT_REQUIRED' ? 'Not required' : data.payment.status : 'Not paid';
             if (deliveryUpdatedElement) deliveryUpdatedElement.textContent = data.delivery ? 'Last updated ' + new Date(data.delivery.updatedAt).toLocaleString('en-IN') : 'Choose delivery above to see its status.';
+            var optionElement = document.getElementById('client-fulfillment-option');
+            if (optionElement && data.delivery) optionElement.textContent = data.delivery.option === 'SELF_PICKUP' ? 'Self-pickup' : data.delivery.option.replace(/_/g, ' ');
             return data;
           });
       }
@@ -272,17 +310,46 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
         var data = readDelivery();
         var errors = [];
         if (!data.deliveryOption) errors.push('Select a delivery option.');
-        if (!data.recipientName.trim()) errors.push('Enter the recipient name.');
-        if (!/^[0-9+()\\-\\s]{7,15}$/.test(data.recipientPhone.trim())) errors.push('Enter a valid mobile number.');
-        if (data.address.trim().length < 10) errors.push('Enter the complete delivery address.');
+        if (data.deliveryOption === 'SELF_PICKUP') {
+          if (!pickupAvailable) errors.push('Self-pickup is unavailable until the firm configures its pickup location.');
+        } else {
+          if (!data.recipientName.trim()) errors.push('Enter the recipient name.');
+          if (!/^[0-9+()\\-\\s]{7,15}$/.test(data.recipientPhone.trim())) errors.push('Enter a valid mobile number.');
+          if (data.address.trim().length < 10) errors.push('Enter the complete delivery address.');
+        }
         return { data: data, errors: errors };
       }
+      function resetQuote() {
+        currentQuoteId = '';
+        currentQuote = null;
+        if (quoteSummary) { quoteSummary.innerHTML = ''; quoteSummary.style.display = 'none'; }
+        if (payButton) payButton.style.display = 'none';
+      }
+      function syncDeliveryMode() {
+        var data = readDelivery();
+        var pickupMode = data.deliveryOption === 'SELF_PICKUP';
+        if (pickupCard) pickupCard.hidden = !pickupMode;
+        if (addressField) addressField.hidden = pickupMode;
+        if (instructionsField) instructionsField.hidden = pickupMode;
+        if (recipientLabel) recipientLabel.textContent = pickupMode ? 'Recipient name (optional)' : 'Recipient name *';
+        if (phoneLabel) phoneLabel.textContent = pickupMode ? 'Mobile number (optional)' : 'Mobile number *';
+        if (helpText) helpText.textContent = pickupMode ? 'Collect the completed agreement from the firm pickup location shown below. There is no delivery fee.' : 'Choose a delivery speed and provide a shipping address. Payment details will be shown before checkout.';
+        if (quoteButton) quoteButton.textContent = pickupMode ? 'Confirm self-pickup' : 'View Payment Summary';
+      }
       if (!form || !error) return;
+      document.querySelectorAll('input[name="deliveryOption"]').forEach(function (input) {
+        input.addEventListener('change', function () { resetQuote(); error.classList.remove('visible'); syncDeliveryMode(); });
+      });
+      ['delivery-recipient', 'delivery-phone', 'delivery-address', 'delivery-instructions'].forEach(function (id) {
+        var field = document.getElementById(id);
+        if (field) field.addEventListener('input', resetQuote);
+      });
+      syncDeliveryMode();
       if (quoteButton && quoteSummary) quoteButton.addEventListener('click', function () {
         var result = validateDelivery();
         if (result.errors.length) { error.textContent = result.errors.join(' '); error.classList.add('visible'); return; }
         quoteButton.disabled = true;
-        quoteButton.textContent = 'Calculating…';
+        quoteButton.textContent = result.data.deliveryOption === 'SELF_PICKUP' ? 'Confirming…' : 'Calculating…';
         fetch('/api/client-actions/delivery/quote', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result.data) })
           .then(function (response) { return response.json().then(function (body) { if (!response.ok) throw new Error(body.message || 'Unable to calculate the payment summary.'); return body; }); })
           .then(function (body) {
@@ -290,12 +357,14 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
             currentQuoteId = quote.quoteId;
             currentQuote = quote;
             var itemText = (quote.lineItems || []).map(function (item) { return '<div class="meta-row"><span class="label">' + item.label + '</span><span class="val">₹' + (item.amountPaise / 100).toFixed(2) + '</span></div>'; }).join('');
-            quoteSummary.innerHTML = '<div class="delivery-heading">Payment Summary</div>' + itemText + '<div class="meta-row" style="border-top:1px solid #e2e8f0;padding-top:8px;margin-top:8px"><span class="label"><strong>Total</strong></span><span class="val">₹' + (quote.totalPaise / 100).toFixed(2) + '</span></div>';
+            var pickupMode = result.data.deliveryOption === 'SELF_PICKUP';
+            quoteSummary.innerHTML = '<div class="delivery-heading">' + (pickupMode ? 'Self-pickup confirmed' : 'Payment Summary') + '</div>' + itemText + (pickupMode ? '<p class="delivery-help" style="margin:8px 0 0">No payment is required. Please use the pickup contact and location shown above.</p>' : '<div class="meta-row" style="border-top:1px solid #e2e8f0;padding-top:8px;margin-top:8px"><span class="label"><strong>Total</strong></span><span class="val">₹' + (quote.totalPaise / 100).toFixed(2) + '</span></div>');
             quoteSummary.style.display = 'block'; error.classList.remove('visible');
-            if (payButton) payButton.style.display = 'block';
+            if (payButton) payButton.style.display = pickupMode ? 'none' : 'block';
+            if (pickupMode) return refreshDeliveryStatus();
           })
           .catch(function (cause) { error.textContent = cause.message; error.classList.add('visible'); })
-          .finally(function () { quoteButton.disabled = false; quoteButton.textContent = 'View Payment Summary'; });
+          .finally(function () { quoteButton.disabled = false; syncDeliveryMode(); });
       });
       function loadRazorpay() {
         return new Promise(function (resolve, reject) {
@@ -329,13 +398,13 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
       window.setInterval(function () { refreshDeliveryStatus().catch(function () {}); }, 15000);
       form.addEventListener('submit', function (event) {
         var result = validateDelivery();
-        if (result.errors.length) {
+        if (result.errors.length || result.data.deliveryOption === 'SELF_PICKUP' && !currentQuoteId) {
           event.preventDefault();
-          error.textContent = result.errors.join(' ');
+          error.textContent = result.errors.join(' ') || 'Confirm self-pickup before submitting your decision.';
           error.classList.add('visible');
           var recipient = document.getElementById('delivery-recipient');
           var address = document.getElementById('delivery-address');
-          (recipient && !recipient.value.trim() ? recipient : address).focus();
+          if (result.data.deliveryOption !== 'SELF_PICKUP') (recipient && !recipient.value.trim() ? recipient : address).focus();
         }
       });
     }());
@@ -349,7 +418,7 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
 
       var iframe = document.createElement('iframe');
       iframe.title = 'Agreement PDF';
-      iframe.style.cssText = 'display:block;width:100%;height:560px;border:0;background:#fff;';
+      iframe.style.cssText = 'display:block;width:100%;height:100%;min-height:480px;border:0;background:#fff;';
       var revealFallback = function () {
         // Some Chromium PDF viewers fetch the document successfully without
         // dispatching iframe load/error events. Never leave the secure-review
