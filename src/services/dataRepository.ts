@@ -147,6 +147,10 @@ const mapDocument = (d: any): LegalDocument => ({
     provider: d.delivery.provider,
     status: d.delivery.status,
     recipientName: d.delivery.recipientName,
+    pickupAddress: d.delivery.pickupAddress,
+    pickupContactName: d.delivery.pickupContactName,
+    pickupContactPhone: d.delivery.pickupContactPhone,
+    pickupInstructions: d.delivery.pickupInstructions,
     address: d.delivery.address,
     updatedAt: d.delivery.updatedAt
   } : null
@@ -360,6 +364,7 @@ export const dataRepository = {
     taskId: string;
     documentId: string;
     signers: any[];
+    signingMode?: 'DIGITAL' | 'MANUAL';
   }): Promise<any> => {
     const res = await api.post('/signatures/request', params);
     return res.data;

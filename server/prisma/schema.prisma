@@ -102,6 +102,11 @@ enum SignatureRequestStatus {
   EXPIRED
 }
 
+enum SigningMode {
+  MANUAL
+  DIGITAL
+}
+
 enum SignerStatus {
   PENDING
   ACTIVE
@@ -128,6 +133,7 @@ enum DeliveryOption {
   SAME_DAY
   STANDARD
   NEXT_DAY
+  SELF_PICKUP
 }
 
 enum DeliveryStatus {
@@ -137,6 +143,9 @@ enum DeliveryStatus {
   SCHEDULED
   OUT_FOR_DELIVERY
   DELIVERED
+  PICKUP_REQUESTED
+  READY_FOR_PICKUP
+  COLLECTED
   CANCELLED
 }
 
@@ -162,6 +171,10 @@ model Organization {
   plan                String // 'Enterprise' | 'Pro' | 'Starter'
   totalMembers        Int                   @default(1)
   lawyerLimit         Int                   @default(10)
+  pickupAddress       String?
+  pickupContactName   String?
+  pickupContactPhone  String?
+  pickupInstructions  String?
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
   users               User[]
@@ -608,6 +621,10 @@ model DocumentDelivery {
   recipientName     String?
   recipientPhone    String?
   address           Json?
+  pickupAddress     String?
+  pickupContactName String?
+  pickupContactPhone String?
+  pickupInstructions String?
   instructions      String?
   events            DeliveryEvent[]
   notifications     ClientNotification[]
@@ -862,6 +879,7 @@ model SignatureRequest {
   documentVersionId String
   documentVersion   DocumentVersion        @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
   status            SignatureRequestStatus @default(PENDING)
+  signingMode       SigningMode            @default(DIGITAL)
   isMock            Boolean                @default(false)
   method            String                 @default("manual")
   mockReference     String?

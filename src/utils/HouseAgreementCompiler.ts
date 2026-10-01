@@ -144,9 +144,13 @@ function continuation(text: string): string {
   return `<p class="continuation">${text}</p>`;
 }
 
+type HouseSubclauseLayout = PreviewClauseLayout<{ id: string; text: string; parentId: string }>;
+
 export interface HouseClauseCompileOptions {
   interactive?: boolean;
-  clauseLayout?: PreviewClauseLayout<{ id: string; text: string }>;
+  clauseLayout?: PreviewClauseLayout<{ id: string; text: string }> & {
+    subclauses?: HouseSubclauseLayout;
+  };
   deferClauseLayout?: boolean;
 }
 
@@ -156,7 +160,123 @@ export function getHouseClauseIds(html: string): string[] {
   return Array.from(html.matchAll(/data-house-clause(?:-source-id)?="([^"]+)"/g), match => match[1]);
 }
 
+export function getHouseSubclauseIds(html: string): string[] {
+  return Array.from(html.matchAll(/data-house-subclause(?:-source-id)?="([^"]+)"/g), match => match[1]);
+}
+
+function subclauseLabel(index: number): string {
+  let value = index + 1;
+  let label = '';
+  while (value > 0) {
+    value--;
+    label = String.fromCharCode(97 + (value % 26)) + label;
+    value = Math.floor(value / 26);
+  }
+  return `${label}.`;
+}
+
+function renderHouseSubclauseLayout(
+  sourceHtml: string,
+  layout: HouseSubclauseLayout | undefined,
+  interactive: boolean
+): string {
+  let currentParentId: string | null = null;
+  const sourceCounters = new Map<string, number>();
+  let html = sourceHtml.replace(/<div class="clause" data-house-clause-source-id="([^"]+)">|<div class="subclause"([^>]*)>/g, (match, clauseId: string | undefined, subAttrs: string | undefined) => {
+    if (clauseId) {
+      currentParentId = clauseId;
+      return match;
+    }
+    if (!currentParentId) return match;
+    const nextIndex = (sourceCounters.get(currentParentId) || 0) + 1;
+    sourceCounters.set(currentParentId, nextIndex);
+    const subId = `${currentParentId}-sub-${nextIndex}`;
+    return `<div class="subclause"${subAttrs || ''} data-house-subclause-source-id="${subId}" data-house-parent-clause-id="${currentParentId}">`;
+  });
+
+  const sourceIds = getHouseSubclauseIds(html);
+  const parentById = new Map<string, string>();
+  html.replace(/<div class="subclause"[^>]*data-house-subclause-source-id="([^"]+)"[^>]*data-house-parent-clause-id="([^"]+)"[^>]*>/g, (_match, subId: string, parentId: string) => {
+    parentById.set(subId, parentId);
+    return _match;
+  });
+  const deleted = new Set(layout?.deleted || []);
+  const insertedById = new Map((layout?.inserted || []).filter(item => interactive || item.text.trim()).map(item => [item.id, item]));
+  const previousOrder = layout?.order?.length ? layout.order : sourceIds;
+  (layout?.inserted || []).forEach(item => parentById.set(item.id, item.parentId));
+  const insertionAnchor = (candidate: string): string | undefined => {
+    const parentId = parentById.get(candidate);
+    const at = previousOrder.indexOf(candidate);
+    for (let i = at - 1; i >= 0; i--) {
+      const prior = previousOrder[i];
+      if (parentById.get(prior) === parentId && !deleted.has(prior)) return prior;
+    }
+    return sourceIds.filter(id => parentById.get(id) === parentId && !deleted.has(id)).at(-1);
+  };
+  const ordered: string[] = [];
+  const appendChildren = (anchorId: string) => {
+    previousOrder.forEach(candidate => {
+      if (!insertedById.has(candidate) || ordered.includes(candidate) || parentById.get(candidate) !== parentById.get(anchorId) || insertionAnchor(candidate) !== anchorId) return;
+      ordered.push(candidate);
+      appendChildren(candidate);
+    });
+  };
+  sourceIds.forEach(id => {
+    if (!deleted.has(id)) ordered.push(id);
+    appendChildren(id);
+  });
+  (layout?.inserted || []).forEach(item => { if (!ordered.includes(item.id)) ordered.push(item.id); });
+
+  const numberById = new Map<string, number>();
+  const countByParent = new Map<string, number>();
+  ordered.forEach(id => {
+    const parentId = parentById.get(id) || '';
+    const number = (countByParent.get(parentId) || 0) + 1;
+    countByParent.set(parentId, number);
+    numberById.set(id, number);
+  });
+
+  const insertedAfter = new Map<string, string[]>();
+  html = html.replace(/<div class="subclause"([^>]*)data-house-subclause-source-id="([^"]+)"[^>]*><span class="scnum">([\s\S]*?)<\/span><span class="scbody">([\s\S]*?)<\/span><\/div>/g,
+    (whole, attrs: string, id: string, _label: string, body: string) => {
+      if (deleted.has(id)) return '';
+      const parentId = parentById.get(id) || '';
+      const number = numberById.get(id) || 1;
+      const bodyHtml = interactive ? `${body}${renderInlineSubclauseControls(id, parentId)}` : body;
+      const childIds = ordered.slice(ordered.indexOf(id) + 1).filter(candidate => insertedById.has(candidate) && parentById.get(candidate) === parentId && insertionAnchor(candidate) === id);
+      if (childIds.length) insertedAfter.set(id, childIds);
+      return `<div class="subclause"${attrs} data-house-subclause="${id}"><span class="scnum">${subclauseLabel(number - 1)}</span><span class="scbody">${bodyHtml}</span></div>`;
+    });
+
+  html = html.replace(/<div class="subclause"([^>]*)data-house-subclause="([^"]+)"[^>]*>[\s\S]*?<\/div>/g, (match, _attrs: string, id: string) => {
+    const childIds = insertedAfter.get(id) || [];
+    if (!childIds.length) return match;
+    const renderInserted = (childId: string): string => {
+      const item = insertedById.get(childId)!;
+      const parentId = parentById.get(childId) || '';
+      const number = numberById.get(childId) || 1;
+      const content = interactive
+        ? `<span class="preview-inserted-subclause" data-control-subclause="${escapeHouseHtml(childId)}" data-parent-clause="${escapeHouseHtml(parentId)}" contenteditable="plaintext-only" spellcheck="true">${escapeHouseHtml(item.text)}</span>`
+        : escapeHouseHtml(item.text);
+      const nestedIds = ordered.filter(candidate => insertedById.has(candidate) && parentById.get(candidate) === parentId && insertionAnchor(candidate) === childId);
+      const nestedHtml = nestedIds.map(renderInserted).join('');
+      return `<div class="subclause" data-house-subclause="${escapeHouseHtml(childId)}"><span class="scnum">${subclauseLabel(number - 1)}</span><span class="scbody">${content}${interactive ? renderInlineSubclauseControls(childId, parentId) : ''}</span></div>${nestedHtml}`;
+    };
+    const extra = childIds.map(renderInserted).join('');
+    return match + extra;
+  });
+
+  return html.replace(/ data-house-subclause-source-id="[^"]+"/g, '').replace(/ data-house-parent-clause-id="[^"]+"/g, '');
+}
+
+function renderInlineSubclauseControls(subclauseId: string, parentClauseId: string): string {
+  const subId = escapeHouseHtml(subclauseId);
+  const parentId = escapeHouseHtml(parentClauseId);
+  return `<span class="preview-subclause-actions" contenteditable="false" data-control-subclause="${subId}" data-parent-clause="${parentId}"><button type="button" data-subclause-action="insert" aria-label="Insert subclause after this line">+</button><button type="button" data-subclause-action="delete" aria-label="Delete this subclause">Delete</button></span>`;
+}
+
 function renderHouseClauseLayout(html: string, layout: HouseClauseCompileOptions['clauseLayout'], interactive: boolean): string {
+  html = renderHouseSubclauseLayout(html, layout?.subclauses, interactive);
   const sourceIds = getHouseClauseIds(html);
   const sourceSet = new Set(sourceIds);
   const deleted = new Set(layout?.deleted || []);
@@ -176,12 +296,36 @@ function renderHouseClauseLayout(html: string, layout: HouseClauseCompileOptions
   });
   (layout?.inserted || []).forEach(item => { if (!ordered.includes(item.id)) ordered.push(item.id); });
 
+  // Determine the section for each source clause from the generated document
+  // position. Inserted preview clauses inherit the section of their anchor.
+  const sectionByClauseId = new Map<string, string>();
+  let currentSection = '__before_first_section';
+  const sectionToken = /<p class="section-heading"[^>]*data-section="([^"]+)"[^>]*>[\s\S]*?<\/p>|<div class="clause" data-house-clause-source-id="([^"]+)">/gi;
+  let sectionMatch: RegExpExecArray | null;
+  while ((sectionMatch = sectionToken.exec(html)) !== null) {
+    if (sectionMatch[1]) currentSection = sectionMatch[1];
+    else if (sectionMatch[2]) sectionByClauseId.set(sectionMatch[2], currentSection);
+  }
+  (layout?.inserted || []).forEach(item => {
+    const anchor = insertionAnchor(item.id);
+    if (anchor) sectionByClauseId.set(item.id, sectionByClauseId.get(anchor) || '__before_first_section');
+  });
+
+  // Keep layout order semantics while maintaining an independent counter in
+  // each heading section.
+  const sectionCounters = new Map<string, number>();
+  const numberByClauseId = new Map<string, number>();
+  ordered.forEach(id => {
+    const section = sectionByClauseId.get(id) || '__before_first_section';
+    const number = (sectionCounters.get(section) || 0) + 1;
+    sectionCounters.set(section, number);
+    numberByClauseId.set(id, number);
+  });
+
   const insertedAfter = new Map<string, string[]>();
-  let nextNumber = 0;
   let rendered = html.replace(/<div class="clause" data-house-clause-source-id="([^"]+)"><span class="cnum">[\s\S]*?<\/span><span class="cbody">[\s\S]*?<\/span><\/div>/g, (whole, id: string) => {
     if (deleted.has(id)) return '';
-    const number = ordered.indexOf(id) + 1;
-    nextNumber = Math.max(nextNumber, number);
+    const number = numberByClauseId.get(id) || 1;
     const bodyStart = whole.indexOf('<span class="cbody">') + '<span class="cbody">'.length;
     const bodyEnd = whole.lastIndexOf('</span></div>');
     let body = whole.slice(bodyStart, bodyEnd);
@@ -197,7 +341,7 @@ function renderHouseClauseLayout(html: string, layout: HouseClauseCompileOptions
     const index = ordered.indexOf(id);
     const extra = (insertedAfter.get(id) || []).map(childId => {
       const item = insertedById.get(childId)!;
-      const number = ordered.indexOf(childId) + 1;
+      const number = numberByClauseId.get(childId) || 1;
       const editable = interactive ? `<span class="preview-inserted-text" data-control-clause="${escapeHouseHtml(childId)}" contenteditable="plaintext-only" spellcheck="true">${escapeHouseHtml(item.text)}</span>` : escapeHouseHtml(item.text);
       return `<div class="clause" data-house-render-id="${escapeHouseHtml(childId)}"${interactive ? ` data-house-clause="${escapeHouseHtml(childId)}"` : ''}><span class="cnum">${number}.</span><span class="cbody">${editable}${interactive ? renderInlineClauseControls(childId) : ''}</span></div>`;
     }).join('');
@@ -1208,7 +1352,7 @@ body { background: transparent; margin: 0; padding: 0; }
     }
   }
 }
-${interactive ? '.preview-clause-actions{display:inline-flex;vertical-align:middle;margin:0 0 0 6px;gap:2px}.preview-clause-actions button{min-width:44px;min-height:44px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;font:600 11px Arial,sans-serif;cursor:pointer}.preview-clause-actions button:first-child{color:#047857;font-size:18px}.preview-clause-actions button:last-child{color:#b91c1c}.preview-clause-actions button:focus-visible,.preview-inserted-text:focus-visible{outline:2px solid #059669;outline-offset:2px}.preview-inserted-text{white-space:pre-wrap;outline:none}' : ''}
+${interactive ? '.preview-clause-actions,.preview-subclause-actions{display:inline-flex;vertical-align:middle;margin:0 0 0 6px;gap:2px}.preview-clause-actions button,.preview-subclause-actions button{min-width:44px;min-height:44px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;font:600 11px Arial,sans-serif;cursor:pointer}.preview-clause-actions button:first-child,.preview-subclause-actions button:first-child{color:#047857;font-size:18px}.preview-clause-actions button:last-child,.preview-subclause-actions button:last-child{color:#b91c1c}.preview-clause-actions button:focus-visible,.preview-subclause-actions button:focus-visible,.preview-inserted-text:focus-visible,.preview-inserted-subclause:focus-visible{outline:2px solid #059669;outline-offset:2px}.preview-inserted-text,.preview-inserted-subclause{white-space:pre-wrap;outline:none}.preview-inserted-subclause:empty{display:inline-block;min-width:12ch;min-height:1em;border-bottom:1px dashed #059669}.preview-inserted-subclause:empty:before{content:"Add subclause";color:#64748b;font-style:italic}' : ''}
 </style>
 </head>
 <body>
@@ -1595,9 +1739,14 @@ export function formatAsNumberedClause(clauseText: string, sourceId?: string): s
 
 /** Scans the final HTML document and dynamically re-numbers all main clauses sequentially. */
 export function renumberClauses(html: string): string {
-  let count = 1;
-  return html.replace(/<span class="cnum">[\s\S]*?<\/span>/gi, () => {
-    return `<span class="cnum">${count++}.</span>`;
+  let count = 0;
+  const numberingToken = /<p class="section-heading"[^>]*>[\s\S]*?<\/p>|<span class="cnum">[\s\S]*?<\/span>/gi;
+  return html.replace(numberingToken, (match) => {
+    if (/^<p class="section-heading"/i.test(match)) {
+      count = 0;
+      return match;
+    }
+    return `<span class="cnum">${++count}.</span>`;
   });
 }
 

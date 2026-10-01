@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
 import { TaskStatus, DocumentStatus, ClientApprovalStatus, DeliveryEventActorType, EntityType } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import {
   sendAgreementForReviewEmail,
   sendClientApprovalNotification,
@@ -145,7 +146,8 @@ export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
 const DELIVERY_PRICES_PAISE: Record<string, number> = {
   SAME_DAY: 49900,
   STANDARD: 14900,
-  NEXT_DAY: 39900
+  NEXT_DAY: 39900,
+  SELF_PICKUP: 0
 };
 
 function isSameDayAvailable(now = new Date()): boolean {
@@ -179,7 +181,7 @@ export async function createClientDeliveryQuote(params: {
       clientId: true,
       documentId: true,
       client: { select: { name: true, contactPhone: true, contactEmail: true } },
-      document: { select: { organizationId: true, title: true } },
+      document: { select: { organizationId: true, title: true, organization: { select: { pickupAddress: true, pickupContactName: true, pickupContactPhone: true, pickupInstructions: true } } } },
       task: { select: { assignee: { select: { email: true } } } }
     }
   });
@@ -190,6 +192,7 @@ export async function createClientDeliveryQuote(params: {
 
   const option = params.deliveryOption.trim().toUpperCase();
   if (!Object.prototype.hasOwnProperty.call(DELIVERY_PRICES_PAISE, option)) throw new AppError('Select a valid delivery option.', 422);
+  const selfPickup = option === 'SELF_PICKUP';
   if (option === 'SAME_DAY' && !isSameDayAvailable()) {
     throw new AppError('Same Day Delivery is unavailable after 3:00 PM IST.', 422);
   }
@@ -197,12 +200,16 @@ export async function createClientDeliveryQuote(params: {
   const recipientName = params.recipientName.trim();
   const recipientPhone = params.recipientPhone.trim();
   const address = params.address.trim();
-  if (recipientName.length < 2 || recipientName.length > 120) throw new AppError('Enter a valid recipient name.', 422);
-  if (!/^[0-9+()\-\s]{7,15}$/.test(recipientPhone)) throw new AppError('Enter a valid mobile number.', 422);
-  if (address.length < 10 || address.length > 1000) throw new AppError('Enter a complete delivery address.', 422);
+  if (!selfPickup && (recipientName.length < 2 || recipientName.length > 120)) throw new AppError('Enter a valid recipient name.', 422);
+  if (!selfPickup && !/^[0-9+()\-\s]{7,15}$/.test(recipientPhone)) throw new AppError('Enter a valid mobile number.', 422);
+  if (!selfPickup && (address.length < 10 || address.length > 1000)) throw new AppError('Enter a complete delivery address.', 422);
+  if (selfPickup && (!approval.document.organization.pickupAddress || !approval.document.organization.pickupContactName || !approval.document.organization.pickupContactPhone)) {
+    throw new AppError('Self-pickup is not available because the firm has not configured its pickup location.', 422);
+  }
   if (params.instructions && params.instructions.trim().length > 500) throw new AppError('Delivery instructions are too long.', 422);
 
   const pricePaise = DELIVERY_PRICES_PAISE[option];
+  const nextStatus = selfPickup ? 'PICKUP_REQUESTED' : 'PAYMENT_PENDING';
   const now = new Date();
   const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.paymentQuote.findFirst({
@@ -212,8 +219,14 @@ export async function createClientDeliveryQuote(params: {
     });
     const existingDelivery = await tx.documentDelivery.findUnique({
       where: { documentId: approval.documentId },
-      select: { id: true, status: true }
+      select: { id: true, status: true, option: true }
     });
+    if (existingDelivery && existingDelivery.option !== option) {
+      const hasPaymentOrder = await tx.paymentOrder.findFirst({ where: { documentId: approval.documentId }, select: { id: true } });
+      if (existingDelivery.status !== 'PAYMENT_PENDING' || hasPaymentOrder) {
+        throw new AppError('Fulfillment cannot be changed after payment or fulfillment has started.', 409);
+      }
+    }
     const quoteVersion = (existing?.quoteVersion || 0) + 1;
     const delivery = await tx.documentDelivery.upsert({
       where: { documentId: approval.documentId },
@@ -226,12 +239,16 @@ export async function createClientDeliveryQuote(params: {
           pricePaise,
           isMock: true,
           provider: 'mock_delivery',
-          status: 'PAYMENT_PENDING',
+          status: nextStatus,
         cutoffEvaluatedAt: now,
-        recipientName,
-        recipientPhone,
-        address: { formatted: address },
-        instructions: params.instructions?.trim() || null
+        recipientName: selfPickup ? null : recipientName,
+        recipientPhone: selfPickup ? null : recipientPhone,
+        address: selfPickup ? undefined : { formatted: address },
+        pickupAddress: selfPickup ? approval.document.organization.pickupAddress : null,
+        pickupContactName: selfPickup ? approval.document.organization.pickupContactName : null,
+        pickupContactPhone: selfPickup ? approval.document.organization.pickupContactPhone : null,
+        pickupInstructions: selfPickup ? approval.document.organization.pickupInstructions : null,
+        instructions: selfPickup ? null : params.instructions?.trim() || null
       },
       update: {
         taskId: approval.taskId,
@@ -239,21 +256,25 @@ export async function createClientDeliveryQuote(params: {
           pricePaise,
           isMock: true,
           provider: 'mock_delivery',
-          status: 'PAYMENT_PENDING',
+          status: nextStatus,
         cutoffEvaluatedAt: now,
-        recipientName,
-        recipientPhone,
-        address: { formatted: address },
-        instructions: params.instructions?.trim() || null
+        recipientName: selfPickup ? null : recipientName,
+        recipientPhone: selfPickup ? null : recipientPhone,
+        address: selfPickup ? Prisma.DbNull : { formatted: address },
+        pickupAddress: selfPickup ? approval.document.organization.pickupAddress : null,
+        pickupContactName: selfPickup ? approval.document.organization.pickupContactName : null,
+        pickupContactPhone: selfPickup ? approval.document.organization.pickupContactPhone : null,
+        pickupInstructions: selfPickup ? approval.document.organization.pickupInstructions : null,
+        instructions: selfPickup ? null : params.instructions?.trim() || null
       }
     });
-    if (!existingDelivery || existingDelivery.status !== 'PAYMENT_PENDING') {
+    if (!existingDelivery || existingDelivery.status !== nextStatus) {
       await tx.deliveryEvent.create({
         data: {
           deliveryId: delivery.id,
           organizationId: approval.document.organizationId,
           fromStatus: existingDelivery?.status || null,
-          toStatus: 'PAYMENT_PENDING',
+          toStatus: nextStatus,
           actorType: DeliveryEventActorType.CLIENT,
           metadata: { mock: true, source: 'delivery_quote' }
         }
@@ -267,7 +288,7 @@ export async function createClientDeliveryQuote(params: {
         clientId: approval.clientId,
         organizationId: approval.document.organizationId,
         quoteVersion,
-        lineItems: [{ code: `DELIVERY_${option}`, label: option === 'STANDARD' ? 'Standard Delivery' : option === 'NEXT_DAY' ? 'Next Day Delivery' : 'Same Day Delivery', amountPaise: pricePaise }],
+        lineItems: [{ code: `DELIVERY_${option}`, label: selfPickup ? 'Self-pickup (no delivery fee)' : option === 'STANDARD' ? 'Standard Delivery' : option === 'NEXT_DAY' ? 'Next Day Delivery' : 'Same Day Delivery', amountPaise: pricePaise }],
         subtotalPaise: pricePaise,
         totalPaise: pricePaise,
         expiresAt
@@ -290,10 +311,11 @@ export async function createClientDeliveryQuote(params: {
   void sendMockDeliveryUpdateEmail({
     recipientEmails: [approval.client.contactEmail, approval.task?.assignee.email || '', ...partners.map(partner => partner.email)],
     documentTitle: approval.document.title,
-    status: 'PAYMENT_PENDING',
+    status: nextStatus,
     deliveryOption: option,
-    recipientName,
-    address,
+    recipientName: selfPickup ? approval.document.organization.pickupContactName : recipientName,
+    address: selfPickup ? approval.document.organization.pickupAddress : address,
+    addressLabel: selfPickup ? 'Pickup location' : undefined,
     amountPaise: pricePaise,
     taskId: approval.taskId,
     documentId: approval.documentId
@@ -527,7 +549,7 @@ export async function getClientDeliveryStatus(rawToken: string) {
   const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
   const approval = await prisma.clientAgreementApproval.findUnique({
     where: { tokenHash },
-    select: { clientId: true, documentId: true, status: true, expiresAt: true, document: { select: { organizationId: true } } }
+    select: { clientId: true, documentId: true, status: true, expiresAt: true, document: { select: { organizationId: true, organization: { select: { name: true, pickupAddress: true, pickupContactName: true, pickupContactPhone: true, pickupInstructions: true } } } } }
   });
   if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt) {
     throw new AppError('This review link is invalid or has expired.', 404);
@@ -535,7 +557,7 @@ export async function getClientDeliveryStatus(rawToken: string) {
   const [delivery, payment] = await Promise.all([
     prisma.documentDelivery.findUnique({
       where: { documentId: approval.documentId },
-      select: { option: true, status: true, estimatedDate: true, updatedAt: true, recipientName: true, recipientPhone: true, address: true }
+      select: { option: true, status: true, estimatedDate: true, updatedAt: true, recipientName: true, recipientPhone: true, address: true, instructions: true, pickupAddress: true, pickupContactName: true, pickupContactPhone: true, pickupInstructions: true }
     }),
     prisma.paymentOrder.findFirst({
       where: { documentId: approval.documentId, organizationId: approval.document.organizationId },
@@ -543,7 +565,18 @@ export async function getClientDeliveryStatus(rawToken: string) {
       select: { status: true, verifiedAt: true }
     })
   ]);
-  return { delivery, payment };
+  return {
+    delivery,
+    payment: delivery?.option === 'SELF_PICKUP' ? { status: 'NOT_REQUIRED', verifiedAt: null } : payment,
+    pickupLocation: {
+      firmName: approval.document.organization.name,
+      address: approval.document.organization.pickupAddress,
+      contactName: approval.document.organization.pickupContactName,
+      contactPhone: approval.document.organization.pickupContactPhone,
+      instructions: approval.document.organization.pickupInstructions,
+      available: Boolean(approval.document.organization.pickupAddress && approval.document.organization.pickupContactName && approval.document.organization.pickupContactPhone)
+    }
+  };
 }
 
 /**

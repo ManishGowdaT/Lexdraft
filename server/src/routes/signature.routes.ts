@@ -11,7 +11,8 @@ import {
   postDeclineSignature,
   getDocumentSignatureRequest,
   getTaskSignatureRequests,
-  putUpdateSignerEmail
+  putUpdateSignerEmail,
+  postCompleteManualSigner
 } from '../controllers/signature.controller';
 
 const router = Router();
@@ -30,6 +31,8 @@ router.get('/task/:taskId', authenticate, getTaskSignatureRequests);
 
 /** PUT /api/signatures/signer/:signerId/email — Edits a signer's email. */
 router.put('/signer/:signerId/email', authenticate, putUpdateSignerEmail);
+/** POST /api/signatures/request/:signatureRequestId/manual-signers/:signerId/complete — BOSS records an offline signature. */
+router.post('/request/:signatureRequestId/manual-signers/:signerId/complete', authenticate, postCompleteManualSigner);
 
 // ─── Zero-Login Public Routes (token-secured) ─────────────────────────────────
 // The signing page is a standalone HTML page that uses inline <script> and onclick handlers.

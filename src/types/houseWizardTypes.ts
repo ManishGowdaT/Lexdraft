@@ -34,7 +34,9 @@ export type HouseTabId =
 
 export interface HouseWizardState {
   /** Persisted ordering, deletions, and inserted clause text from the live preview. */
-  clauseLayout?: import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
+  clauseLayout?: import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }> & {
+    subclauses?: import('./previewClauses').PreviewClauseLayout<{ id: string; text: string; parentId: string }>;
+  };
   // ── TAB 1: General ──────────────────────────────────────────────────────
   governingLaw: string;              // Indian state/UT key (e.g. 'KA' for Karnataka)
   governingLawLabel: string;         // Human-readable state name (e.g. 'Karnataka')

@@ -67,6 +67,7 @@ export const WorkflowKanban: React.FC = () => {
   const [signingDocumentTitle, setSigningDocumentTitle] = useState<string>('');
   const [signingClientId, setSigningClientId] = useState<string | null>(null);
   const [mockAadhaarSignerName, setMockAadhaarSignerName] = useState('');
+  const [mockAadhaarModeChoice, setMockAadhaarModeChoice] = useState<'DIGITAL' | 'MANUAL' | null>(null);
   // signatureMap: taskId -> SignatureRequest
   const [signatureMap, setSignatureMap] = useState<Record<string, SignatureRequest | null>>({});
   const [statusModalRequest, setStatusModalRequest] = useState<SignatureRequest | null>(null);
@@ -465,6 +466,7 @@ export const WorkflowKanban: React.FC = () => {
                               onClick={() => {
                                 if (requiresMockAadhaar) {
                                   setMockAadhaarSignerName(client?.name || 'Authorized signer');
+                                  setMockAadhaarModeChoice(null);
                                   setSigningTaskId(t.id);
                                   setSigningDocumentId(t.documentId || null);
                                   setSigningDocumentTitle(t.title);
@@ -549,7 +551,28 @@ export const WorkflowKanban: React.FC = () => {
       )}
 
       {/* Signature Config Modal */}
-      {signingTaskId && signingDocumentId && activeSigningRequiresMockAadhaar ? (
+      {signingTaskId && signingDocumentId && activeSigningRequiresMockAadhaar && mockAadhaarModeChoice === null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+            <div className="mb-5">
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Choose Signature Process</h3>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Select a signing method for this agreement.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button type="button" onClick={() => setMockAadhaarModeChoice('DIGITAL')} className="rounded-xl border border-blue-300 bg-blue-50 p-4 text-left hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:hover:bg-blue-900/50">
+                <span className="block font-semibold text-blue-800 dark:text-blue-200">Digital Signature</span>
+                <span className="mt-1 block text-xs leading-5 text-slate-600 dark:text-slate-300">Continue with the existing Aadhaar e-sign process.</span>
+              </button>
+              <button type="button" onClick={() => setMockAadhaarModeChoice('MANUAL')} className="rounded-xl border border-slate-300 p-4 text-left hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+                <span className="block font-semibold text-slate-800 dark:text-slate-100">Manual Signature</span>
+                <span className="mt-1 block text-xs leading-5 text-slate-600 dark:text-slate-300">Configure signers, send no signing emails, and let the Partner record offline signatures.</span>
+              </button>
+            </div>
+            <button type="button" onClick={() => { setSigningTaskId(null); setSigningDocumentId(null); setMockAadhaarModeChoice(null); }} className="mt-5 rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Cancel</button>
+          </div>
+        </div>
+      )}
+      {signingTaskId && signingDocumentId && activeSigningRequiresMockAadhaar && mockAadhaarModeChoice === 'DIGITAL' ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-xs">
           <MockAadhaarEsignFlow
             signerName={mockAadhaarSignerName}
@@ -571,11 +594,11 @@ export const WorkflowKanban: React.FC = () => {
                 showToast(error?.message || 'Mock signing failed.', 'error');
               }
             }}
-            onCancel={() => { setSigningTaskId(null); setSigningDocumentId(null); setMockAadhaarSignerName(''); }}
+            onCancel={() => { setSigningTaskId(null); setSigningDocumentId(null); setMockAadhaarSignerName(''); setMockAadhaarModeChoice(null); }}
           />
         </div>
       ) : null}
-      {signingTaskId && signingDocumentId && !activeSigningRequiresMockAadhaar && (
+      {signingTaskId && signingDocumentId && (!activeSigningRequiresMockAadhaar || mockAadhaarModeChoice === 'MANUAL') && (
         <SignatureConfigModal
           taskId={signingTaskId}
           documentId={signingDocumentId}
@@ -595,6 +618,8 @@ export const WorkflowKanban: React.FC = () => {
             }
           }}
           showToast={showToast}
+          initialSigningMode={activeSigningRequiresMockAadhaar ? 'MANUAL' : 'DIGITAL'}
+          hideSigningModeSelector={activeSigningRequiresMockAadhaar}
         />
       )}
 
@@ -863,12 +888,17 @@ export const WorkflowKanban: React.FC = () => {
               <SignatureStatusBadge
                 signatureRequest={statusModalRequest}
                 compact={false}
+                isBoss={isBoss}
                 onSignerEmailUpdated={(updatedReq) => {
                   setStatusModalRequest(updatedReq);
                   setSignatureMap((prev) => ({
                     ...prev,
                     [updatedReq.taskId]: updatedReq
                   }));
+                }}
+                onManualSignerUpdated={(updatedReq) => {
+                  setStatusModalRequest(updatedReq);
+                  setSignatureMap((prev) => ({ ...prev, [updatedReq.taskId]: updatedReq }));
                 }}
               />
             </div>

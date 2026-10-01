@@ -8,7 +8,8 @@ import {
   declineSignature,
   getSignatureRequestForDocument,
   getSignatureRequestsForTask,
-  updateSignerEmail
+  updateSignerEmail,
+  completeManualSigner
 } from '../services/signature.service';
 import { validateEmailSyntax } from '../utils/validation';
 import { sanitizeHtml } from '../utils/sanitize';
@@ -25,9 +26,13 @@ export async function postCreateSignatureRequest(req: Request, res: Response, ne
   try {
     const user = req.user!;
     const { taskId, documentId, signers } = req.body;
+    const signingMode = req.body.signingMode === undefined ? 'DIGITAL' : req.body.signingMode;
 
     if (!taskId || !documentId || !signers || !Array.isArray(signers)) {
       return res.status(400).json({ status: 'error', message: 'taskId, documentId, and signers array are required.' });
+    }
+    if (signingMode !== 'DIGITAL' && signingMode !== 'MANUAL') {
+      return res.status(400).json({ status: 'error', message: 'signingMode must be DIGITAL or MANUAL.' });
     }
 
     for (let i = 0; i < signers.length; i++) {
@@ -35,7 +40,7 @@ export async function postCreateSignatureRequest(req: Request, res: Response, ne
       if (!s.signerName || !s.signerName.trim()) {
         return res.status(400).json({ status: 'error', message: `Signer ${i + 1} (${s.signerRole || 'Unknown'}): Name is required.` });
       }
-      if (!s.signerEmail || !validateEmailSyntax(s.signerEmail.trim())) {
+      if (signingMode === 'DIGITAL' && (!s.signerEmail || !validateEmailSyntax(s.signerEmail.trim()))) {
         return res.status(400).json({ status: 'error', message: `Signer ${i + 1} (${s.signerRole || 'Unknown'}): Valid email address is required.` });
       }
       if (!s.signerRole || !s.signerRole.trim()) {
@@ -49,13 +54,36 @@ export async function postCreateSignatureRequest(req: Request, res: Response, ne
       requestingUserId: user.userId,
       requestingUserRole: user.role,
       organizationId: user.organizationId,
-      signers
+      signers,
+      signingMode
     });
 
     return res.status(201).json({
       status: 'success',
-      message: 'Signing process started. First signer has been notified.',
-      data: { signatureRequestId: result.id }
+      message: signingMode === 'DIGITAL'
+        ? 'Signing process started. First signer has been notified.'
+        : 'Manual signing process started. No signer emails were sent.',
+      data: { signatureRequestId: result.id, signingMode }
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postCompleteManualSigner(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = req.user!;
+    const result = await completeManualSigner({
+      signatureRequestId: req.params.signatureRequestId,
+      signerId: req.params.signerId,
+      requestingUserId: user.userId,
+      requestingUserRole: user.role,
+      organizationId: user.organizationId
+    });
+    return res.status(200).json({
+      status: 'success',
+      message: result.completed ? 'Manual signing completed and workflow advanced.' : 'Offline signature recorded.',
+      data: result
     });
   } catch (err) {
     next(err);
