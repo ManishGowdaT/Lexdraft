@@ -1,5 +1,5 @@
 import { composeSpecialPowerOfAttorneyValues, type SpecialPowerOfAttorneyFormState } from './specialPowerOfAttorney';
-import type { PreviewClauseLayout } from '../src/types/previewClauses';
+import type { PreviewClauseLayout } from './previewClauses';
 import { PREVIEW_CLAUSE_BRIDGE_SCRIPT, renderInlineClauseControls } from './previewClauseBridge';
 
 export type SpecialPowerOfAttorneyClauseLayout = PreviewClauseLayout<{ id: string; text: string }>;

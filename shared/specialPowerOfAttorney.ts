@@ -1,5 +1,5 @@
 /** Approved, sample-free SPA master and source-line replacement contract. */
-import type { PreviewClauseLayout } from '../src/types/previewClauses';
+import type { PreviewClauseLayout } from './previewClauses';
 
 export const SPECIAL_POWER_OF_ATTORNEY = {
   documentType: 'special_power_of_attorney',
