@@ -109,7 +109,9 @@ export const GIFT_DEED_WIZARD_TABS: WizardTab<GiftDeedWizardState, GiftDeedTabId
         q('draftedBy', 'Drafted by (optional)', 'text', false),
       ]),
       group('stampPaper', 'Execution', [
-        q('stampPaperSpace', 'Is there stamp paper space needed for execution?', 'yesno', false, 'When Yes, reserves a blank stamp-paper space at the top of Page 1.'),
+        q('stampPaperSpace', 'Is there stamp paper space needed for execution?', 'yesno', false, undefined, undefined, [
+          { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' },
+        ]),
       ]),
     ],
   },

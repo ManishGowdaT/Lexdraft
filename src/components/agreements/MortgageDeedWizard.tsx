@@ -6,6 +6,7 @@ import type { MortgageWizardFieldId, MortgageWizardState, MortgageWizardStatePat
 import { compileMortgageDeed, getMortgageDeedClauseOrder } from '../../utils/MortgageDeedCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
 import { createMortgageWizardState, readMortgageStatePath, updateMortgageStatePath } from '../../utils/mortgageDeedWizardState';
+import { amountToWords } from '../../../shared/amountToWords';
 import { formatLongLegalDate } from '../../../shared/legalDate';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
@@ -257,7 +258,9 @@ export const MortgageDeedWizard: React.FC = () => {
       setErrors(previous => { const next = { ...previous }; delete next['execution.day']; return next; });
       return;
     }
-    const next = updateMortgageStatePath(stateRef.current, question.statePath as MortgageWizardStatePath, value);
+    let next = updateMortgageStatePath(stateRef.current, question.statePath as MortgageWizardStatePath, value);
+    if (question.statePath === 'loan.amountNumeric') next = updateMortgageStatePath(next, 'loan.amountWords', amountToWords(value));
+    if (question.statePath === 'property.marketValueNumeric') next = updateMortgageStatePath(next, 'property.marketValueWords', amountToWords(value));
     stateRef.current = next;
     setState(next);
     setErrors(previous => {

@@ -112,10 +112,11 @@ const localizedAmountText = (
   language: DocumentLanguage,
   translations: Record<string, string>,
   content?: ApprovedAgreementOfSaleKannadaContent,
+  preferWords = false,
 ): string => {
   if (language !== DocumentLanguage.KN || !content) return amountText(amount, words);
   if (amount <= 0) return '&nbsp;';
-  const translatedWords = translated(language, translations, key, words);
+  const translatedWords = preferWords ? words : translated(language, translations, key, words);
   return renderApprovedText(content.generatedText.amountText, {
     amount: escapeHtml(formatKannadaINR(amount)),
     words: fieldSpan(key, translatedWords),
@@ -155,7 +156,7 @@ const paymentParagraph = (
 
   // Always show the Rs. formatted amount. Append words in parentheses only when provided.
   const amountFormatted = payment.amount ? formatINR(payment.amount) : '';
-  const wordsClean = payment.amountInWords.trim();
+  const wordsClean = (payment.amountInWordsByLanguage?.[language] ?? payment.amountInWords).trim();
   const rowKey = (field: string): string => `paymentInstallments.${displayIndex - 1}.${field}`;
   const amountLine = amountFormatted
     ? `${paymentFieldSpan(rowKey('amount'), amountFormatted)}${wordsClean ? ` (${paymentFieldSpan(rowKey('amountInWords'), wordsClean)})` : ''}`
@@ -169,7 +170,7 @@ const paymentParagraph = (
 
   if (language === DocumentLanguage.KN && content) {
     const paymentDate = payment.date ? new Date(`${payment.date}T00:00:00`).toLocaleDateString('en-GB').replace(/\//g, '.') : '';
-    const rawWords = translated(language, translations, `paymentInstallments__${displayIndex - 1}__amountInWords`, wordsClean);
+    const rawWords = payment.amountInWordsByLanguage?.kn ?? translated(language, translations, `paymentInstallments__${displayIndex - 1}__amountInWords`, wordsClean);
     const template = method === 'cash'
       ? (paymentDate ? content.generatedText.payments.cashWithDate : content.generatedText.payments.cash)
       : method === 'dd'
@@ -377,8 +378,8 @@ const fieldValues = (
     scheduleDescription: scheduleDescription(state, language, translations, content),
     totalSaleConsideration: valueOrSpace(isKannada ? formatKannadaINR(state.totalSaleConsideration) : formatINR(state.totalSaleConsideration)),
     advanceReceivedToDate: valueOrSpace(isKannada ? formatKannadaINR(state.advanceReceivedToDate) : formatINR(state.advanceReceivedToDate)),
-    totalSaleConsiderationText: amount('totalSaleConsiderationInWords', state.totalSaleConsideration, state.totalSaleConsiderationInWords),
-    advanceReceivedText: amount('advanceReceivedInWords', state.advanceReceivedToDate, state.advanceReceivedInWords),
+    totalSaleConsiderationText: localizedAmountText(state.totalSaleConsideration, state.totalSaleConsiderationInWordsByLanguage?.[language] ?? state.totalSaleConsiderationInWords, 'totalSaleConsiderationInWords', language, translations, content, Object.prototype.hasOwnProperty.call(state.totalSaleConsiderationInWordsByLanguage || {}, language)),
+    advanceReceivedText: localizedAmountText(state.advanceReceivedToDate, state.advanceReceivedInWordsByLanguage?.[language] ?? state.advanceReceivedInWords, 'advanceReceivedInWords', language, translations, content, Object.prototype.hasOwnProperty.call(state.advanceReceivedInWordsByLanguage || {}, language)),
     vendorPronoun: valueOrSpace(translatedValue('vendorPronoun', state.vendorPronoun)),
     vendorPronounCapitalized: valueOrSpace(isKannada
       ? translatedValue('vendorPronoun', state.vendorPronoun)

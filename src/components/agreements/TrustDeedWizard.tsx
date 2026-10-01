@@ -5,6 +5,7 @@ import { TRUST_DEED_TEMPLATE_ID, TRUST_DEED_WIZARD_TABS, type TrustFieldPath, ty
 import { DEFAULT_TRUST_STATE, type TrustWizardState } from '../../types/trustDeedWizardTypes';
 import { compileTrustDeed, getTrustDeedClauseOrder, getTrustDeedCompileIssues } from '../../utils/TrustDeedCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
+import { amountToWords } from '../../../shared/amountToWords';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
 const TRUST_AUTHOR_IDENTITY_PAIRS: Record<string, string> = {
@@ -16,6 +17,7 @@ const TRUST_AUTHOR_IDENTITY_PAIRS: Record<string, string> = {
 
 const trustFieldPreviewTarget = (path: TrustFieldPath): { fieldKey?: string; targetText?: string } => {
   const direct: Partial<Record<TrustFieldPath, string>> = {
+    stampPaperSpace: 'stampPaperSpace',
     'execution.executionDate': 'execution.date',
     'author1.title': 'author_1.title', 'author1.fullName': 'author_1.full_name', 'author1.relationType': 'author_1.relation_type', 'author1.relationName': 'author_1.relation_name', 'author1.address': 'author_1.address',
     'author2.title': 'author_2.title', 'author2.fullName': 'author_2.full_name', 'author2.relationType': 'author_2.relation_type', 'author2.relationName': 'author_2.relation_name', 'author2.address': 'author_2.address',
@@ -33,6 +35,7 @@ const trustFieldPreviewTarget = (path: TrustFieldPath): { fieldKey?: string; tar
 const cloneDefaultState = (): TrustWizardState => structuredClone(DEFAULT_TRUST_STATE);
 
 const readValue = (state: TrustWizardState, path: TrustFieldPath): string | number | boolean => {
+  if (path === 'stampPaperSpace') return state.stampPaperSpace;
   const [root, field, leaf] = path.split('.');
   if (root === 'trusteeSignatures') {
     const slot = Number(field);
@@ -72,6 +75,7 @@ const readValue = (state: TrustWizardState, path: TrustFieldPath): string | numb
 };
 
 const updateValue = (state: TrustWizardState, path: TrustFieldPath, value: string | number): TrustWizardState => {
+  if (path === 'stampPaperSpace') return { ...state, stampPaperSpace: String(value) === 'yes' ? 'yes' : 'no' };
   const [root, field] = path.split('.');
   if (root === 'execution' && field === 'executionDate') {
     return { ...state, execution: { ...state.execution, executionDate: String(value) } };
@@ -92,7 +96,7 @@ const updateValue = (state: TrustWizardState, path: TrustFieldPath, value: strin
     return {
       ...state,
       corpus: field === 'amountNumeric'
-        ? { ...state.corpus, amountNumeric: Number.isFinite(Number(value)) ? Number(value) : 0 }
+        ? { ...state.corpus, amountNumeric: Number.isFinite(Number(value)) ? Number(value) : 0, amountWords: amountToWords(value) }
         : { ...state.corpus, amountWords: String(value) },
     };
   }
@@ -147,6 +151,12 @@ const QuestionControl: React.FC<{
   const value = readValue(state, question.id);
   if (question.type === 'readonly' || question.readOnly) {
     return <div id={id} tabIndex={0} onFocus={() => onFocusField(question.id)} className="rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-700" aria-readonly="true">{question.staticText ?? question.helpText ?? String(value ?? '')}</div>;
+  }
+
+  if (question.type === 'yesno') {
+    return <div id={id} className="flex gap-2" role="group" aria-label={question.label}>
+      {(['yes', 'no'] as const).map(choice => <button key={choice} type="button" aria-pressed={value === choice} onFocus={() => onFocusField(question.id)} onClick={() => onChange(question.id, choice)} className={`min-h-11 rounded-lg border px-4 text-sm font-semibold ${value === choice ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100'}`}>{choice === 'yes' ? 'Yes' : 'No'}</button>)}
+    </div>;
   }
 
   const controlClass = `${inputClass} ${question.type === 'textarea' ? 'resize-y' : ''}`;

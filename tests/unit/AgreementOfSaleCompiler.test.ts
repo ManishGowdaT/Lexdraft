@@ -47,9 +47,16 @@ describe('Agreement of Sale compiler', () => {
   });
 
   it('serializes the full wizard state without losing repeater data', () => {
-    const variables = wizardStateToVariables(DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE);
+    const state = {
+      ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE,
+      totalSaleConsiderationInWordsByLanguage: { en: 'Rupees Five Thousand only', kn: 'ಐದು ಸಾವಿರ ರೂಪಾಯಿ ಮಾತ್ರ' },
+      paymentInstallments: [{ ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE.paymentInstallments[0], amountInWordsByLanguage: { en: 'Rupees Five Thousand only', kn: 'ಐದು ಸಾವಿರ ರೂಪಾಯಿ ಮಾತ್ರ' } }],
+    };
+    const variables = wizardStateToVariables(state);
     expect(typeof variables.paymentInstallments).toBe('string');
     expect(JSON.parse(String(variables.paymentInstallments))).toHaveLength(1);
+    expect(JSON.parse(String(variables.paymentInstallments))[0].amountInWordsByLanguage.kn).toBe('ಐದು ಸಾವಿರ ರೂಪಾಯಿ ಮಾತ್ರ');
+    expect(JSON.parse(String(variables.totalSaleConsiderationInWordsByLanguage))).toEqual(state.totalSaleConsiderationInWordsByLanguage);
     expect(variables.executionCity).toBe('Bangalore');
   });
 
@@ -217,6 +224,24 @@ describe('Agreement of Sale compiler', () => {
     expect(html).toContain('data-field="paymentInstallments"');
     expect(html).not.toContain('AGREEMENT OF SALE</p>');
     expect(html).not.toContain('1. The sale consideration');
+  });
+
+  it('uses language-specific amount overrides in the preview and installment rows', () => {
+    const html = compileAgreementOfSale({
+      ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE,
+      totalSaleConsideration: 5000,
+      totalSaleConsiderationInWords: 'Rupees Five Thousand only',
+      totalSaleConsiderationInWordsByLanguage: { en: 'Rupees Five Thousand only', kn: 'ಕನ್ನಡ ಕೈಯಾರೆ ತಿದ್ದುಪಡಿ' },
+      paymentInstallments: [{
+        ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE.paymentInstallments[0],
+        amount: 5000,
+        amountInWords: 'Rupees Five Thousand only',
+        amountInWordsByLanguage: { en: 'Rupees Five Thousand only', kn: 'ಕಂತಿನ ಕನ್ನಡ ತಿದ್ದುಪಡಿ' },
+      }],
+    }, DocumentLanguage.KN, { totalSaleConsiderationInWords: 'stale translation', 'paymentInstallments__0__amountInWords': 'stale translation' }, '1.0');
+    expect(html).toContain('ಕನ್ನಡ ಕೈಯಾರೆ ತಿದ್ದುಪಡಿ');
+    expect(html).toContain('ಕಂತಿನ ಕನ್ನಡ ತಿದ್ದುಪಡಿ');
+    expect(html).not.toContain('stale translation');
   });
 
   it('accepts controlled honorifics with or without the optional full stop', () => {

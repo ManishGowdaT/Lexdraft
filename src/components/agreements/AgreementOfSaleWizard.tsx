@@ -41,6 +41,7 @@ import { canInviteClients } from '../../utils/permissions';
 import { DocumentLanguage } from '../../../shared/localization/types';
 import { hasApprovedAgreementOfSaleKannadaContent } from '../../../shared/localization/agreementOfSale';
 import { useTranslatedDocumentValues } from '../../hooks/useTranslatedDocumentValues';
+import { amountToWords } from '../../../shared/amountToWords';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
 const PARTY_IDENTITY_PAIR_BY_SELECT_ID: Record<string, string> = {
@@ -127,11 +128,18 @@ const useAutoGrow = (value: string) => {
 
 const PaymentInstallmentRepeater: React.FC<{
   values: PaymentInstallment[];
+  language: DocumentLanguage;
   onChange: (values: PaymentInstallment[]) => void;
   onFocusField: (field: string) => void;
-}> = ({ values, onChange, onFocusField }) => {
+}> = ({ values, language, onChange, onFocusField }) => {
   const update = (index: number, updates: Partial<PaymentInstallment>) => {
-    onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, ...updates } : row));
+    onChange(values.map((row, rowIndex) => {
+      if (rowIndex !== index) return row;
+      if (Object.prototype.hasOwnProperty.call(updates, 'amount')) {
+        return { ...row, ...updates, amountInWords: amountToWords(updates.amount ?? 0), amountInWordsByLanguage: { en: amountToWords(updates.amount ?? 0, 'en'), kn: amountToWords(updates.amount ?? 0, 'kn') } };
+      }
+      return { ...row, ...updates };
+    }));
   };
 
   return (
@@ -185,7 +193,7 @@ const PaymentInstallmentRepeater: React.FC<{
                 <NumericInput value={row.amount} min={0} onFocus={() => onFocusField(`paymentInstallments.${index}.amount`)} onClick={() => onFocusField(`paymentInstallments.${index}.amount`)} onChange={value => update(index, { amount: value === '' ? 0 : value })} className={`${inputClass} mt-1`} />
               </label>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Amount in Words <span className="font-normal text-slate-400">(optional)</span>
-                <input value={row.amountInWords} onFocus={() => onFocusField(`paymentInstallments.${index}.amountInWords`)} onClick={() => onFocusField(`paymentInstallments.${index}.amountInWords`)} onChange={event => update(index, { amountInWords: event.target.value })} className={`${inputClass} mt-1`} placeholder="Rupees Three Lakhs only" />
+                <input value={row.amountInWordsByLanguage?.[language] ?? row.amountInWords} onFocus={() => onFocusField(`paymentInstallments.${index}.amountInWords`)} onClick={() => onFocusField(`paymentInstallments.${index}.amountInWords`)} onChange={event => update(index, { amountInWords: language === DocumentLanguage.EN ? event.target.value : row.amountInWords, amountInWordsByLanguage: { ...row.amountInWordsByLanguage, [language]: event.target.value } })} className={`${inputClass} mt-1`} placeholder="Rupees Three Lakhs only" />
               </label>
             </div>
 
@@ -236,16 +244,22 @@ const Field: React.FC<{
   error?: string;
   onUpdate: (updates: Partial<AgreementOfSaleWizardState>) => void;
   onFocusField: (field: string) => void;
-}> = ({ question, state, error, onUpdate, onFocusField }) => {
+  language: DocumentLanguage;
+}> = ({ question, state, error, onUpdate, onFocusField, language }) => {
   const key = question.id as keyof AgreementOfSaleWizardState;
   const controlId = `agreement-of-sale-${String(question.id)}`;
   const rawValue = state[key];
-  const value = typeof rawValue === 'string' || typeof rawValue === 'number' ? rawValue : '';
+  const localizedRaw = key === 'totalSaleConsiderationInWords'
+    ? state.totalSaleConsiderationInWordsByLanguage?.[language] ?? rawValue
+    : key === 'advanceReceivedInWords'
+      ? state.advanceReceivedInWordsByLanguage?.[language] ?? rawValue
+      : rawValue;
+  const value = typeof localizedRaw === 'string' || typeof localizedRaw === 'number' ? localizedRaw : '';
   const textValue = String(value);
   const textareaRef = useAutoGrow(textValue);
 
   if (question.id === 'paymentInstallments') {
-    return <PaymentInstallmentRepeater values={state.paymentInstallments} onChange={paymentInstallments => onUpdate({ paymentInstallments })} onFocusField={onFocusField} />;
+    return <PaymentInstallmentRepeater values={state.paymentInstallments} language={language} onChange={paymentInstallments => onUpdate({ paymentInstallments })} onFocusField={onFocusField} />;
   }
 
   if (question.type === 'checkbox') {
@@ -436,7 +450,22 @@ export const AgreementOfSaleWizard: React.FC = () => {
   }, []);
 
   const updateState = useCallback((updates: Partial<AgreementOfSaleWizardState>) => {
-    const next = { ...stateRef.current, ...updates };
+    let normalized = { ...updates };
+    const pairs = [
+      ['totalSaleConsideration', 'totalSaleConsiderationInWords', 'totalSaleConsiderationInWordsByLanguage'],
+      ['advanceReceivedToDate', 'advanceReceivedInWords', 'advanceReceivedInWordsByLanguage'],
+    ] as const;
+    for (const [amountKey, wordsKey, languageKey] of pairs) {
+      if (Object.prototype.hasOwnProperty.call(updates, amountKey)) {
+        const amount = updates[amountKey] as number;
+        normalized = { ...normalized, [wordsKey]: amountToWords(amount), [languageKey]: { en: amountToWords(amount, 'en'), kn: amountToWords(amount, 'kn') } };
+      } else if (Object.prototype.hasOwnProperty.call(updates, wordsKey)) {
+        const value = updates[wordsKey] as string;
+        const current = stateRef.current[languageKey] || {};
+        normalized = { ...normalized, [languageKey]: { ...current, [language]: value }, [wordsKey]: language === DocumentLanguage.EN ? value : stateRef.current[wordsKey] };
+      }
+    }
+    const next = { ...stateRef.current, ...normalized };
     stateRef.current = next;
     setState(next);
     setErrors(previous => {
@@ -444,7 +473,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
       Object.keys(updates).forEach(key => delete next[key]);
       return next;
     });
-  }, []);
+  }, [language]);
 
   const scrollToFieldInPreview = useCallback((field: string, smooth = true, flash = true) => {
     lastFocusedFieldRef.current = field;
@@ -726,7 +755,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
                           return <div key={pairedId} data-question-id={pairedId} className="min-w-0">
                             <label htmlFor={`agreement-of-sale-${pairedId}`} className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{pairedQuestion.label}{pairedQuestion.required && <span className="ml-1 text-rose-500">*</span>}</label>
                             {pairedQuestion.helpText && <p className="mb-2 text-xs leading-relaxed text-slate-500">{pairedQuestion.helpText}</p>}
-                            <Field question={pairedQuestion} state={state} error={pairedError} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
+                            <Field question={pairedQuestion} state={state} language={language} error={pairedError} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
                             {pairedError && <p className="mt-1 text-xs text-rose-500">{pairedError}</p>}
                           </div>;
                         })}
@@ -741,7 +770,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
                     <div key={String(question.id)} data-question-id={String(question.id)} className="mb-5">
                       <p className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}</p>
                       {question.helpText && <p className="mb-2 text-xs leading-relaxed text-slate-500">{question.helpText}</p>}
-                      <Field question={question} state={state} error={errors[String(question.id)]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
+                      <Field question={question} state={state} language={language} error={errors[String(question.id)]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
                     </div>
                   );
                 }
@@ -750,7 +779,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
                   <div key={String(question.id)} data-question-id={String(question.id)} className="mb-5">
                     <label htmlFor={`agreement-of-sale-${questionId}`} className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}{question.required && <span className="ml-1 text-rose-500">*</span>}</label>
                     {question.helpText && <p className="mb-2 text-xs leading-relaxed text-slate-500">{question.helpText}</p>}
-                    <Field question={question} state={state} error={errors[String(question.id)]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
+                    <Field question={question} state={state} language={language} error={errors[String(question.id)]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
                     {errors[String(question.id)] && <p className="mt-1 text-xs text-rose-500">{errors[String(question.id)]}</p>}
                   </div>
                 );

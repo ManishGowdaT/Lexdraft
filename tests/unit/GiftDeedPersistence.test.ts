@@ -23,7 +23,7 @@ describe('Gift Deed canonical document persistence', () => {
     const previewSlot = preview.match(/<div data-field="stampPaperSpace"[^>]*>([\s\S]*?)<\/div>/)?.[0] || '';
     const savedSlot = saved.match(/<div data-field="stampPaperSpace"[^>]*>([\s\S]*?)<\/div>/)?.[0] || '';
 
-    expect(question?.type).toBe('yesno');
+    expect(question).toMatchObject({ type: 'yesno', required: false, options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] });
     expect(DEFAULT_GIFT_DEED_WIZARD_STATE.stampPaperSpace).toBe('no');
     expect(previewSlot).toContain('SPACE FOR STAMP PAPER');
     expect(savedSlot).toBeTruthy();

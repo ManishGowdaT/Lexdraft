@@ -15,6 +15,7 @@ export type TrustTabId =
 /** Stable paths into the nested state, including one-based fixed slot IDs. */
 export type TrustFieldPath =
   | 'execution.executionDate'
+  | 'stampPaperSpace'
   | 'author1.title'
   | 'author1.fullName'
   | 'author1.relationType'
@@ -178,7 +179,7 @@ export const TRUST_DEED_WIZARD_TABS: TrustWizardTab[] = [
         q('witnesses.2.name', 'Witness 2 name'),
       ]),
       group('stampPaper', 'Execution', [
-        q('stampPaperSpace', 'Is there stamp paper space needed for execution?', 'yesno', false, 'When Yes, reserves a blank stamp-paper space at the top of Page 1.'),
+        q('stampPaperSpace', 'Is there stamp paper space needed for execution?', 'yesno', false, undefined, 'When Yes, reserves a blank stamp-paper space at the top of Page 1.'),
       ]),
     ],
   },

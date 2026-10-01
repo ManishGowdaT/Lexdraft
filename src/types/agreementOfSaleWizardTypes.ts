@@ -25,6 +25,7 @@ export interface PaymentInstallment {
   paymentMethod: PaymentMethod;
   amount: number;
   amountInWords: string;
+  amountInWordsByLanguage?: Partial<Record<'en' | 'kn', string>>;
   /** Cheque No. / DD No. / UTR / Transaction Ref — not used for cash */
   instrumentNumber: string;
   date: string;
@@ -84,8 +85,10 @@ export interface AgreementOfSaleWizardState {
   // TAB 3: Sale Consideration & Payment Schedule
   totalSaleConsideration: number;
   totalSaleConsiderationInWords: string;
+  totalSaleConsiderationInWordsByLanguage?: Partial<Record<'en' | 'kn', string>>;
   advanceReceivedToDate: number;
   advanceReceivedInWords: string;
+  advanceReceivedInWordsByLanguage?: Partial<Record<'en' | 'kn', string>>;
   paymentInstallments: PaymentInstallment[];
 
   // TAB 4: Schedule Property

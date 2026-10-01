@@ -27,6 +27,10 @@ const field = (fieldId: string, value: unknown, className = ''): string => {
   const classes = ['draft-var', !content ? 'field-empty' : '', className].filter(Boolean).join(' ');
   return `<span data-field="${escapeHtml(fieldId)}" class="${classes}">${content ? escapeHtml(content) : '&nbsp;'}</span>`;
 };
+const amountWordsField = (fieldId: string, value: unknown): string => {
+  const text = raw(value);
+  return /^rupees\b/i.test(text) ? field(fieldId, text) : `Rupees ${field(fieldId, text)} only`;
+};
 
 const staticText = (value: string): string => escapeHtml(value).replace(/\r?\n/g, '<br>');
 
@@ -170,7 +174,7 @@ ${state.stampPaperSpace === 'yes' ? `<div data-field="stampPaperSpace" class="st
 <p class="party-name">${field('author_2.title', state.author2.title)} ${field('author_2.full_name', state.author2.fullName)}</p>
 <p class="party-detail">${field('author_2.relation_type', state.author2.relationType)} ${field('author_2.relation_name', state.author2.relationName)}</p>
 <p class="party-detail author-two-address">R/o.${field('author_2.address', state.author2.address, 'author-address-two')} hereinafter called the Author of the Trust which expression unless repugnant to the context or meaning thereof includes their heirs, executors, and administrators, etc., whereas Authors of the Trust are possessed of and otherwise well and sufficiently entitled to the sum of</p>
-<p class="recital">Rs.${amountField(state)} (Rupees ${field('corpus.amount_words', state.corpus.amountWords)} only) hereinafter referred to as said property. Whereas the Authors of the Trust desire to irrevocably endowing the said founds upon trust for public, educational, and cultural, purposes, as hereinafter expressed and contained in this presents and in pursuance of such desire have already transferred paid and handed over the said property to the trustees mentioned below.</p>
+<p class="recital">Rs.${amountField(state)} (${amountWordsField('corpus.amount_words', state.corpus.amountWords)}) hereinafter referred to as said property. Whereas the Authors of the Trust desire to irrevocably endowing the said founds upon trust for public, educational, and cultural, purposes, as hereinafter expressed and contained in this presents and in pursuance of such desire have already transferred paid and handed over the said property to the trustees mentioned below.</p>
 <p class="recital">WHEREAS it is the desire of the Authors of the Trust that the Corpus of the Trust may be further augmented from time to time by flow of funds and other assets including moveable and immovable and any other kind by way of Gifts, or Donations, acquisitions, allotments, grant exchange or otherwise etc.,</p>
 <p class="recital">WHEREAS the following persons are appointed to be trustees for holding the said property in Trust for the purposes detailed in this Trust Deed:</p>
 <p class="appointment-list">1.<br>2.<br>3.<br>4.<br>5. etc.</p>

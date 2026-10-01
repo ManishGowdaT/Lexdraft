@@ -8,6 +8,7 @@ import { DEFAULT_LEASE_STATE, type LeaseAdditionalClause, type LeaseWizardState,
 import type { WizardQuestion } from '../../types/houseWizardTypes';
 import { compileLeaseAgreement, getLeaseClauseOrder } from '../../utils/LeaseAgreementCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
+import { amountToWords } from '../../../shared/amountToWords';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
 const errorClass = 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20';
@@ -272,7 +273,12 @@ export const LeaseAgreementWizard: React.FC = () => {
   });
 
   const updateField = (path: string, value: string | number | boolean) => {
-    setState(previous => setLeaseValue(previous, path, value));
+    setState(previous => {
+      const updated = setLeaseValue(previous, path, value);
+      return path === 'financials.totalLeaseAmount'
+        ? setLeaseValue(updated, 'financials.totalLeaseAmountWords', amountToWords(value))
+        : updated;
+    });
     clearIssuesFor(path);
   };
 
