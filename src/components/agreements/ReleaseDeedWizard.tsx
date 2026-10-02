@@ -14,8 +14,12 @@ import { hasApprovedReleaseDeedKannadaContent, RELEASE_DEED_STATIC_CONTENT_VERSI
 import { useTranslatedDocumentValues } from '../../hooks/useTranslatedDocumentValues';
 import {
   DEFAULT_RELEASE_DEED_WIZARD_STATE,
+  DEFAULT_RELEASE_DEED_WITNESSES,
+  DEFAULT_RELEASEE,
   DEFAULT_RELEASOR,
   type ReleasorMember,
+  type ReleaseDeedWitness,
+  type ReleaseeMember,
   type ReleaseDeedTabId,
   type ReleaseDeedWizardState,
 } from '../../types/releaseDeedWizardTypes';
@@ -41,10 +45,11 @@ type PreviewScrollRequest = {
 const releaseDeedFieldTarget = (fieldKey: string): PreviewScrollRequest => {
   if (fieldKey.startsWith('releasors.')) return { fieldKey, targetId: 'section-releasors' };
   if (fieldKey === 'executionDate' || fieldKey === 'executionCity') return { fieldKey, targetId: 'section-parties' };
-  if (fieldKey.startsWith('releasee')) return { fieldKey, targetId: 'section-releasee' };
+  if (fieldKey.startsWith('releasees.') || fieldKey.startsWith('releasee')) return { fieldKey, targetId: 'section-releasee' };
   if (['siteNumber', 'stageBlock', 'layoutExtension', 'scheduleCity', 'propertyDescription', 'eastWestMeasure', 'northSouthMeasure', 'totalBuiltUpArea', 'boundaryEast', 'boundaryWest', 'boundaryNorth', 'boundarySouth'].includes(fieldKey)) {
     return { fieldKey, targetId: 'section-schedule' };
   }
+  if (fieldKey.startsWith('witnesses.')) return { fieldKey, targetId: 'section-signing' };
   if (['includeStampPaper', 'requiresEsign', 'esignMethod'].includes(fieldKey)) return { fieldKey, targetId: 'section-signing' };
   return { fieldKey, targetId: 'section-consideration', targetText: 'WHEREAS' };
 };
@@ -73,14 +78,57 @@ const firstPreviewTargetForTab = (tab: ReleaseDeedTabId, state: ReleaseDeedWizar
 const releaseDeedTranslationValues = (
   state: ReleaseDeedWizardState,
 ): Record<string, string | number | boolean | undefined | null> => {
-  const { releasors, clauseLayout: _clauseLayout, ...scalarState } = state;
+  const { releasors, releasees = [], witnesses = [], clauseLayout: _clauseLayout, ...scalarState } = state;
   const values: Record<string, string | number | boolean | undefined | null> = { ...scalarState };
   releasors.forEach((member, index) => {
     Object.entries(member).forEach(([key, value]) => {
       values[`releasors__${index}__${key}`] = value;
     });
   });
+  releasees.forEach((member, index) => {
+    Object.entries(member).forEach(([key, value]) => {
+      if (key !== 'id') values[`releasees__${index}__${key}`] = value;
+    });
+  });
+  witnesses.forEach((witness, index) => {
+    values[`witnesses__${index}__name`] = witness.name;
+  });
   return values;
+};
+
+const legacyReleasee = (state: ReleaseDeedWizardState): ReleaseeMember => ({
+  ...DEFAULT_RELEASEE,
+  salutation: state.releaseeSalutation,
+  name: state.releaseeName,
+  relationPrefix: state.releaseeRelationPrefix,
+  relativeName: state.releaseeRelativeName,
+  age: state.releaseeAge,
+  address: state.releaseeAddress,
+});
+
+const ReleaseeRepeater: React.FC<{
+  values: ReleaseeMember[];
+  errors: Record<string, string>;
+  onChange: (values: ReleaseeMember[]) => void;
+  onFocusField: (field: string) => void;
+}> = ({ values, errors, onChange, onFocusField }) => {
+  const update = (index: number, updates: Partial<ReleaseeMember>) => onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, ...updates } : row));
+  return <div className="space-y-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+    {values.map((row, index) => <div key={row.id} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
+      <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-slate-500">Releasee {index + 1}</span>{values.length > 1 && <button type="button" aria-label={`Remove releasee ${index + 1}`} onClick={() => onChange(values.filter((_, rowIndex) => rowIndex !== index))} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div>
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
+        <label className="min-w-0 text-xs font-semibold">Salutation<select aria-label={`Releasee ${index + 1} salutation`} value={row.salutation} onFocus={() => onFocusField(`releasees.${index}.salutation`)} onChange={event => update(index, { salutation: event.target.value })} className={`${inputClass} mt-1`}><option value="">Select...</option>{RELEASE_DEED_HONORIFIC_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}</select></label>
+        <label className="min-w-0 text-xs font-semibold">Full name *<input value={row.name} onFocus={() => onFocusField(`releasees.${index}.name`)} onChange={event => update(index, { name: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.name`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.name`])} /></label>
+      </div>
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
+        <label className="min-w-0 text-xs font-semibold">Relation type *<select aria-label={`Releasee ${index + 1} relation type`} value={row.relationPrefix} onFocus={() => onFocusField(`releasees.${index}.relationPrefix`)} onChange={event => update(index, { relationPrefix: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.relationPrefix`] ? 'border-rose-500' : ''}`}><option value="">Select...</option>{RELEASE_DEED_RELATION_PREFIX_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}</select></label>
+        <label className="min-w-0 text-xs font-semibold">Relative's name *<input value={row.relativeName} onFocus={() => onFocusField(`releasees.${index}.relativeName`)} onChange={event => update(index, { relativeName: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.relativeName`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.relativeName`])} /></label>
+      </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2"><label className="text-xs font-semibold">Age *<input value={row.age} onFocus={() => onFocusField(`releasees.${index}.age`)} onChange={event => update(index, { age: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.age`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.age`])} /></label><label className="text-xs font-semibold">Full address *<textarea value={row.address} onFocus={() => onFocusField(`releasees.${index}.address`)} onChange={event => update(index, { address: event.target.value })} rows={3} className={`${inputClass} mt-1 resize-none ${errors[`releasees.${index}.address`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.address`])} /></label></div>
+      {(['name', 'relationPrefix', 'relativeName', 'age', 'address'] as const).map(field => errors[`releasees.${index}.${field}`] && <p key={field} className="text-xs text-rose-600">{errors[`releasees.${index}.${field}`]}</p>)}
+    </div>)}
+    <button type="button" onClick={() => onChange([...values, { ...DEFAULT_RELEASEE, id: `releasee-${globalThis.crypto?.randomUUID?.() ?? Date.now()}` }])} className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"><Plus size={15} /> Add releasee</button>
+  </div>;
 };
 
 const relationshipSummary = (members: ReleasorMember[]): string => {
@@ -135,6 +183,27 @@ const ReleasorRepeater: React.FC<{
       <button type="button" onClick={() => onChange([...values, { ...DEFAULT_RELEASOR, id: `releasor-${Date.now()}` }])} className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"><Plus size={15} /> Add releasor</button>
     </div>
   );
+};
+
+const WitnessRepeater: React.FC<{
+  values: ReleaseDeedWitness[];
+  onChange: (values: ReleaseDeedWitness[]) => void;
+  onFocusField: (field: string) => void;
+}> = ({ values, onChange, onFocusField }) => {
+  const update = (index: number, name: string) => onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, name } : row));
+  const addWitness = () => {
+    const nextIndex = values.length;
+    onChange([...values, { id: `witness-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${nextIndex}`}`, name: '' }]);
+  };
+
+  return <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+    <p className="text-xs text-slate-500">Witnesses are optional. Add as many witnesses as required for this deed.</p>
+    {values.map((witness, index) => <div key={witness.id} className="flex items-end gap-2">
+      <label className="min-w-0 flex-1 text-xs font-semibold">Witness {index + 1} name<input aria-label={`Witness ${index + 1} name`} value={witness.name} onFocus={() => onFocusField(`witnesses.${index}.name`)} onChange={event => update(index, event.target.value)} className={`${inputClass} mt-1`} /></label>
+      <button type="button" aria-label={`Remove witness ${index + 1}`} onClick={() => onChange(values.filter((_, rowIndex) => rowIndex !== index))} className="mb-0.5 rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-rose-600"><Trash2 size={16} /></button>
+    </div>)}
+    <button type="button" onClick={addWitness} className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"><Plus size={15} /> Add witness</button>
+  </div>;
 };
 
 const Field: React.FC<{
@@ -259,6 +328,15 @@ export const ReleaseDeedWizard: React.FC = () => {
   const updateState = useCallback((updates: Partial<ReleaseDeedWizardState>) => {
     const previous = stateRef.current;
     const next = { ...previous, ...updates };
+    if (updates.releasees) {
+      const first = updates.releasees[0] ?? { ...DEFAULT_RELEASEE, name: '', address: '' };
+      next.releaseeSalutation = first.salutation;
+      next.releaseeName = first.name;
+      next.releaseeRelationPrefix = first.relationPrefix;
+      next.releaseeRelativeName = first.relativeName;
+      next.releaseeAge = first.age;
+      next.releaseeAddress = first.address;
+    }
     if (updates.releasors) {
         const generated = relationshipSummary(updates.releasors);
         if (!previous.familyRelationshipNote || previous.familyRelationshipNote === autoRelationshipRef.current) next.familyRelationshipNote = generated;
@@ -345,10 +423,17 @@ export const ReleaseDeedWizard: React.FC = () => {
     const result: Record<string, string> = {};
     tabIndexes.forEach(tab => tab.groups.flatMap(group => group.questions).forEach(question => {
       if (question.showIf && !question.showIf(state)) return;
+      if (question.id.startsWith('releasee')) return;
       const value = state[question.id as keyof ReleaseDeedWizardState];
       const empty = question.id === 'releasors' ? state.releasors.length === 0 || state.releasors.some(row => !row.name.trim()) : value === undefined || value === null || String(value).trim() === '';
       if (question.required && empty) result[String(question.id)] = `${question.label} is required.`;
     }));
+    const releasees = state.releasees?.length ? state.releasees : [legacyReleasee(state)];
+    releasees.forEach((releasee, index) => {
+      (['name', 'relationPrefix', 'relativeName', 'age', 'address'] as const).forEach(field => {
+        if (!releasee[field].trim()) result[`releasees.${index}.${field}`] = `${field === 'relativeName' ? "Releasee's relative name" : field === 'relationPrefix' ? 'Relation type' : field === 'address' ? 'Full address' : field === 'age' ? 'Age' : 'Full name'} is required.`;
+      });
+    });
     return result;
   };
 
@@ -448,7 +533,7 @@ export const ReleaseDeedWizard: React.FC = () => {
             {language === DocumentLanguage.KN && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Kannada generation is blocked until approved static legal text is available.{statusMessage && <span className="mt-1 block">{statusMessage}</span>}<button type="button" onClick={() => { if (kannadaStaticTextReady) retranslate(); }} disabled={!kannadaStaticTextReady} className="mt-2 font-semibold underline disabled:cursor-not-allowed disabled:opacity-50">Retry translation</button></div>}
           </div>
           {(currentTab.id === 'parties' || currentTabIndex === 0) && <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"><p className="mb-2 text-sm font-bold">Client + Matter</p>{selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} /> : <><select value={selectedClientId} onChange={e => { setSelectedClientId(e.target.value); setSelectedMatterId(''); }} className={`${inputClass} mb-2`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select><select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={e => setSelectedMatterId(e.target.value)} className={inputClass}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></>}</div>}
-          {currentTab.groups.map(currentGroup => <div key={currentGroup.id} className="mb-8"><h3 className="mb-4 border-b border-slate-200 pb-2 text-base font-bold dark:border-slate-800">{currentGroup.title}</h3>{currentGroup.questions.map(question => {
+          {currentTab.groups.map(currentGroup => <div key={currentGroup.id} className="mb-8"><h3 className="mb-4 border-b border-slate-200 pb-2 text-base font-bold dark:border-slate-800">{currentGroup.title}</h3>{currentGroup.id === 'releasee' ? <ReleaseeRepeater values={state.releasees?.length ? state.releasees : [legacyReleasee(state)]} errors={errors} onChange={releasees => updateState({ releasees })} onFocusField={scrollToFieldInPreview} /> : currentGroup.questions.map(question => {
             if (question.showIf && !question.showIf(state)) return null;
             const questionKey = String(question.id);
             if (questionKey === 'releaseeName' || questionKey === 'releaseeRelativeName') return null;
@@ -471,7 +556,7 @@ export const ReleaseDeedWizard: React.FC = () => {
             }
             if (question.type === 'checkbox') return <div key={questionKey} data-question-id={questionKey} className="mb-5"><p className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}</p><Field question={question} state={state} error={errors[questionKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} /></div>;
             return <div key={questionKey} data-question-id={questionKey} className="mb-5"><label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}{question.required && <span className="ml-1 text-rose-500">*</span>}</label>{question.helpText && <p className="mb-2 text-xs text-slate-500">{question.helpText}</p>}<Field question={question} state={state} error={errors[questionKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />{errors[questionKey] && <p className="mt-1 text-xs text-rose-500">{errors[questionKey]}</p>}</div>;
-          })}</div>)}
+          })}{currentGroup.id === 'witnesses' && <WitnessRepeater values={state.witnesses ?? DEFAULT_RELEASE_DEED_WITNESSES} onChange={witnesses => updateState({ witnesses })} onFocusField={scrollToFieldInPreview} />}</div>)}
           {currentTabIndex === RELEASE_DEED_WIZARD_TABS.length - 1 && <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80"><h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-600" /> Save to Document Vault</h3>{selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} className="mb-4" /> : <><label className="mb-4 block text-sm font-semibold">Client<select value={selectedClientId} onChange={event => { setSelectedClientId(event.target.value); setSelectedMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><div className="mb-4 flex justify-end"><button type="button" onClick={() => setIsCreateModalOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-blue-600 disabled:opacity-40">+ Create New Client</button></div><label className="block text-sm font-semibold">Matter<select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={event => setSelectedMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label></>}<div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => handleSaveToVault(false)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} /> Save Draft to Vault</button><button type="button" onClick={() => handleSaveToVault(true)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} /> {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}</button></div></div>}
           <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-6 dark:border-slate-800"><button type="button" onClick={() => { flushClauseEdits(); setCurrentTabIndex(index => Math.max(0, index - 1)); }} disabled={currentTabIndex === 0} className="flex items-center gap-2 rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold disabled:opacity-40"><ChevronLeft size={16} /> Back</button>{currentTabIndex < RELEASE_DEED_WIZARD_TABS.length - 1 && <button type="button" onClick={goNext} className="flex items-center gap-2 rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white">Save and Continue <ChevronRight size={16} /></button>}</div>
         </div></div>

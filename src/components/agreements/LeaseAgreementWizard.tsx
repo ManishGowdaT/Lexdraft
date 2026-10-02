@@ -5,7 +5,7 @@ import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSumma
 import { CreateClientModal } from '../common/CreateClientModal';
 import { canInviteClients } from '../../utils/permissions';
 import { LEASE_AGREEMENT_TEMPLATE_ID, LEASE_AGREEMENT_WIZARD_TABS, validateLeaseAgreementState } from '../../config/agreements/leaseAgreementConfig';
-import { DEFAULT_LEASE_STATE, type LeaseAdditionalClause, type LeaseWizardState, type PaymentInstallment, type LeaseWitness } from '../../types/leaseAgreementWizardTypes';
+import { DEFAULT_LEASE_STATE, type LeaseAdditionalClause, type LeaseParty, type LeaseWizardState, type PaymentInstallment, type LeaseWitness } from '../../types/leaseAgreementWizardTypes';
 import type { WizardQuestion } from '../../types/houseWizardTypes';
 import { compileLeaseAgreement, getLeaseClauseOrder } from '../../utils/LeaseAgreementCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
@@ -337,7 +337,6 @@ export const LeaseAgreementWizard: React.FC = () => {
   };
 
   const addWitness = () => {
-    if (state.witnesses.length >= 2) return;
     const witness: LeaseWitness = { id: createId('witness'), name: '' };
     setState(previous => ({ ...previous, witnesses: [...previous.witnesses, witness] }));
     clearIssuesFor('witnesses');
@@ -346,6 +345,60 @@ export const LeaseAgreementWizard: React.FC = () => {
   const updateWitness = (id: string, name: string) => {
     setState(previous => ({ ...previous, witnesses: previous.witnesses.map(witness => witness.id === id ? { ...witness, name } : witness) }));
     clearIssuesFor(`witnesses.${id}.name`);
+  };
+
+  const partyRows = (role: 'lessor' | 'lessee'): LeaseParty[] => {
+    const rows = role === 'lessor' ? state.lessors : state.lessees;
+    return rows?.length ? rows : [role === 'lessor' ? state.lessor : state.lessee];
+  };
+
+  const updatePartyRows = (role: 'lessor' | 'lessee', rows: LeaseParty[]) => {
+    setState(previous => ({
+      ...previous,
+      [role === 'lessor' ? 'lessors' : 'lessees']: rows,
+      [role]: rows[0] || previous[role],
+    }));
+  };
+
+  const renderPartyRepeater = (role: 'lessor' | 'lessee', questions: WizardQuestion<LeaseWizardState>[]) => {
+    const rows = partyRows(role);
+    const roleLabel = role === 'lessor' ? 'Lessor' : 'Lessee';
+    const valueFor = (party: LeaseParty, index: number, key: string): unknown => index === 0
+      ? (party as unknown as Record<string, unknown>)[key]
+      : (party as unknown as Record<string, unknown>)[key];
+    const pathFor = (index: number, key: string): string => index === 0 ? `${role}.${key}` : `${role}s.${index}.${key}`;
+    return <div className="space-y-4">
+      {rows.map((party, index) => <fieldset key={`${role}-${index}`} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+        <legend className="px-2 text-sm font-bold">{roleLabel} {index + 1}</legend>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {questions.map(question => {
+            const sourcePath = String(question.id);
+            const field = sourcePath.slice(role.length + 1);
+            const path = pathFor(index, field);
+            const issue = index === 0 ? errors[sourcePath] : errors[path];
+            const id = controlId(path);
+            const localQuestion = { ...question, id: path } as WizardQuestion<LeaseWizardState>;
+            return <div key={path} className={`${field === 'address' ? 'sm:col-span-2' : ''}`} data-lease-field-path={path}>
+              <LeaseScalarField
+                question={localQuestion}
+                value={valueFor(party, index, field)}
+                error={issue}
+                onFocus={() => scrollPreviewTo(leaseFieldPreviewTarget(path))}
+                onChange={value => {
+                  const next = rows.map((row, rowIndex) => rowIndex === index ? { ...row, [field]: value } : row);
+                  updatePartyRows(role, next);
+                  clearIssuesFor(path);
+                  if (index === 0) clearIssuesFor(sourcePath);
+                }}
+              />
+              {issue && <p id={`${id}-error`} className="mt-1 text-xs text-rose-600">{issue}</p>}
+            </div>;
+          })}
+        </div>
+        {rows.length > 1 && <button type="button" onClick={() => updatePartyRows(role, rows.filter((_, rowIndex) => rowIndex !== index))} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline"><Trash2 size={13} /> Remove {roleLabel.toLowerCase()} {index + 1}</button>}
+      </fieldset>)}
+      <button type="button" onClick={() => updatePartyRows(role, [...rows, { salutation: '', fullName: '', relationLine: '', relationType: '', relationName: '', age: '', address: '', mobile: '' }])} className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300"><Plus size={15} /> Add {roleLabel.toLowerCase()}</button>
+    </div>;
   };
 
   const removeWitness = (id: string) => {
@@ -362,6 +415,22 @@ export const LeaseAgreementWizard: React.FC = () => {
     const found: Record<string, string> = {};
     for (const issue of issues) {
       if (visibleQuestions.some(question => fieldBelongsToQuestion(issue.field, String(question.id)))) found[issue.field] = issue.message;
+    }
+    for (const role of ['lessor', 'lessee'] as const) {
+      const rows = partyRows(role);
+      rows.slice(1).forEach((party, offset) => {
+        const index = offset + 1;
+        const label = role === 'lessor' ? 'Lessor' : 'Lessee';
+        for (const [key, value, required, fieldLabel] of [
+          ['fullName', party.fullName, true, `${label} full legal name`],
+          ['age', party.age, true, `${label} age`],
+          ['address', party.address, true, `${label} address`],
+        ] as const) {
+          const path = `${role}s.${index}.${key}`;
+          if (!String(value ?? '').trim()) found[path] = `${fieldLabel} is required.`;
+          else if (key === 'age' && (!/^[0-9]{1,3}$/.test(String(value).trim()) || Number(value) < 1)) found[path] = 'Age must be a whole number greater than zero.';
+        }
+      });
     }
     setErrors(found);
     return found;
@@ -385,7 +454,14 @@ export const LeaseAgreementWizard: React.FC = () => {
   };
 
   const normalizeIssuesToTabs = (found: Record<string, string>): number => {
-    const first = tabs.findIndex(item => item.groups.some(entry => entry.questions.some(question => Object.keys(found).some(field => fieldBelongsToQuestion(field, String(question.id))))));
+    const paths = Object.keys(found);
+    const partyTab = paths.some(path => path === 'lessor' || path.startsWith('lessor.') || path.startsWith('lessors.'))
+      ? 'lessorDetails'
+      : paths.some(path => path === 'lessee' || path.startsWith('lessee.') || path.startsWith('lessees.'))
+        ? 'lesseeDetails'
+        : undefined;
+    if (partyTab) return tabs.findIndex(item => item.id === partyTab);
+    const first = tabs.findIndex(item => item.groups.some(entry => entry.questions.some(question => paths.some(field => fieldBelongsToQuestion(field, String(question.id))))));
     return Math.max(0, first);
   };
 
@@ -532,7 +608,7 @@ export const LeaseAgreementWizard: React.FC = () => {
     if (path === 'witnesses') {
       return (
         <div>
-          {state.witnesses.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500">No witnesses added. Witnesses are optional.</p>}
+          {state.witnesses.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500">Add at least one witness to continue.</p>}
           <div className="space-y-3">
             {state.witnesses.map((witness, index) => {
               const id = `lease-witness-${witness.id}-name`;
@@ -551,7 +627,7 @@ export const LeaseAgreementWizard: React.FC = () => {
               );
             })}
           </div>
-          {state.witnesses.length < 2 && <button type="button" onClick={addWitness} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300"><Plus size={15} /> Add witness</button>}
+          <button type="button" onClick={addWitness} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300"><Plus size={15} /> Add witness</button>
           {parentError && <p className="mt-2 text-xs text-rose-600">{parentError}</p>}
         </div>
       );
@@ -616,7 +692,9 @@ export const LeaseAgreementWizard: React.FC = () => {
           {tabIndex < tabs.length - 1 && tab.groups.map(entry => (
             <div key={entry.id} className="mb-8">
               <h3 className="mb-4 border-b border-slate-200 pb-2 font-bold dark:border-slate-800">{entry.title}</h3>
-              {entry.questions.map(question => {
+              {(entry.id === 'lessor' || entry.id === 'lessee')
+                ? renderPartyRepeater(entry.id, entry.questions)
+                : entry.questions.map(question => {
                 const key = String(question.id);
                 if (Object.values(LEASE_PARTY_IDENTITY_PAIRS).includes(key)) return null;
                 const pairedNamePath = LEASE_PARTY_IDENTITY_PAIRS[key];

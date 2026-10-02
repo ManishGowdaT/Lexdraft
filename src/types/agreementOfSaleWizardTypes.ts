@@ -32,6 +32,23 @@ export interface PaymentInstallment {
   bank: string;
 }
 
+export interface AgreementOfSaleWitness {
+  id: string;
+  name: string;
+  address: string;
+}
+
+export interface AgreementOfSaleParty {
+  id: string;
+  salutation: string;
+  name: string;
+  relationPrefix: string;
+  relativeName: string;
+  age: number;
+  pronoun: string;
+  address: string;
+}
+
 export const DEFAULT_PAYMENT_INSTALLMENT: PaymentInstallment = {
   id: 'payment-1',
   paymentMethod: 'cheque',
@@ -55,6 +72,8 @@ export interface AgreementOfSaleWizardState {
   vendorAge: number;
   vendorPronoun: string;
   vendorAddress: string;
+  /** Optional for compatibility with older scalar-only drafts. No arbitrary party cap. */
+  vendors?: AgreementOfSaleParty[];
   purchaserSalutation: string;
   purchaserName: string;
   purchaserRelationPrefix: string;
@@ -62,6 +81,8 @@ export interface AgreementOfSaleWizardState {
   purchaserAge: number;
   purchaserPronoun: string;
   purchaserAddress: string;
+  /** Optional for compatibility with older scalar-only drafts. No arbitrary party cap. */
+  purchasers?: AgreementOfSaleParty[];
 
   // TAB 2: Title History — narrative fields + per-WHEREAS include toggles
   // include* defaults to true so existing saved documents are unaffected.
@@ -108,6 +129,8 @@ export interface AgreementOfSaleWizardState {
   witness1Address: string;
   witness2Name: string;
   witness2Address: string;
+  /** Optional repeatable witness rows. Legacy scalar witness fields remain synchronized for the first two entries. */
+  witnesses?: AgreementOfSaleWitness[];
   stampPaperSpace: 'yes' | 'no';
   requiresEsign: boolean;
   esignMethod: 'aadhaar_mock' | 'manual';
@@ -169,6 +192,10 @@ export const DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE: AgreementOfSaleWizardState 
   witness1Address: '',
   witness2Name: '',
   witness2Address: '',
+  witnesses: [
+    { id: 'witness-1', name: '', address: '' },
+    { id: 'witness-2', name: '', address: '' },
+  ],
   stampPaperSpace: 'no',
   requiresEsign: false,
   esignMethod: 'manual',

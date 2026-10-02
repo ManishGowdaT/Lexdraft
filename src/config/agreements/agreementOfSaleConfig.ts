@@ -213,10 +213,6 @@ export const AGREEMENT_OF_SALE_WIZARD_TABS: WizardTab<AgreementOfSaleWizardState
     label: 'Witnesses & Signing',
     groups: [
       partyGroup('witnesses', 'Witnesses', [
-        text('witness1Name', 'Witness 1 \u2014 Full name'),
-        textarea('witness1Address', 'Witness 1 \u2014 Full residential address'),
-        text('witness2Name', 'Witness 2 \u2014 Full name'),
-        textarea('witness2Address', 'Witness 2 \u2014 Full residential address'),
         {
           id: 'stampPaperSpace',
           label: 'Is there stamp paper space needed for execution?',

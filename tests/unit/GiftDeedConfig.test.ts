@@ -21,6 +21,46 @@ describe('Gift Deed guided template', () => {
     expect(issues.some(issue => issue.field === 'donorAge' && issue.code === 'invalid_age')).toBe(true);
   });
 
+  it('keeps legacy witness fields available while adding repeatable witness state', () => {
+    const questions = GIFT_DEED_WIZARD_TABS.flatMap(tab => tab.groups.flatMap(group => group.questions));
+    expect(questions.some(question => question.id === 'donorName')).toBe(true);
+    expect(questions.some(question => question.id === 'doneeName')).toBe(true);
+    expect(questions.some(question => question.id === 'witnessCount')).toBe(false);
+    expect(DEFAULT_GIFT_DEED_WIZARD_STATE.witnessCount).toBe('2');
+    expect(DEFAULT_GIFT_DEED_WIZARD_STATE.witness1Name).toBe('');
+    expect(DEFAULT_GIFT_DEED_WIZARD_STATE.witness2Name).toBe('');
+  });
+
+  it('keeps the existing zero, one, and two witness rendering behavior', () => {
+    const oneWitness = compileGiftDeed({ ...DEFAULT_GIFT_DEED_WIZARD_STATE, witnessCount: '1', witness1Name: 'Witness A', witness1Address: 'Address A' });
+    const noWitnesses = compileGiftDeed({ ...DEFAULT_GIFT_DEED_WIZARD_STATE, witnessCount: '0', witness1Name: 'Legacy name', witness2Name: 'Legacy name 2' });
+    expect(oneWitness).toContain('data-field="witness1Name"');
+    expect(oneWitness).not.toContain('data-field="witness2Name"');
+    expect(noWitnesses).not.toContain('data-field="witness1Name"');
+    expect(noWitnesses).not.toContain('data-field="witness2Name"');
+  });
+
+  it('renders added Gift Deed witnesses in the live preview and saved agreement', () => {
+    const state = {
+      ...DEFAULT_GIFT_DEED_WIZARD_STATE,
+      witnessCount: '2' as const,
+      witnesses: [
+        { id: 'w1', name: 'Witness One', address: 'Address One' },
+        { id: 'w2', name: 'Witness Two', address: 'Address Two' },
+        { id: 'w3', name: 'Witness Three', address: 'Address Three' },
+      ],
+    };
+    const preview = compileGiftDeed(state, { interactive: true });
+    const saved = compileGiftDeed(state);
+    for (const html of [preview, saved]) {
+      expect(html).toContain('<p class="witness-item">3. <span data-field="witnesses.2.name"');
+      expect(html).toContain('Witness Three');
+      expect(html).toContain('data-field="witnesses.2.address"');
+      expect(html).toContain('Address Three');
+      expect(html).toContain('<p class="witness-label"><strong>WITNESSES:</strong></p>');
+    }
+  });
+
   it('compiles source clause order, binds dynamic values, escapes user input and emits canonical marker', () => {
     const html = compileGiftDeed({ ...DEFAULT_GIFT_DEED_WIZARD_STATE, executionDate: '2026-01-04', executionCity: 'Bengaluru', donorName: '<Donor>', donorGender: 'female', doneeName: 'Recipient', doneeGender: 'female', donorParentRelation: 'D/o', donorParentName: 'Parent', donorAge: '40', donorAddress: 'Address', doneeRelationPrefix: 'D/o', doneeRelationPersonName: 'Parent', doneeAge: '30', doneeAddress: 'Address', priorSaleDeedDate: '2020-01-01', priorRegistrationDate: '2020-01-02', priorDocumentNumber: '1', priorBookNumber: '1', priorPageNumbers: '1-2', priorVolumeNumber: '1', priorSubRegistrarOffice: 'Office', siteNumbers: '1', propertyVillage: 'Village', propertyHobli: 'Hobli', propertyTaluk: 'Taluk', propertyDistrictCity: 'District', eastWestMeasurement: '30 ft', northSouthMeasurement: '40 ft', totalArea: '1200 sq ft', boundaryEast: 'Road', boundaryWest: 'Site', boundaryNorth: 'Site', boundarySouth: 'Site', possessionHandedOver: 'yes', originalDocumentsHandedOver: 'yes' });
     expect(html).toContain('data-gift-deed-template="gift-deed"');

@@ -1,4 +1,4 @@
-import type { GiftDeedClauseLayout, GiftDeedGenderProfile, GiftDeedWizardState } from '../types/giftDeedWizardTypes';
+import type { GiftDeedClauseLayout, GiftDeedGenderProfile, GiftDeedPartyMember, GiftDeedWitness, GiftDeedWizardState } from '../types/giftDeedWizardTypes';
 import { GIFT_DEED_CLAUSE_VARIANT_VERSION } from '../config/agreements/giftDeedConfig';
 import { PREVIEW_CLAUSE_BRIDGE_SCRIPT, renderInlineClauseControls } from './previewClauseBridge';
 import { formatLongLegalDate } from '../../shared/legalDate';
@@ -29,6 +29,30 @@ const partyGrammar = (salutation: string, legacyGender: GiftDeedGenderProfile) =
 const partyHonorific = (salutation: string, gender: GiftDeedGenderProfile): string =>
   raw(salutation) || genderGrammar(gender).honorific;
 
+const partyRows = (state: GiftDeedWizardState, role: 'donor' | 'donee'): GiftDeedPartyMember[] => {
+  const collection = role === 'donor' ? state.donors : state.donees;
+  if (collection?.length) return collection;
+  return [role === 'donor'
+    ? { id: 'donor-1', salutation: state.donorSalutation, name: state.donorName, gender: state.donorGender, relationPrefix: state.donorParentRelation, relativeName: state.donorParentName, age: state.donorAge, address: state.donorAddress }
+    : { id: 'donee-1', salutation: state.doneeSalutation, name: state.doneeName, gender: state.doneeGender, relationPrefix: state.doneeRelationPrefix, relativeName: state.doneeRelationPersonName, age: state.doneeAge, address: state.doneeAddress }];
+};
+
+const witnessRows = (state: GiftDeedWizardState): GiftDeedWitness[] => state.witnesses ?? Array.from(
+  { length: Number(state.witnessCount) },
+  (_, index) => ({
+    id: `legacy-witness-${index + 1}`,
+    name: index === 0 ? state.witness1Name : index === 1 ? state.witness2Name : '',
+    address: index === 0 ? state.witness1Address : index === 1 ? state.witness2Address : '',
+  }),
+);
+
+const pluralizePartyTerms = (content: string, donors: number, donees: number): string => {
+  let output = content;
+  if (donors > 1) output = output.replace(/\bDonor\b/g, 'Donors').replace(/\bdonor\b/g, 'donors').replace(/\bDONOR\b/g, 'DONORS').replace(/\bDonors has\b/g, 'Donors have').replace(/\bDonors is\b/g, 'Donors are').replace(/\bDonors assures\b/g, 'Donors assure').replace(/\bDonors affirms\b/g, 'Donors affirm').replace(/\bDonors undertakes\b/g, 'Donors undertake').replace(/\bDonors has\/have\b/g, 'Donors have').replace(/\bhas this day gifted\b/g, 'have this day gifted').replace(/\bhas conveyed\b/g, 'have conveyed').replace(/\bhas donated\b/g, 'have donated').replace(/\babsolute owner\b/g, 'absolute owners');
+  if (donees > 1) output = output.replace(/\bDonee\b/g, 'Donees').replace(/\bdonee\b/g, 'donees').replace(/\bDONEE\b/g, 'DONEES').replace(/\bDonees has\b/g, 'Donees have').replace(/\bDonees is\b/g, 'Donees are').replace(/\bDonees acknowledges\b/g, 'Donees acknowledge').replace(/\bDonees herein has\b/g, 'Donees herein have').replace(/\babsolute owner\b/g, 'absolute owners');
+  return output;
+};
+
 const address = (key: string, value: string, css = 'party-detail') => {
   const lines = raw(value).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   if (!lines.length) return `<p class="${css}">${fld(key, '')}</p>`;
@@ -41,17 +65,30 @@ const executionDate = (state: GiftDeedWizardState): string => {
 
 const deedDate = (value: string): string => formatLongLegalDate(value) || raw(value);
 
-const titleHistory = (state: GiftDeedWizardState) => `
-<p class="whereas"><strong>WHEREAS</strong>, the ${fld('donorName', state.donorName)} is the absolute owner in possession and enjoyment of the property bearing ${state.houseListNumber ? `house list no. ${fld('houseListNumber', state.houseListNumber)}, ` : ''}site No. ${fld('siteNumbers', state.siteNumbers)}, situated at ${fld('propertyVillage', state.propertyVillage)} village, ${fld('propertyHobli', state.propertyHobli)} Hobli, ${fld('propertyTaluk', state.propertyTaluk)} Taluk, ${fld('propertyDistrictCity', state.propertyDistrictCity)} District, morefully described in the schedule hereunder and hereinafter referred to as the &ldquo;schedule property&rdquo; having acquired the same under registered sale deed dated ${fld('priorSaleDeedDate', deedDate(state.priorSaleDeedDate))}, registered on ${fld('priorRegistrationDate', deedDate(state.priorRegistrationDate))}, registered as Document no. ${fld('priorDocumentNumber', state.priorDocumentNumber)}, Book No. ${fld('priorBookNumber', state.priorBookNumber)}, Page Nos. ${fld('priorPageNumbers', state.priorPageNumbers)}, Volume ${fld('priorVolumeNumber', state.priorVolumeNumber)}, registered in the office of the Sub-Registrar, ${fld('priorSubRegistrarOffice', state.priorSubRegistrarOffice)}.</p>
+const titleHistory = (state: GiftDeedWizardState) => {
+  const donors = partyRows(state, 'donor');
+  const donees = partyRows(state, 'donee');
+  const donorNames = donors.map((row, index) => fld(state.donors?.length ? `donors.${index}.name` : 'donorName', row.name)).join(', ');
+  const ownerVerb = donors.length > 1 ? 'are absolute owners' : 'is the absolute owner';
+  const relationship = state.includeRelationshipRecital && raw(state.relationshipToDonor)
+    ? `<p class="whereas"><strong>WHEREAS</strong>, the ${donees.length > 1 ? 'Donees are' : 'Donee is'} the ${fld('relationshipToDonor', state.relationshipToDonor)} of the ${donors.length > 1 ? 'Donors' : 'Donor'}, the ${donors.length > 1 ? 'Donors have' : 'Donor has'} decided to gift the schedule property in favour of the ${doneeRoleLabel(donees.length)} forever, which ${donees.length > 1 ? 'have' : 'has'} been accepted by the ${doneeRoleLabel(donees.length)}.</p>`
+    : '';
+  return `
+<p class="whereas"><strong>WHEREAS</strong>, the ${donorNames} ${ownerVerb} the absolute owner in possession and enjoyment of the property bearing ${state.houseListNumber ? `house list no. ${fld('houseListNumber', state.houseListNumber)}, ` : ''}site No. ${fld('siteNumbers', state.siteNumbers)}, situated at ${fld('propertyVillage', state.propertyVillage)} village, ${fld('propertyHobli', state.propertyHobli)} Hobli, ${fld('propertyTaluk', state.propertyTaluk)} Taluk, ${fld('propertyDistrictCity', state.propertyDistrictCity)} District, morefully described in the schedule hereunder and hereinafter referred to as the &ldquo;schedule property&rdquo; having acquired the same under registered sale deed dated ${fld('priorSaleDeedDate', deedDate(state.priorSaleDeedDate))}, registered on ${fld('priorRegistrationDate', deedDate(state.priorRegistrationDate))}, registered as Document no. ${fld('priorDocumentNumber', state.priorDocumentNumber)}, Book No. ${fld('priorBookNumber', state.priorBookNumber)}, Page Nos. ${fld('priorPageNumbers', state.priorPageNumbers)}, Volume ${fld('priorVolumeNumber', state.priorVolumeNumber)}, registered in the office of the Sub-Registrar, ${fld('priorSubRegistrarOffice', state.priorSubRegistrarOffice)}.</p>
 ${state.includePropertyNatureRecital && raw(state.propertyNatureRecital) ? `<p class="whereas"><strong>WHEREAS</strong>, ${fld('propertyNatureRecital', state.propertyNatureRecital)}.</p>` : ''}
-${state.includeRelationshipRecital && raw(state.relationshipToDonor) ? `<p class="whereas"><strong>WHEREAS</strong>, the Donee is the ${fld('relationshipToDonor', state.relationshipToDonor)} of the Donor, the Donor has decided to gift the schedule property in favour of the Donee forever, which has been accepted by the Donee.</p>` : ''}
+${relationship}
 `;
+};
+
+const doneeRoleLabel = (count: number) => count > 1 ? 'Donees' : 'Donee';
 
 type GiftDeedSourceClause = { id: string; content: string };
 
 const operativeClauseSources = (state: GiftDeedWizardState): GiftDeedSourceClause[] => {
-  const donor = partyGrammar(state.donorSalutation, state.donorGender);
-  const donee = partyGrammar(state.doneeSalutation, state.doneeGender);
+  const donors = partyRows(state, 'donor');
+  const donees = partyRows(state, 'donee');
+  const donor = donors.length > 1 ? genderGrammar('neutral') : partyGrammar(donors[0].salutation, donors[0].gender);
+  const donee = donees.length > 1 ? genderGrammar('neutral') : partyGrammar(donees[0].salutation, donees[0].gender);
   const clauses: GiftDeedSourceClause[] = [
     { id: 'gift-clause-01', content: `That in pursuance of the said intention, the Donor has this day gifted the schedule property in favour of the Donee herein and the Donee herein has accepted and acknowledged the receipt of the same. The Donor being the absolute owner in possession and enjoyment of the same has conveyed, transferred, given and gifted the schedule property in favour of the Donee herein TO HAVE AND TO HOLD the same as ${donee.possessive} absolute owner with all its rights, liabilities, easements, hereditaments, ways, water courses etc., free from all encumbrances.` },
   ];
@@ -70,7 +107,7 @@ const operativeClauseSources = (state: GiftDeedWizardState): GiftDeedSourceClaus
     { id: 'gift-clause-11', content: 'The Donor out of free will and volition and out of love and affection and without any consideration has donated the schedule property to the Donee and that, the Donee has accepted the schedule property.' },
     { id: 'gift-clause-12', content: 'The Donor assures that no other persons have any semblance of right or interest and future claim in respect of the schedule property.' },
   );
-  return clauses;
+  return clauses.map(clause => ({ ...clause, content: pluralizePartyTerms(clause.content, donors.length, donees.length) }));
 };
 
 const giftDeedClauseOrder = (layout: GiftDeedClauseLayout | undefined, activeIds: string[]): string[] => {
@@ -172,7 +209,7 @@ html{background:#d0d0d0;padding:24px 0;-webkit-print-color-adjust:exact;print-co
 body{margin:0;background:transparent}
 .page{width:8.268in;max-width:8.268in;min-height:11.693in;margin:0 auto;padding:.793in .784in .805in .787in;background:#fff;box-shadow:0 2px 18px rgba(0,0,0,.18);font-family:"Bookman Old Style","Book Antiqua",Georgia,serif;font-size:12pt;color:#000;line-height:1.85}
 .stamp-paper-space{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:763 / 321;margin:0 0 24pt;border:1px solid #c8d0d8;color:#666;font:600 10pt Cambria,serif;text-align:center;page-break-inside:avoid;break-inside:avoid}
-p{margin:0}.doc-title{text-align:center;font-size:12pt;font-weight:700;text-decoration:underline;margin-bottom:.133in;line-height:1.85}.lead,.whereas,.clause,.schedule-desc{ text-align:justify;text-justify:inter-word;line-height:1.817;margin-bottom:6pt}.by-label,.in-favour,.hereinafter,.witness-label{line-height:1.85;margin-bottom:.133in}.party-name{margin-left:1.970in;margin-right:.703in;text-align:left;font-weight:700;line-height:1.85;margin-bottom:2pt}.party-detail{margin-left:2.008in;text-align:justify;text-justify:inter-word;line-height:1.85;margin-bottom:2pt}.section-heading,.schedule-title{font-weight:700;line-height:1.85;margin-top:.133in;margin-bottom:.133in}.schedule-title{text-align:center;text-decoration:underline}.clause-number{display:inline-block;min-width:.35in}.schedule-boundary,.witness-item,.sig-name{line-height:1.85;margin-bottom:4pt}.witness-intro{text-align:justify;text-justify:inter-word;text-indent:.5in;line-height:1.799;margin-top:.133in;margin-bottom:.021in}.sig-heading{font-weight:700;line-height:1.85;margin-top:.133in;margin-bottom:4pt;text-align:center}.sig-name{text-align:center}.signature{margin:24pt 0 36pt;break-inside:avoid}.signing-grid{display:grid;grid-template-columns:1fr 1fr;gap:18pt;break-inside:avoid}.draft-var{font-weight:700}.draft-var.field-empty{display:inline-block;min-width:.55in;border-bottom:1px solid #aaa;font-weight:normal}.field-active{background:rgba(99,102,241,.15);outline:2px solid rgba(99,102,241,.35);border-radius:2px}@page{size:A4;margin:20mm}@media print{html,body{background:#fff;padding:0}.witness-label{break-before:page}.page{box-shadow:none;margin:0;width:auto;max-width:none;min-height:0;padding:0}}
+p{margin:0}.doc-title{text-align:center;font-size:12pt;font-weight:700;text-decoration:underline;margin-bottom:.133in;line-height:1.85}.lead,.whereas,.clause,.schedule-desc{ text-align:justify;text-justify:inter-word;line-height:1.817;margin-bottom:6pt}.by-label,.in-favour,.hereinafter,.witness-label{line-height:1.85;margin-bottom:.133in}.party-name{margin-left:1.970in;margin-right:.703in;text-align:left;font-weight:700;line-height:1.85;margin-bottom:2pt}.party-detail{margin-left:2.008in;text-align:justify;text-justify:inter-word;line-height:1.85;margin-bottom:2pt}.section-heading,.schedule-title{font-weight:700;line-height:1.85;margin-top:.133in;margin-bottom:.133in}.schedule-title{text-align:center;text-decoration:underline}.clause-number{display:inline-block;min-width:.35in}.schedule-boundary,.witness-item,.sig-name{line-height:1.85;margin-bottom:4pt}.witness-intro{text-align:justify;text-justify:inter-word;text-indent:.5in;line-height:1.799;margin-top:.133in;margin-bottom:.021in}.sig-heading{font-weight:700;line-height:1.85;margin-top:.133in;margin-bottom:4pt;text-align:center}.sig-name{text-align:center}.signature{margin:24pt 0 36pt;break-inside:avoid}.signing-grid{display:grid;grid-template-columns:1fr 1fr;gap:18pt;break-inside:avoid}.witness-entry{break-inside:avoid;page-break-inside:avoid;margin-bottom:8pt}.witness-entry .witness-item{margin-bottom:1pt}.witness-address{margin:0 0 0 .35in;text-align:left;line-height:1.85}.draft-var{font-weight:700}.draft-var.field-empty{display:inline-block;min-width:.55in;border-bottom:1px solid #aaa;font-weight:normal}.field-active{background:rgba(99,102,241,.15);outline:2px solid rgba(99,102,241,.35);border-radius:2px}@page{size:A4;margin:20mm}@media print{html,body{background:#fff;padding:0}.witness-label{break-before:page}.page{box-shadow:none;margin:0;width:auto;max-width:none;min-height:0;padding:0}}
 `;
 
 /** Deterministic, code-authored Gift Deed compiler. The preview and persisted content share this output. */
@@ -184,8 +221,44 @@ export interface GiftDeedCompileOptions {
 export function compileGiftDeed(state: GiftDeedWizardState, options: GiftDeedCompileOptions = {}): string {
   const interactive = options.interactive === true;
   const clauseLayout = options.clauseLayout ?? state.clauseLayout;
-  const donorHonorific = partyHonorific(state.donorSalutation, state.donorGender);
-  const doneeHonorific = partyHonorific(state.doneeSalutation, state.doneeGender);
+  const donors = partyRows(state, 'donor');
+  const donees = partyRows(state, 'donee');
+  const witnesses = witnessRows(state);
+  const donorPartyHtml = donors.map((party, index) => {
+    const legacy = !state.donors?.length;
+    const base = legacy ? '' : `donors.${index}.`;
+    const key = (field: string, old: string) => legacy ? old : `${base}${field}`;
+    const honorific = partyHonorific(party.salutation, party.gender);
+    return `<p class="party-name">${index + 1}. ${honorific ? `${fld(key('salutation', 'donorSalutation'), honorific)} ` : ''}${fld(key('name', 'donorName'), party.name)}</p>
+<p class="party-detail">${fld(key('relationPrefix', 'donorParentRelation'), party.relationPrefix)} ${fld(key('relativeName', 'donorParentName'), party.relativeName)}</p>
+<p class="party-detail">Aged about ${fld(key('age', 'donorAge'), party.age)} years,</p>
+${address(key('address', 'donorAddress'), party.address)}`;
+  }).join('\n');
+  const doneePartyHtml = donees.map((party, index) => {
+    const legacy = !state.donees?.length;
+    const base = legacy ? '' : `donees.${index}.`;
+    const key = (field: string, old: string) => legacy ? old : `${base}${field}`;
+    const honorific = partyHonorific(party.salutation, party.gender);
+    const relation = party.relationPrefix || party.relativeName
+      ? `<p class="party-detail">${fld(key('relationPrefix', 'doneeRelationPrefix'), party.relationPrefix)} ${fld(key('relativeName', 'doneeRelationPersonName'), party.relativeName)}</p>`
+      : '';
+    return `<p class="party-name">${index + 1}. ${honorific ? `${fld(key('salutation', 'doneeSalutation'), honorific)} ` : ''}${fld(key('name', 'doneeName'), party.name)}</p>
+${relation}
+<p class="party-detail">Aged about ${fld(key('age', 'doneeAge'), party.age)} years,</p>
+${address(key('address', 'doneeAddress'), party.address)}`;
+  }).join('\n');
+  const donorSignatures = donors.map((party, index) => signature('DONOR', state.donors?.length ? `donors.${index}.name` : 'donorSignature', party.name, partyHonorific(party.salutation, party.gender))).join('');
+  const doneeSignatures = donees.map((party, index) => signature('DONEE', state.donees?.length ? `donees.${index}.name` : 'doneeSignature', party.name, partyHonorific(party.salutation, party.gender))).join('');
+  const doneeAcknowledgements = donees.map((party, index) => signature('DONEE', state.donees?.length ? `donees.${index}.name` : 'doneeAcknowledgement', party.name, partyHonorific(party.salutation, party.gender))).join('');
+  const witnessesHtml = witnesses.map((witness, index) => {
+    const nameKey = index === 0 ? 'witness1Name' : index === 1 ? 'witness2Name' : `witnesses.${index}.name`;
+    const addressKey = index === 0 ? 'witness1Address' : index === 1 ? 'witness2Address' : `witnesses.${index}.address`;
+    return `<div class="witness-entry"><p class="witness-item">${index + 1}. ${fld(nameKey, witness.name)}</p><p class="witness-address">Address: ${fld(addressKey, witness.address)}</p></div>`;
+  }).join('\n');
+  const donorPossessive = donors.length > 1 ? 'their' : partyGrammar(donors[0].salutation, donors[0].gender).possessive;
+  const doneePossessive = donees.length > 1 ? 'their' : partyGrammar(donees[0].salutation, donees[0].gender).possessive;
+  const donorLabel = donors.length > 1 ? 'DONORS' : 'DONOR';
+  const doneeLabel = donees.length > 1 ? 'DONEES' : 'DONEE';
   const sourceClauses = operativeClauseSources(state);
   const sourceById = new Map(sourceClauses.map(clause => [clause.id, clause.content]));
   const insertedById = new Map((clauseLayout?.inserted || []).map(clause => [clause.id, clause.text]));
@@ -204,27 +277,21 @@ ${state.stampPaperSpace === 'yes' ? `<div data-field="stampPaperSpace" class="st
 <p class="doc-title">GIFT DEED</p>
 <p class="lead">THIS DEED OF GIFT IS MADE AND EXECUTED ON THIS THE ${fld('executionDate', executionDate(state))} AT ${fld('executionCity', raw(state.executionCity).toUpperCase())}</p>
 <p class="by-label">Between:</p>
-<p class="party-name">${donorHonorific ? `${fld('donorSalutation', donorHonorific)} ` : ''}${fld('donorName', state.donorName)}</p>
-<p class="party-detail">${fld('donorParentRelation', state.donorParentRelation)} ${fld('donorParentName', state.donorParentName)}</p>
-<p class="party-detail">Aged about ${fld('donorAge', state.donorAge)} years,</p>
-${address('donorAddress', state.donorAddress)}
-<p class="hereinafter">Hereinafter referred to as the <strong>DONOR</strong> on the ONE PART, (which expression wherever the context so requires or admits shall mean and include ${partyGrammar(state.donorSalutation, state.donorGender).possessive} heirs, legal representatives, administrators, executors, assigns etc.)</p>
+${donorPartyHtml}
+<p class="hereinafter">Hereinafter referred to as the <strong>${donorLabel}</strong> on the ONE PART, (which expression wherever the context so requires or admits shall mean and include ${donorPossessive} heirs, legal representatives, administrators, executors, assigns etc.)</p>
 <p class="in-favour">IN FAVOUR OF:</p>
-<p class="party-name">${doneeHonorific ? `${fld('doneeSalutation', doneeHonorific)} ` : ''}${fld('doneeName', state.doneeName)}</p>
-${state.doneeRelationPrefix || state.doneeRelationPersonName ? `<p class="party-detail">${[state.doneeRelationPrefix, state.doneeRelationPersonName].filter(Boolean).map(value => esc(value)).join(' ')}</p>` : ''}
-<p class="party-detail">Aged about ${fld('doneeAge', state.doneeAge)} years,</p>
-${address('doneeAddress', state.doneeAddress)}
-<p class="hereinafter">Hereinafter referred to as the <strong>DONEE</strong> on the OTHER PART, (which expression wherever the context so requires or admits shall mean and include ${partyGrammar(state.doneeSalutation, state.doneeGender).possessive} heirs, legal representatives, administrators, executors, assigns etc.,)</p>
+${doneePartyHtml}
+<p class="hereinafter">Hereinafter referred to as the <strong>${doneeLabel}</strong> on the OTHER PART, (which expression wherever the context so requires or admits shall mean and include ${doneePossessive} heirs, legal representatives, administrators, executors, assigns etc.,)</p>
 ${titleHistory(state)}
 <p class="section-heading">NOW THIS DEED OF GIFT WITHNESSETH AS FOLLOWS</p>
 <div id="section-gift-deed-clauses" data-section="giftDeedClauses">${clausesHtml}</div>
 ${schedule(state)}
 <p class="witness-intro">IN WITNESS WHEREOF, the Donor and the Donee have signed and executed this Deed of Gift on the day, month and year first above written at ${fld('executionCity', state.executionCity)}, in the presence of the following witnesses.</p>
 <p class="witness-label"><strong>WITNESSES:</strong></p>
-<div class="signing-grid"><div><p class="witness-item">1) ${state.witnessCount !== '0' ? fld('witness1Name', state.witness1Name) : ''}</p>${state.witnessCount !== '0' ? `<p class="party-detail">${fld('witness1Address', state.witness1Address)}</p>` : ''}</div><div>${signature('DONOR', 'donorSignature', state.donorName, donorHonorific)}</div></div>
-<div class="signing-grid"><div><p class="witness-item">2) ${state.witnessCount === '2' ? fld('witness2Name', state.witness2Name) : ''}</p>${state.witnessCount === '2' ? `<p class="party-detail">${fld('witness2Address', state.witness2Address)}</p>` : ''}</div><div>${signature('DONEE', 'doneeSignature', state.doneeName, doneeHonorific)}</div></div>
-<p class="clause">The Donee has ${state.possessionHandedOver === 'yes' ? 'taken possession of the schedule property and ' : ''}accepted the gift made by the Donor.</p>
-${signature('DONEE', 'doneeAcknowledgement', state.doneeName, doneeHonorific)}
+${witnessesHtml}
+<div class="signing-grid"><div>${donorSignatures}</div><div>${doneeSignatures}</div></div>
+<p class="clause">The ${doneeRoleLabel(donees.length)} ${donees.length > 1 ? 'have' : 'has'} ${state.possessionHandedOver === 'yes' ? 'taken possession of the schedule property and ' : ''}accepted the gift made by the ${donors.length > 1 ? 'Donors' : 'Donor'}.</p>
+${doneeAcknowledgements}
 <p class="by-label">DRAFTED BY: ${fld('draftedBy', state.draftedBy)}</p>
 `;
   const previewStyles = interactive ? '.preview-clause-actions{display:inline-flex;vertical-align:middle;margin-left:6px;gap:2px}.preview-clause-actions button{min-width:44px;min-height:44px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;font:600 11px Arial,sans-serif;cursor:pointer}.preview-clause-actions button:first-child{color:#047857;font-size:18px}.preview-clause-actions button:last-child{color:#b91c1c}.preview-clause-actions button:focus-visible,.preview-inserted-text:focus-visible{outline:2px solid #059669;outline-offset:2px}.preview-inserted-text{white-space:pre-wrap;outline:none}' : '';

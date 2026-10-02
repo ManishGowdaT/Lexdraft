@@ -8,8 +8,6 @@ type GiftQuestion = WizardQuestion<GiftDeedWizardState>;
 type QuestionType = GiftQuestion['type'];
 const showRelationship = (state: GiftDeedWizardState) => state.includeRelationshipRecital;
 const showPropertyNature = (state: GiftDeedWizardState) => state.includePropertyNatureRecital;
-const showWitness1 = (state: GiftDeedWizardState) => state.witnessCount !== '0';
-const showWitness2 = (state: GiftDeedWizardState) => state.witnessCount === '2';
 const PARTY_HONORIFIC_OPTIONS = ['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'];
 
 const q = (
@@ -99,13 +97,6 @@ export const GIFT_DEED_WIZARD_TABS: WizardTab<GiftDeedWizardState, GiftDeedTabId
   {
     id: 'witnessesSigning', label: 'Witnesses & signing', groups: [
       group('witnesses', 'Witnesses', [
-        q('witnessCount', 'Number of witness slots', 'select', true, undefined, undefined, [
-          { value: '0', label: 'No names entered' }, { value: '1', label: '1 witness' }, { value: '2', label: '2 witnesses' },
-        ]),
-        q('witness1Name', 'Witness 1 name', 'text', false, undefined, showWitness1),
-        q('witness1Address', 'Witness 1 address', 'textarea', false, undefined, showWitness1),
-        q('witness2Name', 'Witness 2 name', 'text', false, undefined, showWitness2),
-        q('witness2Address', 'Witness 2 address', 'textarea', false, undefined, showWitness2),
         q('draftedBy', 'Drafted by (optional)', 'text', false),
       ]),
       group('stampPaper', 'Execution', [

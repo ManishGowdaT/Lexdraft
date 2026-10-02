@@ -5,6 +5,23 @@ export type GiftDeedYesNo = 'yes' | 'no' | '';
 export type GiftDeedWitnessCount = '0' | '1' | '2';
 export type GiftDeedClauseLayout = import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
 
+export interface GiftDeedWitness {
+  id: string;
+  name: string;
+  address: string;
+}
+
+export interface GiftDeedPartyMember {
+  id: string;
+  salutation: string;
+  name: string;
+  gender: GiftDeedGenderProfile;
+  relationPrefix: string;
+  relativeName: string;
+  age: string;
+  address: string;
+}
+
 export interface GiftDeedWizardState {
   /** Persisted operative-clause ordering and inserted text for preview/export. */
   clauseLayout?: GiftDeedClauseLayout;
@@ -17,6 +34,8 @@ export interface GiftDeedWizardState {
   donorParentName: string;
   donorAge: string;
   donorAddress: string;
+  /** Optional collection keeps documents created before party repeaters compatible. */
+  donors?: GiftDeedPartyMember[];
   doneeSalutation: string;
   doneeName: string;
   doneeGender: GiftDeedGenderProfile;
@@ -24,6 +43,8 @@ export interface GiftDeedWizardState {
   doneeRelationPersonName: string;
   doneeAge: string;
   doneeAddress: string;
+  /** Optional collection keeps documents created before party repeaters compatible. */
+  donees?: GiftDeedPartyMember[];
   includeRelationshipRecital: boolean;
   relationshipToDonor: string;
   includePropertyNatureRecital: boolean;
@@ -59,6 +80,8 @@ export interface GiftDeedWizardState {
   witness1Address: string;
   witness2Name: string;
   witness2Address: string;
+  /** Repeatable witnesses; legacy scalar fields and count remain synchronized for compatibility. */
+  witnesses?: GiftDeedWitness[];
   draftedBy: string;
   stampPaperSpace: GiftDeedYesNo;
 }

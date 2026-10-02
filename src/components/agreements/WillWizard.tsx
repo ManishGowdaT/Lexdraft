@@ -14,6 +14,7 @@ import {
   DEFAULT_WILL_STATE,
   type WillBeneficiary,
   type WillGuardian,
+  type WillWitnessEntry,
   type WillWizardState,
 } from '../../types/willWizardTypes';
 import { compileWill, getWillClauseOrder } from '../../utils/WillCompiler';
@@ -45,6 +46,18 @@ const createBeneficiary = (): WillBeneficiary => ({
   ageYears: '',
   isMinor: false,
 });
+
+const createWillWitness = (): WillWitnessEntry => ({
+  id: `will-witness-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`,
+  name: '',
+});
+
+const getWillWitnessRows = (state: WillWizardState): WillWitnessEntry[] => state.witnessEntries?.length
+  ? state.witnessEntries
+  : [
+    { id: 'legacy-witness-1', name: state.witnesses.witness1Name },
+    { id: 'legacy-witness-2', name: state.witnesses.witness2Name },
+  ];
 
 const createInitialState = (): WillWizardState => ({
   ...DEFAULT_WILL_STATE,
@@ -226,6 +239,20 @@ export const WillWizard: React.FC = () => {
     const next = {
       ...stateRef.current,
       beneficiaries: stateRef.current.beneficiaries.map((beneficiary) => beneficiary.id === id ? update(beneficiary) : beneficiary),
+    };
+    stateRef.current = next;
+    setState(next);
+  };
+
+  const updateWitnessRows = (rows: WillWitnessEntry[]) => {
+    const next: WillWizardState = {
+      ...stateRef.current,
+      witnessEntries: rows,
+      witnesses: {
+        ...stateRef.current.witnesses,
+        witness1Name: rows[0]?.name ?? '',
+        witness2Name: rows[1]?.name ?? '',
+      },
     };
     stateRef.current = next;
     setState(next);
@@ -493,6 +520,19 @@ export const WillWizard: React.FC = () => {
   };
 
   const renderQuestion = (question: WillQuestion) => question.kind === 'field' ? renderField(question) : renderRepeater(question);
+
+  const renderWitnessRepeater = () => <div className="mb-5 space-y-3" data-will-input="witnesses">
+    <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">The two witness lines in the Will are retained. Add more witnesses when the matter requires them.</p>
+    {getWillWitnessRows(state).map((witness, index) => {
+      const repeatedField = `witnessEntries.${index}.name`;
+      const legacyField = index === 0 ? 'witnesses.witness1Name' : 'witnesses.witness2Name';
+      return <div key={witness.id} className="flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+        <label htmlFor={`will-witness-${witness.id}`} className="min-w-0 flex-1 text-sm font-semibold">Witness {index + 1} name<input id={`will-witness-${witness.id}`} value={witness.name} disabled={saving || Boolean(generatedDocumentId)} onFocus={() => scrollPreviewTo({ fieldKey: state.witnessEntries?.length ? repeatedField : legacyField, smooth: true, flash: true })} onChange={event => updateWitnessRows(getWillWitnessRows(stateRef.current).map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row))} className={`${inputClass} mt-1`} /></label>
+        {index >= 2 && <button type="button" disabled={saving || Boolean(generatedDocumentId)} aria-label={`Remove witness ${index + 1}`} onClick={() => { if (witness.name.trim() && !window.confirm(`Remove witness ${index + 1} and its name?`)) return; updateWitnessRows(getWillWitnessRows(stateRef.current).filter((_, rowIndex) => rowIndex !== index)); }} className="mb-0.5 rounded-md p-2 text-slate-500 hover:text-rose-600 disabled:opacity-50"><Trash2 size={16} /></button>}
+      </div>;
+    })}
+    <button type="button" disabled={saving || Boolean(generatedDocumentId)} onClick={() => updateWitnessRows([...getWillWitnessRows(stateRef.current), createWillWitness()])} className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-800 dark:text-blue-200 dark:hover:bg-blue-950"><Plus size={15} /> Add witness</button>
+  </div>;
   return <div className="flex h-full max-h-full flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 sm:px-6 dark:border-slate-800">
@@ -521,7 +561,16 @@ export const WillWizard: React.FC = () => {
           {hasVisibleStepErrors && <div role="alert" className="mb-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">
             Please complete the highlighted information before continuing.
           </div>}
-          {activeTab.groups.map((group) => <section key={group.id} className="mb-8">
+          {activeTab.groups.map((group) => {
+            if (activeTab.id === 'witnesses' && group.id === 'attesting-witnesses') {
+              const stampQuestion = group.questions.find((question): question is WillFieldQuestion => question.kind === 'field' && question.path === 'witnesses.stampPaperSpace');
+              return <section key={group.id} className="mb-8">
+                <h3 className="mb-4 border-b border-slate-200 pb-2 font-bold dark:border-slate-800">{group.title}</h3>
+                {renderWitnessRepeater()}
+                {stampQuestion && renderField(stampQuestion)}
+              </section>;
+            }
+            return <section key={group.id} className="mb-8">
             <h3 className="mb-4 border-b border-slate-200 pb-2 font-bold dark:border-slate-800">{group.title}</h3>
             {group.questions.map((question) => {
               if (question.kind !== 'field') return renderQuestion(question);
@@ -536,7 +585,8 @@ export const WillWizard: React.FC = () => {
               </div>;
               return renderField(question);
             })}
-          </section>)}
+            </section>;
+          })}
           {activeTabIndex === WILL_WIZARD_TABS.length - 1 && <section aria-label="Save Will to Document Vault" className="mb-6 rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80">
             <h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-700 dark:text-blue-300" /> Save to Document Vault</h3>
             {isAssigned ? (

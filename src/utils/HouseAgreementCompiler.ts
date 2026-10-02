@@ -389,6 +389,8 @@ export function compileHouseAgreement(
   const tenants     = state.tenants.filter(x => x.trim());
   const landlordStr = landlords.length ? landlords.join(' and ') : '___________';
   const tenantStr   = tenants.length ? tenants.join(' and ') : '___________';
+  const numberedLandlords = landlords.length ? landlords.map((name, index) => `${index + 1}. ${name}`).join('<br>') : landlordStr;
+  const numberedTenants = tenants.length ? tenants.map((name, index) => `${index + 1}. ${name}`).join('<br>') : tenantStr;
 
   const stateInfo   = INDIAN_STATES.find(s => s.value === state.governingLaw);
   const stateName   = stateInfo?.label || safe(state.governingLawLabel, '___________');
@@ -430,10 +432,10 @@ export function compileHouseAgreement(
   html.push(`<p class="preamble-this"><strong>${t.preambleThis}</strong>&ensp;${t.preambleDesc} ${sigDate}</p>`);
 
   html.push(`<p class="preamble-between"><strong>${t.preambleBetween}</strong></p>`);
-  html.push(`<p class="party-name">${v('landlords', tval('landlords', tval('landlordName', landlordStr)))}</p>`);
+  html.push(`<p class="party-name">${v('landlords', tval('landlords', tval('landlordName', numberedLandlords)))}</p>`);
   html.push(`<p class="party-role">${t.partyLandlordRole}</p>`);
   html.push(`<p class="party-sep">${t.partyAnd}</p>`);
-  html.push(`<p class="party-name">${v('tenants', tval('tenants', tval('tenantName', tenantStr)))}</p>`);
+  html.push(`<p class="party-name">${v('tenants', tval('tenants', tval('tenantName', numberedTenants)))}</p>`);
   html.push(`<p class="party-role">${t.partyTenantRole}</p>`);
   html.push(`<p class="party-role">${t.partyCollective}</p>`);
 

@@ -32,6 +32,36 @@ export interface ReleasorMember {
   relationshipToReleasee: string;
 }
 
+export interface ReleaseeMember {
+  id: string;
+  salutation: string;
+  name: string;
+  relationPrefix: string;
+  relativeName: string;
+  age: string;
+  address: string;
+}
+
+export const DEFAULT_RELEASEE: ReleaseeMember = {
+  id: 'releasee-1',
+  salutation: '',
+  name: '',
+  relationPrefix: '',
+  relativeName: '',
+  age: '',
+  address: '',
+};
+
+export interface ReleaseDeedWitness {
+  id: string;
+  name: string;
+}
+
+export const DEFAULT_RELEASE_DEED_WITNESSES: ReleaseDeedWitness[] = [
+  { id: 'witness-1', name: '' },
+  { id: 'witness-2', name: '' },
+];
+
 export const DEFAULT_RELEASOR: ReleasorMember = {
   id: 'releasor-1',
   salutation: '',
@@ -57,6 +87,8 @@ export interface ReleaseDeedWizardState {
   releaseeRelativeName: string;
   releaseeAge: string;
   releaseeAddress: string;
+  /** Optional to preserve compatibility with drafts saved before Releasee was repeatable. */
+  releasees?: ReleaseeMember[];
 
   // TAB 2: Title History
   originalOwnerName: string;
@@ -113,6 +145,8 @@ export interface ReleaseDeedWizardState {
   boundarySouth: string;
 
   // TAB 5: Witnesses and signing
+  /** Optional for compatibility with drafts saved before witness fields existed. */
+  witnesses?: ReleaseDeedWitness[];
   includeStampPaper: ReleaseDeedYesNo;
   requiresEsign: boolean;
   esignMethod: 'aadhaar_mock' | 'manual';
@@ -181,6 +215,7 @@ export const DEFAULT_RELEASE_DEED_WIZARD_STATE: ReleaseDeedWizardState = {
   boundarySouth: '',
 
   includeStampPaper: 'no',
+  witnesses: DEFAULT_RELEASE_DEED_WITNESSES.map(witness => ({ ...witness })),
   requiresEsign: false,
   esignMethod: 'manual',
 };

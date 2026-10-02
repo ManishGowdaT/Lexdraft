@@ -6,6 +6,7 @@ export interface MortgageExecution {
 }
 
 export interface MortgageParty {
+  id?: string;
   title: string;
   fullName: string;
   relationType: string;
@@ -13,6 +14,11 @@ export interface MortgageParty {
   occupation: string;
   ageYears: number | null;
   address: string;
+}
+
+export interface MortgageWitness {
+  id: string;
+  name: string;
 }
 
 export interface MortgageProperty {
@@ -61,13 +67,18 @@ export interface MortgageWizardState {
   clauseLayout?: import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
   execution: MortgageExecution;
   mortgagor: MortgageParty;
+  /** Optional party collections preserve compatibility with existing single-party drafts. */
+  mortgagors?: MortgageParty[];
   mortgagee: MortgageParty;
+  mortgagees?: MortgageParty[];
   property: MortgageProperty;
   loan: MortgageLoan;
   repayment: MortgageRepayment;
   interest: MortgageInterest;
   insurance: MortgageInsurance;
   witnesses: MortgageWitnesses;
+  /** Optional witness list; legacy witness1Name/witness2Name remain readable. */
+  witnessEntries?: MortgageWitness[];
 }
 
 /**

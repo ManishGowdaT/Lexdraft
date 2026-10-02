@@ -1,8 +1,8 @@
 import React, { useMemo, useRef, useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Eye, FileText, Save, Send } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { TRUST_DEED_TEMPLATE_ID, TRUST_DEED_WIZARD_TABS, type TrustFieldPath, type TrustQuestion, type TrustTabId } from '../../config/agreements/trustDeedConfig';
-import { DEFAULT_TRUST_STATE, type TrustWizardState } from '../../types/trustDeedWizardTypes';
+import { DEFAULT_TRUST_STATE, type TrustAuthor, type TrustNamedSigner, type TrustWizardState } from '../../types/trustDeedWizardTypes';
 import { compileTrustDeed, getTrustDeedClauseOrder, getTrustDeedCompileIssues } from '../../utils/TrustDeedCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
 import { amountToWords } from '../../../shared/amountToWords';
@@ -33,6 +33,74 @@ const trustFieldPreviewTarget = (path: TrustFieldPath): { fieldKey?: string; tar
 };
 
 const cloneDefaultState = (): TrustWizardState => structuredClone(DEFAULT_TRUST_STATE);
+
+const trustAuthorRows = (state: TrustWizardState): TrustAuthor[] => state.authors?.length ? state.authors : [state.author1, state.author2];
+const trustTrusteeRows = (state: TrustWizardState): TrustNamedSigner[] => state.trustees ?? [1, 2, 3, 4, 5].map(slot => ({ id: `trustee-${slot}`, name: state.trusteeSignatures.find(item => item.slot === slot)?.name ?? '' }));
+const trustWitnessRows = (state: TrustWizardState): TrustNamedSigner[] => state.witnessEntries ?? [1, 2].map(slot => ({ id: `witness-${slot}`, name: state.witnesses.find(item => item.slot === slot)?.name ?? '' }));
+
+const TrustAuthorsRepeater: React.FC<{
+  values: TrustAuthor[];
+  errors: Record<string, string>;
+  onChange: (rows: TrustAuthor[]) => void;
+  onFocusField: (fieldKey: string) => void;
+}> = ({ values, errors, onChange, onFocusField }) => {
+  const update = (index: number, changes: Partial<TrustAuthor>) => onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, ...changes } : row));
+  const remove = (index: number) => {
+    const row = values[index];
+    if (Object.entries(row).some(([key, value]) => key !== 'id' && String(value ?? '').trim()) && !window.confirm(`Remove Author ${index + 1} and their details?`)) return;
+    if (values.length > 1) onChange(values.filter((_, rowIndex) => rowIndex !== index));
+  };
+  return <div className="space-y-4">
+    <p className="text-sm text-slate-600">Add every Author of the Trust. Names, relationship details, addresses, and signature lines stay synchronized with the deed.</p>
+    {values.map((author, index) => {
+      const root = `authors.${index}`;
+      const field = (name: string) => `${root}.${({ fullName: 'full_name', relationName: 'relation_name', relationType: 'relation_type' } as Record<string, string>)[name] || name}`;
+      const text = (key: 'fullName' | 'relationName' | 'address', title: string, textarea = false) => <label className="block text-sm font-semibold">{title} *{textarea
+        ? <textarea data-trust-path={field(key)} rows={3} value={author[key]} onFocus={() => onFocusField(field(key === 'fullName' ? 'full_name' : key === 'relationName' ? 'relation_name' : 'address'))} onChange={event => update(index, { [key]: event.target.value })} className={`${inputClass} mt-1 resize-y`} />
+        : <input data-trust-path={field(key)} value={author[key]} onFocus={() => onFocusField(field(key === 'fullName' ? 'full_name' : 'relation_name'))} onChange={event => update(index, { [key]: event.target.value })} className={`${inputClass} mt-1`} />}</label>;
+      return <fieldset key={author.id || `author-${index}`} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+        <legend className="sr-only">Author {index + 1}</legend>
+        <div className="flex items-center justify-between"><h4 className="font-semibold">Author {index + 1}</h4>{values.length > 1 && <button type="button" aria-label={`Remove Author ${index + 1}`} onClick={() => remove(index)} className="rounded-md p-2 text-slate-500 hover:text-rose-600"><Trash2 size={16} /></button>}</div>
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
+          <label className="block text-sm font-semibold">Salutation *<select data-trust-path={field('title')} value={author.title} onFocus={() => onFocusField(field('title'))} onChange={event => update(index, { title: event.target.value })} className={`${inputClass} mt-1`}><option value="">Select...</option>{['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'].map(title => <option key={title}>{title}</option>)}</select></label>
+          {text('fullName', 'Full name')}
+        </div>
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
+          <label className="block text-sm font-semibold">Relation type *<select data-trust-path={field('relation_type')} value={author.relationType} onFocus={() => onFocusField(field('relation_type'))} onChange={event => update(index, { relationType: event.target.value })} className={`${inputClass} mt-1`}><option value="">Select...</option>{['S/o.', 'W/o.', 'D/o.', 'C/o.'].map(relation => <option key={relation}>{relation}</option>)}</select></label>
+          {text('relationName', "Relative's name")}
+        </div>
+        {text('address', 'Full residential address', true)}
+        {Object.entries(errors).filter(([key]) => key.startsWith(`${root}.`)).map(([key, error]) => <p key={key} className="text-xs text-rose-700" role="alert">{error}</p>)}
+      </fieldset>;
+    })}
+    <button type="button" onClick={() => onChange([...values, { id: `author-${crypto.randomUUID?.() ?? Date.now()}`, title: '', fullName: '', relationType: '', relationName: '', address: '' }])} className="inline-flex items-center gap-2 rounded-lg border border-emerald-600 px-3 py-2 text-sm font-semibold text-emerald-700"><Plus size={15} /> Add Author</button>
+  </div>;
+};
+
+const TrustNamesRepeater: React.FC<{
+  title: string;
+  noun: 'Trustee' | 'Witness';
+  values: TrustNamedSigner[];
+  errors: Record<string, string>;
+  minRows: number;
+  maxRows?: number;
+  onChange: (rows: TrustNamedSigner[]) => void;
+  onFocusField: (fieldKey: string) => void;
+}> = ({ title, noun, values, errors, minRows, maxRows, onChange, onFocusField }) => {
+  const root = noun === 'Trustee' ? 'trustees' : 'witnessEntries';
+  return <section className="mb-7 space-y-3" aria-label={title}>
+    <h3 className="border-b border-slate-200 pb-2 font-bold">{title}</h3>
+    {noun === 'Trustee' && <p className="text-sm text-slate-600">The source deed provides up to five trustee signature positions.</p>}
+    {values.map((row, index) => {
+      const path = `${root}.${index}.name`;
+      return <div key={row.id} className="flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-3">
+        <label className="min-w-0 flex-1 text-sm font-semibold">{noun} {index + 1} name{noun === 'Witness' && index < 2 ? ' *' : ''}<input data-trust-path={path} value={row.name} onFocus={() => onFocusField(noun === 'Trustee' ? `trustees.${index}.name` : index < 2 ? `witness_${index + 1}.name` : path)} onChange={event => onChange(values.map((item, rowIndex) => rowIndex === index ? { ...item, name: event.target.value } : item))} className={`${inputClass} mt-1`} />{errors[path] && <span role="alert" className="mt-1 block text-xs text-rose-700">{errors[path]}</span>}{noun === 'Witness' && index < 2 && errors[`witnesses.${index + 1}.name`] && <span role="alert" className="mt-1 block text-xs text-rose-700">{errors[`witnesses.${index + 1}.name`]}</span>}</label>
+        {values.length > minRows && <button type="button" aria-label={`Remove ${noun.toLowerCase()} ${index + 1}`} onClick={() => { if (row.name.trim() && !window.confirm(`Remove ${noun.toLowerCase()} ${index + 1} and its name?`)) return; onChange(values.filter((_, rowIndex) => rowIndex !== index)); }} className="rounded-md p-2 text-slate-500 hover:text-rose-600"><Trash2 size={16} /></button>}
+      </div>;
+    })}
+    {(!maxRows || values.length < maxRows) && <button type="button" onClick={() => onChange([...values, { id: `${noun.toLowerCase()}-${crypto.randomUUID?.() ?? Date.now()}`, name: '' }])} className="inline-flex items-center gap-2 rounded-lg border border-emerald-600 px-3 py-2 text-sm font-semibold text-emerald-700"><Plus size={15} /> Add {noun}</button>}
+  </section>;
+};
 
 const readValue = (state: TrustWizardState, path: TrustFieldPath): string | number | boolean => {
   if (path === 'stampPaperSpace') return state.stampPaperSpace;
@@ -195,7 +263,7 @@ export const TrustDeedWizard: React.FC = () => {
   const [generatedDocumentId, setGeneratedDocumentId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const formScrollRef = useRef<HTMLElement>(null);
+  const formScrollRef = useRef<HTMLDivElement>(null);
   const lastPreviewTargetRef = useRef<{ fieldKey?: string; targetText?: string; smooth?: boolean; flash?: boolean } | null>(null);
   const stateRef = useRef(state);
   const pendingClauseFocusRef = useRef<string | null>(null);
@@ -294,9 +362,12 @@ export const TrustDeedWizard: React.FC = () => {
     return () => { if (timer !== undefined) window.clearTimeout(timer); };
   }, [activeStep]);
   useEffect(() => {
-    const invalidPath = Object.keys(errors).find(path => tabs[activeStep]?.groups.some(group => group.questions.some(question => question.id === path)));
+    const invalidPath = Object.keys(errors).find(path => tabs[activeStep]?.groups.some(group => group.questions.some(question => question.id === path))
+      || (tabs[activeStep]?.id === 'authors' && path.startsWith('authors.'))
+      || (tabs[activeStep]?.id === 'trusteesWitnesses' && path.startsWith('witnessEntries.')));
     if (!invalidPath) return;
-    const field = document.getElementById(`trust-${invalidPath}`);
+    const field = document.getElementById(`trust-${invalidPath}`)
+      || formScrollRef.current?.querySelector<HTMLElement>(`[data-trust-path="${CSS.escape(invalidPath)}"]`);
     field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     field?.focus({ preventScroll: true });
   }, [activeStep, errors, tabs]);
@@ -312,27 +383,76 @@ export const TrustDeedWizard: React.FC = () => {
       return next;
     });
   };
+
+  const updateAuthors = (rows: TrustAuthor[]) => {
+    const next: TrustWizardState = {
+      ...stateRef.current,
+      authors: rows,
+      author1: { ...rows[0] },
+      author2: rows[1] ? { ...rows[1] } : { title: '', fullName: '', relationType: '', relationName: '', address: '' },
+    };
+    stateRef.current = next;
+    setState(next);
+    setErrors(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !key.startsWith('authors.') && !key.startsWith('author1.') && !key.startsWith('author2.'))));
+  };
+
+  const updateTrustees = (rows: TrustNamedSigner[]) => {
+    const next: TrustWizardState = {
+      ...stateRef.current,
+      trustees: rows,
+      trusteeSignatures: rows.map((row, index) => ({ slot: (index + 1) as 1 | 2 | 3 | 4 | 5, name: row.name })),
+    };
+    stateRef.current = next;
+    setState(next);
+    setErrors(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !key.startsWith('trustees.'))));
+  };
+
+  const updateWitnesses = (rows: TrustNamedSigner[]) => {
+    const next: TrustWizardState = {
+      ...stateRef.current,
+      witnessEntries: rows,
+      witnesses: rows.map((row, index) => ({ slot: index + 1, name: row.name })),
+    };
+    stateRef.current = next;
+    setState(next);
+    setErrors(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !key.startsWith('witnessEntries.') && !key.startsWith('witnesses.'))));
+  };
+
   const flushClauseEdits = () => { if (stateRef.current !== state) setState(stateRef.current); };
   const goToStep = (index: number) => { flushClauseEdits(); setActiveStep(Math.min(tabs.length - 1, Math.max(0, index))); };
 
   const validate = (): boolean => {
+    const current = stateRef.current;
     const nextErrors: Record<string, string> = {};
     for (const tab of tabs) {
       for (const group of tab.groups) {
         for (const question of group.questions) {
+          if (current.authors && (question.id.startsWith('author1.') || question.id.startsWith('author2.'))) continue;
+          if (current.witnessEntries && question.id.startsWith('witnesses.')) continue;
           if (!question.required) continue;
-          const value = readValue(state, question.id);
+          const value = readValue(current, question.id);
           if (typeof value === 'boolean' ? !value : String(value ?? '').trim() === '' || (typeof value === 'number' && value === 0)) {
             nextErrors[question.id] = `${question.label} is required.`;
           }
         }
       }
     }
+    if (current.authors) {
+      current.authors.forEach((author, index) => {
+        const fields: Array<[string, string]> = [['title', author.title], ['full_name', author.fullName], ['relation_type', author.relationType], ['relation_name', author.relationName], ['address', author.address]];
+        fields.forEach(([fieldName, value]) => { if (!value.trim()) nextErrors[`authors.${index}.${fieldName}`] = `Author ${index + 1} ${fieldName.replaceAll('_', ' ')} is required.`; });
+      });
+    }
+    if (current.witnessEntries) current.witnessEntries.forEach((witness, index) => {
+      if (!witness.name.trim()) nextErrors[`witnessEntries.${index}.name`] = `Witness ${index + 1} name is required.`;
+    });
     if (compileIssues.length) nextErrors[compileIssues[0].field] = compileIssues[0].message;
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       const firstPath = Object.keys(nextErrors)[0] as TrustFieldPath;
-      const firstStep = tabs.findIndex(tab => tab.groups.some(group => group.questions.some(question => question.id === firstPath)));
+      const firstStep = firstPath.startsWith('authors.') ? tabs.findIndex(tab => tab.id === 'authors')
+        : firstPath.startsWith('witnessEntries.') ? tabs.findIndex(tab => tab.id === 'trusteesWitnesses')
+          : tabs.findIndex(tab => tab.groups.some(group => group.questions.some(question => question.id === firstPath)));
       setActiveStep(Math.max(0, firstStep));
       showToast('Please complete the required Trust Deed fields before saving.', 'error');
       return false;
@@ -436,8 +556,8 @@ export const TrustDeedWizard: React.FC = () => {
 
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
       <div className="flex shrink-0 gap-2 border-b border-slate-200 bg-white p-2 lg:hidden"><button type="button" onClick={() => setShowMobilePreview(false)} aria-pressed={!showMobilePreview} className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold ${!showMobilePreview ? 'bg-blue-700 text-white' : 'border border-slate-200 text-slate-600'}`}>Form</button><button type="button" onClick={() => setShowMobilePreview(true)} aria-pressed={showMobilePreview} className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold ${showMobilePreview ? 'bg-blue-700 text-white' : 'border border-slate-200 text-slate-600'}`}>Preview</button></div>
-      <section ref={formScrollRef} className={`${showMobilePreview ? 'hidden lg:flex' : 'flex'} min-h-0 w-full flex-col overflow-y-auto px-8 py-8 ${showPreview ? 'lg:w-[540px] lg:flex-none xl:w-[580px]' : 'lg:mx-auto lg:max-w-3xl'}`}>
-        <div className="flex-1">
+      <section className={`${showMobilePreview ? 'hidden lg:flex' : 'flex'} min-h-0 w-full flex-col overflow-hidden ${showPreview ? 'lg:w-[540px] lg:flex-none xl:w-[580px]' : 'lg:mx-auto lg:max-w-3xl'}`}>
+        <div ref={formScrollRef} className="min-h-0 flex-1 overflow-y-auto px-8 py-8">
           <div className="mb-6"><div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-blue-600">Step {activeStep + 1} of {tabs.length}</span><span className="text-xs font-medium text-slate-500">{Math.round(((activeStep + 1) / tabs.length) * 100)}% Complete</span></div><div className="mb-3 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} aria-hidden="true">{tabs.map((tab, index) => <div key={tab.id} className={`h-1.5 rounded-full transition-all duration-300 ${index < activeStep ? 'bg-emerald-500' : index === activeStep ? 'bg-blue-600 shadow-sm' : 'bg-slate-200'}`} title={`${index + 1}. ${tab.label}`} />)}</div><h2 className="text-xl font-bold">{activeTab.label}</h2></div>
           {activeTab.id === 'reviewPreview' && <div className="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
             <p className="flex items-center gap-2 font-semibold"><FileText size={16} /> Review the complete Trust Deed</p>
@@ -454,7 +574,15 @@ export const TrustDeedWizard: React.FC = () => {
               {isPartner && <p className="w-full text-xs text-slate-600">A Partner can save and send this Trust Deed directly to the client when the task is assigned to themself.</p>}
             </div>
           </div>}
-          {activeTab.groups.map(group => <div key={group.id} className="mb-8">
+          {activeTab.groups.map(group => {
+            if (activeTab.id === 'authors') {
+              if (group.id !== 'author1') return null;
+              return <div key="trust-authors-repeater" className="mb-8"><h3 className="mb-4 border-b border-slate-200 pb-2 font-bold">Authors of the Trust</h3><TrustAuthorsRepeater values={trustAuthorRows(state)} errors={errors} onChange={updateAuthors} onFocusField={fieldKey => scrollPreviewTo({ fieldKey: state.authors ? fieldKey : fieldKey.replace(/^authors\.(\d+)\.(.+)$/, (_match, index, name) => `author_${Number(index) + 1}.${name}`), smooth: true, flash: true })} /></div>;
+            }
+            if (activeTab.id === 'trusteesWitnesses' && group.id === 'trusteeSignatures') return <TrustNamesRepeater key={group.id} title="Trustee signatures" noun="Trustee" values={trustTrusteeRows(state)} errors={errors} minRows={0} maxRows={5} onChange={updateTrustees} onFocusField={fieldKey => scrollPreviewTo({ fieldKey: state.trustees ? fieldKey : fieldKey.replace(/^trustees\.(\d+)\.name$/, (_match, index) => `trustee_${Number(index) + 1}.name_for_signature`), smooth: true, flash: true })} />;
+            if (activeTab.id === 'trusteesWitnesses' && group.id === 'witnesses') return <TrustNamesRepeater key={group.id} title="Attesting witnesses" noun="Witness" values={trustWitnessRows(state)} errors={errors} minRows={2} onChange={updateWitnesses} onFocusField={fieldKey => scrollPreviewTo({ fieldKey, smooth: true, flash: true })} />;
+            if (activeTab.id === 'trusteesWitnesses' && group.id !== 'stampPaper') return null;
+            return <div key={group.id} className="mb-8">
             <h3 className="mb-4 border-b border-slate-200 pb-2 font-bold">{group.title}</h3>
             <div className={group.id === 'trusteeSignatures' || group.id === 'witnesses' ? 'grid gap-4 sm:grid-cols-2' : ''}>
               {group.questions.map(question => {
@@ -483,10 +611,11 @@ export const TrustDeedWizard: React.FC = () => {
                 </div>;
               })}
             </div>
-          </div>)}
+          </div>;
+          })}
           {compileIssues.map(issue => <p key={issue.code} role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{issue.message}</p>)}
         </div>
-        <footer className="sticky bottom-0 flex shrink-0 items-center justify-between border-t border-slate-200 bg-white px-5 py-4 sm:px-6">
+        <footer className="flex shrink-0 items-center justify-between border-t border-slate-200 bg-white px-5 py-4 sm:px-6">
           <button type="button" disabled={activeStep === 0} onClick={() => goToStep(activeStep - 1)} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft size={16} /> Back</button>
           <span className="text-xs text-slate-500">{activeTab.label}</span>
           {activeStep < tabs.length - 1

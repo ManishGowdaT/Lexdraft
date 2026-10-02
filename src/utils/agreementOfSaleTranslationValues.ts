@@ -6,6 +6,9 @@ export function agreementOfSaleTranslationValues(
 ): Record<string, string | number | boolean | null | undefined> {
   const {
     paymentInstallments,
+    witnesses: _witnesses,
+    vendors = [],
+    purchasers = [],
     clauseLayout: _clauseLayout,
     totalSaleConsiderationInWordsByLanguage: _localizedWords,
     advanceReceivedInWordsByLanguage: _localizedAdvanceWords,
@@ -16,7 +19,12 @@ export function agreementOfSaleTranslationValues(
   paymentInstallments.forEach((payment, index) => {
     fields[`paymentInstallments__${index}__amountInWords`] = payment.amountInWords;
   });
-
+  vendors.forEach((party, index) => Object.entries(party).forEach(([key, value]) => {
+    if (key !== 'id') fields[`vendors__${index}__${key}`] = value as string | number | boolean | null | undefined;
+  }));
+  purchasers.forEach((party, index) => Object.entries(party).forEach(([key, value]) => {
+    if (key !== 'id') fields[`purchasers__${index}__${key}`] = value as string | number | boolean | null | undefined;
+  }));
   return fields;
 }
 

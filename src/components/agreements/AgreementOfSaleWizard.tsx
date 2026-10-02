@@ -11,6 +11,7 @@ import {
   Save,
   Send,
   TriangleAlert,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -27,6 +28,8 @@ import {
   DEFAULT_PAYMENT_INSTALLMENT,
 } from '../../types/agreementOfSaleWizardTypes';
 import type {
+  AgreementOfSaleWitness,
+  AgreementOfSaleParty,
   PaymentInstallment,
   PaymentMethod,
   AgreementOfSaleWizardState,
@@ -53,6 +56,7 @@ const PARTY_IDENTITY_PAIR_BY_SELECT_ID: Record<string, string> = {
 };
 const PARTY_IDENTITY_NAME_FIELD_IDS = new Set(Object.values(PARTY_IDENTITY_PAIR_BY_SELECT_ID));
 const createClauseId = (): string => `agreement-clause-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+const createEntryId = (prefix: string): string => `${prefix}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 
 const hasPaymentData = (payment: PaymentInstallment): boolean => Boolean(
   payment.amount || payment.amountInWords.trim() || payment.instrumentNumber.trim() || payment.date || payment.bank.trim(),
@@ -125,6 +129,72 @@ const useAutoGrow = (value: string) => {
     element.style.height = `${Math.max(element.scrollHeight, 96)}px`;
   }, [value]);
   return ref;
+};
+
+const partyFromScalarState = (state: AgreementOfSaleWizardState, role: 'vendor' | 'purchaser', id: string): AgreementOfSaleParty => {
+  const prefix = role;
+  return {
+    id,
+    salutation: state[`${prefix}Salutation`],
+    name: state[`${prefix}Name`],
+    relationPrefix: state[`${prefix}RelationPrefix`],
+    relativeName: state[`${prefix}RelativeName`],
+    age: state[`${prefix}Age`],
+    pronoun: state[`${prefix}Pronoun`],
+    address: state[`${prefix}Address`],
+  };
+};
+
+const AgreementPartyRepeater: React.FC<{
+  role: 'vendor' | 'purchaser';
+  values: AgreementOfSaleParty[];
+  errors: Record<string, string>;
+  onChange: (values: AgreementOfSaleParty[]) => void;
+  onFocusField: (field: string) => void;
+}> = ({ role, values, errors, onChange, onFocusField }) => {
+  const label = role === 'vendor' ? 'Vendor' : 'Purchaser';
+  const title = 'Salutation';
+  const update = (index: number, field: keyof AgreementOfSaleParty, value: string | number) => onChange(values.map((party, rowIndex) => rowIndex === index ? { ...party, [field]: value } : party));
+  const add = () => onChange([...values, { id: createEntryId(role), salutation: '', name: '', relationPrefix: '', relativeName: '', age: 0, pronoun: '', address: '' }]);
+  const remove = (index: number) => {
+    const party = values[index];
+    if (values.length <= 1) return;
+    if ([party.name, party.salutation, party.relativeName, party.address].some(value => String(value).trim()) && !window.confirm(`Remove ${label.toLowerCase()} ${index + 1} and their details?`)) return;
+    onChange(values.filter((_, rowIndex) => rowIndex !== index));
+  };
+  const rolePath = role === 'vendor' ? 'vendors' : 'purchasers';
+  const fields: Array<{ key: keyof AgreementOfSaleParty; label: string; kind: 'text' | 'select' | 'number' | 'textarea'; options?: string[]; required: boolean }> = [
+    { key: 'salutation', label: title, kind: 'select', options: ['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'], required: true },
+    { key: 'name', label: 'Full name', kind: 'text', required: true },
+    { key: 'relationPrefix', label: 'Relation type', kind: 'select', options: ['S/o', 'W/o', 'D/o', 'C/o'], required: true },
+    { key: 'relativeName', label: "Relative's name", kind: 'text', required: true },
+    { key: 'age', label: `${label} age (years)`, kind: 'number', required: true },
+    { key: 'pronoun', label: role === 'vendor' ? 'Vendor pronoun (used in clauses)' : 'Purchaser possessive pronoun (used in clauses)', kind: 'text', required: true },
+    { key: 'address', label: `${label} full residential address`, kind: 'textarea', required: true },
+  ];
+  const renderField = (party: AgreementOfSaleParty, index: number, field: typeof fields[number]) => {
+    const path = `${rolePath}.${index}.${field.key}`;
+    const error = errors[path] || (index === 0 ? errors[`${role}${field.key.charAt(0).toUpperCase()}${field.key.slice(1)}`] : undefined);
+    const className = `${inputClass} mt-1 ${error ? 'border-rose-500' : ''}`;
+    const control = field.kind === 'select'
+      ? <select value={String(party[field.key])} onFocus={() => onFocusField(path)} onChange={event => update(index, field.key, event.target.value)} aria-invalid={Boolean(error)} className={className}><option value="">Select...</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select>
+      : field.kind === 'textarea'
+        ? <textarea value={String(party[field.key])} onFocus={() => onFocusField(path)} rows={3} onChange={event => update(index, field.key, event.target.value)} aria-invalid={Boolean(error)} className={`${className} resize-y`} />
+        : <input type={field.kind === 'number' ? 'number' : 'text'} min={field.kind === 'number' ? 1 : undefined} value={String(party[field.key])} onFocus={() => onFocusField(path)} onChange={event => update(index, field.key, field.kind === 'number' ? Number(event.target.value) : event.target.value)} aria-invalid={Boolean(error)} className={className} />;
+    return <label key={field.key} className="block min-w-0 text-xs font-semibold">{field.label}{field.required && <span className="ml-1 text-rose-500">*</span>}{control}{error && <span className="mt-1 block text-xs font-normal text-rose-600">{error}</span>}</label>;
+  };
+  return <div className="space-y-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+    {values.map((party, index) => <fieldset key={party.id} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
+      <legend className="px-1 text-xs font-bold uppercase tracking-wide text-slate-500">{label} {index + 1}</legend>
+      {values.length > 1 && <div className="flex justify-end"><button type="button" onClick={() => remove(index)} aria-label={`Remove ${label.toLowerCase()} ${index + 1}`} className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline"><Trash2 size={13} /> Remove</button></div>}
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(8rem,0.8fr)_minmax(0,2fr)]">{renderField(party, index, fields[0])}{renderField(party, index, fields[1])}</div>
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(8rem,0.8fr)_minmax(0,2fr)]">{renderField(party, index, fields[2])}{renderField(party, index, fields[3])}</div>
+      {renderField(party, index, fields[4])}
+      {renderField(party, index, fields[5])}
+      {renderField(party, index, fields[6])}
+    </fieldset>)}
+    <button type="button" onClick={add} className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"><Plus size={15} /> Add {label.toLowerCase()}</button>
+  </div>;
 };
 
 const PaymentInstallmentRepeater: React.FC<{
@@ -459,6 +529,20 @@ export const AgreementOfSaleWizard: React.FC = () => {
 
   const updateState = useCallback((updates: Partial<AgreementOfSaleWizardState>) => {
     let normalized = { ...updates };
+    const mirrorParty = (role: 'vendor' | 'purchaser', rows: AgreementOfSaleParty[]) => {
+      const first = rows[0] || { salutation: '', name: '', relationPrefix: '', relativeName: '', age: 0, pronoun: '', address: '' };
+      return {
+        [`${role}Salutation`]: first.salutation,
+        [`${role}Name`]: first.name,
+        [`${role}RelationPrefix`]: first.relationPrefix,
+        [`${role}RelativeName`]: first.relativeName,
+        [`${role}Age`]: first.age,
+        [`${role}Pronoun`]: first.pronoun,
+        [`${role}Address`]: first.address,
+      };
+    };
+    if (updates.vendors) normalized = { ...normalized, ...mirrorParty('vendor', updates.vendors) } as Partial<AgreementOfSaleWizardState>;
+    if (updates.purchasers) normalized = { ...normalized, ...mirrorParty('purchaser', updates.purchasers) } as Partial<AgreementOfSaleWizardState>;
     const pairs = [
       ['totalSaleConsideration', 'totalSaleConsiderationInWords', 'totalSaleConsiderationInWordsByLanguage'],
       ['advanceReceivedToDate', 'advanceReceivedInWords', 'advanceReceivedInWordsByLanguage'],
@@ -482,6 +566,42 @@ export const AgreementOfSaleWizard: React.FC = () => {
       return next;
     });
   }, [language]);
+
+  const witnessRows = (): AgreementOfSaleWitness[] => stateRef.current.witnesses ?? [
+    { id: 'legacy-witness-1', name: stateRef.current.witness1Name, address: stateRef.current.witness1Address },
+    { id: 'legacy-witness-2', name: stateRef.current.witness2Name, address: stateRef.current.witness2Address },
+  ];
+  const updateWitnesses = (rows: AgreementOfSaleWitness[]) => updateState({
+    witnesses: rows,
+    witness1Name: rows[0]?.name || '',
+    witness1Address: rows[0]?.address || '',
+    witness2Name: rows[1]?.name || '',
+    witness2Address: rows[1]?.address || '',
+  });
+  const addWitness = () => {
+    const rows = witnessRows();
+    updateWitnesses([...rows, { id: createEntryId('witness'), name: '', address: '' }]);
+  };
+  const changeWitness = (id: string, field: 'name' | 'address', value: string) => {
+    const rows = witnessRows().map(witness => witness.id === id ? { ...witness, [field]: value } : witness);
+    updateWitnesses(rows);
+  };
+  const removeWitness = (id: string) => {
+    const rows = witnessRows();
+    const witness = rows.find(entry => entry.id === id);
+    if ((witness?.name.trim() || witness?.address.trim()) && !window.confirm('Remove this witness and its details from the agreement?')) return;
+    updateWitnesses(rows.filter(entry => entry.id !== id));
+  };
+
+  const agreementParties = (role: 'vendor' | 'purchaser'): AgreementOfSaleParty[] => {
+    const rows = role === 'vendor' ? stateRef.current.vendors : stateRef.current.purchasers;
+    return rows?.length ? rows : [partyFromScalarState(stateRef.current, role, `legacy-${role}`)];
+  };
+  const changeAgreementParties = (role: 'vendor' | 'purchaser', rows: AgreementOfSaleParty[]) => {
+    const key = role === 'vendor' ? 'vendors' : 'purchasers';
+    updateState({ [key]: rows } as Pick<AgreementOfSaleWizardState, typeof key>);
+    setErrors(previous => Object.fromEntries(Object.entries(previous).filter(([field]) => !field.startsWith(`${key}.`))));
+  };
 
   const scrollToFieldInPreview = useCallback((field: string, smooth = true, flash = true) => {
     lastFocusedFieldRef.current = field;
@@ -565,6 +685,20 @@ export const AgreementOfSaleWizard: React.FC = () => {
         if (invalidPayment) validationErrors[question.id] = 'Each payment must include an amount. Cheque payments must also include cheque number, date, and bank.';
       }
     }));
+    for (const role of ['vendor', 'purchaser'] as const) {
+      const collectionKey = role === 'vendor' ? 'vendors' : 'purchasers';
+      agreementParties(role).forEach((party, index) => {
+        const label = role === 'vendor' ? 'Vendor' : 'Purchaser';
+        const checks: Array<[keyof AgreementOfSaleParty, string, boolean]> = [
+          ['salutation', 'Salutation', !party.salutation.trim()], ['name', 'Full name', !party.name.trim()],
+          ['relationPrefix', 'Relation type', !party.relationPrefix.trim()], ['relativeName', "Relative's name", !party.relativeName.trim()],
+          ['age', 'Age', party.age <= 0], ['pronoun', 'Pronoun', !party.pronoun.trim()], ['address', 'Address', !party.address.trim()],
+        ];
+        checks.forEach(([field, fieldLabel, missing]) => {
+          if (missing) validationErrors[`${collectionKey}.${index}.${field}`] = `${label} ${index + 1}: ${fieldLabel} is required.`;
+        });
+      });
+    }
     return validationErrors;
   };
 
@@ -747,6 +881,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
               {activeFaqKey === group.id && <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-relaxed text-blue-900 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-200" dangerouslySetInnerHTML={{ __html: AGREEMENT_OF_SALE_FAQ_CONTENT[currentTab.id === 'considerationPayment' ? 'consideration' : currentTab.id === 'scheduleProperty' ? 'property' : currentTab.id] || AGREEMENT_OF_SALE_FAQ_CONTENT.parties }} />}
               {group.questions.map(question => {
                 // Respect showIf — skip rendering if the condition is false
+                if (group.id === 'vendor' || group.id === 'purchaser') return null;
                 if (question.showIf && !question.showIf(state)) return null;
                 const questionId = String(question.id);
 
@@ -794,6 +929,17 @@ export const AgreementOfSaleWizard: React.FC = () => {
                   </div>
                 );
               })}
+              {(group.id === 'vendor' || group.id === 'purchaser') && <AgreementPartyRepeater role={group.id === 'vendor' ? 'vendor' : 'purchaser'} values={agreementParties(group.id === 'vendor' ? 'vendor' : 'purchaser')} errors={errors} onChange={rows => changeAgreementParties(group.id === 'vendor' ? 'vendor' : 'purchaser', rows)} onFocusField={scrollToFieldInPreview} />}
+              {group.id === 'witnesses' && <div className="mb-5" data-question-id="witness1Name">
+                <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">Witnesses are optional. Add as many witnesses as required for this agreement.</p>
+                {witnessRows().map((witness, index) => <fieldset key={witness.id} className="mb-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                  <legend className="px-1 text-sm font-bold">Witness {index + 1}</legend>
+                  <label className="mb-3 block text-sm font-semibold" htmlFor={`agreement-of-sale-witness-${witness.id}-name`}>Full name<input id={`agreement-of-sale-witness-${witness.id}-name`} value={witness.name} onFocus={() => scrollToFieldInPreview(`witness${index + 1}Name`)} onChange={event => changeWitness(witness.id, 'name', event.target.value)} className={`${inputClass} mt-1`} /></label>
+                  <label className="block text-sm font-semibold" htmlFor={`agreement-of-sale-witness-${witness.id}-address`}>Full residential address<textarea id={`agreement-of-sale-witness-${witness.id}-address`} value={witness.address} onFocus={() => scrollToFieldInPreview(`witness${index + 1}Address`)} onChange={event => changeWitness(witness.id, 'address', event.target.value)} rows={2} className={`${inputClass} mt-1 resize-y`} /></label>
+                  <button type="button" onClick={() => removeWitness(witness.id)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 hover:underline dark:text-rose-300"><Trash2 size={13} /> Remove witness {index + 1}</button>
+                </fieldset>)}
+                <button type="button" onClick={addWitness} className="mt-1 inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300"><Plus size={15} /> Add witness</button>
+              </div>}
             </div>)}
 
             {currentTabIndex === AGREEMENT_OF_SALE_WIZARD_TABS.length - 1 && <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80"><h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-600" /> Save to Document Vault</h3>{selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} className="mb-4" /> : <><label className="mb-4 block text-sm font-semibold">Client<select value={selectedClientId} onChange={event => { setSelectedClientId(event.target.value); setSelectedMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><div className="mb-4 flex justify-end"><button type="button" onClick={() => setIsCreateModalOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-blue-600 disabled:opacity-40">+ Create New Client</button></div><label className="block text-sm font-semibold">Matter<select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={event => setSelectedMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label></>}<div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => handleSaveToVault(false)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} /> Save Draft to Vault</button><button type="button" onClick={() => handleSaveToVault(true)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} /> {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}</button></div></div>}

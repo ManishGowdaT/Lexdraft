@@ -68,6 +68,11 @@ export interface WillWitnesses {
   stampPaperSpace: 'yes' | 'no';
 }
 
+export interface WillWitnessEntry {
+  id: string;
+  name: string;
+}
+
 export interface WillWizardState {
   /** Persisted ordering and inserted provisions shown in the Will preview. */
   clauseLayout?: import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>;
@@ -77,6 +82,8 @@ export interface WillWizardState {
   recitals: WillRecitals;
   schedule: WillSchedule;
   witnesses: WillWitnesses;
+  /** Optional repeatable witness rows; legacy witness1Name/witness2Name remain compatible. */
+  witnessEntries?: WillWitnessEntry[];
 }
 
 /** Blank, sample-free state. The UI can add the first beneficiary in a later phase. */

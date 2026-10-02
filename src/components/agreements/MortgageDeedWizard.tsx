@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Eye, FileText, Save } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSummary';
 import { MORTGAGE_DEED_TEMPLATE_ID, MORTGAGE_WIZARD_SECTIONS, validateMortgageWizardState, type MortgageQuestion, type MortgageWizardSection } from '../../config/agreements/mortgageDeedConfig';
-import type { MortgageWizardFieldId, MortgageWizardState, MortgageWizardStatePath } from '../../types/mortgageDeedWizardTypes';
+import type { MortgageParty, MortgageWitness, MortgageWizardFieldId, MortgageWizardState, MortgageWizardStatePath } from '../../types/mortgageDeedWizardTypes';
 import { compileMortgageDeed, getMortgageDeedClauseOrder } from '../../utils/MortgageDeedCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
 import { createMortgageWizardState, readMortgageStatePath, updateMortgageStatePath } from '../../utils/mortgageDeedWizardState';
@@ -113,6 +113,111 @@ function MortgageField({
   </div>;
 }
 
+const MORTGAGE_TITLES = ['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'];
+const MORTGAGE_RELATIONS = ['S/o.', 'W/o.', 'D/o.', 'C/o.'];
+
+function mortgagePartyRows(state: MortgageWizardState, role: 'mortgagor' | 'mortgagee'): MortgageParty[] {
+  const rows = role === 'mortgagor' ? state.mortgagors : state.mortgagees;
+  if (rows?.length) return rows;
+  return [{ ...(role === 'mortgagor' ? state.mortgagor : state.mortgagee), id: `${role}-1` }];
+}
+
+function mortgageValidationErrors(state: MortgageWizardState): Record<string, string> {
+  const errors: Record<string, string> = {};
+  validateMortgageWizardState(state).forEach(issue => { errors[issue.field] = issue.message; });
+  (['mortgagor', 'mortgagee'] as const).forEach(role => {
+    const rows = mortgagePartyRows(state, role);
+    rows.slice(1).forEach((party, index) => {
+      const rowIndex = index + 1;
+      const root = `${role}s.${rowIndex}`;
+      const fields: Array<[string, unknown, string]> = [
+        ['title', party.title, 'Salutation'], ['full_name', party.fullName, 'Full name'],
+        ['relation_type', party.relationType, 'Relation type'], ['relation_name', party.relationName, "Relative's name"],
+        ['occupation', party.occupation, 'Occupation'], ['age_years', party.ageYears, 'Age'], ['address', party.address, 'Address'],
+      ];
+      fields.forEach(([name, value, label]) => {
+        const key = `${root}.${name}`;
+        if (value === null || value === undefined || String(value).trim() === '') errors[key] = `${label} is required.`;
+      });
+      if (party.ageYears !== null && (!Number.isInteger(party.ageYears) || party.ageYears <= 0)) errors[`${root}.age_years`] = 'Age must be a whole number greater than zero.';
+    });
+  });
+  const witnesses = state.witnessEntries || [];
+  witnesses.slice(2).forEach((witness, index) => {
+    if (!witness.name.trim()) errors[`witnessEntries.${index + 2}.name`] = `Witness ${index + 3} name is required.`;
+  });
+  return errors;
+}
+
+function MortgagePartyRepeater({
+  role,
+  values,
+  errors,
+  onChange,
+  onFocusField,
+}: {
+  role: 'mortgagor' | 'mortgagee';
+  values: MortgageParty[];
+  errors: Record<string, string>;
+  onChange: (values: MortgageParty[]) => void;
+  onFocusField: (field: string) => void;
+}) {
+  const label = role === 'mortgagor' ? 'Mortgagor' : 'Mortgagee';
+  const update = (index: number, changes: Partial<MortgageParty>) => onChange(values.map((party, rowIndex) => rowIndex === index ? { ...party, ...changes } : party));
+  const remove = (index: number) => {
+    const populated = Object.entries(values[index]).some(([key, value]) => key !== 'id' && value !== null && String(value).trim());
+    if (populated && !window.confirm(`Remove ${label.toLowerCase()} ${index + 1} and their saved details?`)) return;
+    if (values.length > 1) onChange(values.filter((_, rowIndex) => rowIndex !== index));
+  };
+  return <div className="space-y-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+    {values.map((party, index) => {
+      const root = `${role}s.${index}`;
+      const field = (name: string) => `${root}.${({ fullName: 'full_name', relationType: 'relation_type', relationName: 'relation_name', ageYears: 'age_years' } as Record<string, string>)[name] || name}`;
+      const canonicalRoot = role;
+      const errorFor = (key: keyof MortgageParty) => errors[field(String(key))] || (index === 0 ? errors[`${canonicalRoot}.${({ fullName: 'full_name', relationType: 'relation_type', relationName: 'relation_name', ageYears: 'age_years' } as Record<string, string>)[String(key)] || String(key)}`] : undefined);
+      const text = (key: keyof MortgageParty, title: string, multiline = false) => <label className="block text-xs font-semibold">{title} *{multiline
+        ? <textarea rows={3} value={String(party[key] ?? '')} onFocus={() => onFocusField(field(String(key)))} onChange={event => update(index, { [key]: event.target.value })} className={`${inputClass} mt-1 resize-y ${errorFor(key) ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errorFor(key))} />
+        : <input value={String(party[key] ?? '')} onFocus={() => onFocusField(field(String(key)))} onChange={event => update(index, { [key]: event.target.value })} className={`${inputClass} mt-1 ${errorFor(key) ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errorFor(key))} />}{errorFor(key) && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor(key)}</span>}</label>;
+      return <fieldset key={party.id || `${role}-${index}`} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
+        <legend className="sr-only">{label} {index + 1}</legend>
+        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-slate-500">{label} {index + 1}</span>{values.length > 1 && <button type="button" aria-label={`Remove ${label.toLowerCase()} ${index + 1}`} onClick={() => remove(index)} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div>
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
+          <label className="min-w-0 text-xs font-semibold">Salutation *<select value={party.title} onFocus={() => onFocusField(field('title'))} onChange={event => update(index, { title: event.target.value })} className={`${inputClass} mt-1 ${errorFor('title') ? 'border-rose-500' : ''}`}><option value="">Select...</option>{MORTGAGE_TITLES.map(title => <option key={title} value={title}>{title}</option>)}</select>{errorFor('title') && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor('title')}</span>}</label>
+          <div>{text('fullName', 'Full name')}</div>
+        </div>
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
+          <label className="min-w-0 text-xs font-semibold">Relation type *<select value={party.relationType} onFocus={() => onFocusField(field('relationType'))} onChange={event => update(index, { relationType: event.target.value })} className={`${inputClass} mt-1 ${errorFor('relationType') ? 'border-rose-500' : ''}`}><option value="">Select...</option>{MORTGAGE_RELATIONS.map(relation => <option key={relation} value={relation}>{relation}</option>)}</select>{errorFor('relationType') && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor('relationType')}</span>}</label>
+          <div>{text('relationName', "Relative's name")}</div>
+        </div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2"><label className="block text-xs font-semibold">{label} occupation *<input value={party.occupation} onFocus={() => onFocusField(field('occupation'))} onChange={event => update(index, { occupation: event.target.value })} className={`${inputClass} mt-1 ${errorFor('occupation') ? 'border-rose-500' : ''}`} />{errorFor('occupation') && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor('occupation')}</span>}</label><label className="block text-xs font-semibold">{label} age (years) *<input type="number" min="1" step="1" value={party.ageYears ?? ''} onFocus={() => onFocusField(field('ageYears'))} onChange={event => update(index, { ageYears: event.target.value === '' ? null : Number(event.target.value) })} className={`${inputClass} mt-1 ${errorFor('ageYears') ? 'border-rose-500' : ''}`} />{errorFor('ageYears') && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor('ageYears')}</span>}</label></div>
+        <div>{text('address', `${label} address`, true)}</div>
+      </fieldset>;
+    })}
+    <button type="button" onClick={() => onChange([...values, { id: `${role}-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`, title: '', fullName: '', relationType: '', relationName: '', occupation: '', ageYears: null, address: '' }])} className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"><Plus size={15} /> Add {role}</button>
+  </div>;
+}
+
+function MortgageWitnessRepeater({
+  values,
+  errors,
+  onChange,
+  onFocusField,
+}: {
+  values: MortgageWitness[];
+  errors: Record<string, string>;
+  onChange: (values: MortgageWitness[]) => void;
+  onFocusField: (field: string) => void;
+}) {
+  return <div className="mb-5 space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+    <p className="text-xs text-slate-500">The two witness lines in the source deed are retained. You can add more witnesses if required.</p>
+    {values.map((witness, index) => <div key={witness.id} className="flex items-end gap-2 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
+      <label className="min-w-0 flex-1 text-xs font-semibold">Witness {index + 1} name *<input value={witness.name} onFocus={() => onFocusField(`witnessEntries.${index}.name`)} onChange={event => onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row))} className={`${inputClass} mt-1 ${errors[`witnessEntries.${index}.name`] || (index === 0 && errors['witnesses.witness1_name']) || (index === 1 && errors['witnesses.witness2_name']) ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`witnessEntries.${index}.name`] || (index === 0 && errors['witnesses.witness1_name']) || (index === 1 && errors['witnesses.witness2_name']))} />{(errors[`witnessEntries.${index}.name`] || (index === 0 && errors['witnesses.witness1_name']) || (index === 1 && errors['witnesses.witness2_name'])) && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errors[`witnessEntries.${index}.name`] || errors[index === 0 ? 'witnesses.witness1_name' : 'witnesses.witness2_name']}</span>}</label>
+      {values.length > 2 && <button type="button" aria-label={`Remove witness ${index + 1}`} onClick={() => { if (witness.name.trim() && !window.confirm(`Remove witness ${index + 1} and their saved name?`)) return; onChange(values.filter((_, rowIndex) => rowIndex !== index)); }} className="mb-0.5 rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-rose-600"><Trash2 size={16} /></button>}
+    </div>)}
+    <button type="button" onClick={() => onChange([...values, { id: `mortgage-witness-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`, name: '' }])} className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"><Plus size={15} /> Add witness</button>
+  </div>;
+}
+
 function reviewValue(value: unknown): string {
   if (value === null || value === undefined || value === '') return 'Not entered';
   return String(value);
@@ -146,7 +251,7 @@ export const MortgageDeedWizard: React.FC = () => {
   const lastPreviewTargetRef = useRef<{ fieldKey: string; targetText?: string; smooth?: boolean; flash?: boolean } | null>(null);
   const pendingClauseFocusRef = useRef<string | null>(null);
   const [sectionIndex, setSectionIndex] = useState(0);
-  const [errors, setErrors] = useState<Partial<Record<MortgageWizardFieldId, string>>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [showMobilePreview, setShowMobilePreview] = useState(false);
   const [showMobileForm, setShowMobileForm] = useState(true);
   const [showPreview, setShowPreview] = useState(true);
@@ -211,20 +316,27 @@ export const MortgageDeedWizard: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [sectionIndex]);
 
-  const validateThrough = (lastSectionIndex: number): Partial<Record<MortgageWizardFieldId, string>> => {
+  const validateThrough = (lastSectionIndex: number): Record<string, string> => {
     const relevantFields = new Set(sections
       .slice(0, lastSectionIndex + 1)
       .flatMap(section => sectionFields(section).map(question => question.id)));
-    const found: Partial<Record<MortgageWizardFieldId, string>> = {};
-    for (const issue of validateMortgageWizardState(state)) {
-      if (relevantFields.has(issue.field)) found[issue.field] = issue.message;
+    const found: Record<string, string> = {};
+    const allErrors = mortgageValidationErrors(stateRef.current);
+    for (const [key, message] of Object.entries(allErrors)) {
+      if (relevantFields.has(key as MortgageWizardFieldId)
+        || (key.startsWith('mortgagors.') && lastSectionIndex >= sections.findIndex(section => section.id === 'mortgagor'))
+        || (key.startsWith('mortgagees.') && lastSectionIndex >= sections.findIndex(section => section.id === 'mortgagee'))
+        || (key.startsWith('witnessEntries.') && lastSectionIndex >= sections.findIndex(section => section.id === 'witnesses'))) found[key] = message;
     }
     setErrors(found);
     return found;
   };
 
-  const firstInvalidSection = (found: Partial<Record<MortgageWizardFieldId, string>>): number => {
-    const invalid = sections.findIndex(section => section.questions.some(question => found[question.id]));
+  const firstInvalidSection = (found: Record<string, string>): number => {
+    const invalid = sections.findIndex(section => section.questions.some(question => found[question.id])
+      || (section.id === 'mortgagor' && Object.keys(found).some(key => key.startsWith('mortgagors.')))
+      || (section.id === 'mortgagee' && Object.keys(found).some(key => key.startsWith('mortgagees.')))
+      || (section.id === 'witnesses' && Object.keys(found).some(key => key.startsWith('witnessEntries.'))));
     return invalid < 0 ? 0 : invalid;
   };
 
@@ -271,15 +383,34 @@ export const MortgageDeedWizard: React.FC = () => {
     });
   };
 
+  const updatePartyRows = (role: 'mortgagor' | 'mortgagee', rows: MortgageParty[]) => {
+    const first = rows[0];
+    const next: MortgageWizardState = role === 'mortgagor'
+      ? { ...stateRef.current, mortgagors: rows, mortgagor: { ...first } }
+      : { ...stateRef.current, mortgagees: rows, mortgagee: { ...first } };
+    stateRef.current = next;
+    setState(next);
+    setErrors(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !key.startsWith(`${role}s.`) && !key.startsWith(`${role}.`))));
+  };
+
+  const updateWitnessRows = (rows: MortgageWitness[]) => {
+    const next: MortgageWizardState = {
+      ...stateRef.current,
+      witnessEntries: rows,
+      witnesses: { ...stateRef.current.witnesses, witness1Name: rows[0]?.name || '', witness2Name: rows[1]?.name || '' },
+    };
+    stateRef.current = next;
+    setState(next);
+    setErrors(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !key.startsWith('witnessEntries.') && key !== 'witnesses.witness1_name' && key !== 'witnesses.witness2_name')));
+  };
+
   const flushClauseEdits = () => {
     if (stateRef.current !== state) setState(stateRef.current);
   };
 
   const saveDraft = async () => {
     const saveState = stateRef.current;
-    const found = validateMortgageWizardState(saveState);
-    const nextErrors: Partial<Record<MortgageWizardFieldId, string>> = {};
-    found.forEach(issue => { nextErrors[issue.field] = issue.message; });
+    const nextErrors = mortgageValidationErrors(saveState);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       setSectionIndex(firstInvalidSection(nextErrors));
@@ -328,8 +459,11 @@ export const MortgageDeedWizard: React.FC = () => {
 
   useEffect(() => {
     const firstError = activeSection.questions.find(question => errors[question.id]);
-    if (!firstError) return;
-    const element = document.getElementById(fieldDomId(firstError.id));
+    const element = firstError
+      ? document.getElementById(fieldDomId(firstError.id))
+        || formScrollRef.current?.querySelector<HTMLElement>(`[data-question-id="${CSS.escape(firstError.id)}"] input, [data-question-id="${CSS.escape(firstError.id)}"] select, [data-question-id="${CSS.escape(firstError.id)}"] textarea`)
+      : formScrollRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (!element) return;
     element?.focus({ preventScroll: true });
     element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [activeSection, errors]);
@@ -379,6 +513,13 @@ export const MortgageDeedWizard: React.FC = () => {
               </div>
             ))}
           </dl>
+          <div className="mt-6 space-y-4">
+            {(['mortgagor', 'mortgagee'] as const).map(role => <section key={role} aria-label={`${role} party summary`}>
+              <h3 className="mb-2 text-sm font-bold capitalize">{role === 'mortgagor' ? 'Mortgagors' : 'Mortgagees'}</h3>
+              <ul className="space-y-2">{mortgagePartyRows(state, role).map((party, index) => <li key={party.id || `${role}-${index}`} className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800"><strong>{index + 1}. {party.title} {party.fullName || 'Name not entered'}</strong><div>{party.relationType} {party.relationName} · {party.occupation} · {party.ageYears ?? '—'} years</div><div className="whitespace-pre-wrap">{party.address || 'Address not entered'}</div></li>)}</ul>
+            </section>)}
+            <section aria-label="Witness summary"><h3 className="mb-2 text-sm font-bold">Witnesses</h3><ul className="list-inside list-decimal">{(state.witnessEntries?.length ? state.witnessEntries : [{ id: 'witness-1', name: state.witnesses.witness1Name }, { id: 'witness-2', name: state.witnesses.witness2Name }]).map((witness, index) => <li key={witness.id}>{witness.name || `Witness ${index + 1} name not entered`}</li>)}</ul></section>
+          </div>
           <div className="mt-8 rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80">
             <h3 className="mb-4 flex items-center gap-2 font-bold"><FileText size={16} aria-hidden="true"/>Save to Document Vault</h3>
             {selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} /> : <>
@@ -388,7 +529,10 @@ export const MortgageDeedWizard: React.FC = () => {
             <button type="button" disabled={saving} onClick={() => void saveDraft()} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-50"><Save size={15} aria-hidden="true"/>{saving ? 'Saving...' : 'Save Draft'}</button>
           </div>
         </> : <>
-          {activeSection.questions.map(question => {
+          {activeSection.id === 'mortgagor' || activeSection.id === 'mortgagee' ? <div data-question-id={`${activeSection.id}.full_name`}><MortgagePartyRepeater role={activeSection.id} values={mortgagePartyRows(state, activeSection.id)} errors={errors} onChange={rows => updatePartyRows(activeSection.id as 'mortgagor' | 'mortgagee', rows)} onFocusField={field => scrollPreviewTo({ fieldKey: field, smooth: true, flash: true })} />{errors[`${activeSection.id}.full_name`] && <p className="mt-1 text-xs text-rose-600">{errors[`${activeSection.id}.full_name`]}</p>}</div> : activeSection.id === 'witnesses' ? <>
+            <MortgageWitnessRepeater values={state.witnessEntries?.length ? state.witnessEntries : [{ id: 'witness-1', name: state.witnesses.witness1Name }, { id: 'witness-2', name: state.witnesses.witness2Name }]} errors={errors} onChange={updateWitnessRows} onFocusField={field => scrollPreviewTo({ fieldKey: field, smooth: true, flash: true })} />
+            {activeSection.questions.filter(question => question.id === 'witnesses.stamp_paper_space').map(question => <MortgageField key={question.id} question={question} state={state} error={errors[question.id]} onChange={update} onFocusField={field => scrollPreviewTo({ fieldKey: field, smooth: true, flash: true })} />)}
+          </> : activeSection.questions.map(question => {
             const pairedNameId = MORTGAGE_IDENTITY_PAIRS[question.id];
             const pairedQuestion = pairedNameId
               ? activeSection.questions.find(candidate => candidate.id === pairedNameId)

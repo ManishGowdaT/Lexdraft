@@ -83,14 +83,18 @@ export type LeaseClauseLayout = import('./previewClauses').PreviewClauseLayout<{
 
 export interface LeaseWizardState {
   execution: LeaseExecution;
+  /** Legacy single-party values remain canonical for older saved drafts. */
   lessor: LeaseParty;
   lessee: LeaseParty;
+  /** Optional expanded lists; when present, index 0 mirrors the legacy value. */
+  lessors?: LeaseParty[];
+  lessees?: LeaseParty[];
   premises: LeasePremises;
   term: LeaseTerm;
   financials: LeaseFinancials;
   utilities: LeaseUtilitiesClause;
   schedule: LeaseSchedule;
-  /** The planned wizard supports zero, one, or two witnesses. */
+  /** One or more witnesses; legacy drafts may still contain an empty list. */
   witnesses: LeaseWitness[];
   /** Optional for backward compatibility with drafts created before preview editing. */
   clauseLayout?: LeaseClauseLayout;

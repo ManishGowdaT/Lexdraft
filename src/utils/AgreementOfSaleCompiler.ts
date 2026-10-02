@@ -1,5 +1,5 @@
 import type { TemplateVariable } from '../types';
-import type { AgreementOfSaleClauseLayout, AgreementOfSaleWizardState, PaymentInstallment } from '../types/agreementOfSaleWizardTypes';
+import type { AgreementOfSaleClauseLayout, AgreementOfSaleParty, AgreementOfSaleWizardState, PaymentInstallment } from '../types/agreementOfSaleWizardTypes';
 import { DocumentLanguage } from '../../shared/localization/types';
 import {
   getAgreementOfSaleKannadaContent,
@@ -33,6 +33,22 @@ const sourceGeometry: Record<string, string> = {
   witness2Name: 'min-width:2.5in', witness2Address: 'display:inline-block;min-width:3.2in;min-height:.3in',
   boundaryEast: 'min-width:2.05in', boundaryWest: 'min-width:2.05in',
   boundaryNorth: 'min-width:1.95in', boundarySouthPrefix: 'min-width:1.75in', boundarySouthRemainder: 'min-width:1.25in',
+};
+
+const renderWitnesses = (state: AgreementOfSaleWizardState, language: DocumentLanguage): string => {
+  const legacyWitnesses = [
+    { id: 'legacy-witness-1', name: state.witness1Name, address: state.witness1Address },
+    { id: 'legacy-witness-2', name: state.witness2Name, address: state.witness2Address },
+  ];
+  const witnesses = state.witnesses?.length || !legacyWitnesses.some(witness => witness.name || witness.address)
+    ? state.witnesses ?? []
+    : legacyWitnesses;
+  const witnessMarkup = witnesses.map((_witness, index) => {
+    const number = index + 1;
+    return `<div class="witness-entry"><p class="witness-name">${number}. <span data-field="witness${number}Name"></span></p><p class="witness-address">Address: <span data-field="witness${number}Address"></span></p></div>`;
+  }).join('\n');
+  const witnessLabel = language === DocumentLanguage.KN ? 'ಸಾಕ್ಷಿಗಳು:' : 'WITNESSES:';
+  return witnesses.length ? `<p class="left witness-label">${witnessLabel}</p>${witnessMarkup}` : '';
 };
 
 const formatDate = (iso: string): string => {
@@ -77,6 +93,37 @@ const translated = (
   key: string,
   rawValue: string,
 ): string => language === DocumentLanguage.KN ? (translations[key] ?? rawValue) : rawValue;
+
+const partyRows = (state: AgreementOfSaleWizardState, role: 'vendor' | 'purchaser'): AgreementOfSaleParty[] => {
+  const rows = role === 'vendor' ? state.vendors : state.purchasers;
+  if (rows?.length) return rows;
+  return [{
+    id: `legacy-${role}`,
+    salutation: state[`${role}Salutation`],
+    name: state[`${role}Name`],
+    relationPrefix: state[`${role}RelationPrefix`],
+    relativeName: state[`${role}RelativeName`],
+    age: state[`${role}Age`],
+    pronoun: state[`${role}Pronoun`],
+    address: state[`${role}Address`],
+  }];
+};
+
+const renderPartyBlock = (role: 'vendor' | 'purchaser', rows: AgreementOfSaleParty[], language: DocumentLanguage): string => {
+  const plural = role === 'vendor' ? 'vendors' : 'purchasers';
+  return rows.map((party, index) => {
+    const key = (field: keyof AgreementOfSaleParty): string => index === 0
+      ? `${role}${field[0].toUpperCase()}${field.slice(1)}`
+      : `${plural}.${index}.${field}`;
+    if (role === 'vendor') {
+      return `<p class="vendor-name">${index + 1}. <span data-field="${key('salutation')}"></span> <span data-field="${key('name')}"></span></p>
+<p class="vendor-detail"><span data-field="${key('relationPrefix')}"></span> <span data-field="${key('relativeName')}"></span>${language === DocumentLanguage.KN ? ' ಅವರ, ಸುಮಾರು ' : ', Aged about '}<span data-field="${key('age')}"></span> ${language === DocumentLanguage.KN ? 'ವರ್ಷ ವಯಸ್ಸಿನವರು,' : 'years,'}</p>
+<p class="vendor-address"><span data-field="${key('address')}"></span></p>`;
+    }
+    return `<p class="purchaser-name">${index + 1}. <strong><span data-field="${key('salutation')}"></span> <span data-field="${key('name')}"></span>, </strong><span data-field="${key('relationPrefix')}"></span> <span data-field="${key('relativeName')}"></span>${language === DocumentLanguage.KN ? ' ಅವರ, ಸುಮಾರು ' : ', Aged about '}<span data-field="${key('age')}"></span> ${language === DocumentLanguage.KN ? 'ವರ್ಷ ವಯಸ್ಸಿನವರು,' : 'years,'}</p>
+<p class="purchaser-address"><span data-field="${key('address')}"></span></p>`;
+  }).join('\n');
+};
 
 const formatKannadaDate = (iso: string): string => {
   if (!iso) return '';
@@ -360,7 +407,7 @@ const fieldValues = (
     localizedAmountText(numeric, words, key, language, translations, content);
   const isKannada = language === DocumentLanguage.KN;
 
-  return {
+  const values: Record<string, string> = {
     executionDate: valueOrSpace(isKannada ? formatKannadaDate(state.executionDate) : formatDate(state.executionDate)),
     executionCity: valueOrSpace(translatedValue('executionCity', state.executionCity)),
     vendorSalutation: valueOrSpace(controlled(state.vendorSalutation)),
@@ -395,6 +442,47 @@ const fieldValues = (
     boundarySouthPrefix: isKannada ? '&nbsp;' : (state.boundarySouth ? valueOrSpace('South by : Land belonging to') : '&nbsp;'),
     boundarySouthRemainder: valueOrSpace(state.boundarySouth),
   };
+  (['vendor', 'purchaser'] as const).forEach(role => {
+    const collectionName = role === 'vendor' ? 'vendors' : 'purchasers';
+    const rows = partyRows(state, role);
+    rows.forEach((party, index) => {
+      const fields: Array<[keyof AgreementOfSaleParty, string]> = [
+        ['salutation', 'Salutation'], ['name', 'Name'], ['relationPrefix', 'RelationPrefix'], ['relativeName', 'RelativeName'],
+        ['age', 'Age'], ['pronoun', 'Pronoun'], ['address', 'Address'],
+      ];
+      fields.forEach(([field, suffix]) => {
+        const legacyKey = `${role}${suffix}`;
+        const fieldKey = index === 0 ? legacyKey : `${collectionName}.${index}.${field}`;
+        const raw = party[field];
+        let rendered: string;
+        if (field === 'salutation' || field === 'relationPrefix') rendered = valueOrSpace(controlled(String(raw)));
+        else if (field === 'age') rendered = optionalNumber(Number(raw));
+        else rendered = valueOrSpace(translatedValue(index === 0 ? legacyKey : `${collectionName}__${index}__${field}`, String(raw ?? '')));
+        values[fieldKey] = rendered;
+      });
+    });
+    if (rows.length > 1) {
+      if (role === 'vendor') {
+        values.vendorPronoun = valueOrSpace('they');
+        values.vendorPronounCapitalized = valueOrSpace('They');
+      } else values.purchaserPronoun = valueOrSpace('their');
+    }
+  });
+  const legacyWitnesses = [
+    { id: 'legacy-witness-1', name: state.witness1Name, address: state.witness1Address },
+    { id: 'legacy-witness-2', name: state.witness2Name, address: state.witness2Address },
+  ];
+  const witnesses = state.witnesses?.length || !legacyWitnesses.some(witness => witness.name || witness.address)
+    ? state.witnesses ?? []
+    : legacyWitnesses;
+  witnesses.forEach((witness, index) => {
+    const number = index + 1;
+    const nameKey = index < 2 ? `witness${number}Name` : `witnesses__${index}__name`;
+    const addressKey = index < 2 ? `witness${number}Address` : `witnesses__${index}__address`;
+    values[`witness${number}Name`] = valueOrSpace(translatedValue(nameKey, witness.name));
+    values[`witness${number}Address`] = valueOrSpace(translatedValue(addressKey, witness.address));
+  });
+  return values;
 };
 
 /**
@@ -494,6 +582,14 @@ export function compileAgreementOfSale(
     '<div data-field="historicalPaymentSchedule"></div>',
     historicalPaymentSchedule(state, language, translatedValues, kannadaContent),
   );
+  const vendors = partyRows(state, 'vendor');
+  const purchasers = partyRows(state, 'purchaser');
+  const vendorBlock = /<p class="vendor-name">[\s\S]*?<\/p>\s*<p class="vendor-detail">[\s\S]*?<\/p>\s*<p class="vendor-address">[\s\S]*?<\/p>/;
+  const purchaserBlock = /<p class="purchaser-name">[\s\S]*?<\/p>\s*<p class="purchaser-address">[\s\S]*?<\/p>/;
+  if (!vendorBlock.test(html) || !purchaserBlock.test(html)) throw new Error('Agreement of Sale party template markers are missing.');
+  html = html.replace(vendorBlock, renderPartyBlock('vendor', vendors, language));
+  html = html.replace(purchaserBlock, renderPartyBlock('purchaser', purchasers, language));
+  html = html.replace('<!-- agreement-witnesses -->', renderWitnesses(state, language));
 
   const titleMarker = '<p class="title">';
   if (!html.includes(titleMarker)) throw new Error('Agreement of Sale title marker is missing.');
@@ -526,7 +622,10 @@ export function compileAgreementOfSale(
   html = html.replace(/<span data-field="([^"]+)"><\/span>/g, (_match, field: string) => {
     const raw = values[field] ?? '&nbsp;';
     const empty = raw === '&nbsp;';
-    const geometry = empty && sourceGeometry[field] ? ` style="${sourceGeometry[field]}"` : '';
+    const witnessGeometry = /^witness\d+Name$/.test(field)
+      ? 'min-width:2.5in'
+      : /^witness\d+Address$/.test(field) ? 'display:inline-block;min-width:3.2in;min-height:.3in' : undefined;
+    const geometry = empty && (sourceGeometry[field] || witnessGeometry) ? ` style="${sourceGeometry[field] || witnessGeometry}"` : '';
     return `<span data-field="${field}" class="field${empty ? ' field-empty' : ''}"${geometry}>${raw}</span>`;
   });
 

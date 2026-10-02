@@ -11,7 +11,7 @@
  *   - All user values are HTML-escaped before insertion
  */
 
-import type { ReleaseDeedWizardState, ReleasorMember } from '../types/releaseDeedWizardTypes';
+import { DEFAULT_RELEASE_DEED_WITNESSES, DEFAULT_RELEASEE, type ReleaseDeedWizardState, type ReleasorMember, type ReleaseeMember } from '../types/releaseDeedWizardTypes';
 import type { ReleaseDeedClauseLayout } from '../types/releaseDeedWizardTypes';
 import { PREVIEW_CLAUSE_BRIDGE_SCRIPT, renderInlineClauseControls } from './previewClauseBridge';
 import { DocumentLanguage } from '../../shared/localization/types';
@@ -112,16 +112,26 @@ ${addressLines(`releasors.${index}.address`, member.address)}
 
 /** Render the Releasee block (same indentation pattern as releasor). */
 const releaseeBlock = (state: ReleaseDeedWizardState): string => {
-  const salutation = raw(state.releaseeSalutation);
-  const name = raw(state.releaseeName);
-  return `
-<p class="party-name">
-  ${fld('releaseeSalutation', salutation)} ${fld('releaseeName', name)}
-</p>
-<p class="party-detail">${fld('releaseeRelationPrefix', state.releaseeRelationPrefix)} ${fld('releaseeRelativeName', state.releaseeRelativeName)}</p>
-<p class="party-detail">Aged about ${fld('releaseeAge', state.releaseeAge)} years</p>
-${addressLines('releaseeAddress', state.releaseeAddress)}
+  const members: ReleaseeMember[] = state.releasees?.length ? state.releasees : [{
+    ...DEFAULT_RELEASEE,
+    salutation: state.releaseeSalutation,
+    name: state.releaseeName,
+    relationPrefix: state.releaseeRelationPrefix,
+    relativeName: state.releaseeRelativeName,
+    age: state.releaseeAge,
+    address: state.releaseeAddress,
+  }];
+  return members.map((member, index) => {
+    const legacy = !state.releasees?.length;
+    const prefix = legacy ? 'releasee' : `releasees.${index}`;
+    const key = (field: string, legacyKey: string) => legacy ? legacyKey : `${prefix}.${field}`;
+    return `
+<p class="party-name"><span class="party-number">${index + 1}.</span> ${fld(key('salutation', 'releaseeSalutation'), member.salutation)} ${fld(key('name', 'releaseeName'), member.name)}</p>
+<p class="party-detail">${fld(key('relationPrefix', 'releaseeRelationPrefix'), member.relationPrefix)} ${fld(key('relativeName', 'releaseeRelativeName'), member.relativeName)}</p>
+<p class="party-detail">Aged about ${fld(key('age', 'releaseeAge'), member.age)} years</p>
+${addressLines(key('address', 'releaseeAddress'), member.address)}
 `;
+  }).join('\n');
 };
 
 // ─── WHEREAS section compiler ─────────────────────────────────────────────────
@@ -324,22 +334,27 @@ const signingSection = (
   state: ReleaseDeedWizardState,
   releasors: ReleasorMember[],
 ): string => {
+  const witnesses = state.witnesses ?? DEFAULT_RELEASE_DEED_WITNESSES;
   const releasorSigs = releasors
     .map(
       (member, i) =>
         `<p class="sig-name">[${fld(`releasors.${i}.name`, member.name)}]</p>`,
     )
     .join('\n');
+  const releasees: ReleaseeMember[] = state.releasees?.length ? state.releasees : [{ ...DEFAULT_RELEASEE, name: state.releaseeName }];
+  const releaseeSigs = releasees.map((member, index) => {
+    const nameKey = state.releasees?.length ? `releasees.${index}.name` : 'releaseeName';
+    return `<p class="sig-name">[${fld(nameKey, member.name)}]</p>`;
+  }).join('\n');
 
   return `
 <p class="witness-intro">IN WITNESS WHEREOF, the parties have signed this deed of release on the day, month and year first above written in the presence of the witnesses.</p>
-<p class="witness-label">WITNESS:-</p>
-<p class="witness-item">01.</p>
-<p class="witness-item">02.</p>
+<p class="witness-label">WITNESSES:</p>
+${witnesses.map((witness, index) => `<p class="witness-item">${index + 1}. ${fld(`witnesses.${index}.name`, witness.name)}</p>`).join('\n')}
 <p class="sig-heading">RELEASORs</p>
 ${releasorSigs}
 <p class="sig-heading">RELEASEE</p>
-<p class="sig-name">[${fld('releaseeName', state.releaseeName)}]</p>
+${releaseeSigs}
 `;
 };
 
@@ -534,7 +549,15 @@ const translatedValueForField = (
   translatedValues: Record<string, string>,
 ): string | undefined => {
   const indexed = fieldKey.match(/^releasors\.(\d+)\.(.+)$/);
-  const flattenedKey = indexed ? `releasors__${indexed[1]}__${indexed[2]}` : fieldKey;
+  const witness = fieldKey.match(/^witnesses\.(\d+)\.(.+)$/);
+  const releasee = fieldKey.match(/^releasees\.(\d+)\.(.+)$/);
+  const flattenedKey = indexed
+    ? `releasors__${indexed[1]}__${indexed[2]}`
+      : witness
+        ? `witnesses__${witness[1]}__${witness[2]}`
+        : releasee
+          ? `releasees__${releasee[1]}__${releasee[2]}`
+      : fieldKey;
   return translatedValues[fieldKey] ?? translatedValues[flattenedKey];
 };
 
@@ -558,10 +581,27 @@ const applyTranslatedValues = (
       });
       return row;
     }),
+    witnesses: (state.witnesses ?? DEFAULT_RELEASE_DEED_WITNESSES).map((witness, index) => {
+      const row = { ...witness };
+      const fieldKey = `witnesses.${index}.name`;
+      const translated = translatedValueForField(fieldKey, translatedValues);
+      if (translated !== undefined && isFieldTranslatable('tpl_release_deed', fieldKey)) row.name = translated;
+      return row;
+    }),
+    releasees: (state.releasees ?? []).map((member, index) => {
+      const row = { ...member };
+      (Object.keys(row) as Array<keyof typeof row>).forEach(key => {
+        if (key === 'id') return;
+        const fieldKey = `releasees.${index}.${String(key)}`;
+        const translated = translatedValueForField(fieldKey, translatedValues);
+        if (translated !== undefined && isFieldTranslatable('tpl_release_deed', fieldKey)) row[key] = translated as never;
+      });
+      return row;
+    }),
   };
 
   (Object.keys(state) as Array<keyof ReleaseDeedWizardState>).forEach(key => {
-    if (key === 'releasors') return;
+    if (key === 'releasors' || key === 'witnesses' || key === 'releasees') return;
     const fieldKey = String(key);
     const translated = translatedValueForField(fieldKey, translatedValues);
     if (translated !== undefined && isFieldTranslatable('tpl_release_deed', fieldKey)) {

@@ -5,6 +5,7 @@ export interface TrustExecution {
 
 /** One Trust Deed author; signature text is derived from fullName when rendered. */
 export interface TrustAuthor {
+  id?: string;
   title: string;
   fullName: string;
   relationType: string;
@@ -41,8 +42,14 @@ export interface TrustTrusteeSignature {
   name: string;
 }
 
+export interface TrustNamedSigner {
+  id: string;
+  name: string;
+}
+
 export interface TrustWitness {
-  slot: 1 | 2;
+  slot: number;
+  id?: string;
   name: string;
 }
 
@@ -53,14 +60,20 @@ export interface TrustWizardState {
   execution: TrustExecution;
   author1: TrustAuthor;
   author2: TrustAuthor;
+  /** Optional repeated Authors of the Trust; author1/author2 remain the legacy fallback. */
+  authors?: TrustAuthor[];
   corpus: TrustCorpus;
   trust: TrustSetup;
   governance: TrustGovernance;
   accountingPeriod: TrustAccountingPeriod;
   /** Filled entries are limited to the five fixed signature slots. */
   trusteeSignatures: TrustTrusteeSignature[];
+  /** Optional repeated trustee signatures, capped by the source deed's five slots. */
+  trustees?: TrustNamedSigner[];
   /** The source document has exactly two witness signature lines. */
   witnesses: TrustWitness[];
+  /** Optional repeated witnesses; the source's two original witness lines remain the fallback. */
+  witnessEntries?: TrustNamedSigner[];
 }
 
 /** Empty, sample-free Trust Deed state. Witness slots match the two fixed lines. */

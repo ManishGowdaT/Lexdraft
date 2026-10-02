@@ -56,7 +56,7 @@ export const SPECIAL_POWER_OF_ATTORNEY_FILL_FIELDS: SpecialPowerOfAttorneyFillFi
   { key: 'principal.relation_name', label: 'Principal related person name', type: 'text', section: 'Principal', stepOrder: 2, required: true, maxLength: 70, occurrences: [occurrence(1, 99.89, 202.01, 91.73, 17.21)] },
   { key: 'principal.age_years', label: 'Principal age', type: 'text', section: 'Principal', stepOrder: 2, required: true, maxLength: 3, occurrences: [{ ...occurrence(1, 147.68, 217.61, 16.11, 17.21), fontSize: 12.9 }] },
   { key: 'principal.address_line_1', label: 'Principal address — line 1', type: 'text', section: 'Principal', stepOrder: 2, required: true, maxLength: 70, occurrences: [occurrence(1, 105.87, 233.21, 172.48, 17.21)] },
-  { key: 'principal.address_line_2', label: 'Principal address — line 2', type: 'text', section: 'Principal', stepOrder: 2, required: true, maxLength: 110, occurrences: [occurrence(1, 72.1, 248.81, 337.45, 17.21)] },
+  { key: 'principal.address_line_2', label: 'Principal address — line 2', type: 'text', section: 'Principal', stepOrder: 2, required: false, maxLength: 110, occurrences: [occurrence(1, 72.1, 248.81, 337.45, 17.21)] },
   { key: 'attorney.title', label: 'Attorney-holder title', type: 'text', section: 'Attorney Holder', stepOrder: 3, required: false, maxLength: 12, occurrences: [{ ...occurrence(1, 72.1, 336.81, 22.33, 17.21), fontSize: 12.5 }] },
   { key: 'attorney.full_name', label: 'Attorney-holder full name', type: 'text', section: 'Attorney Holder', stepOrder: 3, required: true, maxLength: 80, occurrences: [occurrence(1, 94.43, 336.81, 57.3, 17.21)] },
   { key: 'case_context.attorney_reference', label: 'Attorney name in recital (derived)', type: 'text', section: 'Case Details', stepOrder: 4, required: true, maxLength: 80, occurrences: [occurrence(1, 72.1, 575.71, 64.19, 17.21)] },
@@ -64,7 +64,7 @@ export const SPECIAL_POWER_OF_ATTORNEY_FILL_FIELDS: SpecialPowerOfAttorneyFillFi
   { key: 'attorney.relation_name', label: 'Attorney-holder related person name', type: 'text', section: 'Attorney Holder', stepOrder: 3, required: true, maxLength: 70, occurrences: [occurrence(1, 99.89, 352.41, 88.35, 17.21)] },
   { key: 'attorney.age_years', label: 'Attorney-holder age', type: 'text', section: 'Attorney Holder', stepOrder: 3, required: true, maxLength: 3, occurrences: [{ ...occurrence(1, 147.68, 368.01, 16.11, 17.21), fontSize: 12.9 }] },
   { key: 'attorney.address_line_1', label: 'Attorney-holder address — line 1', type: 'text', section: 'Attorney Holder', stepOrder: 3, required: true, maxLength: 70, occurrences: [occurrence(1, 105.87, 383.61, 172.48, 17.21)] },
-  { key: 'attorney.address_line_2', label: 'Attorney-holder address — line 2', type: 'text', section: 'Attorney Holder', stepOrder: 3, required: true, maxLength: 110, occurrences: [occurrence(1, 72.1, 399.21, 337.45, 17.21)] },
+  { key: 'attorney.address_line_2', label: 'Attorney-holder address — line 2', type: 'text', section: 'Attorney Holder', stepOrder: 3, required: false, maxLength: 110, occurrences: [occurrence(1, 72.1, 399.21, 337.45, 17.21)] },
   { key: 'case_context.appellant_name', label: 'Appellant name', type: 'text', section: 'Case Details', stepOrder: 4, required: true, maxLength: 80, occurrences: [occurrence(1, 135.19, 504.11, 141.04, 17.21)] },
   { key: 'case_context.appeal_number', label: 'Appeal number', type: 'text', section: 'Case Details', stepOrder: 4, required: true, maxLength: 30, occurrences: [occurrence(1, 427.04, 504.11, 69.42, 17.21), occurrence(2, 298.8, 374.71, 69.38, 17.21)] },
   { key: 'case_context.authority_name', label: 'Authority name', type: 'text', section: 'Case Details', stepOrder: 4, required: true, maxLength: 150, occurrences: [occurrence(1, 97.62, 522.01, 315.95, 17.21)] },
@@ -86,6 +86,11 @@ export const SPECIAL_POWER_OF_ATTORNEY_FILL_FIELDS: SpecialPowerOfAttorneyFillFi
 export interface SpecialPowerOfAttorneyFormState {
   /** Persisted ordering and inserted powers shown in the live HTML preview. */
   clauseLayout?: PreviewClauseLayout<{ id: string; text: string }>;
+  /** Optional expanded party lists; legacy flat fields remain the first party. */
+  principalEntries?: SpecialPowerParty[];
+  attorneyEntries?: SpecialPowerParty[];
+  /** Optional repeatable witness list; legacy witness1Name/witness2Name stay synchronized. */
+  witnessEntries?: SpecialPowerWitness[];
   executionDate: string;
   executionPlace: string;
   principalTitle: string;
@@ -120,6 +125,17 @@ export interface SpecialPowerOfAttorneyFormState {
   stampPaperSpace: 'yes' | 'no';
 }
 
+export interface SpecialPowerParty {
+  title: string;
+  name: string;
+  relationType: string;
+  relationName: string;
+  age: string;
+  addressLine1: string;
+  addressLine2: string;
+}
+export interface SpecialPowerWitness { id: string; name: string }
+
 export const DEFAULT_SPECIAL_POWER_OF_ATTORNEY_STATE: SpecialPowerOfAttorneyFormState = {
   executionDate: '', executionPlace: '', principalTitle: '', principalName: '', principalRelationType: 'S/o', principalRelationName: '', principalAge: '', principalAddressLine1: '', principalAddressLine2: '',
   attorneyTitle: '', attorneyName: '', attorneyRelationType: 'S/o', attorneyRelationName: '', attorneyAge: '', attorneyAddressLine1: '', attorneyAddressLine2: '', appellantName: '', appealNumber: '', authorityName: '', authorityShortName: '', authorityLocation: '', respondentOrdinal: '', absenceReason: '', propertyNumber: '', measurement: '', boundaryEast: '', boundaryWest: '', boundarySouth: '', boundaryNorth: '', witness1Name: '', witness2Name: '', stampPaperSpace: 'no',
@@ -148,7 +164,7 @@ export function composeSpecialPowerOfAttorneyValues(state: SpecialPowerOfAttorne
   const respondentMatch = /^(\d{1,2})(st|nd|rd|th)$/i.exec(clean(state.respondentOrdinal));
   const respondentNumber = respondentMatch?.[1] ?? clean(state.respondentOrdinal);
   const respondentSuffix = respondentMatch?.[2]?.toLowerCase() ?? '';
-  return {
+  const values: Record<string, string> = {
     'execution.day_number': day.replace(/\D/g, ''),
     'execution.day_suffix': day.replace(/^\d+/, ''),
     'execution.month_year': monthYear,
@@ -185,6 +201,30 @@ export function composeSpecialPowerOfAttorneyValues(state: SpecialPowerOfAttorne
     'witnesses.witness_1_name': clean(state.witness1Name),
     'witnesses.witness_2_name': clean(state.witness2Name),
   };
+  state.principalEntries?.slice(1).forEach((party, offset) => {
+    const index = offset + 1;
+    values[`principalEntries.${index}.title`] = clean(party.title);
+    values[`principalEntries.${index}.full_name`] = clean(party.name);
+    values[`principalEntries.${index}.relation_type`] = clean(party.relationType);
+    values[`principalEntries.${index}.relation_name`] = clean(party.relationName);
+    values[`principalEntries.${index}.age_years`] = clean(party.age);
+    values[`principalEntries.${index}.address_line_1`] = clean(party.addressLine1);
+    values[`principalEntries.${index}.address_line_2`] = clean(party.addressLine2);
+  });
+  state.attorneyEntries?.slice(1).forEach((party, offset) => {
+    const index = offset + 1;
+    values[`attorneyEntries.${index}.title`] = clean(party.title);
+    values[`attorneyEntries.${index}.full_name`] = clean(party.name);
+    values[`attorneyEntries.${index}.relation_type`] = clean(party.relationType);
+    values[`attorneyEntries.${index}.relation_name`] = clean(party.relationName);
+    values[`attorneyEntries.${index}.age_years`] = clean(party.age);
+    values[`attorneyEntries.${index}.address_line_1`] = clean(party.addressLine1);
+    values[`attorneyEntries.${index}.address_line_2`] = clean(party.addressLine2);
+  });
+  state.witnessEntries?.forEach((witness, index) => {
+    values[`witnessEntries.${index}.name`] = clean(witness.name);
+  });
+  return values;
 }
 
 /** Geometry and collision gate for the deterministic SPA source contract. */
@@ -219,10 +259,10 @@ export function validateSpecialPowerOfAttorneyMapping(): string[] {
   return errors;
 }
 
-export function validateSpecialPowerOfAttorneyState(state: SpecialPowerOfAttorneyFormState): Partial<Record<Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout'>, string>> {
-  const errors: Partial<Record<Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout'>, string>> = {};
-  const required: Array<Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout'>> = [
-    'executionDate','executionPlace','principalName','principalRelationType','principalRelationName','principalAge','principalAddressLine1','principalAddressLine2','attorneyName','attorneyRelationType','attorneyRelationName','attorneyAge','attorneyAddressLine1','attorneyAddressLine2','appellantName','appealNumber','authorityName','authorityShortName','authorityLocation','respondentOrdinal','absenceReason','propertyNumber','measurement','boundaryEast','boundaryWest','boundarySouth','boundaryNorth','witness1Name','witness2Name',
+export function validateSpecialPowerOfAttorneyState(state: SpecialPowerOfAttorneyFormState): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const required: Array<Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout' | 'principalEntries' | 'attorneyEntries' | 'witnessEntries'>> = [
+    'executionDate','executionPlace','principalName','principalRelationType','principalRelationName','principalAge','principalAddressLine1','attorneyName','attorneyRelationType','attorneyRelationName','attorneyAge','attorneyAddressLine1','appellantName','appealNumber','authorityName','authorityShortName','authorityLocation','respondentOrdinal','absenceReason','propertyNumber','measurement','boundaryEast','boundaryWest','boundarySouth','boundaryNorth','witness1Name','witness2Name',
   ];
   for (const key of required) if (!state[key].trim()) errors[key] = 'This field is required.';
   if (state.executionDate) {
@@ -233,6 +273,24 @@ export function validateSpecialPowerOfAttorneyState(state: SpecialPowerOfAttorne
   for (const key of ['principalAge', 'attorneyAge'] as const) if (state[key] && (!/^\d{1,3}$/.test(state[key]) || Number(state[key]) < 1 || Number(state[key]) > 120)) errors[key] = 'Enter a whole age between 1 and 120.';
   for (const [key, value] of Object.entries(state)) if (typeof value === 'string' && value.length > 160) errors[key as Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout'>] = 'Use 160 characters or fewer.';
   for (const key of ['witness1Name', 'witness2Name'] as const) if (state[key].length > 70) errors[key] = 'Use 70 characters or fewer.';
+  for (const [role, parties] of [['principal', state.principalEntries], ['attorney', state.attorneyEntries]] as const) {
+    parties?.slice(1).forEach((party, offset) => {
+      const index = offset + 1;
+      const required: Array<[keyof typeof party, string]> = [['name', 'Full name'], ['relationType', 'Relation type'], ['relationName', "Relative's name"], ['age', 'Age'], ['addressLine1', 'Address line 1']];
+      required.forEach(([key, label]) => {
+        const value = party[key].trim();
+        if (!value) errors[`${role}Entries.${index}.${key}`] = `${label} is required.`;
+        else if (value.length > 160) errors[`${role}Entries.${index}.${key}`] = 'Use 160 characters or fewer.';
+      });
+      if (party.age && (!/^\d{1,3}$/.test(party.age) || Number(party.age) < 1 || Number(party.age) > 120)) errors[`${role}Entries.${index}.age`] = 'Enter a whole age between 1 and 120.';
+      if (party.relationType && !['S/o', 'D/o', 'W/o', 'C/o'].includes(party.relationType)) errors[`${role}Entries.${index}.relationType`] = 'Choose a supported relationship type.';
+    });
+  }
+  state.witnessEntries?.slice(2).forEach((witness, offset) => {
+    const index = offset + 2;
+    if (!witness.name.trim()) errors[`witnessEntries.${index}.name`] = 'This field is required.';
+    if (witness.name.length > 70) errors[`witnessEntries.${index}.name`] = 'Use 70 characters or fewer.';
+  });
   if (!/^(?:[1-9]|[1-9]\d)(?:st|nd|rd|th)$/i.test(state.respondentOrdinal.trim())) errors.respondentOrdinal = 'Enter a respondent ordinal such as 1st or 2nd.';
   if (!/^(\d{4})-(\d{2})-(\d{2})$/.test(state.executionDate) || !displayDate(state.executionDate)) errors.executionDate = 'Enter a valid execution date.';
   if (state.principalRelationType && !['S/o', 'D/o', 'W/o', 'C/o'].includes(state.principalRelationType)) errors.principalRelationType = 'Choose a supported relationship type.';

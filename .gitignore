@@ -34,3 +34,14 @@ dist-ssr
 
 # S3 migration inventories and execution reports can contain internal file metadata.
 /server/migration-reports/
+
+# Local generated artifacts and temporary files; keep these out of commits.
+/local-artifacts/
+/audit_screenshots/
+/audit_screenshots_v3/
+/coverage/
+/test-results/
+/tmp/
+/audit_results.json
+/audit_results_v3.json
+/docx_analysis_utf8.txt
