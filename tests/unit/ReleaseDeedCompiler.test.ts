@@ -75,11 +75,44 @@ describe('Release Deed compiler', () => {
     expect(html).toContain('<span class="party-number">1.</span>');
     expect(html).toContain('<span class="party-number">2.</span>');
     expect(html).toContain('<span class="party-number">3.</span>');
-    expect(html).toContain('<p class="witness-item">01.</p>');
-    expect(html).toContain('<p class="witness-item">02.</p>');
+    expect(html).toContain('<p class="witness-item">1. <span data-field="witnesses.0.name"');
+    expect(html).toContain('<p class="witness-item">2. <span data-field="witnesses.1.name"');
     expect(html).not.toContain('witness1Name');
     expect(html).not.toContain('witness2Name');
     expect((html.match(/class="clause"/g) || []).length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('renders repeatable witness names with continuous numbering and supports removing all', () => {
+    const named = compileReleaseDeed({
+      ...DEFAULT_RELEASE_DEED_WIZARD_STATE,
+      witnesses: [
+        { id: 'w1', name: 'Witness One' },
+        { id: 'w2', name: 'Witness Two' },
+        { id: 'w3', name: 'Witness Three' },
+      ],
+    });
+    expect(named).toContain('data-field="witnesses.0.name"');
+    expect(named).toContain('Witness One');
+    expect(named).toContain('data-field="witnesses.1.name"');
+    expect(named).toContain('Witness Two');
+    expect(named).toContain('<p class="witness-item">3. <span data-field="witnesses.2.name"');
+    expect(named).toContain('Witness Three');
+    expect(named).toContain('<p class="witness-label">WITNESSES:</p>');
+
+    const preview = compileReleaseDeed({
+      ...DEFAULT_RELEASE_DEED_WIZARD_STATE,
+      witnesses: [
+        { id: 'w1', name: 'Witness One' },
+        { id: 'w2', name: 'Witness Two' },
+        { id: 'w3', name: 'Witness Three' },
+      ],
+    }, { interactive: true });
+    expect(preview).toContain('<p class="witness-item">3. <span data-field="witnesses.2.name"');
+    expect(sanitizeReleaseDeedHtml(named)).toContain('Witness Three');
+
+    const withoutWitnesses = compileReleaseDeed({ ...DEFAULT_RELEASE_DEED_WIZARD_STATE, witnesses: [] });
+    expect(withoutWitnesses).not.toContain('data-field="witnesses.0.name"');
+    expect(withoutWitnesses).not.toContain('data-field="witnesses.1.name"');
   });
 
   it('compiles a clean living-co-owners case without conditional recital fragments', () => {

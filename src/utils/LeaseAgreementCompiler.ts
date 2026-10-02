@@ -1,4 +1,4 @@
-import type { LeaseClauseLayout, LeaseParty, LeaseWizardState, PaymentInstallment } from '../types/leaseAgreementWizardTypes';
+import type { LeaseClauseLayout, LeaseParty, LeaseWizardState, LeaseWitness, PaymentInstallment } from '../types/leaseAgreementWizardTypes';
 import { LEASE_AGREEMENT_CSS } from '../../shared/leaseAgreementStyles';
 import { PREVIEW_CLAUSE_BRIDGE_SCRIPT, renderInlineClauseControls } from './previewClauseBridge';
 import { formatLongLegalDate } from '../../shared/legalDate';
@@ -34,20 +34,28 @@ const addressBlock = (key: string, value: string): string => {
   return lines.map(line => `<p class="party-detail">${fieldSpan(key, line)}</p>`).join('\n');
 };
 
-const partyBlock = (role: 'lessor' | 'lessee', party: LeaseParty): string => {
+const partyBlock = (role: 'lessor' | 'lessee', party: LeaseParty, fieldPrefix: string = role, index = 0): string => {
   const relation = raw(party.relationType) || raw(party.relationName)
-    ? `<p class="party-detail">${fieldSpan(`${role}.relationType`, party.relationType)} ${fieldSpan(`${role}.relationName`, party.relationName)}</p>`
+    ? `<p class="party-detail">${fieldSpan(`${fieldPrefix}.relationType`, party.relationType)} ${fieldSpan(`${fieldPrefix}.relationName`, party.relationName)}</p>`
     : raw(party.relationLine)
-      ? `<p class="party-detail">${fieldSpan(`${role}.relationLine`, party.relationLine)}</p>`
+      ? `<p class="party-detail">${fieldSpan(`${fieldPrefix}.relationLine`, party.relationLine)}</p>`
       : '';
-  const salutation = raw(party.salutation) ? `${fieldSpan(`${role}.salutation`, party.salutation)} ` : '';
+  const salutation = raw(party.salutation) ? `${fieldSpan(`${fieldPrefix}.salutation`, party.salutation)} ` : '';
   return `
-<p class="party-name">${salutation}${fieldSpan(`${role}.fullName`, party.fullName)}</p>
+<p class="party-name">${index + 1}. ${salutation}${fieldSpan(`${fieldPrefix}.fullName`, party.fullName)}</p>
 ${relation}
-<p class="party-detail">Aged about ${fieldSpan(`${role}.age`, party.age)} years,</p>
-${addressBlock(`${role}.address`, party.address)}
-<p class="party-detail">(Mob:- ${fieldSpan(`${role}.mobile`, party.mobile)})</p>`;
+<p class="party-detail">Aged about ${fieldSpan(`${fieldPrefix}.age`, party.age)} years,</p>
+${addressBlock(`${fieldPrefix}.address`, party.address)}
+<p class="party-detail">(Mob:- ${fieldSpan(`${fieldPrefix}.mobile`, party.mobile)})</p>`;
 };
+
+const partyRows = (state: LeaseWizardState, role: 'lessor' | 'lessee'): LeaseParty[] => {
+  const rows = role === 'lessor' ? state.lessors : state.lessees;
+  const legacy = role === 'lessor' ? state.lessor : state.lessee;
+  return rows?.length ? rows : [legacy];
+};
+const renderPartyRows = (state: LeaseWizardState, role: 'lessor' | 'lessee'): string => partyRows(state, role)
+  .map((party, index) => partyBlock(role, party, index === 0 ? role : `${role}s.${index}`, index)).join('\n');
 
 const paymentClause = (payment: PaymentInstallment, index: number): string => {
   const base = `financials.payments.${payment.id}`;
@@ -175,9 +183,8 @@ export function compileLeaseAgreement(state: LeaseWizardState, options: { intera
     return numberedClause(id, index + 1, text, interactive, isInserted);
   }).join('\n');
 
-  const witnessLine = (slot: number): string => {
-    const witness = state.witnesses[slot - 1];
-    const name = witness && raw(witness.name)
+  const witnessLine = (witness: LeaseWitness, slot: number): string => {
+    const name = raw(witness.name)
       ? fieldSpan(`witnesses.${witness.id}.name`, witness.name)
       : '______________________________';
     return `<p class="witness-item">${slot}) ${name}</p>`;
@@ -187,10 +194,10 @@ export function compileLeaseAgreement(state: LeaseWizardState, options: { intera
 ${state.execution.stampPaperSpace === 'yes' ? `<div data-field="execution.stampPaperSpace" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${interactive ? 'SPACE FOR STAMP PAPER' : ''}</div>` : ''}
 <p class="doc-title">LEASE AGREEMENT</p>
 <p class="lead">THIS LEASE AGREEMENT is made and executed on ${fieldSpan('execution.executionDate', formatLeaseDate(state.execution.executionDate))} between –</p>
-${partyBlock('lessor', state.lessor)}
+${renderPartyRows(state, 'lessor')}
 <p class="hereinafter">Hereinafter called as party of the FIRST PART (which expression shall wherever the context so requires or admits mean and include its successors in interest executors, administrators, assignees, etc.)</p>
 <p class="party-divider">AND:</p>
-${partyBlock('lessee', state.lessee)}
+${renderPartyRows(state, 'lessee')}
 <p class="hereinafter">Hereinafter called as party of the SECOND PART (which expression shall wherever the context so requires or admits mean and include its successors in interest executors, administrators, assignees, etc.)</p>
 <p class="whereas">WHEREAS, the First Party is the Lessor who is absolute owner in peaceful possession and enjoyment of the House property situated at ${fieldSpan('premises.premisesAddress', state.premises.premisesAddress)} and lease premises consists of ${fieldSpan('premises.premisesComposition', state.premises.premisesComposition)}, morefully described hereunder called SCHEDULE PROPERTY.</p>
 <p class="whereas">WHEREAS, the first party are the owners and the landlords of the property/premises described in the schedule here under, have offered to lease the same on the lease basis to the intending lessees.</p>
@@ -205,10 +212,9 @@ ${partyBlock('lessee', state.lessee)}
 <p class="schedule-boundary">South by: ${fieldSpan('schedule.boundarySouth', state.schedule.boundarySouth)}</p>
 <p class="whereas">In witnesses whereof, both the parties have executed of this agreement of lease in the presence of attesting witnesses on the date, month and year as stated above.</p>
 <p class="witness-label">WITNESSES:</p>
-${witnessLine(1)}
-${witnessLine(2)}
-<p class="signature-heading">LESSOR</p><p class="signature-line">______________________________</p>
-<p class="signature-heading">LESSEE</p><p class="signature-line">______________________________</p>
+${state.witnesses.length ? state.witnesses.map((witness, index) => witnessLine(witness, index + 1)).join('\n') : [1, 2].map(slot => `<p class="witness-item">${slot}) ______________________________</p>`).join('\n')}
+${partyRows(state, 'lessor').map((party, index) => `<p class="signature-heading">LESSOR${partyRows(state, 'lessor').length > 1 ? ` ${index + 1}` : ''}</p><p class="signature-line">${fieldSpan(index === 0 ? 'lessor.fullName' : `lessors.${index}.fullName`, party.fullName)} ______________________________</p>`).join('\n')}
+${partyRows(state, 'lessee').map((party, index) => `<p class="signature-heading">LESSEE${partyRows(state, 'lessee').length > 1 ? ` ${index + 1}` : ''}</p><p class="signature-line">${fieldSpan(index === 0 ? 'lessee.fullName' : `lessees.${index}.fullName`, party.fullName)} ______________________________</p>`).join('\n')}
 `;
 
   const controlsCss = interactive ? `<style>.field-active{background:rgba(99,102,241,.15);outline:2px solid rgba(99,102,241,.35);border-radius:2px}.preview-clause-actions{display:inline-flex;vertical-align:middle;margin-left:5px;gap:2px;font-family:Arial,sans-serif}.preview-clause-actions button{box-sizing:border-box;min-width:44px;min-height:44px;padding:4px 7px;border:1px solid #0f766e;border-radius:5px;background:#fff;color:#0f766e;font-size:11px;font-weight:700;cursor:pointer}.preview-clause-actions button[data-clause-action="delete"]{border-color:#be123c;color:#be123c}.preview-clause-actions button:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}.preview-inserted-text:focus{outline:1px dashed #0f766e;background:#f0fdfa}.preview-inserted-text:empty{display:inline-block;min-width:8ch;min-height:1em;border-bottom:1px dashed #0f766e}.preview-inserted-text:empty::before{content:'Type clause';color:#64748b;font-style:italic}.lease-payments{display:block;padding-left:.35in}.lease-payments .payment-line{margin-left:0}</style>` : '';

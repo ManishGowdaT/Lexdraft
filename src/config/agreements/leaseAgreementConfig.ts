@@ -106,8 +106,8 @@ export const LEASE_AGREEMENT_WIZARD_TABS: WizardTab<LeaseWizardState, LeaseAgree
         q('schedule.boundaryNorth', 'North boundary'),
         q('schedule.boundarySouth', 'South boundary'),
       ]),
-      group('witnesses', 'Witnesses (optional)', [
-        q('witnesses', 'Witness names', 'repeater', false, undefined, 'Add zero, one, or two witness names.'),
+      group('witnesses', 'Witnesses', [
+        q('witnesses', 'Witness names', 'repeater', true, undefined, 'Add at least one witness. Add more witnesses as required.'),
       ]),
       group('stamp-paper', 'Execution', [
         q('execution.stampPaperSpace', 'Is there stamp paper space needed for execution?', 'yesno', false, undefined, 'When Yes, reserves a blank stamp-paper space at the top of Page 1.'),
@@ -123,7 +123,7 @@ export const LEASE_AGREEMENT_WIZARD_TABS: WizardTab<LeaseWizardState, LeaseAgree
 
 export interface LeaseAgreementValidationIssue {
   field: string;
-  code: 'required' | 'invalid_date' | 'invalid_age' | 'invalid_amount' | 'too_long' | 'too_many_witnesses';
+  code: 'required' | 'invalid_date' | 'invalid_age' | 'invalid_amount' | 'too_long';
   message: string;
 }
 
@@ -227,9 +227,14 @@ export function validateLeaseAgreementState(state: LeaseWizardState): LeaseAgree
   }
   payments.forEach(payment => validatePayment(payment, issues));
 
-  if (state.witnesses.length > 2) {
-    issues.push({ field: 'witnesses', code: 'too_many_witnesses', message: 'Enter no more than two witnesses.' });
+  if (state.witnesses.length === 0) {
+    issues.push({ field: 'witnesses', code: 'required', message: 'Add at least one witness.' });
   }
+  state.witnesses.forEach((witness, index) => {
+    if (!witness.name.trim()) {
+      issues.push({ field: `witnesses.${witness.id}.name`, code: 'required', message: `Witness ${index + 1} name is required.` });
+    }
+  });
 
   addLongTextIssues(state, '', issues);
   return issues;

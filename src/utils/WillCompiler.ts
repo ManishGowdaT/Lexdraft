@@ -126,6 +126,13 @@ const beneficiaryBlock = (beneficiary: WillBeneficiary, index: number): string =
   return `<p class="beneficiary">${index + 1}. ${field(`${base}.name`, beneficiary.fullName)}, ${field(`${base}.relation_line`, beneficiary.relationshipLine)} Aged about ${field(`${base}.age_years`, beneficiary.ageYears)} years${guardianDetails}</p>`;
 };
 
+const willWitnessRows = (state: WillWizardState) => state.witnessEntries?.length
+  ? state.witnessEntries
+  : [
+    { id: 'legacy-witness-1', name: state.witnesses.witness1Name },
+    { id: 'legacy-witness-2', name: state.witnesses.witness2Name },
+  ];
+
 /**
  * Deterministically compiles the typed Will state to a self-contained HTML
  * document. This is the HTML direction in the pasted plan; it is not the
@@ -140,6 +147,7 @@ export function compileWill(state: WillWizardState, options: { interactive?: boo
   ]);
   const pronoun = pronouns(state.testator.pronounProfile, state.testator.title);
   const hasMinor = state.beneficiaries.some((beneficiary) => beneficiary.isMinor);
+  const witnessRows = willWitnessRows(state);
   const guardianRecital = hasMinor && raw(state.recitals.guardianAppointment)
     ? `<span class="will-fixed">WHEREAS </span>${paragraphText('recitals.guardianAppointment', state.recitals.guardianAppointment)}`
     : null;
@@ -206,8 +214,7 @@ export function compileWill(state: WillWizardState, options: { interactive?: boo
   <h2 class="section-heading">TESTATOR</h2>
   <p class="attestation">Signed by the above named Testator as ${field('derived.testator_pronoun_1', pronoun)} last will and testament in our presence, all being present at the same time and thereafter at ${field('derived.testator_pronoun_2', pronoun)} request and in ${field('derived.testator_pronoun_3', pronoun)} presence and in the presence of each other I have subscribed my respective signature, the contents of this Will is also explained to the testator in Kannada. And after understanding contents of the Will I signed this Will in the presence of following witnesses.</p>
   <h2 class="section-heading">ATTESTING WITNESSES</h2>
-  <p class="witness-name">1. ${field('witnesses.witness1Name', state.witnesses.witness1Name)}</p>
-  <p class="witness-name">2. ${field('witnesses.witness2Name', state.witnesses.witness2Name)}</p>
+  ${witnessRows.map((witness, index) => `<p class="witness-name">${index + 1}. ${field(state.witnessEntries?.length ? `witnessEntries.${index}.name` : index === 0 ? 'witnesses.witness1Name' : 'witnesses.witness2Name', witness.name)}</p>`).join('\n  ')}
 </main>
 ${isInteractive ? `${scrollScript}${PREVIEW_CLAUSE_BRIDGE_SCRIPT}` : ''}
 </body>

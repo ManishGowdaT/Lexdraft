@@ -79,10 +79,9 @@ p { margin: 0; white-space: pre-wrap; }
 /* ── Execution / signing ─────────────────────────────────────────────────────── */
 .execution    { margin-left: 0.0972in; margin-right: 0.0965in; line-height: 14.4pt; margin-top: 0.1615in; }
 .witness-label{ margin-top: 0.0917in; font-size: 14pt; font-weight: 700; text-decoration: underline; line-height: 14.4pt; }
-.signature-1  { margin-top: 0.64in; font-size: 14pt; font-weight: 700; line-height: 14.4pt; }
-.signature-2  { margin-top: 0.321in; font-size: 14pt; font-weight: 700; line-height: 14.4pt; }
-.witness-1, .witness-2 { margin-top: .12in; line-height: 14.4pt; }
-.witness-address { line-height: 14.4pt; }
+.witness-entry { margin-top: .12in; break-inside: avoid; page-break-inside: avoid; }
+.witness-name { margin: 0; font-weight: 700; line-height: 14.4pt; }
+.witness-address { margin: .03in 0 0 .25in; line-height: 14.4pt; }
 
 /* ── Field highlight ─────────────────────────────────────────────────────────── */
 .field        { white-space: pre-wrap; font-weight: 700; }
@@ -171,13 +170,7 @@ p { margin: 0; white-space: pre-wrap; }
 <p class="boundary"><span data-field="boundaryNorth"></span></p>
 <p class="boundary"><span data-field="boundarySouthPrefix"></span> <span data-field="boundarySouthRemainder"></span></p>
 <p class="p execution"> <strong>IN WITNESSETH WHEREOF,</strong> the parties herein have signed this agreement of sale on <span data-field="executionDate"></span>, above written in the presence of witnesses at <span data-field="executionCity"></span>.</p>
-<p class="left witness-label">WITNESSES:</p>
-<p class="signature-1">1<span style="display:inline-block;width:2.1in"></span>VENDOR</p>
-<p class="witness-1"><span data-field="witness1Name"></span></p>
-<p class="witness-address"><span data-field="witness1Address"></span></p>
-<p class="signature-2">2.</p>
-<p class="witness-2"><span data-field="witness2Name"></span></p>
-<p class="witness-address"><span data-field="witness2Address"></span></p>
+<!-- agreement-witnesses -->
 </main>
 <script>
 (function () {

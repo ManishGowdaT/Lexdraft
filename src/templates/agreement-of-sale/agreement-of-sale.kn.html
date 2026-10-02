@@ -79,10 +79,9 @@ p { margin: 0; white-space: pre-wrap; }
 /* ── Execution / signing ─────────────────────────────────────────────────────── */
 .execution    { margin-left: 0.0972in; margin-right: 0.0965in; line-height: 14.4pt; margin-top: 0.1615in; }
 .witness-label{ margin-top: 0.0917in; font-size: 14pt; font-weight: 700; text-decoration: underline; line-height: 14.4pt; }
-.signature-1  { margin-top: 0.64in; font-size: 14pt; font-weight: 700; line-height: 14.4pt; }
-.signature-2  { margin-top: 0.321in; font-size: 14pt; font-weight: 700; line-height: 14.4pt; }
-.witness-1, .witness-2 { margin-top: .12in; line-height: 14.4pt; }
-.witness-address { line-height: 14.4pt; }
+.witness-entry { margin-top: .12in; break-inside: avoid; page-break-inside: avoid; }
+.witness-name { margin: 0; font-weight: 700; line-height: 14.4pt; }
+.witness-address { margin: .03in 0 0 .25in; line-height: 14.4pt; }
 
 /* ── Field highlight ─────────────────────────────────────────────────────────── */
 .field        { white-space: pre-wrap; font-weight: 700; }
@@ -171,13 +170,7 @@ p { margin: 0; white-space: pre-wrap; }
 <p class="boundary">ಉತ್ತರಕ್ಕೆ: <span data-field="boundaryNorth"></span></p>
 <p class="boundary">ದಕ್ಷಿಣಕ್ಕೆ: <span data-field="boundarySouthPrefix"></span> <span data-field="boundarySouthRemainder"></span></p>
 <p class="p execution"> <strong>ಇದಕ್ಕೆ ಸಾಕ್ಷಿಯಾಗಿ,</strong> ಪಕ್ಷಗಳು ಮೇಲ್ಕಂಡ <span data-field="executionDate"></span> ರಂದು <span data-field="executionCity"></span> ಯಲ್ಲಿ ಸಾಕ್ಷಿಗಳ ಸಮ್ಮುಖದಲ್ಲಿ ಈ ಮಾರಾಟ ಒಪ್ಪಂದಕ್ಕೆ ಸಹಿ ಹಾಕಿದ್ದಾರೆ.</p>
-<p class="left witness-label">ಸಾಕ್ಷಿಗಳು:</p>
-<p class="signature-1">1<span style="display:inline-block;width:2.1in"></span>ಮಾರಾಟಗಾರ</p>
-<p class="witness-1"><span data-field="witness1Name"></span></p>
-<p class="witness-address"><span data-field="witness1Address"></span></p>
-<p class="signature-2">2.</p>
-<p class="witness-2"><span data-field="witness2Name"></span></p>
-<p class="witness-address"><span data-field="witness2Address"></span></p>
+<!-- agreement-witnesses -->
 <div hidden aria-hidden="true" data-translation-only="unused-english-pronouns"><span data-field="vendorPronoun"></span><span data-field="vendorPronounCapitalized"></span><span data-field="purchaserPronoun"></span></div>
 </main>
 <script>

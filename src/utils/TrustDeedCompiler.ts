@@ -76,11 +76,23 @@ const addressField = (value: string): string => {
 const fixedSlotName = <T extends { slot: number; name: string }>(entries: T[], slot: number): string =>
   entries.find(entry => entry.slot === slot)?.name ?? '';
 
-const trusteeNameLine = (state: TrustWizardState, slot: 1 | 2 | 3 | 4 | 5): string =>
-  `<p class="signature-line"><span class="line-number">${slot}.</span>${field(`trustee_${slot}.name_for_signature`, fixedSlotName(state.trusteeSignatures, slot))}</p>`;
+const authorRows = (state: TrustWizardState) => state.authors?.length
+  ? state.authors
+  : [state.author1, state.author2];
 
-const witnessNameLine = (state: TrustWizardState, slot: 1 | 2): string =>
-  `<p class="signature-line"><span class="line-number">${slot}.</span>${field(`witness_${slot}.name`, fixedSlotName(state.witnesses, slot))}</p>`;
+const trusteeRows = (state: TrustWizardState) => state.trustees
+  ? state.trustees
+  : ([1, 2, 3, 4, 5] as const).map(slot => ({ id: `legacy-trustee-${slot}`, name: fixedSlotName(state.trusteeSignatures, slot) }));
+
+const witnessRows = (state: TrustWizardState) => state.witnessEntries
+  ? state.witnessEntries
+  : [1, 2].map(slot => ({ id: `legacy-witness-${slot}`, name: fixedSlotName(state.witnesses, slot) }));
+
+const trusteeNameLine = (slot: number, name: string, repeated: boolean): string =>
+  `<p class="signature-line"><span class="line-number">${slot}.</span>${field(repeated ? `trustees.${slot - 1}.name` : `trustee_${slot}.name_for_signature`, name)}</p>`;
+
+const witnessNameLine = (slot: number, name: string, repeated: boolean): string =>
+  `<p class="signature-line"><span class="line-number">${slot}.</span>${field(repeated ? `witnessEntries.${slot - 1}.name` : `witness_${slot}.name`, name)}</p>`;
 
 const scrollScript = String.raw`<script>(function(){
   var ACTIVE_KEY='lexdraft_trust_deed_active_target';
@@ -161,25 +173,43 @@ export function getTrustDeedCompileIssues(state: TrustWizardState): TrustDeedCom
   return [];
 }
 
-const opening = (state: TrustWizardState, interactive = false): string => `
-${state.stampPaperSpace === 'yes' ? `<div data-field="stampPaperSpace" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${interactive ? 'SPACE FOR STAMP PAPER' : ''}</div>` : ''}
-<p class="doc-title">TRUST DEED</p>
-<p class="lead">THIS DEED OF TRUST made on this ${dateDayField(state)} day of ${dateMonthYearField(state)}</p>
-<p class="by-label">by</p>
-<p class="party-number first-author-number">(1)</p>
+const opening = (state: TrustWizardState, interactive = false): string => {
+const authors = authorRows(state);
+const legacyAuthors = !state.authors?.length;
+const authorWord = authors.length === 1 ? 'Author of the Trust' : 'Authors of the Trust';
+const authorMarkup = legacyAuthors ? `<p class="party-number first-author-number">(1)</p>
 <p class="party-name">${field('author_1.title', state.author1.title)} ${field('author_1.full_name', state.author1.fullName)}</p>
 <p class="party-detail author-one-relation">${field('author_1.relation_type', state.author1.relationType)} ${field('author_1.relation_name', state.author1.relationName)}</p>
 <p class="party-detail author-one-address">R/o.${field('author_1.address', state.author1.address, 'author-address-one')}</p>
 <p class="party-number">(2)</p>
 <p class="party-name">${field('author_2.title', state.author2.title)} ${field('author_2.full_name', state.author2.fullName)}</p>
 <p class="party-detail">${field('author_2.relation_type', state.author2.relationType)} ${field('author_2.relation_name', state.author2.relationName)}</p>
-<p class="party-detail author-two-address">R/o.${field('author_2.address', state.author2.address, 'author-address-two')} hereinafter called the Author of the Trust which expression unless repugnant to the context or meaning thereof includes their heirs, executors, and administrators, etc., whereas Authors of the Trust are possessed of and otherwise well and sufficiently entitled to the sum of</p>
-<p class="recital">Rs.${amountField(state)} (${amountWordsField('corpus.amount_words', state.corpus.amountWords)}) hereinafter referred to as said property. Whereas the Authors of the Trust desire to irrevocably endowing the said founds upon trust for public, educational, and cultural, purposes, as hereinafter expressed and contained in this presents and in pursuance of such desire have already transferred paid and handed over the said property to the trustees mentioned below.</p>
-<p class="recital">WHEREAS it is the desire of the Authors of the Trust that the Corpus of the Trust may be further augmented from time to time by flow of funds and other assets including moveable and immovable and any other kind by way of Gifts, or Donations, acquisitions, allotments, grant exchange or otherwise etc.,</p>
+<p class="party-detail author-two-address">R/o.${field('author_2.address', state.author2.address, 'author-address-two')} hereinafter called the Author of the Trust which expression unless repugnant to the context or meaning thereof includes their heirs, executors, and administrators, etc., whereas Authors of the Trust are possessed of and otherwise well and sufficiently entitled to the sum of</p>`
+: authors.map((author, index) => {
+  const root = `authors.${index}`;
+  const item = (key: string, value: unknown) => field(`${root}.${key}`, value);
+  const address = `<p class="party-detail${index === 0 ? ' author-one-address' : index === 1 ? ' author-two-address' : ''}">R/o.${item('address', author.address)}</p>`;
+  return `<p class="party-number${index === 0 ? ' first-author-number' : ''}">(${index + 1})</p>
+<p class="party-name">${item('title', author.title)} ${item('full_name', author.fullName)}</p>
+<p class="party-detail${index === 0 ? ' author-one-relation' : ''}">${item('relation_type', author.relationType)} ${item('relation_name', author.relationName)}</p>
+${address}`;
+}).join('\n') + `<p class="party-detail">hereinafter called the ${authorWord} which expression unless repugnant to the context or meaning thereof includes their heirs, executors, and administrators, etc., whereas ${authorWord} are possessed of and otherwise well and sufficiently entitled to the sum of</p>`;
+const appointmentList = state.trustees
+  ? trusteeRows(state).map((trustee, index) => `${index + 1}. ${field(`trustees.${index}.name`, trustee.name)}`).join('<br>')
+  : '1.<br>2.<br>3.<br>4.<br>5. etc.';
+return `
+${state.stampPaperSpace === 'yes' ? `<div data-field="stampPaperSpace" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${interactive ? 'SPACE FOR STAMP PAPER' : ''}</div>` : ''}
+<p class="doc-title">TRUST DEED</p>
+<p class="lead">THIS DEED OF TRUST made on this ${dateDayField(state)} day of ${dateMonthYearField(state)}</p>
+<p class="by-label">by</p>
+${authorMarkup}
+<p class="recital">Rs.${amountField(state)} (${amountWordsField('corpus.amount_words', state.corpus.amountWords)}) hereinafter referred to as said property. Whereas ${legacyAuthors ? 'the Authors of the Trust' : `the ${authorWord}`} ${authors.length === 1 && !legacyAuthors ? 'desires' : 'desire'} to irrevocably endowing the said founds upon trust for public, educational, and cultural, purposes, as hereinafter expressed and contained in this presents and in pursuance of such desire ${authors.length === 1 && !legacyAuthors ? 'has' : 'have'} already transferred paid and handed over the said property to the trustees mentioned below.</p>
+<p class="recital">WHEREAS it is the desire of ${legacyAuthors ? 'the Authors of the Trust' : `the ${authorWord}`} that the Corpus of the Trust may be further augmented from time to time by flow of funds and other assets including moveable and immovable and any other kind by way of Gifts, or Donations, acquisitions, allotments, grant exchange or otherwise etc.,</p>
 <p class="recital">WHEREAS the following persons are appointed to be trustees for holding the said property in Trust for the purposes detailed in this Trust Deed:</p>
-<p class="appointment-list">1.<br>2.<br>3.<br>4.<br>5. etc.</p>
+<p class="appointment-list">${appointmentList}</p>
 <p class="section-heading">NOW THIS DEED OF TRUST WITNESSETH AS FOLLOWS:</p>
 `;
+};
 
 const trustIntroClauses = (state: TrustWizardState): string => `
 <p class="clause">1.NAME: The Trust hereby established shall be named as ${field('trust.name', state.trust.name)} Trust.</p>
@@ -251,15 +281,13 @@ const endingClauses = (state: TrustWizardState): string => `
 <p class="static-clause">${staticText('16. APPLICATION OF THE PROPERTIES OF THE TRUST:\nThe properties and funds of the Trust shall be applied only for the purpose of the Trust and for the due administration of its business affairs and properties provided however that this shall not preclude payment of any remuneration or allowance or giving of residential accommodation or any perquisites to any trustee in connection with the work carried out by him/her for the purpose of the Trust.')}</p>
 <p class="clause">17. ACCOUNTS:<br>The Trustees shall maintain a true and correct record of the receipts, payments incomes and expenses and transactions of the Trust. The Books of Account of the trust shall be audited by a qualified auditor or a Chartered Accountant every year i.e., commencing from <span data-field="accounting.period">${staticText('1 st April to the 31st March of next year')}</span>.</p>
 <p class="static-clause">${staticText('18. DEFECTS OF PROCEDURE IMMATERIAL:\nNo act of Trustees shall be invalidated by reason only of any vacancy in the Board of Trustees or any irregularity in the proceedings of the Board of Trustees or any Committee thereof.\n19.AMENDMENTS:\nNo amendments to the Trust Deed shall be made which may prove to be repugnant to the provisions of Section 2(15), 11, 12 and 13 and 80G of the Income Tax Act, 1961 as amended from time to time.\n20. DISSOLUTION:\nIn the event of dissolution of winding up of the Trust the assets of the trust remaining on the date of dissolution shall under no circumstance be distributed among the Trustees, but the same shall transferred to other Trust, Society, Association or Institution whose objects are similar to those of this Trust.')}</p>
-<p class="clause">IN WITNESS WHEREOF THE AUTHOR OF THESE AND TRUSTEES HERETO HAVE SET THERE RESPECTIVE HANDS THE DAY AND YEAR FIRST HEREIN ABOVE WRITTEN.</p>
-<p class="signature-heading">WITNESS:</p>
-${witnessNameLine(state, 1)}
-${witnessNameLine(state, 2)}
-<p class="signature-line"><span class="line-number">1.</span>${field('author_1.signature_text', state.author1.fullName)}</p>
-<p class="signature-heading">Authors of the Trust.</p>
-<p class="signature-line"><span class="line-number">2.</span>${field('author_2.signature_text', state.author2.fullName)}</p>
-${([1, 2, 3, 4, 5] as const).map(slot => trusteeNameLine(state, slot)).join('\n')}
-<p class="signature-heading">Trustees.</p>
+<p class="clause">IN WITNESS WHEREOF ${authorRows(state).length === 1 ? 'THE AUTHOR' : 'THE AUTHORS'} OF THESE AND TRUSTEES HERETO HAVE SET THERE RESPECTIVE HANDS THE DAY AND YEAR FIRST HEREIN ABOVE WRITTEN.</p>
+<p class="signature-heading">WITNESSES:</p>
+${witnessRows(state).map((witness, index) => witnessNameLine(index + 1, witness.name, Boolean(state.witnessEntries))).join('\n')}
+<p class="signature-heading">${authorRows(state).length === 1 ? 'AUTHOR OF THE TRUST:' : 'AUTHORS OF THE TRUST:'}</p>
+${authorRows(state).map((author, index) => `<p class="signature-line"><span class="line-number">${index + 1}.</span>${field(state.authors?.length ? `authors.${index}.signature_text` : `author_${index + 1}.signature_text`, author.fullName)}</p>`).join('\n')}
+<p class="signature-heading">TRUSTEES:</p>
+${trusteeRows(state).map((trustee, index) => trusteeNameLine(index + 1, trustee.name, Boolean(state.trustees))).join('\n')}
 `;
 
 /** Complete HTML-compiled Trust Deed. User values are escaped; source clauses remain fixed. */

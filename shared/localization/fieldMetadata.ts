@@ -142,6 +142,20 @@ const HOUSE_RENTAL_FIELD_METADATA: FieldTranslationMetadata[] = [
 // ─── Agreement of Sale (tpl_agreement_of_sale) ────────────────────────────────
 
 const AGREEMENT_OF_SALE_FIELD_METADATA: FieldTranslationMetadata[] = [
+  { key: 'vendors__{index}__name', policy: 'translate', reason: 'Additional vendor name for Agreement of Sale repeatable party entries.' },
+  { key: 'vendors__{index}__relativeName', policy: 'translate', reason: 'Additional vendor relative name.' },
+  { key: 'vendors__{index}__address', policy: 'translate', reason: 'Additional vendor address.' },
+  { key: 'vendors__{index}__pronoun', policy: 'translate', reason: 'Additional vendor pronoun used in clauses.' },
+  { key: 'vendors__{index}__salutation', policy: 'preserve', reason: 'Controlled vendor salutation token.' },
+  { key: 'vendors__{index}__relationPrefix', policy: 'preserve', reason: 'Controlled vendor relationship token.' },
+  { key: 'vendors__{index}__age', policy: 'preserve', reason: 'Vendor age is numeric.' },
+  { key: 'purchasers__{index}__name', policy: 'translate', reason: 'Additional purchaser name for Agreement of Sale repeatable party entries.' },
+  { key: 'purchasers__{index}__relativeName', policy: 'translate', reason: 'Additional purchaser relative name.' },
+  { key: 'purchasers__{index}__address', policy: 'translate', reason: 'Additional purchaser address.' },
+  { key: 'purchasers__{index}__pronoun', policy: 'translate', reason: 'Additional purchaser pronoun used in clauses.' },
+  { key: 'purchasers__{index}__salutation', policy: 'preserve', reason: 'Controlled purchaser salutation token.' },
+  { key: 'purchasers__{index}__relationPrefix', policy: 'preserve', reason: 'Controlled purchaser relationship token.' },
+  { key: 'purchasers__{index}__age', policy: 'preserve', reason: 'Purchaser age is numeric.' },
   { key: 'executionCity', policy: 'translate', reason: 'Execution city name; follows House Rental signing-city behavior.' },
   { key: 'vendorName', policy: 'translate', reason: 'Vendor name; follows the existing House Rental name behavior.' },
   { key: 'vendorRelativeName', policy: 'translate', reason: 'Vendor relative name; follows the existing House Rental name behavior.' },
@@ -217,7 +231,10 @@ const AGREEMENT_OF_SALE_FIELD_METADATA: FieldTranslationMetadata[] = [
 const RELEASE_DEED_FIELD_METADATA: FieldTranslationMetadata[] = [
   // ── TRANSLITERATE: names and places; semantic identity must not change ────
   { key: 'releasors__{index}__name', policy: 'transliterate', reason: 'Releasor name; render in the target script without semantic translation.' },
+  { key: 'releasees__{index}__name', policy: 'transliterate', reason: 'Releasee name; render in the target script without semantic translation.' },
+  { key: 'witnesses__{index}__name', policy: 'transliterate', reason: 'Witness name; render in the target script without semantic translation.' },
   { key: 'releasors__{index}__relativeName', policy: 'transliterate', reason: 'Releasor relative name; render in the target script without semantic translation.' },
+  { key: 'releasees__{index}__relativeName', policy: 'transliterate', reason: 'Releasee relative name; render in the target script without semantic translation.' },
   { key: 'releaseeName', policy: 'transliterate', reason: 'Releasee name; render in the target script without semantic translation.' },
   { key: 'releaseeRelativeName', policy: 'transliterate', reason: 'Releasee relative name; render in the target script without semantic translation.' },
   { key: 'originalOwnerName', policy: 'transliterate', reason: 'Original owner name; render in the target script without semantic translation.' },
@@ -233,6 +250,7 @@ const RELEASE_DEED_FIELD_METADATA: FieldTranslationMetadata[] = [
   // ── TRANSLATE: user-entered narrative and descriptive text ────────────────
   { key: 'releasors__{index}__address', policy: 'translate', reason: 'Releasor residential address; translate descriptive address text.' },
   { key: 'releaseeAddress', policy: 'translate', reason: 'Releasee residential address; translate descriptive address text.' },
+  { key: 'releasees__{index}__address', policy: 'translate', reason: 'Releasee residential address; translate descriptive address text.' },
   { key: 'releasors__{index}__secondaryRelation', policy: 'translate', reason: 'Secondary relationship description entered by the user.' },
   { key: 'releasors__{index}__relationshipToReleasee', policy: 'translate', reason: 'Relationship-to-releasee description entered by the user.' },
   { key: 'familyRelationshipNote', policy: 'translate', reason: 'Natural-language family relationship recital.' },
@@ -250,8 +268,11 @@ const RELEASE_DEED_FIELD_METADATA: FieldTranslationMetadata[] = [
   { key: 'releasors__{index}__relationPrefix', policy: 'preserve', reason: 'Controlled S/o/W/o/D/o token; preserve until approved Kannada mapping exists.' },
   { key: 'releasors__{index}__age', policy: 'preserve', reason: 'Numeric age.' },
   { key: 'releaseeSalutation', policy: 'preserve', reason: 'Controlled salutation token; preserve until approved Kannada mapping exists.' },
+  { key: 'releasees__{index}__salutation', policy: 'preserve', reason: 'Controlled salutation token; preserve until approved Kannada mapping exists.' },
   { key: 'releaseeRelationPrefix', policy: 'preserve', reason: 'Controlled S/o/W/o/D/o token; preserve until approved Kannada mapping exists.' },
+  { key: 'releasees__{index}__relationPrefix', policy: 'preserve', reason: 'Controlled S/o/W/o/D/o token; preserve until approved Kannada mapping exists.' },
   { key: 'releaseeAge', policy: 'preserve', reason: 'Numeric age.' },
+  { key: 'releasees__{index}__age', policy: 'preserve', reason: 'Numeric age.' },
   { key: 'acquisitionType', policy: 'preserve', reason: 'Controlled acquisition enum rendered by compiler-owned wording.' },
   { key: 'acquisitionDate', policy: 'preserve', reason: 'Date value; display formatting is compiler-owned.' },
   { key: 'docNumber', policy: 'preserve', reason: 'Registered-document identifier.' },

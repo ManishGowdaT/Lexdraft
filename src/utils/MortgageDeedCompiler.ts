@@ -1,4 +1,4 @@
-import type { MortgageWizardState } from '../types/mortgageDeedWizardTypes';
+import type { MortgageParty, MortgageWizardState, MortgageWitness } from '../types/mortgageDeedWizardTypes';
 import { MORTGAGE_DEED_CSS } from '../../shared/mortgageDeedStyles';
 import { PREVIEW_CLAUSE_BRIDGE_SCRIPT, renderInlineClauseControls } from './previewClauseBridge';
 import { formatLongLegalDate } from '../../shared/legalDate';
@@ -18,6 +18,25 @@ const field = (id: string, input: unknown): string => {
 const amountWordsField = (id: string, input: unknown): string => {
   const text = value(input);
   return /^rupees\b/i.test(text) ? field(id, text) : `Rupees ${field(id, text)} only`;
+};
+
+const partyRows = (state: MortgageWizardState, role: 'mortgagor' | 'mortgagee'): MortgageParty[] => {
+  const rows = role === 'mortgagor' ? state.mortgagors : state.mortgagees;
+  return rows?.length ? rows : [role === 'mortgagor' ? state.mortgagor : state.mortgagee];
+};
+
+const witnessRows = (state: MortgageWizardState): MortgageWitness[] => state.witnessEntries?.length
+  ? state.witnessEntries
+  : [
+    { id: 'witness-1', name: state.witnesses.witness1Name },
+    { id: 'witness-2', name: state.witnesses.witness2Name },
+  ];
+
+const pluralizeMortgageTerms = (text: string, mortgagors: number, mortgagees: number): string => {
+  let output = text;
+  if (mortgagors > 1) output = output.replace(/\bMortgagor\b/g, 'Mortgagors').replace(/\bmortgagor\b/g, 'mortgagors').replace(/\bMORTGAGOR\b/g, 'MORTGAGORS').replace(/\bMortgagors has\b/g, 'Mortgagors have').replace(/\bMortgagors is\b/g, 'Mortgagors are').replace(/\bMortgagors admit\b/g, 'Mortgagors admit').replace(/\bMortgagors hereby mortgage his\b/g, 'Mortgagors hereby mortgage their').replace(/\bHe the Mortgagors\b/g, 'The Mortgagors').replace(/\bhe the Mortgagors\b/g, 'the Mortgagors').replace(/\bhis\b/g, 'their').replace(/\bhe\b/g, 'they').replace(/\bhim\b/g, 'them').replace(/\bthe Mortgagors herein, is\b/g, 'the Mortgagors herein, are').replace(/\bMortgagors has been\b/g, 'Mortgagors have been').replace(/\bMortgagors requested\b/g, 'Mortgagors requested').replace(/\bMortgagors hereby admit\b/g, 'Mortgagors hereby admit');
+  if (mortgagees > 1) output = output.replace(/\bMortgagee\b/g, 'Mortgagees').replace(/\bmortgagee\b/g, 'mortgagees').replace(/\bMORTGAGEE\b/g, 'MORTGAGEES').replace(/\bMortgagees has\b/g, 'Mortgagees have').replace(/\bMortgagees is\b/g, 'Mortgagees are');
+  return output;
 };
 
 function executionDateFields(state: MortgageWizardState): string {
@@ -121,7 +140,9 @@ const mortgageOperativeClauseTexts = (state: MortgageWizardState): string[] => {
   const a = amount(state.loan.amountNumeric);
   const aw = state.loan.amountWords;
   const p = state.property;
-  return [
+  const mortgagorCount = partyRows(state, 'mortgagor').length;
+  const mortgageeCount = partyRows(state, 'mortgagee').length;
+  const clauses = [
     `that pursuant to the said agreement and in consideration of the sum of Rs.${field('loan.amount_numeric', a)} (${amountWordsField('loan.amount_words', aw)}) lent and advanced by the Mortgagee to the Mortgagor on the execution of these presents (receipt whereof the Mortgagor hereby admit). He the Mortgagor hereby covenants with the Mortgagee that he the Mortgagor will pay to the Mortgagee the sum of Rs.${field('loan.amount_numeric', a)} (${amountWordsField('loan.amount_words', aw)}) on ${field('repayment.due_date', formatLongLegalDate(state.repayment.dueDate) || state.repayment.dueDate)} (herein after referred to as the “due date”) with interest thereon in the meanwhile and until repayment of the said sum in full, at the rate of ${field('interest.rate', state.interest.rate)} on the ${field('interest.day', state.interest.day)}day of ${field('interest.month', state.interest.month)} and each subsequent installment on the ${field('repayment.installment_day', state.repayment.installmentDay)} day of each succeeding month until the said principle sum of Rs.${field('loan.amount_numeric', a)} (${amountWordsField('loan.amount_words', aw)}) repaid in full, and the Mortgagor further covenants with the Mortgagee that in the event of the Mortgagor failing to pay any installment of interest, he will be liable to interest on the said installment in default at the same rate as aforesaid from the date of default until payment such installment as and by way of compound interest. Without prejudice to the right of the Mortgagee to take any action on default as herein under provided, and it is agreed and declared that in the event of Mortgagor committing default in payment of any installment of interest or committing breach of any other term of this deed, the whole amount of principal then due with interest thereon will at the option of the Mortgagee become payable forthwith as if the said date had expired.`,
     `And this deed further witnesseth that in consideration aforesaid, the Mortgagor hereby mortgage his said scheduled property situated at ${field('property.location', p.location)} and described in the schedule hereunder written as a security for repayment of the said sum with interest and all other moneys due and payable hereunder with a condition that on the Mortgagor repaying the said principal sum of Rs.${field('loan.amount_numeric', a)} with all interest and other moneys due to the Mortgagee (hereinafter referred to as the Mortgage amount) the Mortgagee will redeem the said scheduled property from the mortgage security and shall if so required by the Mortgagor execute a deed of Release but at the costs of the Mortgagor.`,
     `And it is further agreed and declared by the Mortgagor that in the event of the Mortgagor failing to pay the said principal sum with all interest and other moneys when the same shall become due and payable under these presents, the Mortgagee will become entitled to have the said scheduled property sold through any competent court and to realise and receive the said mortgage amount out of the net sale proceeds of the said scheduled property.`,
@@ -129,6 +150,7 @@ const mortgageOperativeClauseTexts = (state: MortgageWizardState): string[] => {
     `And it is further agreed that during the pendency of the security hereby created and until repayment of the mortgage amount the Mortgagor will get insured and keep insured the buildings and structures standing on the said land against loss and damages due to fire or any other accident in the sum of at least Rs.${field('insurance.cover_amount', amount(state.insurance.coverAmount))} with some Insurance Company of repute and pay all premium n the insurance policy as and when it becomes due and payable in respect thereof to such company and shall hand over the policy to the Mortgagee duly endorsed in his name as assignee and in the event of the Mortgagor failing to do so or to pay the premium, theMortgagee will be entitled to insure the said buildings and structures and/or to pay the premium thereon and the amount paid by the Mortgagee in respect thereof will be deemed to form part of the mortgage amount.`,
     `And it is further agreed that in the event of the said scheduled property being destroyed or damaged by fire or any accident as aforesaid. The Mortgagee will be entitled to receive the insurance claim under such policy to the exclusion of the Mortgagor and to appropriate the same first towards all arrears of interest and then the principal amount or as any part thereof as may be sufficient to pay the mortgage amount due and if any surplus remains the same only will become payable to Mortgagor.`,
   ];
+  return clauses.map(clause => pluralizeMortgageTerms(clause, mortgagorCount, mortgageeCount));
 };
 
 
@@ -145,8 +167,28 @@ export interface MortgageDeedCompileOptions {
 export function compileMortgageDeed(state: MortgageWizardState, options: MortgageDeedCompileOptions = {}): string {
   const interactive = options.interactive === true;
   const clauseLayout = options.clauseLayout ?? state.clauseLayout;
-  const m = state.mortgagor;
-  const e = state.mortgagee;
+  const mortgagors = partyRows(state, 'mortgagor');
+  const mortgagees = partyRows(state, 'mortgagee');
+  const witnesses = witnessRows(state);
+  const partyBlock = (role: 'mortgagor' | 'mortgagee', rows: MortgageParty[]) => rows.map((party, index) => {
+    const legacy = !(role === 'mortgagor' ? state.mortgagors?.length : state.mortgagees?.length);
+    const root = legacy ? role : `${role}s.${index}`;
+    const key = (name: keyof MortgageParty) => {
+      const persistedName = ({ fullName: 'full_name', relationType: 'relation_type', relationName: 'relation_name', ageYears: 'age_years' } as Partial<Record<keyof MortgageParty, string>>)[name] || name;
+      return `${root}.${persistedName}`;
+    };
+    const number = index + 1;
+    const relation = `<p>${field(key('relationType'), party.relationType)} ${field(key('relationName'), party.relationName)},</p>`;
+    const occupation = `<p>occupation ${field(key('occupation'), party.occupation)},</p>`;
+    return `<div class="party-block">
+<p>${number}. ${field(key('title'), party.title)} ${field(key('fullName'), party.fullName)},</p>
+${role === 'mortgagor' ? `${field(key('relationType'), party.relationType)} ${field(key('relationName'), party.relationName)}, occupation ${field(key('occupation'), party.occupation)},` : `${relation}\n${occupation}`}
+${role === 'mortgagor' ? '<p>and</p>' : ''}<p>aged ${field(key('ageYears'), party.ageYears)}${role === 'mortgagor' ? 'years' : ' years'},</p>
+<p>residing at</p>${addressLines(key('address'), party.address)}
+</div>`;
+  }).join('\n');
+  const mortgagorSignatureLines = mortgagors.map((party, index) => `<p class="witness-row">Mortgagor ${index + 1}: [${field(state.mortgagors?.length ? `mortgagors.${index}.full_name` : 'mortgagor.full_name', party.fullName)}]</p>`).join('\n');
+  const mortgageeSignatureLines = mortgagees.map((party, index) => `<p class="witness-row">Mortgagee ${index + 1}: [${field(state.mortgagees?.length ? `mortgagees.${index}.full_name` : 'mortgagee.full_name', party.fullName)}]</p>`).join('\n');
   const p = state.property;
   const a = amount(state.loan.amountNumeric);
   const aw = state.loan.amountWords;
@@ -167,26 +209,17 @@ export function compileMortgageDeed(state: MortgageWizardState, options: Mortgag
 ${state.witnesses.stampPaperSpace === 'yes' ? `<div data-field="witnesses.stamp_paper_space" class="stamp-paper-space" role="note" aria-label="Space for stamp paper">${interactive ? 'SPACE FOR STAMP PAPER' : ''}</div>` : ''}
 <p class="document-title">SIMPLE MORTGAGE-DEED</p>
 <p>This deed of Simple Mortgage is executed on ${executionDateFields(state)} by</p>
-<div class="party-block">
-<p>1. ${field('mortgagor.title', m.title)} ${field('mortgagor.full_name', m.fullName)},</p>
-<p>${field('mortgagor.relation_type', m.relationType)} ${field('mortgagor.relation_name', m.relationName)}, occupation ${field('mortgagor.occupation', m.occupation)},</p>
-<p>and</p><p>aged ${field('mortgagor.age_years', m.ageYears)}years,</p>
-<p>residing at</p>${addressLines('mortgagor.address', m.address)}
-</div>
-<p>herein after called the MORTGAGOR.</p>
+${partyBlock('mortgagor', mortgagors)}
+<p>herein after called the ${mortgagors.length > 1 ? 'MORTGAGORS' : 'MORTGAGOR'}.</p>
 <p>In favour of</p>
-<div class="party-block">
-<p>2. ${field('mortgagee.title', e.title)} ${field('mortgagee.full_name', e.fullName)},</p>
-<p>${field('mortgagee.relation_type', e.relationType)} ${field('mortgagee.relation_name', e.relationName)},</p>
-<p>occupation ${field('mortgagee.occupation', e.occupation)},</p>
-<p>aged ${field('mortgagee.age_years', e.ageYears)} years,</p>
-<p>residing at</p>${addressLines('mortgagee.address', e.address)}
-</div>
-<p>Herein referred to as the MORTGAGEE.</p>
-<p>Whereas, the term Mortgagor and Mortgagee, unless repugnant to the context shall mean and include their representatives heirs, successors, executors, administrators, trustees, legal representatives and assigns.</p>
-<p>Whereas, the Mortgagor herein, is the sole and absolute owner of immovable property bearing No.${field('property.number', p.number)} known as ${field('property.name', p.name)} situated at morefully described in the schedule hereunder written and herein after called the scheduled property.</p>
-<p>Whereas, the Mortgagor is the absolute owner, having acquired the property, by${field('property.acquisition_mode', p.acquisitionMode)} and since then Mortgagor has been in possession and enjoyment of the schedule property and paying taxes and levies thereon, as sole and absolute owner thereof.</p>
-<p>Whereas Mortgagor being in need of money for the purpose of ${field('loan.purpose', state.loan.purpose)}. Mortgagor requested the Mortgagee to lend him a sum of Rs.${field('loan.amount_numeric', a)} (Rs.${field('loan.amount_words', aw)}only) which the Mortgagee has agreed to do on the Mortgagor executing these presents with a view to secure the repayment thereof with interest as herein after provided.</p>
+${partyBlock('mortgagee', mortgagees)}
+<p>Herein referred to as the ${mortgagees.length > 1 ? 'MORTGAGEES' : 'MORTGAGEE'}.</p>
+<p>Whereas, the ${mortgagors.length > 1 || mortgagees.length > 1 ? 'terms' : 'term'} ${mortgagors.length > 1 ? 'Mortgagors' : 'Mortgagor'} and ${mortgagees.length > 1 ? 'Mortgagees' : 'Mortgagee'}, unless repugnant to the context shall mean and include their representatives heirs, successors, executors, administrators, trustees, legal representatives and assigns.</p>
+<p>Whereas, the ${mortgagors.length > 1 ? 'Mortgagors' : 'Mortgagor'} herein, ${mortgagors.length > 1 ? 'are' : 'is'} the ${mortgagors.length > 1 ? 'joint owners' : 'sole and absolute owner'} of immovable property bearing No.${field('property.number', state.property.number)} known as ${field('property.name', state.property.name)} situated at morefully described in the schedule hereunder written and herein after called the scheduled property.</p>
+<p>Whereas, ${mortgagors.length > 1 ? 'the Mortgagors are the joint owners' : 'the Mortgagor is the absolute owner'}, having acquired the property, by${field('property.acquisition_mode', state.property.acquisitionMode)} and since then ${mortgagors.length > 1 ? 'the Mortgagors have' : 'Mortgagor has'} been in possession and enjoyment of the schedule property and paying taxes and levies thereon${mortgagors.length === 1 ? ', as sole and absolute owner thereof' : ''}.</p>
+<p>${mortgagors.length === 1 && mortgagees.length === 1
+  ? `Whereas Mortgagor being in need of money for the purpose of ${field('loan.purpose', state.loan.purpose)}. Mortgagor requested the Mortgagee to lend him a sum of Rs.${field('loan.amount_numeric', a)} (Rs.${field('loan.amount_words', aw)}only) which the Mortgagee has agreed to do on the Mortgagor executing these presents with a view to secure the repayment thereof with interest as herein after provided.`
+  : `Whereas the ${mortgagors.length > 1 ? 'Mortgagors' : 'Mortgagor'} being in need of money for the purpose of ${field('loan.purpose', state.loan.purpose)}. The ${mortgagors.length > 1 ? 'Mortgagors' : 'Mortgagor'} requested the ${mortgagees.length > 1 ? 'Mortgagees' : 'Mortgagee'} to lend ${mortgagors.length > 1 ? 'them' : 'him'} a sum of Rs.${field('loan.amount_numeric', a)} (Rs.${field('loan.amount_words', aw)}only) which the ${mortgagees.length > 1 ? 'Mortgagees have' : 'Mortgagee has'} agreed to do on the ${mortgagors.length > 1 ? 'Mortgagors' : 'Mortgagor'} executing these presents with a view to secure the repayment thereof with interest as herein after provided.`}</p>
 <p class="deed-heading">NOW THIS DEED WITNESSETH</p>
 <div id="section-mortgage-operative-clauses"${interactive ? ' data-section="mortgage-operative-clauses"' : ''}>${clausesHtml}</div>
 <p class="schedule-heading">SCHEDULE</p>
@@ -204,10 +237,12 @@ ${state.witnesses.stampPaperSpace === 'yes' ? `<div data-field="witnesses.stamp_
 <p>(${amountWordsField('property.market_value_words', p.marketValueWords)}).</p>
 <p>The Stamp duty is paid as per Article 34(b) of the Schedule to the Karnataka Stamp Act, 1957.</p>
 <p class="witness-heading">IN WITNESS WHEREOF</p>
-<p>the Mortgagor has put his hand the day and year first hereunder written.</p>
+<p>the ${mortgagors.length > 1 ? 'Mortgagors have put their hands' : 'Mortgagor has put his hand'} the day and year first hereunder written.</p>
 <p>WITNESSES:</p>
-<p class="witness-row">1. ${field('witnesses.witness1_name', state.witnesses.witness1Name)}</p>
-<p class="witness-row">2. ${field('witnesses.witness2_name', state.witnesses.witness2Name)}</p>
+${witnesses.map((witness, index) => `<p class="witness-row">${index + 1}. ${field(state.witnessEntries?.length ? `witnessEntries.${index}.name` : index === 0 ? 'witnesses.witness1_name' : 'witnesses.witness2_name', witness.name)}</p>`).join('\n')}
+<p class="witness-heading">SIGNATURES</p>
+${mortgagorSignatureLines}
+${mortgageeSignatureLines}
 `;
 
   const previewStyles = interactive ? '.mortgage-operative-clause{position:relative}.clause-number{display:inline-block;min-width:24px}.field-active{background:rgba(99,102,241,.15);outline:2px solid rgba(99,102,241,.35);border-radius:2px}.preview-clause-actions{display:inline-flex;vertical-align:middle;margin-left:6px;gap:2px}.preview-clause-actions button{min-width:44px;min-height:44px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;font:600 11px Arial,sans-serif;cursor:pointer}.preview-clause-actions button:first-child{color:#047857;font-size:18px}.preview-clause-actions button:last-child{color:#b91c1c}.preview-clause-actions button:focus-visible,.preview-inserted-text:focus-visible{outline:2px solid #059669;outline-offset:2px}.preview-inserted-text{white-space:pre-wrap;outline:none}' : '';

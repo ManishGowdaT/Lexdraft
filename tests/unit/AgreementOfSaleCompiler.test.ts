@@ -8,6 +8,7 @@ import { DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE } from '../../src/types/agreemen
 import { AGREEMENT_OF_SALE_WIZARD_TABS } from '../../src/config/agreements/agreementOfSaleConfig';
 import { DocumentLanguage } from '../../shared/localization/types';
 import { hasApprovedAgreementOfSaleKannadaContent } from '../../shared/localization/agreementOfSale';
+import { getSigningParties } from '../../src/config/signingProfiles';
 
 describe('Agreement of Sale compiler', () => {
   it('renders repeated consideration and schedule values from one state source', () => {
@@ -47,17 +48,115 @@ describe('Agreement of Sale compiler', () => {
   });
 
   it('serializes the full wizard state without losing repeater data', () => {
+    const witness = { id: 'witness-custom', name: 'Witness One', address: 'Mysuru' };
     const state = {
       ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE,
       totalSaleConsiderationInWordsByLanguage: { en: 'Rupees Five Thousand only', kn: 'ಐದು ಸಾವಿರ ರೂಪಾಯಿ ಮಾತ್ರ' },
       paymentInstallments: [{ ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE.paymentInstallments[0], amountInWordsByLanguage: { en: 'Rupees Five Thousand only', kn: 'ಐದು ಸಾವಿರ ರೂಪಾಯಿ ಮಾತ್ರ' } }],
+      witnesses: [witness],
     };
     const variables = wizardStateToVariables(state);
     expect(typeof variables.paymentInstallments).toBe('string');
     expect(JSON.parse(String(variables.paymentInstallments))).toHaveLength(1);
     expect(JSON.parse(String(variables.paymentInstallments))[0].amountInWordsByLanguage.kn).toBe('ಐದು ಸಾವಿರ ರೂಪಾಯಿ ಮಾತ್ರ');
     expect(JSON.parse(String(variables.totalSaleConsiderationInWordsByLanguage))).toEqual(state.totalSaleConsiderationInWordsByLanguage);
+    expect(JSON.parse(String(variables.witnesses))).toEqual([witness]);
     expect(variables.executionCity).toBe('Bangalore');
+  });
+
+  it('renders every Vendor and Purchaser in the live preview and saved English and Kannada documents', () => {
+    const state = {
+      ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE,
+      vendors: [
+        { id: 'v1', salutation: 'Mr.', name: 'Vendor One', relationPrefix: 'S/o', relativeName: 'Parent One', age: 42, pronoun: 'he', address: 'Vendor One address' },
+        { id: 'v2', salutation: 'Ms.', name: 'Vendor Two', relationPrefix: 'D/o', relativeName: 'Parent Two', age: 39, pronoun: 'she', address: 'Vendor Two address' },
+      ],
+      purchasers: [
+        { id: 'p1', salutation: 'Mrs.', name: 'Purchaser One', relationPrefix: 'W/o', relativeName: 'Parent Three', age: 35, pronoun: 'her', address: 'Purchaser One address' },
+        { id: 'p2', salutation: 'Mr.', name: 'Purchaser Two', relationPrefix: 'S/o', relativeName: 'Parent Four', age: 37, pronoun: 'his', address: 'Purchaser Two address' },
+      ],
+    };
+    const preview = compileAgreementOfSale(state, DocumentLanguage.EN, {}, 'default', { interactive: true });
+    const exported = compileAgreementOfSale(state);
+    for (const name of ['Vendor One', 'Vendor Two', 'Purchaser One', 'Purchaser Two']) {
+      expect(preview).toContain(name);
+      expect(exported).toContain(name);
+    }
+    expect(preview).toContain('data-field="vendors.1.name"');
+    expect(preview).toContain('data-field="purchasers.1.name"');
+    expect(exported).toContain('data-field="vendors.1.address"');
+    expect(exported).toContain('data-field="purchasers.1.address"');
+    const kannada = compileAgreementOfSale(state, DocumentLanguage.KN, {}, '1.0');
+    expect(kannada).toContain('Vendor Two');
+    expect(kannada).toContain('Purchaser Two');
+    expect(kannada).toContain('data-field="vendors.1.name"');
+
+    const saved = wizardStateToVariables(state);
+    expect(JSON.parse(String(saved.vendors))).toHaveLength(2);
+    expect(JSON.parse(String(saved.purchasers))).toHaveLength(2);
+    const signers = getSigningParties('tpl_agreement_of_sale', saved as Record<string, string>);
+    expect(signers.filter(party => party.role === 'Vendor').map(party => party.name)).toEqual(['Vendor One', 'Vendor Two']);
+    expect(signers.filter(party => party.role === 'Purchaser').map(party => party.name)).toEqual(['Purchaser One', 'Purchaser Two']);
+
+  });
+
+  it('renders configured witnesses in generated English and Kannada documents', () => {
+    const state = {
+      ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE,
+      witnesses: [{ id: 'witness-1', name: 'Witness Name', address: 'Witness Address' }],
+      witness1Name: 'Witness Name',
+      witness1Address: 'Witness Address',
+      witness2Name: '',
+      witness2Address: '',
+    };
+
+    const english = compileAgreementOfSale(state);
+    expect(english).toContain('Witness Name');
+    expect(english).toContain('Witness Address');
+    expect(english).not.toContain('witness2Name');
+
+    const kannada = compileAgreementOfSale(state, DocumentLanguage.KN, {}, '1.0');
+    expect(kannada).toContain('Witness Name');
+    expect(kannada).toContain('ಸಾಕ್ಷಿಗಳು:');
+    expect(kannada).not.toContain('ಮಾರಾಟಗಾರ</p>');
+  });
+
+  it('renders unlimited Agreement of Sale witnesses as a clean numbered list in preview and saved output', () => {
+    const state = {
+      ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE,
+      witnesses: [
+        { id: 'witness-1', name: 'Witness One', address: 'First address' },
+        { id: 'witness-2', name: 'Witness Two', address: 'Second address' },
+        { id: 'witness-3', name: 'Witness Three', address: 'Third address' },
+      ],
+    };
+    const preview = compileAgreementOfSale(state, DocumentLanguage.EN, {}, 'default', { interactive: true });
+    const saved = compileAgreementOfSale(state);
+    for (const html of [preview, saved]) {
+      const signing = html.slice(html.indexOf('IN WITNESSETH WHEREOF'));
+      expect(signing).toContain('<p class="left witness-label">WITNESSES:</p>');
+      expect(signing).toContain('1. <span data-field="witness1Name"');
+      expect(signing).toContain('2. <span data-field="witness2Name"');
+      expect(signing).toContain('3. <span data-field="witness3Name"');
+      expect(signing).toContain('Witness Three');
+      expect(signing).not.toContain('VENDOR</p>');
+      expect(signing).not.toContain('signature-1');
+    }
+    expect(preview.indexOf('witness-label')).toBeLessThan(preview.indexOf('witness-name'));
+  });
+
+  it('keeps legacy fixed witness values readable when no structured witness rows exist', () => {
+    const state = {
+      ...DEFAULT_AGREEMENT_OF_SALE_WIZARD_STATE,
+      witnesses: undefined,
+      witness1Name: 'Legacy Witness',
+      witness1Address: 'Legacy Address',
+      witness2Name: '',
+      witness2Address: '',
+    };
+    const html = compileAgreementOfSale(state);
+    expect(html).toContain('Legacy Witness');
+    expect(html).toContain('Legacy Address');
   });
 
   it('reserves the optional blank stamp-paper area before the title in English and Kannada', () => {

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Eye, FileText, Save, Send, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Eye, FileText, Plus, Save, Send, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSummary';
 import { CreateClientModal } from '../common/CreateClientModal';
@@ -8,15 +8,29 @@ import {
   DEFAULT_SPECIAL_POWER_OF_ATTORNEY_STATE,
   composeSpecialPowerOfAttorneyValues,
   validateSpecialPowerOfAttorneyState,
+  type SpecialPowerParty,
+  type SpecialPowerWitness,
   type SpecialPowerOfAttorneyFormState,
 } from '../../../shared/specialPowerOfAttorney';
 import { compileSpecialPowerOfAttorney, getSpecialPowerOfAttorneyClauseOrder } from '../../utils/SpecialPowerOfAttorneyCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
-type FormKey = Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout'>;
+type FormKey = Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout' | 'principalEntries' | 'attorneyEntries' | 'witnessEntries'>;
 type Field = { key: FormKey; label: string; required?: boolean; type?: 'textarea' | 'date' | 'select' | 'number' | 'yesno'; options?: string[]; hint?: string; maxLength?: number };
 type StepId = 'execution' | 'principal' | 'attorney' | 'case' | 'property' | 'witnesses';
+type PartyRole = 'principal' | 'attorney';
+const createParty = (): SpecialPowerParty => ({ title: '', name: '', relationType: 'S/o', relationName: '', age: '', addressLine1: '', addressLine2: '' });
+const flatParty = (state: SpecialPowerOfAttorneyFormState, role: PartyRole): SpecialPowerParty => role === 'principal'
+  ? { title: state.principalTitle, name: state.principalName, relationType: state.principalRelationType, relationName: state.principalRelationName, age: state.principalAge, addressLine1: state.principalAddressLine1, addressLine2: state.principalAddressLine2 }
+  : { title: state.attorneyTitle, name: state.attorneyName, relationType: state.attorneyRelationType, relationName: state.attorneyRelationName, age: state.attorneyAge, addressLine1: state.attorneyAddressLine1, addressLine2: state.attorneyAddressLine2 };
+const partyEntries = (state: SpecialPowerOfAttorneyFormState, role: PartyRole): SpecialPowerParty[] => {
+  const entries = role === 'principal' ? state.principalEntries : state.attorneyEntries;
+  return entries?.length ? entries : [flatParty(state, role)];
+};
+const witnessEntries = (state: SpecialPowerOfAttorneyFormState): SpecialPowerWitness[] => state.witnessEntries?.length
+  ? state.witnessEntries
+  : [{ id: 'legacy-witness-1', name: state.witness1Name }, { id: 'legacy-witness-2', name: state.witness2Name }];
 const steps: Array<{ id: StepId; label: string; description: string }> = [
   { id: 'execution', label: 'Execution Details', description: 'Set when and where the power of attorney is executed.' },
   { id: 'principal', label: 'Principal Details', description: 'Enter the person granting this authority.' },
@@ -37,7 +51,7 @@ const fields: Record<StepId, Field[]> = {
     { key: 'principalRelationName', label: "Relative's name", required: true },
     { key: 'principalAge', label: 'Age', required: true, type: 'number' },
     { key: 'principalAddressLine1', label: 'Address — line 1', required: true, hint: 'Enter the address in the same line order in which it should appear in the deed.' },
-    { key: 'principalAddressLine2', label: 'Address — line 2', required: true },
+    { key: 'principalAddressLine2', label: 'Address — line 2' },
   ],
   attorney: [
     { key: 'attorneyTitle', label: 'Salutation', type: 'select', options: ['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'] },
@@ -46,7 +60,7 @@ const fields: Record<StepId, Field[]> = {
     { key: 'attorneyRelationName', label: "Relative's name", required: true },
     { key: 'attorneyAge', label: 'Age', required: true, type: 'number' },
     { key: 'attorneyAddressLine1', label: 'Address — line 1', required: true, hint: 'Enter the address in the same line order in which it should appear in the deed.' },
-    { key: 'attorneyAddressLine2', label: 'Address — line 2', required: true },
+    { key: 'attorneyAddressLine2', label: 'Address — line 2' },
   ],
   case: [
     { key: 'appellantName', label: 'Appellant name', required: true },
@@ -98,7 +112,7 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
   const stateRef = useRef(state);
   const pendingClauseFocus = useRef<string | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
-  const [errors, setErrors] = useState<Partial<Record<FormKey, string>>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [clientId, setClientId] = useState(assignedTask?.clientId || clients[0]?.id || '');
   const [matterId, setMatterId] = useState(assignedTask?.matterId || '');
   const [createClientOpen, setCreateClientOpen] = useState(false);
@@ -175,16 +189,120 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
   const update = (key: FormKey, value: string) => {
     pendingPreviewField.current = previewFieldKeys[key];
     const next = { ...stateRef.current, [key]: value };
+    const partyMapping: Partial<Record<FormKey, [PartyRole, keyof SpecialPowerParty]>> = {
+      principalTitle: ['principal', 'title'], principalName: ['principal', 'name'], principalRelationType: ['principal', 'relationType'], principalRelationName: ['principal', 'relationName'], principalAge: ['principal', 'age'], principalAddressLine1: ['principal', 'addressLine1'], principalAddressLine2: ['principal', 'addressLine2'],
+      attorneyTitle: ['attorney', 'title'], attorneyName: ['attorney', 'name'], attorneyRelationType: ['attorney', 'relationType'], attorneyRelationName: ['attorney', 'relationName'], attorneyAge: ['attorney', 'age'], attorneyAddressLine1: ['attorney', 'addressLine1'], attorneyAddressLine2: ['attorney', 'addressLine2'],
+    };
+    const mapping = partyMapping[key];
+    if (mapping) {
+      const [role, property] = mapping;
+      const currentEntries = role === 'principal' ? next.principalEntries : next.attorneyEntries;
+      if (currentEntries?.length) {
+        const updated = currentEntries.map((party, index) => index === 0 ? { ...party, [property]: value } : party);
+        if (role === 'principal') next.principalEntries = updated;
+        else next.attorneyEntries = updated;
+      }
+    }
+    if (key === 'witness1Name' || key === 'witness2Name') {
+      const entries = witnessEntries(stateRef.current).map((row, index) => index === (key === 'witness1Name' ? 0 : 1) ? { ...row, name: value } : row);
+      next.witnessEntries = entries;
+    }
     stateRef.current = next;
     setState(next);
     setErrors(previous => { const next = { ...previous }; delete next[key]; return next; });
   };
+  const updateParty = (role: PartyRole, index: number, key: keyof SpecialPowerParty, value: string) => {
+    const entries = partyEntries(stateRef.current, role).map((party, row) => row === index ? { ...party, [key]: value } : party);
+    const first = entries[0];
+    const prefix = role === 'principal' ? 'principal' : 'attorney';
+    const next = {
+      ...stateRef.current,
+      [role === 'principal' ? 'principalEntries' : 'attorneyEntries']: entries,
+      [`${prefix}Title`]: first.title,
+      [`${prefix}Name`]: first.name,
+      [`${prefix}RelationType`]: first.relationType,
+      [`${prefix}RelationName`]: first.relationName,
+      [`${prefix}Age`]: first.age,
+      [`${prefix}AddressLine1`]: first.addressLine1,
+      [`${prefix}AddressLine2`]: first.addressLine2,
+    } as SpecialPowerOfAttorneyFormState;
+    stateRef.current = next;
+    setState(next);
+    setErrors(previous => { const updated = { ...previous }; delete updated[`${role}Entries.${index}.${key}`]; delete updated[`${role}${index === 0 ? '' : `Entries.${index}.`}${key}`]; return updated; });
+  };
+  const removeParty = (role: PartyRole, index: number) => {
+    const entries = partyEntries(stateRef.current, role).filter((_, row) => row !== index);
+    if (!entries.length) return;
+    const current = stateRef.current;
+    const next = { ...current, [role === 'principal' ? 'principalEntries' : 'attorneyEntries']: entries } as SpecialPowerOfAttorneyFormState;
+    const first = entries[0];
+    if (role === 'principal') Object.assign(next, { principalTitle: first.title, principalName: first.name, principalRelationType: first.relationType, principalRelationName: first.relationName, principalAge: first.age, principalAddressLine1: first.addressLine1, principalAddressLine2: first.addressLine2 });
+    else Object.assign(next, { attorneyTitle: first.title, attorneyName: first.name, attorneyRelationType: first.relationType, attorneyRelationName: first.relationName, attorneyAge: first.age, attorneyAddressLine1: first.addressLine1, attorneyAddressLine2: first.addressLine2 });
+    stateRef.current = next;
+    setState(next);
+    setErrors(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !key.startsWith(`${role}Entries.${index}.`))));
+  };
+  const addParty = (role: PartyRole) => {
+    const entries = [...partyEntries(stateRef.current, role), createParty()];
+    const next = { ...stateRef.current, [role === 'principal' ? 'principalEntries' : 'attorneyEntries']: entries };
+    stateRef.current = next;
+    setState(next);
+  };
+  const updateWitness = (index: number, name: string) => {
+    const entries = witnessEntries(stateRef.current).map((witness, row) => row === index ? { ...witness, name } : witness);
+    const next = { ...stateRef.current, witnessEntries: entries, witness1Name: entries[0]?.name || '', witness2Name: entries[1]?.name || '' };
+    stateRef.current = next;
+    setState(next);
+    setErrors(previous => { const updated = { ...previous }; delete updated[`witnessEntries.${index}.name`]; delete updated[index === 0 ? 'witness1Name' : 'witness2Name']; return updated; });
+  };
+  const addWitness = () => {
+    const entries = [...witnessEntries(stateRef.current), { id: `witness-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`, name: '' }];
+    const next = { ...stateRef.current, witnessEntries: entries };
+    stateRef.current = next;
+    setState(next);
+  };
+  const removeWitness = (index: number) => {
+    const entries = witnessEntries(stateRef.current).filter((_, row) => row !== index);
+    if (entries.length < 2) return;
+    const next = { ...stateRef.current, witnessEntries: entries, witness1Name: entries[0]?.name || '', witness2Name: entries[1]?.name || '' };
+    stateRef.current = next;
+    setState(next);
+  };
   const validateThrough = (lastIndex: number) => {
     const keys = new Set(steps.slice(0, lastIndex + 1).flatMap(item => fields[item.id].map(field => field.key)));
     const all = validateSpecialPowerOfAttorneyState(state);
-    const current = Object.fromEntries(Object.entries(all).filter(([key]) => keys.has(key as FormKey))) as typeof all;
+    const includesDynamic = (key: string) => (lastIndex >= 1 && key.startsWith('principalEntries.'))
+      || (lastIndex >= 2 && key.startsWith('attorneyEntries.'))
+      || (lastIndex >= 5 && key.startsWith('witnessEntries.'));
+    const current = Object.fromEntries(Object.entries(all).filter(([key]) => keys.has(key as FormKey) || includesDynamic(key)));
     setErrors(current);
     return current;
+  };
+  const issueStepIndex = (invalid: Record<string, string>): number => {
+    const ordinary = steps.findIndex(item => fields[item.id].some(field => invalid[field.key]));
+    if (ordinary >= 0) return ordinary;
+    const dynamic = Object.keys(invalid).find(key => /^(principalEntries|attorneyEntries|witnessEntries)\./.test(key));
+    return dynamic?.startsWith('principalEntries.') ? 1 : dynamic?.startsWith('attorneyEntries.') ? 2 : dynamic?.startsWith('witnessEntries.') ? 5 : 0;
+  };
+  const focusFirstIssue = (invalid: Record<string, string>) => {
+    const issueKey = Object.keys(invalid)[0];
+    if (!issueKey) return;
+    const input = formScrollRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    let previewKey = issueKey;
+    const fieldName = issueKey.split('.').at(-1);
+    const mapped: Record<string, string> = { name: 'full_name', relationType: 'relation_type', relationName: 'relation_name', age: 'age_years', addressLine1: 'address_line_1', addressLine2: 'address_line_2' };
+    if (issueKey.startsWith('principalEntries.')) previewKey = issueKey.replace(/\.(title|name|relationType|relationName|age|addressLine1|addressLine2)$/, `.${mapped[fieldName || ''] || fieldName}`);
+    else if (issueKey.startsWith('attorneyEntries.')) previewKey = issueKey.replace(/\.(title|name|relationType|relationName|age|addressLine1|addressLine2)$/, `.${mapped[fieldName || ''] || fieldName}`);
+    else if (issueKey.startsWith('witnessEntries.')) previewKey = issueKey;
+    else if (issueKey === 'witness1Name') previewKey = 'witnesses.witness_1_name';
+    else if (issueKey === 'witness2Name') previewKey = 'witnesses.witness_2_name';
+    else {
+      const field = issueKey as FormKey;
+      if (previewFieldKeys[field]) previewKey = previewFieldKeys[field];
+    }
+    scrollToPreviewKey(previewKey);
   };
   const goTo = (index: number) => {
     if (index <= stepIndex) {
@@ -197,14 +315,8 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
       if (stateRef.current !== state) setState(stateRef.current);
       setStepIndex(index);
     } else {
-      const firstInvalid = steps.find(item => fields[item.id].some(field => invalid[field.key]))?.id;
-      const firstField = firstInvalid ? fields[firstInvalid].find(field => invalid[field.key]) : undefined;
-      setStepIndex(Math.max(0, steps.findIndex(item => item.id === firstInvalid)));
-      if (firstField) window.setTimeout(() => {
-        document.getElementById(`spa-${firstField.key}`)?.focus({ preventScroll: true });
-        document.getElementById(`spa-${firstField.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        scrollToPreviewField(firstField.key);
-      }, 80);
+      setStepIndex(issueStepIndex(invalid));
+      window.setTimeout(() => focusFirstIssue(invalid), 80);
     }
   };
   const handlePreviewLoad = () => {
@@ -226,8 +338,10 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
     }
   };
   const scrollToPreviewField = (key: FormKey) => {
-    pendingPreviewField.current = previewFieldKeys[key];
-    const fieldKey = pendingPreviewField.current;
+    scrollToPreviewKey(previewFieldKeys[key]);
+  };
+  const scrollToPreviewKey = (fieldKey: string) => {
+    pendingPreviewField.current = fieldKey;
     lastPreviewField.current = fieldKey;
     window.setTimeout(() => {
       if (pendingPreviewField.current !== fieldKey) return;
@@ -238,14 +352,8 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
   const saveDocument = async (submitForReview: boolean) => {
     const invalid = validateThrough(steps.length - 1);
     if (Object.keys(invalid).length) {
-      const firstInvalidStep = steps.findIndex(item => fields[item.id].some(field => invalid[field.key]));
-      setStepIndex(Math.max(0, firstInvalidStep));
-      const invalidField = fields[steps[Math.max(0, firstInvalidStep)].id].find(field => invalid[field.key]);
-      if (invalidField) window.setTimeout(() => {
-        document.getElementById(`spa-${invalidField.key}`)?.focus({ preventScroll: true });
-        document.getElementById(`spa-${invalidField.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        scrollToPreviewField(invalidField.key);
-      }, 80);
+      setStepIndex(issueStepIndex(invalid));
+      window.setTimeout(() => focusFirstIssue(invalid), 80);
       showToast('Please complete the highlighted required fields before saving.', 'error');
       return;
     }
@@ -260,7 +368,7 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
       const saveValues = composeSpecialPowerOfAttorneyValues(saveState);
       const exportHtml = compileSpecialPowerOfAttorney(saveState);
       const { clauseLayout: _savedClauseLayout, ...formState } = saveState;
-      const variables = Object.fromEntries(Object.entries({ ...formState, ...saveValues, __content__: exportHtml, special_power_of_attorney_state: JSON.stringify(saveState) }).map(([key, value]) => [key, String(value)]));
+      const variables = Object.fromEntries(Object.entries({ ...formState, ...saveValues, __content__: exportHtml, special_power_of_attorney_state: JSON.stringify(saveState) }).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]));
       const doc = await generateDocument(template.id, clientId, matter, variables, assignedTask?.priority || 'high', assignedTask?.dueDate || '', assignedTask?.id, template.version, 'en');
       if (!doc?.id) return;
       if (submitForReview) await submitDocumentForReview(doc.id);
@@ -299,7 +407,24 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
           <div className="mb-6"><div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">Step {stepIndex + 1} of {steps.length}</span><span className="text-xs font-medium text-slate-500 dark:text-slate-400">{Math.round(((stepIndex + 1) / steps.length) * 100)}% Complete</span></div><div className="mb-3 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-hidden="true">{steps.map((item, index) => <div key={item.id} className={`h-1.5 rounded-full transition-all duration-300 ${index < stepIndex ? 'bg-emerald-500 dark:bg-emerald-400' : index === stepIndex ? 'bg-blue-600 shadow-sm dark:bg-blue-400' : 'bg-slate-200 dark:bg-slate-800'}`} title={`${index + 1}. ${item.label}`}/>)}</div><h2 className="text-xl font-bold">{step.label}</h2><p className="mt-1 text-sm text-slate-500">{step.description}</p></div>
           <div className="mb-8">
             <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-800"><h3 className="text-base font-bold text-slate-700 dark:text-slate-200">{step.label}</h3></div>
+            {step.id === 'witnesses' && <div className="mb-6 space-y-3">
+              {witnessEntries(state).map((witness, index) => {
+                const issueKey = state.witnessEntries?.length ? `witnessEntries.${index}.name` : index === 0 ? 'witness1Name' : 'witness2Name';
+                const previewKey = state.witnessEntries?.length ? `witnessEntries.${index}.name` : index === 0 ? 'witnesses.witness_1_name' : 'witnesses.witness_2_name';
+                const control = `spa-witness-${index}`;
+                return <fieldset key={witness.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                  <legend className="px-2 text-sm font-bold">Witness {index + 1}</legend>
+                  <label htmlFor={control} className="mb-1 block text-sm font-semibold">Witness {index + 1} name <span className="text-rose-500">*</span></label>
+                  <input id={control} maxLength={70} value={witness.name} onFocus={() => scrollToPreviewKey(previewKey)} onChange={event => updateWitness(index, event.target.value)} className={`${inputClass} ${errors[issueKey] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[issueKey])} />
+                  {errors[issueKey] && <p role="alert" className="mt-1 text-xs text-rose-500">{errors[issueKey]}</p>}
+                  {index >= 2 && <button type="button" onClick={() => removeWitness(index)} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline"><Trash2 size={13} /> Remove witness {index + 1}</button>}
+                </fieldset>;
+              })}
+              <p className="text-xs text-slate-500">At least two witnesses are required by this agreement. You can add more witness name lines as needed.</p>
+              <button type="button" onClick={addWitness} className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-200"><Plus size={15}/>Add witness</button>
+            </div>}
             {activeFields.map(field => {
+              if (step.id === 'witnesses' && (field.key === 'witness1Name' || field.key === 'witness2Name')) return null;
               if (Object.values(pairedFields).includes(field.key)) return null;
               const pairedKey = pairedFields[field.key];
               const pairedField = pairedKey ? activeFields.find(candidate => candidate.key === pairedKey) : undefined;
@@ -317,6 +442,45 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
                 : renderField(field);
             })}
           </div>
+          {(step.id === 'principal' || step.id === 'attorney') && (() => {
+            const role: PartyRole = step.id;
+            const roleLabel = role === 'principal' ? 'Principal' : 'Attorney Holder';
+            const entries = partyEntries(state, role);
+            const defs: Array<{ key: keyof SpecialPowerParty; label: string; preview: string; type?: 'select' | 'number'; options?: string[] }> = [
+              { key: 'title', label: 'Salutation', preview: 'title', type: 'select', options: ['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'] },
+              { key: 'name', label: 'Full name', preview: 'full_name' },
+              { key: 'relationType', label: 'Relation type', preview: 'relation_type', type: 'select', options: ['S/o', 'D/o', 'W/o', 'C/o'] },
+              { key: 'relationName', label: "Relative's name", preview: 'relation_name' },
+              { key: 'age', label: 'Age', preview: 'age_years', type: 'number' },
+              { key: 'addressLine1', label: 'Address — line 1', preview: 'address_line_1' },
+              { key: 'addressLine2', label: 'Address — line 2', preview: 'address_line_2' },
+            ];
+            const pathRole = role === 'principal' ? 'principalEntries' : 'attorneyEntries';
+            return <div className="mb-6 space-y-3">
+              {entries.slice(1).map((party, offset) => {
+                const index = offset + 1;
+                return <fieldset key={`${role}-${index}`} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                  <legend className="px-2 text-sm font-bold">{roleLabel} {index + 1}</legend>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {defs.map(def => {
+                      const errorKey = `${pathRole}.${index}.${def.key}`;
+                      const previewKey = `${pathRole}.${index}.${def.preview}`;
+                      const id = `spa-repeat-${role}-${index}-${def.key}`;
+                      return <div key={def.key} className={def.key === 'age' || def.key.startsWith('address') ? 'sm:col-span-2' : ''}>
+                        <label htmlFor={id} className="mb-1 block text-sm font-semibold">{def.label}{def.key !== 'title' && def.key !== 'addressLine2' && <span className="ml-1 text-rose-500">*</span>}</label>
+                        {def.type === 'select' ? <select id={id} value={party[def.key]} onFocus={() => scrollToPreviewKey(previewKey)} onChange={event => updateParty(role, index, def.key, event.target.value)} className={`${inputClass} ${errors[errorKey] ? 'border-rose-500' : ''}`}><option value="">Select...</option>{def.options?.map(option => <option key={option} value={option}>{option}</option>)}</select>
+                          : <input id={id} type={def.type === 'number' ? 'number' : 'text'} min={def.type === 'number' ? 1 : undefined} max={def.type === 'number' ? 120 : undefined} maxLength={160} value={party[def.key]} onFocus={() => scrollToPreviewKey(previewKey)} onChange={event => updateParty(role, index, def.key, event.target.value)} className={`${inputClass} ${errors[errorKey] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[errorKey])}/>}
+                        {errors[errorKey] && <p role="alert" className="mt-1 text-xs text-rose-500">{errors[errorKey]}</p>}
+                      </div>;
+                    })}
+                  </div>
+                  <button type="button" onClick={() => removeParty(role, index)} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline"><Trash2 size={13}/>Remove {roleLabel.toLowerCase()} {index + 1}</button>
+                </fieldset>;
+              })}
+              {entries.length > 1 && <button type="button" onClick={() => removeParty(role, 0)} className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline"><Trash2 size={13}/>Remove first {roleLabel.toLowerCase()} (the next entry becomes first)</button>}
+              <button type="button" onClick={() => addParty(role)} className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-200"><Plus size={15}/>Add {roleLabel.toLowerCase()}</button>
+            </div>;
+          })()}
           {stepIndex === steps.length - 1 && <div aria-label="Save to Document Vault" className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80">
             <h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-600"/>Save to Document Vault</h3>
             {isAssigned ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} className="mb-4" /> : <label className="mb-4 block text-sm font-semibold text-slate-700 dark:text-slate-300">Client<select aria-label="Document client" value={clientId} onChange={event => { setClientId(event.target.value); setMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select a client…</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>}
