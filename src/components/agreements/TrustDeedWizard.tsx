@@ -263,7 +263,7 @@ export const TrustDeedWizard: React.FC = () => {
   const [generatedDocumentId, setGeneratedDocumentId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const formScrollRef = useRef<HTMLElement>(null);
+  const formScrollRef = useRef<HTMLDivElement>(null);
   const lastPreviewTargetRef = useRef<{ fieldKey?: string; targetText?: string; smooth?: boolean; flash?: boolean } | null>(null);
   const stateRef = useRef(state);
   const pendingClauseFocusRef = useRef<string | null>(null);
