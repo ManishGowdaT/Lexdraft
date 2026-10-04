@@ -1,8 +1,15 @@
 /* Public client authentication pages and the client branch of shared login. */
 .client-auth {
+  --client-action-label: var(--color-ink-black);
+  --radius-buttons: 12px;
   background: var(--color-stone-canvas);
   color: var(--color-ink-black);
   font-family: var(--font-inter);
+}
+
+.client-auth.dark, .dark .client-auth,
+.reset-auth.dark, .dark .reset-auth {
+  --client-action-label: var(--color-soot);
 }
 
 .client-auth :is(h1, h2) {
@@ -54,9 +61,17 @@
 .client-auth :is(button, a)[class*="bg-slate-900"] {
   border-color: var(--color-cyan-signal);
   background: var(--color-primary-action-fill);
-  color: var(--color-soot);
+  color: var(--client-action-label);
   font-weight: 600;
 }
+
+.client-auth :is(button, a)[class*="bg-sky-700"]:not(:disabled):hover,
+.client-auth :is(button, a)[class*="bg-slate-900"]:not(:disabled):hover {
+  background: var(--color-cyan-edge);
+  color: var(--client-action-label);
+}
+
+.client-auth button:disabled { cursor: not-allowed; }
 
 .client-auth a[class*="text-sky-800"] {
   color: var(--color-cyan-edge);
@@ -69,6 +84,7 @@
 
 /* The reset token URL does not carry a role, so use neutral LexDraft styling. */
 .reset-auth {
+  --client-action-label: var(--color-ink-black);
   min-height: 100vh;
   background: var(--color-stone-canvas);
   color: var(--color-ink-black);
@@ -119,7 +135,7 @@
   border-color: var(--color-cyan-signal);
   border-radius: var(--radius-buttons);
   background: var(--color-primary-action-fill);
-  color: var(--color-soot);
+  color: var(--client-action-label);
   font-family: var(--font-inter);
   font-size: 0.875rem;
   font-weight: 600;

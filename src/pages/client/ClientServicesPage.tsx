@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api, ApiError } from '../../services/api';
 import { useApp } from '../../context/AppContext';
-import { FileText } from 'lucide-react';
+import { ArrowUpRight, FileText } from 'lucide-react';
 import '../../components/client/client-ui.css';
 
 type ServiceItem = {
@@ -104,7 +104,7 @@ export const ClientServicesPage: React.FC = () => {
     </header>
 
     {loading && <p role="status" className="rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 text-sm text-[var(--color-warm-gray)]">Loading available documents…</p>}
-    {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900">{error}<button type="button" onClick={() => void loadServices()} className="ml-3 font-semibold underline underline-offset-2">Try again</button></div>}
+    {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900">{error}<button type="button" onClick={() => void loadServices()} className="client-action-quiet ml-3 font-semibold underline underline-offset-2">Try again</button></div>}
 
     {!loading && !error && reference && <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 sm:p-8" role="status">
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-800">Request confirmation</p>
@@ -113,17 +113,17 @@ export const ClientServicesPage: React.FC = () => {
       <p className="mt-4 text-sm text-emerald-900">Reference: <span className="font-mono font-semibold">{reference}</span></p>
       <div className="mt-6 flex flex-wrap gap-3">
         {isPortalClient && <Link to="/client/requests" state={{ submitted: true, requestId }} className="inline-flex min-h-11 items-center border border-emerald-800 px-5 text-sm font-semibold text-emerald-950 hover:bg-emerald-100">View my request</Link>}
-        <button type="button" onClick={startAnotherRequest} className="min-h-11 bg-slate-900 px-5 text-sm font-semibold text-white">Browse documents</button>
+        <button type="button" onClick={startAnotherRequest} className="min-h-11 client-action-primary px-5 text-sm font-semibold text-white">Browse documents</button>
       </div>
     </section>}
 
     {!loading && !error && !reference && !selected && (items.length ? <section aria-label="Available legal documents" className="grid gap-4 sm:grid-cols-2">
-      {items.map(item => <article key={item.id} className="flex min-h-56 flex-col rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-6">
-        {isPortalClient && <span className="client-service-icon" aria-hidden="true"><FileText size={36} strokeWidth={1.1} /></span>}
+      {items.map((item, index) => <article key={item.id} className="flex min-h-56 flex-col rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-6">
+        {isPortalClient && <div className="client-service-card-top" aria-hidden="true"><span className="client-service-icon"><FileText size={30} strokeWidth={1.3} /></span><span className="client-service-number">{String(index + 1).padStart(2, '0')}</span></div>}
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-cyan-edge)]">{item.category}</p>
         <h2 className="mt-3 text-xl font-semibold tracking-tight">{item.title}</h2>
         <p className="mt-2 flex-1 text-sm leading-6 text-[var(--color-warm-gray)]">{item.description}</p>
-        <button type="button" onClick={() => chooseService(item)} className="mt-5 min-h-11 self-start bg-slate-900 px-5 text-sm font-semibold text-white">Request this document</button>
+        <button type="button" onClick={() => chooseService(item)} className="mt-5 inline-flex min-h-11 items-center gap-3 self-start client-action-primary px-5 text-sm font-semibold"><span>Request this document</span><ArrowUpRight size={17} aria-hidden="true" /></button>
       </article>)}
     </section> : <div className="rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-8 text-center">
       <h2 className="text-lg font-semibold">No documents are available yet</h2>
@@ -131,7 +131,7 @@ export const ClientServicesPage: React.FC = () => {
     </div>)}
 
     {!loading && !error && !reference && selected && <form onSubmit={event => void submit(event)} className="space-y-6 rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-7">
-      <button type="button" onClick={() => { setSelected(null); setError(''); }} className="min-h-0 border-0 bg-transparent px-0 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline">← All documents</button>
+      <button type="button" onClick={() => { setSelected(null); setError(''); }} className="client-action-quiet min-h-0 border-0 bg-transparent px-0 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline">← All documents</button>
       <div className="border-b border-[var(--color-stone-border)] pb-5">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-cyan-edge)]">Selected document</p>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight">{selected.title}</h2>
@@ -148,7 +148,7 @@ export const ClientServicesPage: React.FC = () => {
         <label className="text-sm font-medium">Phone number *<input required type="tel" autoComplete="tel" maxLength={24} value={contactPhone} onChange={event => setContactPhone(event.target.value)} className={inputClass} /></label>
       </div>
       <p className="max-w-3xl border-l-2 border-[var(--color-stone-muted)] pl-4 text-sm leading-6 text-[var(--color-warm-gray)]">Your contact details and selected document will be sent to the firm so a Partner can review and contact you. This request does not create a legal document.</p>
-      <button disabled={saving} className="min-h-11 bg-slate-900 px-5 text-sm font-semibold text-white disabled:opacity-60">{saving ? 'Sending request…' : 'Send request'}</button>
+      <button disabled={saving} className="min-h-11 client-action-primary px-5 text-sm font-semibold text-white disabled:opacity-60">{saving ? 'Sending request…' : 'Send request'}</button>
     </form>}
   </div>;
 };

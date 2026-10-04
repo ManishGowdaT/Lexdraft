@@ -151,7 +151,7 @@ export function ClientFulfillmentPanel({ releaseId, matterId }: { releaseId: str
         {option === 'SELF_PICKUP' && <span className="mt-1 block text-xs font-normal text-[var(--color-warm-gray)]">Not required for self pickup.</span>}
       </label>
       <div className="sm:col-span-2">
-        <button type="submit" disabled={busy} className="inline-flex min-h-11 items-center gap-2 bg-slate-900 px-5 text-sm font-semibold text-white disabled:opacity-50">
+        <button type="submit" disabled={busy} className="inline-flex min-h-11 items-center gap-2 client-action-primary px-5 text-sm font-semibold text-white disabled:opacity-50">
           <PackageCheck size={16} aria-hidden="true" />{busy ? 'Processing…' : option === 'SELF_PICKUP' ? 'Arrange pickup' : 'Get fulfillment quote'}
         </button>
       </div>
@@ -163,7 +163,7 @@ export function ClientFulfillmentPanel({ releaseId, matterId }: { releaseId: str
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Server-prepared total</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight">{quote.currency} {(quote.totalPaise / 100).toFixed(2)}</p>
         </div>
-        {quote.totalPaise > 0 && <button type="button" disabled={busy} onClick={() => void pay()} className="inline-flex min-h-11 items-center gap-2 bg-slate-900 px-5 text-sm font-semibold text-white disabled:opacity-50">
+        {quote.totalPaise > 0 && <button type="button" disabled={busy} onClick={() => void pay()} className="inline-flex min-h-11 items-center gap-2 client-action-primary px-5 text-sm font-semibold text-white disabled:opacity-50">
           <CreditCard size={16} aria-hidden="true" />Open TEST checkout
         </button>}
       </div>

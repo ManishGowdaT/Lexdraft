@@ -60,7 +60,7 @@ export const ClientAccountPage: React.FC = () => {
       <p className="mt-4 max-w-3xl text-sm leading-6 text-[var(--color-warm-gray)]">Send a password reset link to your verified email. Completing a reset signs out other active sessions.</p>
       {resetNotice && <p className="mt-5 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm leading-6 text-emerald-900" role="status"><CheckCircle2 size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{resetNotice}</p>}
       {resetError && <p className="mt-5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm leading-6 text-rose-900" role="alert"><AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{resetError}</p>}
-      <button type="button" onClick={() => void requestPasswordReset()} disabled={sending} className="mt-5 inline-flex min-h-11 items-center gap-2 bg-slate-900 px-5 text-sm font-semibold text-white disabled:opacity-60">
+      <button type="button" onClick={() => void requestPasswordReset()} disabled={sending} className="mt-5 inline-flex min-h-11 items-center gap-2 client-action-primary px-5 text-sm font-semibold text-white disabled:opacity-60">
         <Mail size={16} aria-hidden="true" />{sending ? 'Sending reset link…' : 'Send password reset link'}
       </button>
     </section>

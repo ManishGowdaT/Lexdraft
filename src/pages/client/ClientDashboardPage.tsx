@@ -28,7 +28,7 @@ export const ClientDashboardPage: React.FC = () => {
       </button>
     </header>
 
-    <ClientOverviewExperience />
+    <ClientOverviewExperience summary={data ? { requests: data.requests.length, matters: data.cases.length, documents: data.cases.reduce((total: number, item: any) => total + item.documents.length, 0) } : undefined} />
     <WorkspaceState {...state} />
 
     {data && <>
@@ -111,7 +111,7 @@ export const ClientDashboardPage: React.FC = () => {
 
       <div className="flex flex-col items-start justify-between gap-3 border-t border-[var(--color-stone-border)] pt-6 sm:flex-row sm:items-center">
         <p className="text-sm text-[var(--color-warm-gray)]">Need help choosing a document?</p>
-        <Link className="inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-900 px-5 text-sm font-semibold text-white" to="/client/services">Browse legal services <ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link className="inline-flex min-h-11 items-center gap-2 rounded-full client-action-primary px-5 text-sm font-semibold text-white" to="/client/services">Browse legal services <ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
     </>}
   </div>;

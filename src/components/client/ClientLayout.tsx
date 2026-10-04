@@ -101,7 +101,7 @@ export const ClientLayout: React.FC = () => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExploreOpen(false);
     }}>
       <div className="client-topbar-inner">
-        <Link to="/client" className="client-brand" aria-label="LexDraft client home"><Scale size={23} strokeWidth={1.7} aria-hidden="true" /><span>LexDraft</span></Link>
+        <Link to="/client" className="client-brand" aria-label="LexDraft client home"><Scale size={23} strokeWidth={1.7} aria-hidden="true" /><span>LexDraft</span><span className="client-brand-context">Client</span></Link>
         <nav className="client-desktop-nav" aria-label="Client navigation">
           {workspaceLinks.map(({ to, label, end }) => <NavLink key={to} to={to} end={end} onClick={closeMenus} onMouseEnter={() => setExploreOpen(to !== '/client' && to !== '/client/help')} className={({ isActive }) => `client-top-link${isActive ? ' is-active' : ''}`}>{label}</NavLink>)}
         </nav>
@@ -116,7 +116,7 @@ export const ClientLayout: React.FC = () => {
         <div className="client-mega-inner">
           <div><p className="client-menu-caption">Explore your workspace</p>{workspaceLinks.slice(0, 5).map(({ to, label }) => <Link key={to} to={to} onClick={closeMenus} className="client-mega-primary">{label}<ArrowUpRight size={20} aria-hidden="true" /></Link>)}</div>
           <div><p className="client-menu-caption">Your account</p><Link to="/client/account" onClick={closeMenus} className="client-mega-secondary"><strong>Account</strong><span>Your profile and sign-in security.</span></Link><Link to="/client/help" onClick={closeMenus} className="client-mega-secondary"><strong>Client help</strong><span>Guidance when you need it.</span></Link><button type="button" onClick={() => void signOut()} className="client-mega-signout">Sign out <LogOut size={15} aria-hidden="true" /></button></div>
-          <div className="client-menu-note"><Scale size={32} strokeWidth={1.3} aria-hidden="true" /><h2>Clarity at every step.</h2><p>A secure space to follow your legal work and shared documents.</p></div>
+          <div className="client-menu-note"><Scale size={32} strokeWidth={1.3} aria-hidden="true" /><h2>Your client workspace</h2><p>A secure space to follow your legal work and shared documents.</p></div>
         </div>
       </div>}
     </header>

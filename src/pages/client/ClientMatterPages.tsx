@@ -306,7 +306,7 @@ export const ClientDocumentPage: React.FC = () => {
 
         {pending && doc.canDecide && <div className="mt-6 space-y-3 border-t border-[var(--color-stone-border)] pt-5">
           <p className="text-sm leading-6 text-[var(--color-warm-gray)]">Review this released version and choose whether to approve it or request changes.</p>
-          <button type="button" disabled={saving} onClick={() => setConfirm('approve')} className="w-full bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">Approve this version</button>
+          <button type="button" disabled={saving} onClick={() => setConfirm('approve')} className="w-full client-action-primary px-4 text-sm font-semibold text-white disabled:opacity-50">Approve this version</button>
           <button type="button" disabled={saving} onClick={() => setConfirm('reject')} className="w-full border border-[var(--color-stone-border)] px-4 text-sm font-semibold disabled:opacity-50">Request changes</button>
         </div>}
         {pending && !doc.canDecide && <p className="mt-5 border-t border-[var(--color-stone-border)] pt-5 text-sm leading-6 text-[var(--color-warm-gray)]">This version is shared for viewing. The designated approver will receive the approval controls.</p>}
@@ -329,7 +329,7 @@ export const ClientDocumentPage: React.FC = () => {
         </label>}
         <div className="mt-6 flex flex-wrap justify-end gap-3">
           <button type="button" onClick={() => setConfirm(null)} className="border border-[var(--color-stone-border)] px-4">Cancel</button>
-          <button type="button" disabled={saving || (confirm === 'reject' && !reason.trim())} onClick={() => void decide(confirm)} className="bg-slate-900 px-5 text-white disabled:opacity-50">{saving ? 'Saving…' : 'Confirm'}</button>
+          <button type="button" disabled={saving || (confirm === 'reject' && !reason.trim())} onClick={() => void decide(confirm)} className="client-action-primary px-5 text-white disabled:opacity-50">{saving ? 'Saving…' : 'Confirm'}</button>
         </div>
       </div>
     </div>}

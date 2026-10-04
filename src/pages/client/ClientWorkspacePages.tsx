@@ -174,7 +174,7 @@ export function ClientClaimPage() {
     <h1 className="mt-2 text-2xl font-semibold">Connect your accepted request</h1>
     <p className="mt-3 text-sm leading-6 text-[var(--color-warm-gray)]">Sign in with the verified email that received this invitation. Connecting makes this case and its released updates available in your workspace.</p>
     {error && <p role="alert" className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-    <button type="button" disabled={busy || !/^[a-f0-9]{64}$/.test(token)} onClick={() => void claim()} className="mt-5 bg-slate-900 px-5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Connecting…' : 'Connect request'}</button>
+    <button type="button" disabled={busy || !/^[a-f0-9]{64}$/.test(token)} onClick={() => void claim()} className="mt-5 client-action-primary px-5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Connecting…' : 'Connect request'}</button>
   </section>;
 }
 
@@ -239,14 +239,14 @@ export function ClientSigningPage() {
           <span>I reviewed this version and consent to sign electronically.</span>
         </label>
 
-        <button type="button" disabled={busy || !signature || !consent} onClick={() => void act('sign')} className="min-h-11 bg-slate-900 px-5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Recording signature…' : 'Sign this version'}</button>
+        <button type="button" disabled={busy || !signature || !consent} onClick={() => void act('sign')} className="min-h-11 client-action-primary px-5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Recording signature…' : 'Sign this version'}</button>
 
         <div className="border-t border-[var(--color-stone-border)] pt-5">
           <label className="block text-sm font-medium">Reason for declining
             <textarea className="mt-2 block w-full rounded-md border border-[var(--color-stone-border)] p-3 text-sm" maxLength={2000} rows={3} value={reason} onChange={event => setReason(event.target.value)} aria-describedby="decline-reason-help" />
           </label>
           <p id="decline-reason-help" className="mt-1 text-xs text-[var(--color-warm-gray)]">Enter at least two characters to enable decline.</p>
-          <button type="button" disabled={busy || reason.trim().length < 2} onClick={() => void act('decline')} className="mt-3 min-h-11 border border-[var(--color-stone-border)] px-5 text-sm font-semibold disabled:opacity-50">{busy ? 'Recording response…' : 'Decline signing'}</button>
+          <button type="button" disabled={busy || reason.trim().length < 2} onClick={() => void act('decline')} className="client-action-danger mt-3 min-h-11 border border-[var(--color-stone-border)] px-5 text-sm font-semibold disabled:opacity-50">{busy ? 'Recording response…' : 'Decline signing'}</button>
         </div>
       </section>
     </>}

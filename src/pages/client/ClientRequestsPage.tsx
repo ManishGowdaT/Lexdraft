@@ -92,14 +92,14 @@ export const ClientRequestsPage: React.FC = () => {
         <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Service requests</h1>
         <p className="mt-3 text-base leading-7 text-[var(--color-warm-gray)]">Track requests submitted from your account. Status refreshes automatically while this page is open.</p>
       </div>
-      <Link to="/client/services" className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-full bg-slate-900 px-5 text-sm font-semibold text-white sm:self-auto">Browse services <ArrowRight size={16} aria-hidden="true" /></Link>
+      <Link to="/client/services" className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-full client-action-primary px-5 text-sm font-semibold text-white sm:self-auto">Browse services <ArrowRight size={16} aria-hidden="true" /></Link>
     </header>
 
     {location.state?.submitted && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900">Your request was submitted for Partner review.</p>}
 
     {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900">
       <p>{error}</p>
-      <button type="button" onClick={retryLoad} className="mt-2 min-h-9 border-0 bg-transparent px-0 text-sm font-semibold text-rose-900 underline underline-offset-2">Try again</button>
+      <button type="button" onClick={retryLoad} className="client-action-quiet mt-2 min-h-9 border-0 bg-transparent px-0 text-sm font-semibold text-rose-900 underline underline-offset-2">Try again</button>
     </div>}
 
     {loading && <div role="status" className={`${card} flex items-center gap-3 text-sm text-[var(--color-warm-gray)]`}><RefreshCw size={16} className="animate-spin" aria-hidden="true" />Loading your requests…</div>}
@@ -121,7 +121,7 @@ export const ClientRequestsPage: React.FC = () => {
 
         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-3 border-t border-[var(--color-stone-border)] pt-4">
           {request.convertedMatterId && <Link to={`/client/matters/${request.convertedMatterId}`} className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline">Track your case and progress <ArrowRight size={15} aria-hidden="true" /></Link>}
-          {request.status === 'NEEDS_INFORMATION' && <button type="button" onClick={() => { setEditing(request); setAnswers(request.answersByField || {}); }} className="min-h-10 bg-slate-900 px-4 text-sm font-semibold text-white">Provide information</button>}
+          {request.status === 'NEEDS_INFORMATION' && <button type="button" onClick={() => { setEditing(request); setAnswers(request.answersByField || {}); }} className="min-h-10 client-action-primary px-4 text-sm font-semibold text-white">Provide information</button>}
         </div>
       </article>)}
     </section> : !error && <section className={`${card} px-6 py-10 text-center sm:px-10`}>
@@ -129,7 +129,7 @@ export const ClientRequestsPage: React.FC = () => {
       <h2 className="mt-4 text-xl font-semibold">No account-linked requests found</h2>
       <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-[var(--color-warm-gray)]">Requests sent while signed in appear here. If you submitted the request without signing in, it will appear after you open the secure connection link from the Partner’s email and connect it to this verified account. Matching email addresses alone never grants access.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link to="/client/services" className="inline-flex min-h-11 items-center rounded-full bg-slate-900 px-5 text-sm font-semibold text-white">Browse services</Link>
+        <Link to="/client/services" className="inline-flex min-h-11 items-center rounded-full client-action-primary px-5 text-sm font-semibold text-white">Browse services</Link>
         <Link to="/client/help" className="inline-flex min-h-11 items-center rounded-full border border-[var(--color-stone-border)] px-5 text-sm font-semibold text-[var(--color-ink-black)] hover:bg-[var(--color-paper-mist)]">Need help?</Link>
       </div>
     </section>)}
@@ -154,7 +154,7 @@ export const ClientRequestsPage: React.FC = () => {
               : <input required={field.required} type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'} value={String(answers[field.id] ?? '')} onChange={event => setAnswers(current => ({ ...current, [field.id]: event.target.value }))} className={fieldClass} />}
       </label>)}
       <div className="flex flex-wrap gap-3 border-t border-[var(--color-stone-border)] pt-4">
-        <button disabled={saving} className="min-h-11 bg-slate-900 px-5 text-sm font-semibold text-white">{saving ? 'Saving…' : 'Send response'}</button>
+        <button disabled={saving} className="min-h-11 client-action-primary px-5 text-sm font-semibold text-white">{saving ? 'Saving…' : 'Send response'}</button>
         <button type="button" onClick={() => setEditing(null)} className="min-h-11 border border-[var(--color-stone-border)] px-5 text-sm font-medium">Cancel</button>
       </div>
     </form>}
