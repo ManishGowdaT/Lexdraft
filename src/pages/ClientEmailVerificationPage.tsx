@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Scale } from 'lucide-react';
 import { api } from '../services/api';
+import '../components/client/client-auth.css';
 
 type State = 'verifying' | 'verified' | 'invalid';
 
@@ -29,7 +30,7 @@ export const ClientEmailVerificationPage: React.FC = () => {
     finally { setBusy(false); }
   };
 
-  return <main className="flex min-h-screen items-center justify-center bg-[#f7f6f2] px-4 py-10 text-[#151718]">
+  return <main className="client-auth flex min-h-screen items-center justify-center px-4 py-10">
     <section className="w-full max-w-md rounded-xl border border-[#d9d8d1] bg-white p-7 text-center shadow-xl sm:p-9" aria-live="polite">
       <Link to="/" className="mb-7 flex items-center justify-center gap-2 text-sm font-semibold"><Scale size={20} aria-hidden="true"/>LexDraft</Link>
       {state === 'verifying' ? <><h1 className="text-2xl font-semibold">Verifying your email</h1><p className="mt-3 text-sm text-slate-600">Please wait while we confirm your address…</p></> : null}

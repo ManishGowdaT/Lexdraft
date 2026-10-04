@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { useApp } from '../context/AppContext';
 import { Scale, Lock, Sparkles, Sun, Moon } from 'lucide-react';
+import '../components/client/client-auth.css';
 
 interface ResetPasswordPageProps {
   token: string;
@@ -57,7 +58,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
   };
 
   return (
-    <div className={`min-h-screen flex flex-col transition-colors ${
+    <div className={`reset-auth min-h-screen flex flex-col transition-colors ${
       isDark ? 'bg-slate-950 text-slate-100' : 'bg-[#F4F6F8] text-ink-black'
     }`}>
       <header className="h-20 border-b border-[var(--color-ash)] px-8 md:px-12 flex items-center justify-between bg-[var(--color-canvas-white)] text-[var(--color-charcoal)]">
@@ -74,7 +75,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         </div>
 
         <button
+          type="button"
           onClick={toggleTheme}
+          aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
           className="p-2.5 rounded-[var(--radius-buttons)] border border-[var(--color-ash)] bg-[var(--color-canvas-white)] hover:bg-[var(--color-paper-mist)] text-[var(--color-charcoal)] transition-colors"
         >
           {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -86,14 +89,14 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         <div className="w-full max-w-md card-neutral p-8 space-y-6 relative overflow-hidden">
           
           {loading && (
-            <div className="flex flex-col items-center justify-center py-12 space-y-4">
+            <div role="status" aria-live="polite" className="flex flex-col items-center justify-center py-12 space-y-4">
               <div className="w-10 h-10 border-4 border-[var(--color-electric-blue)] border-t-transparent rounded-full animate-spin"></div>
               <p className="text-xs text-[var(--color-fog)] font-light">Validating reset link...</p>
             </div>
           )}
 
           {!loading && error && (
-            <div className="space-y-6 text-center py-4">
+            <div role="alert" className="space-y-6 text-center py-4">
               <div className="w-12 h-12 bg-rose-50 dark:bg-rose-950/20 text-[var(--color-lavender)] rounded-full flex items-center justify-center mx-auto border border-[var(--color-ash)]">
                 <Lock className="w-6 h-6" />
               </div>
@@ -113,7 +116,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
           )}
 
           {!loading && !error && success && (
-            <div className="space-y-6 text-center py-6">
+            <div role="status" className="space-y-6 text-center py-6">
               <div className="w-12 h-12 bg-[var(--color-soft-mint)] text-[var(--color-vivid-green)] rounded-full flex items-center justify-center mx-auto border border-[var(--color-ash)]">
                 <Sparkles className="w-6 h-6" />
               </div>
@@ -142,22 +145,26 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
               <form onSubmit={handleSubmit} className="space-y-4 pt-2">
                 <div>
-                  <label className="text-[10px] font-bold text-[var(--color-fog)] uppercase tracking-wider block mb-1">New Password</label>
+                  <label htmlFor="reset-new-password" className="text-[10px] font-bold text-[var(--color-fog)] uppercase tracking-wider block mb-1">New Password</label>
                   <input
+                    id="reset-new-password"
                     type="password"
                     required
                     autoComplete="new-password"
                     minLength={15}
                     placeholder="At least 15 characters"
+                    aria-describedby="reset-password-help"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full input-field text-xs font-mono"
                   />
                 </div>
+                <p id="reset-password-help" className="text-xs leading-5 text-[var(--color-fog)]">Use at least 15 characters and no more than 72 UTF-8 bytes.</p>
 
                 <div>
-                  <label className="text-[10px] font-bold text-[var(--color-fog)] uppercase tracking-wider block mb-1">Confirm Password</label>
+                  <label htmlFor="reset-confirm-password" className="text-[10px] font-bold text-[var(--color-fog)] uppercase tracking-wider block mb-1">Confirm Password</label>
                   <input
+                    id="reset-confirm-password"
                     type="password"
                     required
                     autoComplete="new-password"

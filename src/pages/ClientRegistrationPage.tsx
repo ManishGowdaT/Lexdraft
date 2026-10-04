@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { Scale } from 'lucide-react';
 import { getSafeReturnTo } from '../routing';
 import { api } from '../services/api';
+import '../components/client/client-auth.css';
 
 export const ClientRegistrationPage: React.FC = () => {
   const [search] = useSearchParams();
@@ -24,7 +25,7 @@ export const ClientRegistrationPage: React.FC = () => {
     finally { setSubmitting(false); }
   };
 
-  return <main className="flex min-h-screen items-center justify-center bg-[#f7f6f2] px-4 py-10 text-[#151718]">
+  return <main className="client-auth flex min-h-screen items-center justify-center px-4 py-10">
     <section className="w-full max-w-md rounded-xl border border-[#d9d8d1] bg-white p-7 shadow-xl sm:p-9" aria-labelledby="client-register-heading">
       <Link to="/" className="mb-7 flex items-center justify-center gap-2 text-sm font-semibold"><Scale size={20} aria-hidden="true"/>LexDraft</Link>
       {submitted ? <div role="status" className="text-center">

@@ -7,6 +7,7 @@ import { getSafeReturnTo } from '../../routing';
 import { getRememberedEmail } from '../../utils/rememberedCredentials';
 import { api } from '../../services/api';
 import type { UserRole } from '../../types';
+import '../client/client-auth.css';
 
 type LoginPageProps = { expectedRole?: UserRole };
 
@@ -30,6 +31,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
 
   const returnTo = getSafeReturnTo(searchParams.get('returnTo'));
   const role = expectedRole === 'client' ? clientDetails : expectedRole ? roleDetails[expectedRole] : undefined;
+  const isClientLogin = expectedRole === 'client';
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -67,7 +69,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
 
   return (
     <>
-    <main className="min-h-screen bg-[#f7f6f2] px-5 py-12 text-[#151718]">
+    <main className={isClientLogin ? 'client-auth min-h-screen px-5 py-12' : 'min-h-screen bg-[#f7f6f2] px-5 py-12 text-[#151718]'}>
       <div className="mx-auto flex min-h-[calc(100vh-6rem)] w-full max-w-md flex-col justify-center">
         <Link to="/" className="mb-8 inline-flex items-center gap-2 self-center text-sm font-semibold text-[#151718]">
           <Scale size={20} aria-hidden="true" /> LexDraft
@@ -79,7 +81,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
                 <ArrowLeft size={16} aria-hidden="true" /> All sign-in options
               </Link>}
               <h1 id="login-heading" className="text-2xl font-semibold">{role.label} sign in</h1>
-              <p className="mt-2 text-sm text-slate-600">Sign in to your LexDraft {role.label.toLowerCase()} workspace.</p>
+              {isClientLogin && <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-cyan-edge)]">Secure client access</p>}
+              <p className="mt-2 text-sm leading-6 text-slate-600">Sign in to your LexDraft {role.label.toLowerCase()} workspace.</p>
               {expectedRole !== 'client' && <div className="mt-5 grid grid-cols-2 gap-2" aria-label="Choose workspace role">
                 {(Object.keys(roleDetails) as Array<'boss' | 'employee'>).map(candidate => (
                   <Link key={candidate} to={`${roleDetails[candidate]!.route}${returnToQuery}`} aria-current={candidate === expectedRole ? 'page' : undefined}
@@ -103,7 +106,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
                   <div>
                     <label className="mb-1.5 block text-sm font-medium" htmlFor="login-email">Email address</label>
                     <input id="login-email" type="email" required autoComplete="username" value={email} onChange={event => setEmail(event.target.value)}
-                      className="w-full rounded-md border border-slate-300 px-3 py-2.5" placeholder="name@firm.com" />
+                      className="w-full rounded-md border border-slate-300 px-3 py-2.5" placeholder={isClientLogin ? 'you@example.com' : 'name@firm.com'} />
                   </div>
                   <div>
                     <label className="mb-1.5 block text-sm font-medium" htmlFor="login-password">Password</label>

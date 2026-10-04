@@ -1,49 +1,136 @@
-import React from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router';
-import { BookOpenText, CircleHelp, LogOut, Scale, UserRound, FilePlus2, ClipboardList, FolderOpen, FileText } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { ArrowUpRight, BookOpenText, CircleHelp, ClipboardList, FilePlus2, FileText, FolderOpen, LogOut, Menu, Scale, UserRound, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import './client-ui.css';
 
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${isActive ? 'bg-sky-50 text-sky-800 dark:bg-sky-950/40 dark:text-sky-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`;
+const workspaceLinks = [
+  { to: '/client', label: 'Overview', icon: BookOpenText, end: true },
+  { to: '/client/services', label: 'Services', icon: FilePlus2 },
+  { to: '/client/requests', label: 'My requests', icon: ClipboardList },
+  { to: '/client/matters', label: 'Matters', icon: FolderOpen },
+  { to: '/client/documents', label: 'Documents', icon: FileText },
+  { to: '/client/account', label: 'Account', icon: UserRound },
+  { to: '/client/help', label: 'Help', icon: CircleHelp },
+];
 
 export const ClientLayout: React.FC = () => {
-  const { currentUser, logout } = useApp();
+  const { currentUser, logout, theme } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const exploreButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileDialogRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
 
-  const signOut = async () => {
-    await logout();
-    navigate('/client/login', { replace: true });
-  };
+  const closeMobile = () => { setMobileOpen(false); requestAnimationFrame(() => menuButtonRef.current?.focus()); };
+  const closeMenus = () => { setMobileOpen(false); setExploreOpen(false); };
+  useEffect(() => { closeMenus(); window.scrollTo({ top: 0, behavior: 'instant' }); }, [location.pathname]);
 
-  return <div className="min-h-screen bg-[#f5f7fa] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link to="/client" className="flex items-center gap-2.5 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600" aria-label="LexDraft Client home">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900"><Scale size={19} aria-hidden="true" /></span>
-          <span><span className="block text-sm font-bold tracking-tight">LexDraft</span><span className="block text-[11px] text-slate-500">Client workspace</span></span>
-        </Link>
-        <div className="flex items-center gap-3">
-          <span className="hidden max-w-48 truncate text-sm text-slate-600 sm:block dark:text-slate-300" title={currentUser.name}>{currentUser.name}</span>
-          <button onClick={() => void signOut()} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800" aria-label="Sign out of Client workspace">
-            <LogOut size={16} aria-hidden="true" /><span className="hidden sm:inline">Sign out</span>
-          </button>
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    mobileDialogRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { closeMobile(); return; }
+      if (event.key !== 'Tab') return;
+      const controls = mobileDialogRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
+      if (!controls?.length) return;
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    const desktopQuery = window.matchMedia('(min-width: 1100px)');
+    const onResize = () => { if (desktopQuery.matches) setMobileOpen(false); };
+    window.addEventListener('keydown', onKeyDown);
+    desktopQuery.addEventListener('change', onResize);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+      desktopQuery.removeEventListener('change', onResize);
+    };
+  }, [mobileOpen]);
+
+  useEffect(() => {
+    if (!exploreOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setExploreOpen(false); exploreButtonRef.current?.focus(); }
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [exploreOpen]);
+
+  // Reveal section-level content, never fields, consent, or legal document bodies.
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main || !('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) { entry.target.classList.add('client-reveal-visible'); observer.unobserve(entry.target); }
+      });
+    }, { threshold: 0, rootMargin: '0px 0px -32px 0px' });
+    const observed = new Set<Element>();
+    const observeSections = () => {
+      main.querySelectorAll<HTMLElement>('[data-client-reveal], .client-route-content > :is(div, section) > section').forEach(section => {
+        if (observed.has(section) || section.closest('.prose') || section.querySelector('.prose')) return;
+        observed.add(section);
+        if (section.getBoundingClientRect().top < window.innerHeight) return;
+        section.classList.add('client-reveal');
+        observer.observe(section);
+      });
+    };
+    observeSections();
+    const mutations = new MutationObserver(observeSections);
+    mutations.observe(main, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      mutations.disconnect();
+      observed.forEach(section => section.classList.remove('client-reveal', 'client-reveal-visible'));
+    };
+  }, [location.pathname]);
+
+  const signOut = async () => { closeMenus(); await logout(); navigate('/client/login', { replace: true }); };
+
+  return <div className={`client-ui client-immersive ${theme === 'dark' ? 'dark' : ''}`}>
+    <a href="#client-main" className="client-skip-link">Skip to content</a>
+    <header inert={mobileOpen} className="client-topbar" onMouseLeave={() => setExploreOpen(false)} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExploreOpen(false);
+    }}>
+      <div className="client-topbar-inner">
+        <Link to="/client" className="client-brand" aria-label="LexDraft client home"><Scale size={23} strokeWidth={1.7} aria-hidden="true" /><span>LexDraft</span></Link>
+        <nav className="client-desktop-nav" aria-label="Client navigation">
+          {workspaceLinks.map(({ to, label, end }) => <NavLink key={to} to={to} end={end} onClick={closeMenus} onMouseEnter={() => setExploreOpen(to !== '/client' && to !== '/client/help')} className={({ isActive }) => `client-top-link${isActive ? ' is-active' : ''}`}>{label}</NavLink>)}
+        </nav>
+        <div className="client-topbar-actions">
+          <button ref={exploreButtonRef} type="button" className="client-explore-toggle" aria-label="Explore client workspace" aria-expanded={exploreOpen} aria-controls="client-explore-menu" onClick={() => setExploreOpen(open => !open)}><Menu size={18} aria-hidden="true" /></button>
+          <span className="client-user-name" title={currentUser.name}>{currentUser.name}</span>
+          <button type="button" className="client-header-icon" aria-label="Sign out of client workspace" onClick={() => void signOut()}><LogOut size={17} aria-hidden="true" /></button>
+          <button ref={menuButtonRef} type="button" className="client-mobile-toggle" aria-label="Open client navigation" aria-expanded={mobileOpen} aria-controls="client-mobile-navigation" onClick={() => setMobileOpen(true)}><Menu size={21} aria-hidden="true" /></button>
         </div>
       </div>
+      {exploreOpen && <div id="client-explore-menu" className="client-mega-menu">
+        <div className="client-mega-inner">
+          <div><p className="client-menu-caption">Explore your workspace</p>{workspaceLinks.slice(0, 5).map(({ to, label }) => <Link key={to} to={to} onClick={closeMenus} className="client-mega-primary">{label}<ArrowUpRight size={20} aria-hidden="true" /></Link>)}</div>
+          <div><p className="client-menu-caption">Your account</p><Link to="/client/account" onClick={closeMenus} className="client-mega-secondary"><strong>Account</strong><span>Your profile and sign-in security.</span></Link><Link to="/client/help" onClick={closeMenus} className="client-mega-secondary"><strong>Client help</strong><span>Guidance when you need it.</span></Link><button type="button" onClick={() => void signOut()} className="client-mega-signout">Sign out <LogOut size={15} aria-hidden="true" /></button></div>
+          <div className="client-menu-note"><Scale size={32} strokeWidth={1.3} aria-hidden="true" /><h2>Clarity at every step.</h2><p>A secure space to follow your legal work and shared documents.</p></div>
+        </div>
+      </div>}
     </header>
 
-    <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-7xl grid-cols-1 lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-8 lg:px-8">
-      <nav aria-label="Client navigation" className="border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-950 lg:border-0 lg:bg-transparent lg:px-0 lg:py-8 dark:lg:bg-transparent">
-        <div className="flex gap-2 overflow-x-auto lg:grid lg:content-start">
-          <NavLink to="/client" end className={navClass}><BookOpenText size={17} aria-hidden="true" />Overview</NavLink>
-          <NavLink to="/client/services" className={navClass}><FilePlus2 size={17} aria-hidden="true" />Services</NavLink>
-          <NavLink to="/client/requests" className={navClass}><ClipboardList size={17} aria-hidden="true" />My requests</NavLink>
-          <NavLink to="/client/matters" className={navClass}><FolderOpen size={17} aria-hidden="true" />Matters</NavLink>
-          <NavLink to="/client/documents" className={navClass}><FileText size={17} aria-hidden="true" />Documents</NavLink>
-          <NavLink to="/client/account" className={navClass}><UserRound size={17} aria-hidden="true" />Account</NavLink>
-          <NavLink to="/client/help" className={navClass}><CircleHelp size={17} aria-hidden="true" />Help</NavLink>
-        </div>
-      </nav>
-      <main id="client-main" className="min-w-0 px-4 py-7 sm:px-6 lg:px-0 lg:py-9"><Outlet /></main>
-    </div>
+    {exploreOpen && <button type="button" className="client-menu-backdrop" tabIndex={-1} aria-label="Close workspace menu" onClick={() => setExploreOpen(false)} />}
+    <main inert={mobileOpen} ref={mainRef} id="client-main" tabIndex={-1} className={`client-wide-main${exploreOpen ? ' client-menu-blurred' : ''}`}>
+      <div key={location.pathname} className="client-route-content"><Outlet /></div>
+    </main>
+    <footer inert={mobileOpen} className="client-footer"><Link to="/client" className="client-brand"><Scale size={19} aria-hidden="true" />LexDraft</Link><p>Your legal work. Clearly connected.</p><Link to="/client/help">Client help <ArrowUpRight size={14} aria-hidden="true" /></Link></footer>
+
+    {mobileOpen && <div ref={mobileDialogRef} id="client-mobile-navigation" role="dialog" aria-modal="true" aria-label="Client navigation" className="client-mobile-menu">
+      <div className="client-mobile-menu-header"><span className="client-brand"><Scale size={23} aria-hidden="true" />LexDraft</span><button type="button" className="client-header-icon" aria-label="Close client navigation" onClick={closeMobile}><X size={24} aria-hidden="true" /></button></div>
+      <nav aria-label="Client navigation">{workspaceLinks.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} onClick={closeMobile} className={({ isActive }) => `client-mobile-link${isActive ? ' is-active' : ''}`}><Icon size={20} strokeWidth={1.5} aria-hidden="true" />{label}<ArrowUpRight size={19} aria-hidden="true" /></NavLink>)}</nav>
+      <div className="client-mobile-menu-footer"><p>{currentUser.name}</p><button type="button" onClick={() => void signOut()}>Sign out <LogOut size={17} aria-hidden="true" /></button></div>
+    </div>}
   </div>;
 };
