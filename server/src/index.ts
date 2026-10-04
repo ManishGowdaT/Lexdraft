@@ -9,7 +9,12 @@ import { recoverPendingTemplateJobs } from './services/templateProcessing.queue'
 let server: Server;
 let templateWorker: ReturnType<typeof createTemplateProcessingWorker> | undefined;
 
-async function startServer() {
+export type StartupOptions = {
+  server?: Server;
+  onReady?: (application: typeof app) => void;
+};
+
+export async function startServer(options: StartupOptions = {}) {
   try {
     // Test database connection
     logger.info('Verifying database connection...');
@@ -49,7 +54,7 @@ async function startServer() {
     }
 
     const bindServer = () => {
-      server = app.listen(env.PORT, () => {
+      server = app.listen(env.PORT, '0.0.0.0', () => {
         logger.info(`🚀 LexDraft backend server successfully started on port ${env.PORT} [${env.NODE_ENV}]`);
       });
 
@@ -71,7 +76,17 @@ async function startServer() {
       });
     };
 
-    bindServer();
+    if (options.server) {
+      server = options.server;
+      server.on('error', (error) => {
+        logger.error('Server error:', error);
+        process.exit(1);
+      });
+      options.onReady?.(app);
+      logger.info(`🚀 LexDraft backend server successfully started on port ${env.PORT} [${env.NODE_ENV}]`);
+    } else {
+      bindServer();
+    }
   } catch (error) {
     logger.error('Failed to start server due to database connection error:', error);
     process.exit(1);
@@ -111,4 +126,4 @@ async function gracefulShutdown(signal: string) {
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
-startServer();
+if (require.main === module) void startServer();
