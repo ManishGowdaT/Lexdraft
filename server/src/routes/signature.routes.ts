@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { authenticate } from '../middlewares/authenticate';
+import { authorize } from '../middlewares/authorize';
 import {
   postCreateSignatureRequest,
   postMockAadhaarVerification,
@@ -20,19 +21,19 @@ const router = Router();
 // ─── Internal Protected Routes (JWT required) ─────────────────────────────────
 
 /** POST /api/signatures/request — BOSS only. Starts a signing process. */
-router.post('/request', authenticate, postCreateSignatureRequest);
-router.post('/mock-aadhaar/verify', authenticate, postMockAadhaarVerification);
+router.post('/request', authenticate, authorize('BOSS'), postCreateSignatureRequest);
+router.post('/mock-aadhaar/verify', authenticate, authorize('BOSS', 'EMPLOYEE'), postMockAadhaarVerification);
 
 /** GET /api/signatures/document/:documentId — Returns active signature request. */
-router.get('/document/:documentId', authenticate, getDocumentSignatureRequest);
+router.get('/document/:documentId', authenticate, authorize('BOSS', 'EMPLOYEE'), getDocumentSignatureRequest);
 
 /** GET /api/signatures/task/:taskId — Returns all signature requests for a task. */
-router.get('/task/:taskId', authenticate, getTaskSignatureRequests);
+router.get('/task/:taskId', authenticate, authorize('BOSS', 'EMPLOYEE'), getTaskSignatureRequests);
 
 /** PUT /api/signatures/signer/:signerId/email — Edits a signer's email. */
-router.put('/signer/:signerId/email', authenticate, putUpdateSignerEmail);
+router.put('/signer/:signerId/email', authenticate, authorize('BOSS'), putUpdateSignerEmail);
 /** POST /api/signatures/request/:signatureRequestId/manual-signers/:signerId/complete — BOSS records an offline signature. */
-router.post('/request/:signatureRequestId/manual-signers/:signerId/complete', authenticate, postCompleteManualSigner);
+router.post('/request/:signatureRequestId/manual-signers/:signerId/complete', authenticate, authorize('BOSS'), postCompleteManualSigner);
 
 // ─── Zero-Login Public Routes (token-secured) ─────────────────────────────────
 // The signing page is a standalone HTML page that uses inline <script> and onclick handlers.

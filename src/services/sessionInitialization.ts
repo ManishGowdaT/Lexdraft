@@ -1,5 +1,6 @@
 import type { User } from '../types';
 import { api, setAccessToken } from './api';
+import { parseUserRole } from '../utils/roles';
 
 let sessionInitializationPromise: Promise<User | null> | null = null;
 
@@ -15,16 +16,17 @@ export const initializeSessionOnce = (): Promise<User | null> => {
         const profileResult = await api.get('/auth/me');
         const user = profileResult.data.user;
 
+        const role = parseUserRole(user.role);
         return {
           id: user.id,
           name: user.name,
           email: user.email,
-          role: user.role.toLowerCase() === 'boss' ? 'boss' : 'employee',
+          role,
           title: user.title || 'Legal Professional',
           avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
           status: 'online',
-          canInviteClients: user.canInviteClients !== false,
-          canDownloadDocuments: user.canDownloadDocuments !== false
+          canInviteClients: role === 'client' ? false : user.canInviteClients !== false,
+          canDownloadDocuments: role === 'client' ? false : user.canDownloadDocuments !== false
         };
       } catch {
         return null;

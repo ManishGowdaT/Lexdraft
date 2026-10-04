@@ -7,11 +7,12 @@ import {
   deleteAllNotifications
 } from '../controllers/notifications.controller';
 import { authenticate } from '../middlewares/authenticate';
+import { authorizeStaff } from '../middlewares/authorize';
 
 const router = Router();
 
 // All notification routes require authentication
-router.use(authenticate);
+router.use(authenticate, authorizeStaff);
 
 /**
  * GET /api/notifications

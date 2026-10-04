@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { useApp } from '../../context/AppContext';
 import {
   Scale,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 
 export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onToggleMobileSidebar }) => {
+  const navigate = useNavigate();
   const {
     currentUser,
     users,
@@ -204,7 +206,9 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
                       onClick={() => {
                         markNotificationRead(n.id);
                         if (n.linkId) {
-                          if (n.type === 'review' || n.type === 'approval' || n.type === 'rejection') {
+                          if (n.type === 'client_request') {
+                            navigate('/partner/client-requests');
+                          } else if (n.type === 'review' || n.type === 'approval' || n.type === 'rejection') {
                             setSelectedDocumentId(n.linkId);
                             setActiveTab('documents');
                           } else if (n.type === 'customization') {

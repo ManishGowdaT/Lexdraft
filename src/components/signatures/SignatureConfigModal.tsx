@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CreateSignerInput, SignerType, User, Client } from '../../types';
+import { api } from '../../services/api';
 import { dataRepository } from '../../services/dataRepository';
 import { validateEmailSyntax } from '../../utils/validation';
 import { getSigningParties } from '../../config/signingProfiles';
@@ -157,6 +158,8 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
   hideSigningModeSelector = false
 }) => {
   const [signers, setSigners] = useState<CreateSignerInput[]>([]);
+  const [portalAccounts, setPortalAccounts] = useState<{id:string;name:string;email:string}[]>([]);
+  useEffect(() => { let active=true; api.get('/partner/tasks/' + encodeURIComponent(taskId) + '/client-signers').then(r => {if(active) setPortalAccounts(r.data.accounts || []);}).catch(() => {if(active) setPortalAccounts([]);}); return () => {active=false;}; }, [taskId]);
   const [detectedRoles, setDetectedRoles] = useState<string[]>([]);
   const [availableRoles, setAvailableRoles] = useState<string[]>([]);
   const [isLoadingDoc, setIsLoadingDoc] = useState(true);
@@ -571,8 +574,8 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
             </div>
           ) : (
             signers.map((signer, index) => (
-              <SignerCard
-                key={index}
+              <React.Fragment key={index}><SignerCard
+
                 index={index}
                 signer={signer}
                 signingMode={signingMode}
@@ -584,6 +587,7 @@ export const SignatureConfigModal: React.FC<SignatureConfigModalProps> = ({
                 onUserSelect={(userId) => handleUserSelect(index, userId)}
                 onUpdate={(updates) => updateSigner(index, updates)}
               />
+              {signer.signerType === 'EXISTING_CLIENT' && signingMode === 'DIGITAL' && <label className="block text-sm">Authorized Client workspace signer<select className="mt-2 w-full rounded border p-2" value={signer.userId || ''} onChange={e => {const account=portalAccounts.find(a => a.id===e.target.value);updateSigner(index, account ? {userId:account.id,signerName:account.name,signerEmail:account.email} : {userId:undefined});}}><option value="">Secure email invitation only</option>{portalAccounts.map(a => <option key={a.id} value={a.id}>{a.name} · {a.email}</option>)}</select></label>}</React.Fragment>
             ))
           )}
 
@@ -879,7 +883,7 @@ const SignerCard: React.FC<SignerCardProps> = ({
             onChange={(e) => onUpdate({ signerName: e.target.value })}
             placeholder="e.g. Ramesh Gowda"
             style={css.input}
-            readOnly={signer.signerType === 'INTERNAL_USER' && !!signer.userId}
+            readOnly={!!signer.userId && (signer.signerType === 'INTERNAL_USER' || signer.signerType === 'EXISTING_CLIENT')}
           />
         </div>
         {signingMode === 'DIGITAL' ? <div>
@@ -891,7 +895,7 @@ const SignerCard: React.FC<SignerCardProps> = ({
             onChange={(e) => onUpdate({ signerEmail: e.target.value })}
             placeholder="e.g. ramesh@gmail.com"
             style={css.input}
-            readOnly={signer.signerType === 'INTERNAL_USER' && !!signer.userId}
+            readOnly={!!signer.userId && (signer.signerType === 'INTERNAL_USER' || signer.signerType === 'EXISTING_CLIENT')}
           />
         </div> : <div style={{ fontSize: '12.5px', color: 'var(--color-warm-gray)', alignSelf: 'center' }}>Email is not required for manual signing. No signer email will be sent.</div>}
       </div>

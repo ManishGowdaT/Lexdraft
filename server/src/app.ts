@@ -20,6 +20,8 @@ import signatureRoutes from './routes/signature.routes';
 import aiRoutes from './routes/ai.routes';
 import invitationRoutes from './routes/invitation.routes';
 import translationRoutes from './routes/translation.routes';
+import clientRequestRoutes from './routes/client-requests.routes';
+import clientPortalRoutes from './routes/client-portal.routes';
 
 const app = express();
 
@@ -33,7 +35,7 @@ if (env.TRUST_PROXY === 'true' || env.TRUST_PROXY === '1') {
 }
 
 // Security Middlewares
-app.use(helmet());
+app.use(helmet({ referrerPolicy: { policy: 'no-referrer' } }));
 
 // Configure robust production CORS matching comma-separated origins, localhost in dev, or * wildcard
 const allowedOrigins = env.ALLOWED_ORIGIN.split(',').map((o) => o.trim());
@@ -85,8 +87,18 @@ app.use(cookieParser());
 
 
 
-// Request Logging
-app.use(morgan(env.NODE_ENV === 'development' ? 'dev' : 'combined'));
+// Request logging must not persist bearer-like one-time tokens from legacy
+// path-based links (password reset, invitations, and signer URLs).
+morgan.token('safe-url', (req: express.Request) => {
+  const url = req.originalUrl || req.url || '';
+  return url
+    .replace(/(reset-password\/validate\/)[^/?]+/gi, '$1[redacted]')
+    .replace(/(reset-password\/)[^/?]+/gi, '$1[redacted]')
+    .replace(/(invitations\/(?:validate|accept)\/)[^/?]+/gi, '$1[redacted]')
+    .replace(/(signatures\/signer\/)[^/?]+/gi, '$1[redacted]');
+});
+morgan.format('safe-combined', ':remote-addr - :remote-user [:date[clf]] ":method :safe-url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"');
+app.use(morgan(env.NODE_ENV === 'development' ? 'dev' : 'safe-combined'));
 
 // Status / Health Check Checkpoint
 app.get('/api/status', (_req, res) => {
@@ -99,6 +111,14 @@ app.get('/api/status', (_req, res) => {
 
 // --- API Routes ---
 app.use('/api/auth', authRoutes);
+// Mount explicit Client catalogue/request paths before the broad staff router
+// registered at /api, which has a staff authentication middleware.
+app.use('/api', clientRequestRoutes);
+app.use('/api', clientPortalRoutes);
+// Token-authenticated guest Client review routes must run before the broad
+// Clients/Matters router, whose router-level middleware is staff-only and
+// otherwise rejects unmatched /api/client-actions paths with 401.
+app.use('/api/client-actions', clientApprovalRoutes);
 app.use('/api', clientsMatterRoutes);
 app.use('/api/tasks', tasksRoutes);
 app.use('/api/templates', templatesRoutes);
@@ -107,7 +127,6 @@ app.use('/api/documents', documentsRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/activity-logs', activityRoutes);
 app.use('/api/analytics', analyticsRoutes);
-app.use('/api/client-actions', clientApprovalRoutes);
 app.use('/api/signatures', signatureRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/invitations', invitationRoutes);

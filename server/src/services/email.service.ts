@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 import { prisma } from '../lib/prisma';
 import { EmailDeliveryStatus } from '@prisma/client';
 import { env } from '../config/env';
+import { clientWorkspaceUrl } from './client-workspace-security.service';
 
 // ─── SMTP / Nodemailer Configuration ──────────────────────────────────────────
 const SMTP_FROM_NAME = process.env.SMTP_FROM_NAME || 'LexDraft Legal Workflow';
@@ -115,7 +116,13 @@ async function sendEmail(params: {
   emailType: string;
   taskId?: string;
   documentId?: string;
+  workspaceUrl?: string;
 }): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  if (['TASK_ASSIGNED', 'TASK_IN_PROGRESS', 'MOCK_DELIVERY_UPDATE', 'SIGNATURE_COMPLETED', 'SIGNATURE_DECLINED'].includes(params.emailType)) {
+    const link = params.workspaceUrl || clientWorkspaceUrl();
+    params.text += `\n\nView your updates in LexDraft: ${link}`;
+    params.html += `<p style="font-family:Arial,sans-serif;text-align:center"><a href="${escapeEmailHtml(link)}">Open your Client workspace</a></p>`;
+  }
   const recipientStr = Array.isArray(params.to) ? params.to.join(', ') : params.to;
 
   try {
@@ -185,7 +192,7 @@ async function sendEmail(params: {
 }
 
 function escapeEmailHtml(value: string) {
-  return value.replace(/[&<>\"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[character] || character));
+  return value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character] || character));
 }
 
 /** Sends a clearly labelled mock delivery update through the existing email pipeline. */
@@ -235,12 +242,21 @@ export async function sendTaskAssignedEmail(params: {
   clientName: string;
   matterTitle: string;
   lawyerName: string;
+  handlerRole?: 'PARTNER' | 'LAWYER';
+  workspaceUrl?: string;
   priority: string;
   dueDate: string;
   assignedDate: string;
   taskId: string;
 }) {
   const subject = 'LexDraft — Legal Matter Assigned';
+  const handlerLabel = params.handlerRole === 'PARTNER' ? 'Your Legal Contact' : 'Assigned Lawyer';
+  const nextStepText = params.handlerRole === 'PARTNER'
+    ? 'Your Partner will handle the matter and contact you with updates as it progresses.'
+    : 'Your assigned lawyer will work on the matter and you will receive updates as it progresses.';
+  const clientName = escapeEmailHtml(params.clientName);
+  const matterTitle = escapeEmailHtml(params.matterTitle);
+  const lawyerName = escapeEmailHtml(params.lawyerName);
 
   const text = `Dear ${params.clientName},
 
@@ -249,7 +265,7 @@ Your legal matter has been assigned through LexDraft.
 Matter:
 ${params.matterTitle}
 
-Assigned Lawyer:
+${handlerLabel}:
 ${params.lawyerName}
 
 Priority:
@@ -264,7 +280,7 @@ ${params.dueDate}
 Current Status:
 ASSIGNED
 
-Your assigned lawyer will work on the matter and you will receive updates as it progresses.
+${nextStepText}
 
 Regards,
 LexDraft
@@ -284,17 +300,17 @@ Legal Workflow System`;
       <span style="font-size: 12px; color: #64748b; margin-left: 8px;">Legal Workflow System</span>
     </div>
     
-    <p style="font-size: 15px; line-height: 1.5; margin-bottom: 16px;">Dear <strong>${params.clientName}</strong>,</p>
+    <p style="font-size: 15px; line-height: 1.5; margin-bottom: 16px;">Dear <strong>${clientName}</strong>,</p>
     <p style="font-size: 14px; line-height: 1.5; color: #334155; margin-bottom: 20px;">Your legal matter has been assigned through LexDraft.</p>
     
     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0f172a; padding: 16px; margin-bottom: 20px; border-radius: 8px; box-sizing: border-box;">
       <div style="margin-bottom: 12px;">
         <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; font-weight: 700; margin-bottom: 2px;">Matter</div>
-        <div style="font-size: 14px; font-weight: 600; color: #0f172a; line-height: 1.4; word-break: break-word;">${params.matterTitle}</div>
+        <div style="font-size: 14px; font-weight: 600; color: #0f172a; line-height: 1.4; word-break: break-word;">${matterTitle}</div>
       </div>
       <div style="margin-bottom: 12px;">
-        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; font-weight: 700; margin-bottom: 2px;">Assigned Lawyer</div>
-        <div style="font-size: 14px; font-weight: 600; color: #0f172a; line-height: 1.4;">${params.lawyerName}</div>
+        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; font-weight: 700; margin-bottom: 2px;">${handlerLabel}</div>
+        <div style="font-size: 14px; font-weight: 600; color: #0f172a; line-height: 1.4;">${lawyerName}</div>
       </div>
       <div style="margin-bottom: 12px;">
         <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; font-weight: 700; margin-bottom: 2px;">Priority</div>
@@ -315,7 +331,7 @@ Legal Workflow System`;
     </div>
 
     <p style="font-size: 13px; line-height: 1.5; color: #475569; margin-bottom: 24px;">
-      Your assigned lawyer will work on the matter and you will receive updates as it progresses.
+      ${nextStepText}
     </p>
 
     <div style="border-top: 1px solid #e2e8f0; padding-top: 16px; font-size: 12px; color: #64748b;">
@@ -332,6 +348,7 @@ Legal Workflow System`;
     text,
     html,
     emailType: 'TASK_ASSIGNED',
+    workspaceUrl: params.workspaceUrl,
     taskId: params.taskId
   });
 }
@@ -428,6 +445,7 @@ export async function sendAgreementForReviewEmail(params: {
   lawyerName: string;
   versionNumber: number;
   reviewUrl: string;
+  accessMode?: 'workspace' | 'guest';
   taskId: string;
   documentId: string;
 }) {
@@ -443,7 +461,7 @@ ${params.matterTitle}
 Lawyer:
 ${params.lawyerName}
 
-Open the secure review link below. You will need the phone number registered with LexDraft for this client before the agreement is shown.
+${params.accessMode === 'workspace' ? 'Open your secure Client workspace link and sign in with the verified account that was granted access to this matter. Your approval permission determines whether decision controls are available.' : 'Open the secure review link below. You will need the phone number registered with LexDraft for this client before the agreement is shown.'}
 
 View Document:
 ${params.reviewUrl}
@@ -453,7 +471,7 @@ LexDraft
 Legal Workflow System
 
 SECURITY:
-Phone verification is required before the agreement is displayed.`;
+${params.accessMode === 'workspace' ? 'Sign-in and matter access are required before the released document is displayed.' : 'Phone verification is required before the agreement is displayed.'}`;
 
   const html = `
 <!DOCTYPE html>
@@ -494,7 +512,7 @@ Phone verification is required before the agreement is displayed.`;
     </div>
 
     <p style="font-size: 13px; line-height: 1.5; color: #475569; margin-bottom: 20px;">
-      Open the secure review link below to view the complete agreement. Phone verification is required before the document or decision controls are shown:
+      ${params.accessMode === 'workspace' ? 'Open your secure Client workspace link. Sign in with the verified account granted access to this matter. Decision controls appear only when your account has approval authority.' : 'Open the secure review link below to view the complete agreement. Phone verification is required before the document or decision controls are shown:'}
     </p>
 
     <div style="margin: 24px 0; text-align: center;">
@@ -504,7 +522,7 @@ Phone verification is required before the agreement is displayed.`;
     </div>
 
     <p style="font-size: 11px; line-height: 1.5; color: #94a3b8; text-align: center; margin-top: 20px;">
-      Security Notice: These single-use links will expire in 7 days. No login is required.
+      ${params.accessMode === 'workspace' ? 'Security Notice: Sign-in and current matter access are required.' : 'Security Notice: These single-use links will expire in 7 days. No login is required.'}
     </p>
 
     <div style="border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 28px; font-size: 12px; color: #64748b;">
@@ -1052,6 +1070,26 @@ LexDraft Legal Workflow System`;
 
 // ─── Password Reset Email ─────────────────────────────────────────────────────
 
+export async function sendClientWorkspaceEmail(email: string, name: string, link: string) {
+  return sendEmail({ to: email, subject: 'LexDraft — Connect your accepted request', emailType: 'CLIENT_WORKSPACE_CONNECTION',
+    text: `Hello ${name},\nYour request has been accepted. Sign in or register and verify the email that received this message, then use this link to connect this case to your Client workspace:\n${link}\nThe link expires in 7 days.`,
+    html: `<main style="font-family:Arial,sans-serif;line-height:1.6"><h1>Your Client workspace</h1><p>Hello ${escapeEmailHtml(name)},</p><p>Sign in or create a Client account using the verified email that received this message, then connect your accepted request.</p><p><a href="${escapeEmailHtml(link)}">Connect your case</a></p><p>This link expires in 7 days.</p></main>` });
+}
+
+export async function sendClientVerificationEmail(
+  recipientEmail: string,
+  recipientName: string,
+  verificationLink: string,
+  expiryMinutes: number
+) {
+  const safeName = recipientName.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]!));
+  const safeLink = verificationLink.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]!));
+  const subject = 'LexDraft - Verify your email';
+  const text = `Hello ${recipientName},\n\nVerify your email to activate your LexDraft Client account:\n${verificationLink}\n\nThis link expires in ${expiryMinutes} minutes. If you did not create this account, ignore this email.`;
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><body style="font-family:Arial,sans-serif;color:#172b3a"><main style="max-width:560px;margin:32px auto;padding:28px;border:1px solid #dce3e8;border-radius:12px"><h1>Verify your email</h1><p>Hello ${safeName},</p><p>Verify your email to activate your LexDraft Client account.</p><p><a href="${safeLink}" style="display:inline-block;padding:12px 20px;background:#172b3a;color:white;border-radius:6px">Verify email</a></p><p>This link expires in ${expiryMinutes} minutes. If you did not create this account, ignore this email.</p></main></body></html>`;
+  return sendEmail({ to: recipientEmail, subject, text, html, emailType: 'CLIENT_EMAIL_VERIFICATION' });
+}
+
 export async function sendPasswordResetEmail(
   recipientEmail: string,
   recipientName: string,
@@ -1116,4 +1154,3 @@ LexDraft Legal Workflow System`;
     emailType: 'PASSWORD_RESET',
   });
 }
-

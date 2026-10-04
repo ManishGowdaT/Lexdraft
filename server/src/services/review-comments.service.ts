@@ -1,6 +1,7 @@
 import { DocumentStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
+import { assertStaffRole } from '../middlewares/authorize';
 import { validateDocumentTransition } from '../utils/transitions';
 import {
   submitReviewTx,
@@ -35,6 +36,7 @@ export const submitForReview = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   const doc = await prisma.legalDocument.findFirst({
     where: { id: documentId, organizationId }
   });
@@ -118,6 +120,7 @@ export const submitReviewDecision = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   if (role !== 'BOSS') {
     throw new AppError('Access denied. Only Senior Partners can make review decisions.', 403);
   }
@@ -187,6 +190,7 @@ export const listReviewHistory = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   const doc = await prisma.legalDocument.findFirst({
     where: { id: documentId, organizationId }
   });
@@ -219,6 +223,7 @@ export const addComment = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   const doc = await prisma.legalDocument.findFirst({
     where: { id: documentId, organizationId }
   });
@@ -281,6 +286,7 @@ export const resolveComment = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   const doc = await prisma.legalDocument.findFirst({
     where: { id: documentId, organizationId }
   });
@@ -323,6 +329,7 @@ export const listComments = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   const doc = await prisma.legalDocument.findFirst({
     where: { id: documentId, organizationId }
   });

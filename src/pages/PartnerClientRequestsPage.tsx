@@ -1,0 +1,241 @@
+import React from 'react';
+import { api, ApiError } from '../services/api';
+import { useApp } from '../context/AppContext';
+import { PartnerClientCatalogManager } from './PartnerClientCatalogManager';
+
+type RequestRow = {
+  id: string;
+  status: string;
+  serviceTitleSnapshot: string;
+  answers: Record<string, unknown>;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  requesterUserId: string | null;
+  createdAt: string;
+  requester?: { name: string; email: string } | null;
+  portalCanDecide?: boolean;
+  portalCanPay?: boolean;
+  partnerResponse?: string | null;
+};
+type PortalPermissions = { canDecide: boolean; canPay: boolean };
+type ReviewAction = 'needs_information' | 'reject';
+
+const OPEN_STATUSES = new Set(['SUBMITTED', 'UNDER_REVIEW', 'NEEDS_INFORMATION']);
+const fieldClass = 'mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-700 dark:border-slate-700 dark:bg-slate-950';
+const neutralButtonClass = 'min-h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800';
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof ApiError ? error.message : fallback;
+}
+
+function displayAnswer(value: unknown) {
+  if (Array.isArray(value)) return value.map(item => String(item)).join(', ');
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (value === null || value === undefined || value === '') return '—';
+  return String(value);
+}
+
+export const PartnerClientRequestsPage: React.FC = () => {
+  const { users } = useApp();
+  const [rows, setRows] = React.useState<RequestRow[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState('');
+  const [notice, setNotice] = React.useState('');
+  const [busy, setBusy] = React.useState('');
+  const [assignees, setAssignees] = React.useState<Record<string, string>>({});
+  const [matterCodes, setMatterCodes] = React.useState<Record<string, string>>({});
+  const [dueDates, setDueDates] = React.useState<Record<string, string>>({});
+  const [permissions, setPermissions] = React.useState<Record<string, PortalPermissions>>({});
+  const [handlingModes, setHandlingModes] = React.useState<Record<string, 'PARTNER' | 'LAWYER'>>({});
+  const [acceptingId, setAcceptingId] = React.useState('');
+  const [reviewing, setReviewing] = React.useState<{ id: string; action: ReviewAction } | null>(null);
+  const [responses, setResponses] = React.useState<Record<string, string>>({});
+
+  const reload = React.useCallback(async () => {
+    const response = await api.get('/partner/client-requests');
+    setRows(response.data.requests || []);
+    setError('');
+  }, []);
+
+  React.useEffect(() => {
+    let active = true;
+    const load = async (initial = false) => {
+      try {
+        await reload();
+      } catch (loadError) {
+        if (active) setError(getErrorMessage(loadError, 'Could not reach the Client request inbox. Try again.'));
+      } finally {
+        if (active && initial) setLoading(false);
+      }
+    };
+    void load(true);
+    const onFocus = () => { if (document.visibilityState === 'visible') void load(); };
+    const timer = window.setInterval(onFocus, 45_000);
+    window.addEventListener('focus', onFocus);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
+  }, [reload]);
+
+  const updatePermission = (request: RequestRow, key: keyof PortalPermissions, value: boolean) => {
+    const current = permissions[request.id] || { canDecide: request.portalCanDecide === true, canPay: request.portalCanPay === true };
+    setPermissions(previous => ({ ...previous, [request.id]: { ...current, [key]: value } }));
+  };
+
+  const review = async (request: RequestRow) => {
+    if (!reviewing || reviewing.id !== request.id) return;
+    const response = (responses[request.id] || '').trim();
+    if (response.length < 2) {
+      setError(reviewing.action === 'reject' ? 'Add a short reason before declining this request.' : 'Describe the information you need from the Client.');
+      return;
+    }
+    setBusy(request.id);
+    setError('');
+    setNotice('');
+    try {
+      await api.patch(`/partner/client-requests/${request.id}`, { action: reviewing.action, response });
+      setReviewing(null);
+      setResponses(current => ({ ...current, [request.id]: '' }));
+      await reload();
+      setNotice(reviewing.action === 'reject' ? 'The request was declined and the Client response was recorded.' : 'The information request was sent to the Client workspace.');
+    } catch (actionError) {
+      setError(getErrorMessage(actionError, 'The request could not be updated. Check its current status and try again.'));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const accept = async (request: RequestRow) => {
+    const handlingMode = handlingModes[request.id] || 'LAWYER';
+    const assigneeId = handlingMode === 'LAWYER' ? assignees[request.id] : undefined;
+    const matterCode = (matterCodes[request.id] || '').trim();
+    const dueDate = dueDates[request.id];
+    const clientName = request.contactName || request.requester?.name || '';
+    const missing: string[] = [];
+    if (handlingMode === 'LAWYER' && !assigneeId) missing.push('select an active Lawyer');
+    if (!matterCode) missing.push('enter a matter reference');
+    if (!dueDate) missing.push('choose a due date');
+    if (!clientName.trim()) missing.push('confirm the Client name');
+    if (missing.length) { setError(`To accept this request, ${missing.join(', ')}.`); return; }
+
+    setBusy(request.id);
+    setError('');
+    setNotice('');
+    try {
+      await api.post(`/partner/client-requests/${request.id}/convert`, {
+        clientName,
+        matterTitle: request.serviceTitleSnapshot,
+        matterCode,
+        ...(assigneeId ? { assigneeId } : {}),
+        handlingMode,
+        dueDate: new Date(`${dueDate}T12:00:00`).toISOString(),
+        ...(permissions[request.id] || { canDecide: request.portalCanDecide === true, canPay: request.portalCanPay === true })
+      });
+      setAcceptingId('');
+      await reload();
+      setNotice('Request accepted. The matter and selected workflow assignment were created.');
+    } catch (actionError) {
+      setError(getErrorMessage(actionError, 'The request could not be accepted. Check the matter reference, assignment, and request status.'));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const updatePortalPermissions = async (request: RequestRow) => {
+    const current = permissions[request.id] || { canDecide: request.portalCanDecide === true, canPay: request.portalCanPay === true };
+    setBusy(request.id);
+    setError('');
+    setNotice('');
+    try {
+      await api.post(`/partner/client-requests/${request.id}/${request.requesterUserId ? 'authority' : 'connection'}`, current);
+      await reload();
+      setNotice(request.requesterUserId ? 'Client permissions were updated.' : `A secure Client workspace invitation was sent to ${request.contactEmail}.`);
+    } catch (actionError) {
+      setError(getErrorMessage(actionError, 'Client workspace permissions could not be updated. Try again.'));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const openRequests = rows.filter(request => request.status !== 'CONVERTED' && request.status !== 'REJECTED').length;
+  const activeLawyers = users.filter(user => user.role === 'employee');
+
+  return <main className="mx-auto max-w-6xl space-y-7 p-5 sm:p-8">
+    <header>
+      <p className="text-xs font-semibold uppercase tracking-widest text-sky-800">Partner intake</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950 dark:text-white">Client requests</h1>
+      <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">Review each document request. Ask for information or decline it, or accept it to create a matter and handle the work yourself or assign it to a Lawyer.</p>
+    </header>
+
+    {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100">{notice}</p>}
+    {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100"><span>{error}</span><button type="button" onClick={() => { setError(''); void reload().catch(loadError => setError(getErrorMessage(loadError, 'Could not load Client requests.'))); }} className="font-semibold underline">Reload inbox</button></div>}
+
+    <section aria-labelledby="client-requests-heading" className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div><h2 id="client-requests-heading" className="text-xl font-semibold text-slate-950 dark:text-white">Request inbox</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{openRequests} {openRequests === 1 ? 'request needs' : 'requests need'} attention</p></div>
+        <button type="button" onClick={() => { setLoading(true); void reload().catch(loadError => setError(getErrorMessage(loadError, 'Could not load Client requests.'))).finally(() => setLoading(false)); }} disabled={loading} className={neutralButtonClass}>{loading ? 'Refreshing…' : 'Refresh inbox'}</button>
+      </div>
+      {loading ? <p role="status" className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">Loading Client requests…</p>
+        : error ? null
+        : rows.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-900"><h3 className="font-semibold text-slate-900 dark:text-white">No requests yet</h3><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">New requests from the Client services page will appear here.</p></div>
+        : <div className="space-y-4">{rows.map(request => {
+          const hasClientAccount = Boolean(request.requesterUserId);
+          const isOpen = OPEN_STATUSES.has(request.status);
+          const mode = handlingModes[request.id] || 'LAWYER';
+          const activePermissions = permissions[request.id] || { canDecide: request.portalCanDecide === true, canPay: request.portalCanPay === true };
+          const contactName = request.contactName || request.requester?.name || 'Name not provided';
+          const contactEmail = request.contactEmail || request.requester?.email || 'Email not provided';
+          const contactPhone = request.contactPhone || 'Phone not provided';
+          const statusLabel = request.status.toLowerCase().replaceAll('_', ' ');
+          return <article key={request.id} aria-labelledby={`request-${request.id}`} className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wider text-sky-800">Requested document</p>
+                <h3 id={`request-${request.id}`} className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{request.serviceTitleSnapshot}</h3>
+                <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                  <div><dt className="inline text-slate-500">Client: </dt><dd className="inline font-medium text-slate-800 dark:text-slate-100">{contactName}</dd></div>
+                  <div><dt className="inline text-slate-500">Email: </dt><dd className="inline break-all font-medium text-slate-800 dark:text-slate-100">{contactEmail}</dd></div>
+                  <div><dt className="inline text-slate-500">Phone: </dt><dd className="inline font-medium text-slate-800 dark:text-slate-100">{contactPhone}</dd></div>
+                  <div><dt className="inline text-slate-500">Received: </dt><dd className="inline text-slate-700 dark:text-slate-200"><time dateTime={request.createdAt}>{new Date(request.createdAt).toLocaleString()}</time></dd></div>
+                </dl>
+              </div>
+              <div className="flex flex-col items-end gap-2"><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold capitalize text-slate-700 dark:bg-slate-800 dark:text-slate-200">{statusLabel}</span>{request.status === 'CONVERTED' && <span className={`rounded-full px-3 py-1 text-xs font-medium ${hasClientAccount ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200'}`}>{hasClientAccount ? 'Workspace connected' : 'Workspace invitation needed'}</span>}</div>
+            </div>
+
+            {Object.keys(request.answers || {}).length > 0 && <section className="rounded-lg bg-slate-50 p-4 dark:bg-slate-950/60"><h4 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Information provided</h4><dl className="mt-3 grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2">{Object.entries(request.answers).map(([label, value]) => <div key={label}><dt className="text-slate-500">{label}</dt><dd className="font-medium text-slate-800 dark:text-slate-100">{displayAnswer(value)}</dd></div>)}</dl></section>}
+            {request.partnerResponse && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><span className="font-semibold">Previous response: </span>{request.partnerResponse}</p>}
+
+            {isOpen && <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <button type="button" disabled={busy === request.id} onClick={() => { setAcceptingId(acceptingId === request.id ? '' : request.id); setReviewing(null); setError(''); }} className="min-h-10 rounded-lg bg-sky-800 px-4 text-sm font-semibold text-white hover:bg-sky-900 disabled:opacity-50">{acceptingId === request.id ? 'Cancel acceptance' : 'Accept and set up matter'}</button>
+              {hasClientAccount && <button type="button" disabled={busy === request.id} onClick={() => { setReviewing({ id: request.id, action: 'needs_information' }); setAcceptingId(''); setError(''); }} className={neutralButtonClass}>Request information</button>}
+              <button type="button" disabled={busy === request.id} onClick={() => { setReviewing({ id: request.id, action: 'reject' }); setAcceptingId(''); setError(''); }} className="min-h-10 rounded-lg border border-rose-200 px-4 text-sm font-semibold text-rose-800 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:text-rose-200 dark:hover:bg-rose-950/30">Decline request</button>
+            </div>}
+
+            {reviewing?.id === request.id && <form onSubmit={event => { event.preventDefault(); void review(request); }} className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
+              <div><h4 className="font-semibold text-slate-900 dark:text-white">{reviewing.action === 'reject' ? 'Decline this request' : 'Ask the Client for information'}</h4><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{reviewing.action === 'reject' ? 'The reason will be shared with the Client.' : 'Explain what is needed. The request will remain open while the Client responds.'}</p></div>
+              <label htmlFor={`response-${request.id}`} className="block text-sm font-medium text-slate-800 dark:text-slate-100">{reviewing.action === 'reject' ? 'Reason' : 'Information needed'}<textarea id={`response-${request.id}`} required minLength={2} maxLength={2000} value={responses[request.id] || ''} onChange={event => setResponses(current => ({ ...current, [request.id]: event.target.value }))} className="mt-1 block min-h-24 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-950" /></label>
+              <div className="flex flex-wrap gap-2"><button type="submit" disabled={busy === request.id || (responses[request.id] || '').trim().length < 2} className={`min-h-10 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-50 ${reviewing.action === 'reject' ? 'bg-rose-800 hover:bg-rose-900' : 'bg-sky-800 hover:bg-sky-900'}`}>{busy === request.id ? 'Saving…' : reviewing.action === 'reject' ? 'Confirm decline' : 'Send information request'}</button><button type="button" onClick={() => setReviewing(null)} className={neutralButtonClass}>Cancel</button></div>
+            </form>}
+
+            {acceptingId === request.id && <section className="space-y-4 rounded-lg border border-sky-200 bg-sky-50/60 p-4 dark:border-sky-900 dark:bg-sky-950/20" aria-labelledby={`accept-${request.id}`}>
+              <div><h4 id={`accept-${request.id}`} className="font-semibold text-slate-900 dark:text-white">Matter setup and assignment</h4><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Accepting creates a Client record and matter, then starts the existing Partner or Lawyer workflow.</p></div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label htmlFor={`handling-${request.id}`} className="text-sm font-medium">Who will handle this matter?<select id={`handling-${request.id}`} value={mode} onChange={event => setHandlingModes(current => ({ ...current, [request.id]: event.target.value as 'PARTNER' | 'LAWYER' }))} className={fieldClass}><option value="PARTNER">I will handle it</option><option value="LAWYER">Assign it to a Lawyer</option></select></label>
+                {mode === 'LAWYER' && <label htmlFor={`lawyer-${request.id}`} className="text-sm font-medium">Assign Lawyer<select id={`lawyer-${request.id}`} required value={assignees[request.id] || ''} onChange={event => setAssignees(current => ({ ...current, [request.id]: event.target.value }))} className={fieldClass}><option value="">Select an active Lawyer</option>{activeLawyers.map(user => <option key={user.id} value={user.id}>{user.name}</option>)}</select>{activeLawyers.length === 0 && <span className="mt-1 block text-xs font-normal text-rose-700">No active Lawyers are available in this organization.</span>}</label>}
+                <label htmlFor={`matter-code-${request.id}`} className="text-sm font-medium">Matter reference<input id={`matter-code-${request.id}`} required minLength={2} maxLength={30} value={matterCodes[request.id] || ''} onChange={event => setMatterCodes(current => ({ ...current, [request.id]: event.target.value }))} className={fieldClass} autoComplete="off" /></label>
+                <label htmlFor={`due-date-${request.id}`} className="text-sm font-medium">Target due date<input id={`due-date-${request.id}`} required type="date" min={new Date().toLocaleDateString('en-CA')} value={dueDates[request.id] || ''} onChange={event => setDueDates(current => ({ ...current, [request.id]: event.target.value }))} className={fieldClass} /></label>
+              </div>
+              <fieldset className="space-y-2 rounded-lg border border-sky-100 bg-white p-4 dark:border-sky-900 dark:bg-slate-900"><legend className="px-1 text-sm font-semibold text-slate-900 dark:text-white">Optional Client portal permissions</legend><p className="mb-3 text-xs leading-5 text-slate-600 dark:text-slate-300">Leave these off unless the Client is authorized to take these actions. Matter access alone does not grant approval or payment authority.</p><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={activePermissions.canDecide} onChange={event => updatePermission(request, 'canDecide', event.target.checked)} className="mt-1" /><span>Allow this Client to approve released document versions or request changes.</span></label><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={activePermissions.canPay} onChange={event => updatePermission(request, 'canPay', event.target.checked)} className="mt-1" /><span>Allow this Client to arrange and pay for document fulfillment.</span></label></fieldset>
+              <div className="flex flex-wrap gap-2"><button type="button" disabled={busy === request.id || (mode === 'LAWYER' && activeLawyers.length === 0)} onClick={() => void accept(request)} className="min-h-11 rounded-lg bg-sky-800 px-5 text-sm font-semibold text-white hover:bg-sky-900 disabled:cursor-not-allowed disabled:opacity-50">{busy === request.id ? 'Accepting request…' : 'Confirm acceptance and create matter'}</button><button type="button" onClick={() => setAcceptingId('')} className={neutralButtonClass}>Cancel</button></div>
+            </section>}
+
+            {request.status === 'CONVERTED' && <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700"><legend className="px-1 text-sm font-semibold text-slate-900 dark:text-white">Client portal permissions</legend><p className="text-xs leading-5 text-slate-600 dark:text-slate-300">Matter access is already set. These controls manage whether this account can approve released versions and pay for fulfillment.</p><div className="grid gap-2 sm:grid-cols-2"><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={activePermissions.canDecide} onChange={event => updatePermission(request, 'canDecide', event.target.checked)} className="mt-1" /><span>Approve released versions or request changes</span></label><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={activePermissions.canPay} onChange={event => updatePermission(request, 'canPay', event.target.checked)} className="mt-1" /><span>Arrange and pay for fulfillment</span></label></div><button type="button" disabled={busy === request.id} onClick={() => void updatePortalPermissions(request)} className={neutralButtonClass}>{busy === request.id ? 'Saving permissions…' : hasClientAccount ? 'Save Client permissions' : 'Send secure workspace invitation'}</button></fieldset>}
+          </article>;
+        })}</div>}
+    </section>
+
+    <details className="group">
+      <summary className="cursor-pointer list-none rounded-xl border border-slate-200 bg-white px-5 py-4 text-slate-900 shadow-sm marker:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-white"><span className="flex items-center justify-between gap-3"><span><span className="block font-semibold">Manage Client document catalogue</span><span className="mt-1 block text-sm font-normal text-slate-600 dark:text-slate-300">Publish or remove supported documents shown on the Client services page.</span></span><span className="shrink-0 text-sm font-semibold text-sky-800 group-open:text-slate-500"><span className="group-open:hidden">Show catalogue</span><span className="hidden group-open:inline">Hide catalogue</span></span></span></summary>
+      <div className="mt-3"><PartnerClientCatalogManager /></div>
+    </details>
+  </main>;
+};

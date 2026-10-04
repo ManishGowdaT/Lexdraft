@@ -10,10 +10,11 @@ import type { UserRole } from '../../types';
 
 type LoginPageProps = { expectedRole?: UserRole };
 
-const roleDetails: Record<UserRole, { label: string; route: string; destination: string }> = {
+const roleDetails: Partial<Record<UserRole, { label: string; route: string; destination: string }>> = {
   boss: { label: 'Partner', route: '/login/partner', destination: '/partner-dashboard' },
   employee: { label: 'Lawyer', route: '/login/lawyer', destination: '/my-workbench' },
 };
+const clientDetails = { label: 'Client', route: '/client/login', destination: '/client' };
 
 export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
   const { login, showToast } = useApp();
@@ -28,7 +29,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
   const [resetSubmitting, setResetSubmitting] = useState(false);
 
   const returnTo = getSafeReturnTo(searchParams.get('returnTo'));
-  const role = expectedRole ? roleDetails[expectedRole] : undefined;
+  const role = expectedRole === 'client' ? clientDetails : expectedRole ? roleDetails[expectedRole] : undefined;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -42,7 +43,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
       const authenticatedRole = await login(email, password, expectedRole);
       setPassword('');
       if (!authenticatedRole) return;
-      navigate(returnTo ?? roleDetails[authenticatedRole].destination, { replace: true });
+      navigate(returnTo ?? (authenticatedRole === 'client' ? clientDetails.destination : roleDetails[authenticatedRole]?.destination ?? '/'), { replace: true });
     } finally {
       setSubmitting(false);
     }
@@ -74,22 +75,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
         <section className="rounded-xl border border-[#d9d8d1] bg-white p-7 shadow-xl sm:p-9" aria-labelledby="login-heading">
           {role ? (
             <>
-              <Link to={`/login${returnToQuery}`} className="mb-5 inline-flex items-center gap-2 text-sm text-slate-600 hover:text-slate-950">
+              {expectedRole !== 'client' && <Link to={`/login${returnToQuery}`} className="mb-5 inline-flex items-center gap-2 text-sm text-slate-600 hover:text-slate-950">
                 <ArrowLeft size={16} aria-hidden="true" /> All sign-in options
-              </Link>
+              </Link>}
               <h1 id="login-heading" className="text-2xl font-semibold">{role.label} sign in</h1>
               <p className="mt-2 text-sm text-slate-600">Sign in to your LexDraft {role.label.toLowerCase()} workspace.</p>
-              <div className="mt-5 grid grid-cols-2 gap-2" aria-label="Choose workspace role">
-                {(Object.keys(roleDetails) as UserRole[]).map(candidate => (
-                  <Link key={candidate} to={`${roleDetails[candidate].route}${returnToQuery}`} aria-current={candidate === expectedRole ? 'page' : undefined}
+              {expectedRole !== 'client' && <div className="mt-5 grid grid-cols-2 gap-2" aria-label="Choose workspace role">
+                {(Object.keys(roleDetails) as Array<'boss' | 'employee'>).map(candidate => (
+                  <Link key={candidate} to={`${roleDetails[candidate]!.route}${returnToQuery}`} aria-current={candidate === expectedRole ? 'page' : undefined}
                     className={`rounded-md border px-3 py-2 text-center text-sm ${candidate === expectedRole ? 'border-sky-700 bg-sky-700 text-white' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}>
-                    {roleDetails[candidate].label}
+                    {roleDetails[candidate]!.label}
                   </Link>
                 ))}
-              </div>
+              </div>}
               {forgotPassword ? (
                 <form onSubmit={handleForgotPassword} className="mt-6 space-y-4">
-                  <label className="block text-sm font-medium" htmlFor="login-email-reset">Firm email</label>
+                  <label className="block text-sm font-medium" htmlFor="login-email-reset">Email address</label>
                   <input id="login-email-reset" type="email" required autoComplete="email" value={email} onChange={event => setEmail(event.target.value)}
                     className="w-full rounded-md border border-slate-300 px-3 py-2.5" />
                   <button disabled={resetSubmitting} className="w-full rounded-md bg-sky-700 px-4 py-3 font-semibold text-white disabled:opacity-60">
@@ -100,7 +101,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
               ) : (
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                   <div>
-                    <label className="mb-1.5 block text-sm font-medium" htmlFor="login-email">Firm email</label>
+                    <label className="mb-1.5 block text-sm font-medium" htmlFor="login-email">Email address</label>
                     <input id="login-email" type="email" required autoComplete="username" value={email} onChange={event => setEmail(event.target.value)}
                       className="w-full rounded-md border border-slate-300 px-3 py-2.5" placeholder="name@firm.com" />
                   </div>
@@ -124,16 +125,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ expectedRole }) => {
                   </button>
                 </form>
               )}
+              {expectedRole === 'client' && !forgotPassword && <p className="mt-5 text-center text-sm text-slate-600">New to LexDraft? <Link className="font-semibold text-sky-800 hover:underline" to={`/client/register${returnToQuery}`}>Create a Client account</Link></p>}
             </>
           ) : (
             <>
               <h1 id="login-heading" className="text-2xl font-semibold">Workspace sign in</h1>
               <p className="mt-2 text-sm text-slate-600">Choose the workspace you want to sign in to.</p>
               <div className="mt-7 grid gap-3">
-                {(Object.keys(roleDetails) as UserRole[]).map(candidate => (
-                  <Link key={candidate} to={`${roleDetails[candidate].route}${returnToQuery}`}
+                {(Object.keys(roleDetails) as Array<'boss' | 'employee'>).map(candidate => (
+                  <Link key={candidate} to={`${roleDetails[candidate]!.route}${returnToQuery}`}
                     className="rounded-md border border-slate-300 px-4 py-3 font-medium hover:border-sky-700 hover:bg-sky-50">
-                    Continue as {roleDetails[candidate].label} <span aria-hidden="true">→</span>
+                    Continue as {roleDetails[candidate]!.label} <span aria-hidden="true">→</span>
                   </Link>
                 ))}
               </div>

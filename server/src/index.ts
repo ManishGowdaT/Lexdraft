@@ -23,8 +23,20 @@ async function startServer() {
       await prisma.$queryRaw`SELECT "pickupAddress", "pickupContactName", "pickupContactPhone", "pickupInstructions" FROM "DocumentDelivery" LIMIT 0`;
       await prisma.$queryRaw`SELECT "pickupAddress", "pickupContactName", "pickupContactPhone", "pickupInstructions" FROM "Organization" LIMIT 0`;
       await prisma.$queryRaw`SELECT "signingMode" FROM "SignatureRequest" LIMIT 0`;
+      if (env.CLIENT_REQUESTS_ENABLED === 'true') {
+        await prisma.$queryRaw`SELECT "intakeVersion" FROM "ClientServiceOffering" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "intakeSnapshot", "convertedTaskId", "catalogTemplateId", "claimTokenHash", "claimExpiresAt", "portalCanDecide", "portalCanPay" FROM "ClientRequest" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "clientCatalogVisibility", "clientIntakeFields", "clientIntakeVersion" FROM "LegalTemplate" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "relationshipVerifiedAt" FROM "ClientAccess" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "revokedAt" FROM "ClientMatterAccess" LIMIT 0`;
+      }
+      if (env.CLIENT_DOCUMENTS_ENABLED === 'true') {
+        await prisma.$queryRaw`SELECT "decidedByUserId" FROM "ClientAgreementApproval" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "documentVersionId", "revokedAt" FROM "ClientDocumentRelease" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "canDecide", "canPay" FROM "ClientMatterAccess" LIMIT 0`;
+      }
     } catch (migrationError) {
-      logger.error('Database schema is missing a required self-pickup or signing-mode migration. Start the server with "npm start" so prisma migrate deploy runs before the API.', migrationError);
+      logger.error('Database schema is missing a required application migration. Apply migrations to the intended database before starting the API.', migrationError);
       process.exit(1);
       return;
     }

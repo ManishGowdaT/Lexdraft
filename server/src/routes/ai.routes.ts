@@ -3,6 +3,7 @@
 
 import { Router } from 'express';
 import { authenticate } from '../middlewares/authenticate';
+import { authorizeStaff } from '../middlewares/authorize';
 import {
   postReviewDocument,
   getDocumentReview,
@@ -13,7 +14,7 @@ import {
 const router = Router();
 
 // All AI routes require authentication
-router.use(authenticate);
+router.use(authenticate, authorizeStaff);
 
 /** POST /api/ai/review — Trigger AI review of a document version */
 router.post('/review', postReviewDocument);

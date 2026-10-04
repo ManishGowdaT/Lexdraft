@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getTasks, getTaskById, postTask, patchTaskStatus, deleteTaskController } from '../controllers/tasks.controller';
 import { postSendToClient } from '../controllers/client-approval.controller';
 import { authenticate } from '../middlewares/authenticate';
-import { authorize } from '../middlewares/authorize';
+import { authorize, authorizeStaff } from '../middlewares/authorize';
 import { validate } from '../middlewares/validate';
 import {
   createTaskSchema,
@@ -12,7 +12,7 @@ import {
 const router = Router();
 
 // All routes require a valid access token
-router.use(authenticate);
+router.use(authenticate, authorizeStaff);
 
 /**
  * GET /api/tasks

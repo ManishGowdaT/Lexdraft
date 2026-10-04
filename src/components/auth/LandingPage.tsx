@@ -432,12 +432,16 @@ export const LandingPage: React.FC = () => {
           <div className="wrap nav" aria-label="Primary navigation">
             <a className="brand" href="#top" aria-label="LexDraft home">LexDraft<i>.</i></a>
             <nav className="nav-links" aria-label="Main navigation">
+              <a href="/services" onClick={(event) => { event.preventDefault(); navigate('/services'); }}>Legal services</a>
               <a href="#workflow" onClick={scrollToSection('workflow')}>Workflow</a>
               <a href="#roles" onClick={scrollToSection('roles')}>Roles</a>
               <a href="#platform" onClick={scrollToSection('platform')}>Platform</a>
               <a href="#governance" onClick={scrollToSection('governance')}>Governance</a>
             </nav>
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <button onClick={() => navigate('/client/login')} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
+                Client sign in
+              </button>
               <button 
                 onClick={toggleTheme} 
                 style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: '13px', fontWeight: 500 }}
@@ -452,6 +456,8 @@ export const LandingPage: React.FC = () => {
             <details className="mobile-nav">
               <summary>Menu</summary>
               <nav aria-label="Mobile navigation">
+                <a href="/client/login" onClick={(event) => { event.preventDefault(); navigate('/client/login'); }}>Client sign in</a>
+                <a href="/client/register" onClick={(event) => { event.preventDefault(); navigate('/client/register'); }}>Create Client account</a>
                 <a href="#workflow" onClick={scrollToSection('workflow')}>Workflow</a>
                 <a href="#roles" onClick={scrollToSection('roles')}>Roles</a>
                 <a href="#platform" onClick={scrollToSection('platform')}>Platform</a>

@@ -1,5 +1,6 @@
 import { TaskStatus } from '@prisma/client';
 import { AppError } from '../middlewares/errorHandler';
+import { assertStaffRole } from '../middlewares/authorize';
 import { validateTaskTransition } from '../utils/transitions';
 import { prisma } from '../lib/prisma';
 import { findClientById } from '../repositories/clients.repository';
@@ -27,6 +28,7 @@ export const listTasks = async (
   requestingUserId: string,
   requestingUserRole: string
 ) => {
+  assertStaffRole(requestingUserRole);
   const assigneeFilter = requestingUserRole === 'BOSS' ? undefined : requestingUserId;
   return findAllTasks(organizationId, assigneeFilter);
 };
@@ -42,6 +44,7 @@ export const getTask = async (
   requestingUserRole: string,
   organizationId: string
 ) => {
+  assertStaffRole(requestingUserRole);
   const task = await findTaskById(taskId, organizationId);
   if (!task) {
     throw new AppError('Task not found.', 404);
@@ -175,6 +178,7 @@ export const updateTaskStatus = async (
   requestingUserRole: string,
   organizationId: string
 ) => {
+  assertStaffRole(requestingUserRole);
   const task = await findTaskById(taskId, organizationId);
   if (!task) {
     throw new AppError('Task not found.', 404);

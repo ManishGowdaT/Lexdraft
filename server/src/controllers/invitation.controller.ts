@@ -8,6 +8,7 @@ import {
 } from '../services/invitation.service';
 import { UserRole } from '@prisma/client';
 import { env } from '../config/env';
+import { resetPasswordSchema } from '../schemas/auth.schemas';
 
 const FRONTEND_URL = env.FRONTEND_URL || (env.NODE_ENV === 'production' ? 'https://lexdraft-frontend.onrender.com' : 'http://localhost:5173');
 
@@ -109,12 +110,13 @@ export const acceptInvitationHandler = async (req: Request, res: Response, next:
     const { token } = req.params;
     const { password } = req.body;
 
-    if (!password || password.length < 8) {
-      res.status(400).json({ status: 'error', message: 'Password must be at least 8 characters.' });
+    const parsed = resetPasswordSchema.safeParse({ password });
+    if (!parsed.success) {
+      res.status(400).json({ status: 'error', message: parsed.error.issues[0]?.message || 'Password does not meet requirements.' });
       return;
     }
 
-    const { user, organizationName } = await acceptInvitation(token, password);
+    const { user, organizationName } = await acceptInvitation(token, parsed.data.password);
 
     res.status(201).json({
       status: 'success',

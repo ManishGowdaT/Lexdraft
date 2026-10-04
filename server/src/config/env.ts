@@ -36,6 +36,12 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.string().transform((val) => parseInt(val, 10)).default('500'),
   RATE_LIMIT_WINDOW_MS: z.string().transform((val) => parseInt(val, 10)).default('900000'), // 15 mins
   FRONTEND_URL: z.string().optional(),
+  // Public Client signup is closed unless a trusted receiving organization is configured.
+  // Organization IDs are Prisma strings; seeded legacy tenants may use
+  // non-UUID identifiers even though newly created records default to UUIDs.
+  CLIENT_SIGNUP_ORGANIZATION_ID: z.string().trim().min(1).max(100).optional(),
+  CLIENT_REQUESTS_ENABLED: z.enum(['true', 'false']).default('false'),
+  CLIENT_DOCUMENTS_ENABLED: z.enum(['true', 'false']).default('false'),
   STORAGE_DRIVER: z.enum(['local', 'persistent_disk', 'database', 's3']).default('local'),
   STORAGE_PATH: z.string().optional(),
   S3_BUCKET: z.string().optional(),

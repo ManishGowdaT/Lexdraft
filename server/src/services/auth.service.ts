@@ -1,10 +1,11 @@
 import bcrypt from 'bcrypt';
+import crypto from 'crypto';
+import { UserRole } from '@prisma/client';
 import { AppError } from '../middlewares/errorHandler';
 import { prisma } from '../lib/prisma';
 import {
   findUserByEmail,
   findUserById,
-  createRefreshToken,
   findRefreshToken,
   deleteRefreshToken,
   deleteAllRefreshTokensForUser,
@@ -16,6 +17,7 @@ import {
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
+  hashToken,
   AccessTokenPayload
 } from '../utils/tokens';
 
@@ -28,7 +30,7 @@ const REFRESH_TOKEN_EXPIRY_DAYS = 7;
 export const loginUser = async (
   email: string,
   password: string,
-  expectedRole?: 'BOSS' | 'EMPLOYEE'
+  expectedRole?: 'BOSS' | 'EMPLOYEE' | 'CLIENT'
 ): Promise<{ accessToken: string; refreshToken: string; user: Record<string, unknown> }> => {
   const user = await findUserByEmail(email.toLowerCase().trim());
   if (!user) {
@@ -36,7 +38,9 @@ export const loginUser = async (
   }
 
   if (user.accountStatus !== 'active') {
-    throw new AppError('This workspace account has been removed. Please contact your firm administrator.', 403);
+    throw new AppError(user.role === UserRole.CLIENT && user.accountStatus === 'pending'
+      ? 'Verify your email before signing in.'
+      : 'This workspace account is unavailable. Please contact support.', 403);
   }
 
   const passwordMatch = await bcrypt.compare(password, user.passwordHash);
@@ -48,20 +52,30 @@ export const loginUser = async (
     throw new AppError('Invalid email or password.', 401);
   }
 
+  if (user.role === UserRole.CLIENT && !user.emailVerifiedAt) {
+    throw new AppError('Verify your email before signing in.', 403);
+  }
+
+  const sessionId = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
+
   const payload: AccessTokenPayload = {
     userId: user.id,
     email: user.email,
     name: user.name,
-    role: user.role as 'BOSS' | 'EMPLOYEE',
-    organizationId: user.organizationId
+    role: user.role,
+    organizationId: user.organizationId,
+    sid: sessionId,
+    authVersion: user.authVersion
   };
 
   const accessToken = signAccessToken(payload);
   const rawRefreshToken = signRefreshToken(payload);
 
-  const expiresAt = new Date();
-  expiresAt.setDate(expiresAt.getDate() + REFRESH_TOKEN_EXPIRY_DAYS);
-  await createRefreshToken(user.id, rawRefreshToken, expiresAt);
+  await prisma.$transaction(async (tx) => {
+    await tx.authSession.create({ data: { id: sessionId, userId: user.id, expiresAt } });
+    await tx.refreshToken.create({ data: { userId: user.id, sessionId, tokenHash: hashToken(rawRefreshToken), expiresAt } });
+  });
 
   return {
     accessToken,
@@ -74,9 +88,11 @@ export const loginUser = async (
       title: user.title,
       avatarUrl: user.avatarUrl,
       status: user.status,
-      organizationId: user.organizationId,
-      canInviteClients: user.canInviteClients,
-      canDownloadDocuments: user.canDownloadDocuments
+      ...(user.role === UserRole.CLIENT ? {} : {
+        organizationId: user.organizationId,
+        canInviteClients: user.canInviteClients,
+        canDownloadDocuments: user.canDownloadDocuments
+      })
     }
   };
 };
@@ -95,6 +111,23 @@ export const refreshUserSession = async (
     throw new AppError('Invalid or expired refresh token. Please log in again.', 401);
   }
 
+  if (record.usedAt) {
+    const recentlyRotated = Date.now() - record.usedAt.getTime() <= 10_000;
+    if (recentlyRotated) throw new AppError('Session refresh is already in progress. Retry shortly.', 409);
+    if (record.sessionId) {
+      await prisma.$transaction(async tx => {
+        await tx.authSession.updateMany({ where: { id: record.sessionId!, revokedAt: null }, data: { revokedAt: new Date() } });
+        await tx.refreshToken.deleteMany({ where: { sessionId: record.sessionId } });
+      });
+    } else {
+      await prisma.$transaction(async tx => {
+        await tx.user.update({ where: { id: record.userId }, data: { authVersion: { increment: 1 } } });
+        await tx.refreshToken.deleteMany({ where: { userId: record.userId } });
+      });
+    }
+    throw new AppError('Refresh token reuse detected. Please sign in again.', 401);
+  }
+
   if (record.expiresAt < new Date()) {
     // Clean up the expired record
     await deleteRefreshToken(rawRefreshToken);
@@ -102,36 +135,75 @@ export const refreshUserSession = async (
   }
 
   // Verify the token signature as an additional integrity check
+  let tokenPayload: AccessTokenPayload;
   try {
-    verifyRefreshToken(rawRefreshToken);
+    tokenPayload = verifyRefreshToken(rawRefreshToken);
+    if (tokenPayload.userId !== record.userId || tokenPayload.organizationId !== record.user.organizationId ||
+        (record.sessionId && tokenPayload.sid !== record.sessionId)) {
+      throw new Error('Refresh token does not match its server-side record.');
+    }
   } catch {
     await deleteRefreshToken(rawRefreshToken);
     throw new AppError('Invalid refresh token. Please log in again.', 401);
   }
 
   const user = record.user;
-
-  if (user.accountStatus !== 'active') {
-    await deleteAllRefreshTokensForUser(user.id);
-    throw new AppError('This workspace account has been removed. Please contact your firm administrator.', 403);
+  if (tokenPayload.role !== user.role || tokenPayload.email !== user.email || tokenPayload.name !== user.name ||
+      (record.sessionId && tokenPayload.authVersion !== user.authVersion) || (!record.sessionId && tokenPayload.sid)) {
+    await deleteRefreshToken(rawRefreshToken);
+    throw new AppError('Account permissions changed. Please sign in again.', 401);
   }
+
+  if (user.accountStatus !== 'active' || (user.role === UserRole.CLIENT && !user.emailVerifiedAt)) {
+    await deleteAllRefreshTokensForUser(user.id);
+    throw new AppError(user.role === UserRole.CLIENT ? 'Email verification is required. Please verify your email first.' : 'This workspace account has been removed. Please contact your firm administrator.', 403);
+  }
+
+  if (record.sessionId && record.session && (record.session.userId !== user.id || record.session.revokedAt || record.session.expiresAt <= new Date())) {
+    throw new AppError('Session has expired. Please sign in again.', 401);
+  }
+  if (user.role === UserRole.CLIENT && !record.sessionId) {
+    throw new AppError('A current secure session is required. Please sign in again.', 401);
+  }
+  const sessionId = record.sessionId || crypto.randomUUID();
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
 
   const payload: AccessTokenPayload = {
     userId: user.id,
     email: user.email,
     name: user.name,
-    role: user.role as 'BOSS' | 'EMPLOYEE',
-    organizationId: user.organizationId
+    role: user.role,
+    organizationId: user.organizationId,
+    sid: sessionId,
+    authVersion: user.authVersion
   };
 
-  // Token rotation — delete old, issue new
-  await deleteRefreshToken(rawRefreshToken);
   const newRawRefreshToken = signRefreshToken(payload);
-  const expiresAt = new Date();
-  expiresAt.setDate(expiresAt.getDate() + REFRESH_TOKEN_EXPIRY_DAYS);
-  await createRefreshToken(user.id, newRawRefreshToken, expiresAt);
-
   const accessToken = signAccessToken(payload);
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (!record.sessionId) {
+        await tx.authSession.create({ data: { id: sessionId, userId: user.id, expiresAt, lastUsedAt: now } });
+      } else {
+        const session = record.session;
+        if (!session || session.revokedAt || session.expiresAt <= now) {
+          throw new AppError('Session has expired. Please sign in again.', 401);
+        }
+      }
+      const consumed = await tx.refreshToken.updateMany({
+        where: { id: record.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now, sessionId, replacedByTokenHash: hashToken(newRawRefreshToken) }
+      });
+      if (consumed.count !== 1) throw new AppError('Session refresh is already in progress. Retry shortly.', 409);
+      await tx.refreshToken.create({ data: { userId: user.id, sessionId, tokenHash: hashToken(newRawRefreshToken), expiresAt } });
+      if (record.sessionId) await tx.authSession.update({ where: { id: sessionId }, data: { lastUsedAt: now, expiresAt } });
+    });
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError('Unable to refresh session. Please sign in again.', 401);
+  }
 
   return { accessToken, newRefreshToken: newRawRefreshToken };
 };
@@ -140,6 +212,11 @@ export const refreshUserSession = async (
  * Revokes the current session by deleting the refresh token from the DB.
  */
 export const logoutUser = async (rawRefreshToken: string): Promise<void> => {
+  const record = await findRefreshToken(rawRefreshToken);
+  if (!record) return;
+  if (record.sessionId) {
+    await prisma.authSession.updateMany({ where: { id: record.sessionId, revokedAt: null }, data: { revokedAt: new Date() } });
+  }
   await deleteRefreshToken(rawRefreshToken);
 };
 
@@ -156,16 +233,28 @@ export const getCurrentUser = async (userId: string): Promise<Record<string, unk
     throw new AppError('This workspace account has been removed. Please contact your firm administrator.', 403);
   }
 
-  const org = await prisma.organization.findUnique({
-    where: { id: user.organizationId }
-  });
-
-  if (!org) {
-    throw new AppError('Organization not found.', 404);
+  if (user.role === UserRole.CLIENT && !user.emailVerifiedAt) {
+    throw new AppError('Email verification is required.', 403);
   }
 
+  if (user.role === UserRole.CLIENT) {
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      title: user.title,
+      avatarUrl: user.avatarUrl,
+      status: user.status,
+      canInviteClients: false,
+      canDownloadDocuments: false
+    };
+  }
+
+  const org = await prisma.organization.findUnique({ where: { id: user.organizationId } });
+  if (!org) throw new AppError('Organization not found.', 404);
   const actualMemberCount = await prisma.user.count({
-    where: { organizationId: user.organizationId, accountStatus: 'active' }
+    where: { organizationId: user.organizationId, accountStatus: 'active', role: { in: ['BOSS', 'EMPLOYEE'] } }
   });
 
   return {
@@ -195,7 +284,7 @@ export const updateOrganizationLawyerLimit = async (organizationId: string, lawy
     id: organization.id,
     name: organization.name,
     plan: organization.plan,
-    totalMembers: await prisma.user.count({ where: { organizationId, accountStatus: 'active' } }),
+    totalMembers: await prisma.user.count({ where: { organizationId, accountStatus: 'active', role: { in: ['BOSS', 'EMPLOYEE'] } } }),
     lawyerLimit: organization.lawyerLimit
   };
 };

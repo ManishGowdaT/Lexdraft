@@ -6,7 +6,7 @@ import {
   rejectCustomizationRequest
 } from '../controllers/templates.controller';
 import { authenticate } from '../middlewares/authenticate';
-import { authorize } from '../middlewares/authorize';
+import { authorize, authorizeStaff } from '../middlewares/authorize';
 import { validate } from '../middlewares/validate';
 import {
   createCustomizationRequestSchema,
@@ -16,7 +16,7 @@ import {
 const router = Router();
 
 // All routes require authentication
-router.use(authenticate);
+router.use(authenticate, authorizeStaff);
 
 /**
  * GET /api/customization-requests

@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import { resolveClientActionTokenHash, clientWorkspaceUrl } from './client-workspace-security.service';
+import { selectWorkspaceReviewRecipient } from './client-review-routing';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
 import { TaskStatus, DocumentStatus, ClientApprovalStatus, DeliveryEventActorType, EntityType } from '@prisma/client';
@@ -14,7 +16,6 @@ import { readDocumentAsset } from './binaryAssets.service';
 import { storageKeys } from './storageKeys.service';
 import { env } from '../config/env';
 import { normalizePhone } from '../utils/validation';
-import { generateManualDocxPdfForDocument } from './manualDocxLifecycle.service';
 import { generatePdfFromHtml } from './pdf.service';
 
 const APP_BASE_URL = (process.env.APP_BASE_URL || 'http://localhost:5000').replace(/\/+$/, '');
@@ -46,7 +47,7 @@ export function isReviewVerificationValid(rawToken: string, verification: string
 }
 
 export async function verifyReviewSecurityCode(rawToken: string, securityCode: string) {
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(rawToken, 'REVIEW');
   const approval = await prisma.clientAgreementApproval.findUnique({
     where: { tokenHash },
     select: {
@@ -81,66 +82,46 @@ export async function verifyReviewSecurityCode(rawToken: string, securityCode: s
 }
 
 export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(rawToken, 'REVIEW');
   const approval = await prisma.clientAgreementApproval.findUnique({
     where: { tokenHash },
     select: {
       status: true,
       expiresAt: true,
       documentId: true,
+      documentVersion: true,
       document: {
         select: {
           organizationId: true,
-          pdfExportUrl: true,
           language: true,
-          pageSetup: true,
-          versions: { orderBy: { versionNumber: 'desc' }, take: 1, select: { content: true } },
           template: { select: { documentType: true } }
         }
-      }
+      },
+      documentVersionRef: { select: { id: true, versionNumber: true, content: true, pageSetup: true } }
     }
   });
   if (!approval || approval.status !== ClientApprovalStatus.PENDING || new Date() > approval.expiresAt) {
     throw new AppError('This review link is invalid or has expired.', 404);
   }
+  const version = approval.documentVersionRef || await prisma.documentVersion.findUnique({
+    where: { documentId_versionNumber: { documentId: approval.documentId, versionNumber: approval.documentVersion } },
+    select: { id: true, versionNumber: true, content: true, pageSetup: true }
+  });
+  if (!version) throw new AppError('The review document version is unavailable.', 404);
+  const filename = `document_${approval.documentId}_v${version.versionNumber}.pdf`;
+  const asset = await prisma.documentAsset.findUnique({
+    where: { documentId_filename: { documentId: approval.documentId, filename } },
+    select: { documentId: true, filename: true, data: true, storageKey: true }
+  });
+  if (asset) return readDocumentAsset(asset);
   if (approval.document.template.documentType === 'manual_docx') {
-    return generateManualDocxPdfForDocument(approval.documentId, approval.document.organizationId);
+    try { return await storage.getFile(storageKeys.documentGenerated(approval.documentId, version.versionNumber)); }
+    catch { throw new AppError('The review document is unavailable.', 404); }
   }
-
-  const storedUrl = approval.document.pdfExportUrl;
-  if (!storedUrl) {
-    // HTML-backed agreements, including Agreement of Sale, do not have a
-    // pre-generated asset. Render the exact immutable version selected by the
-    // approval record so the client receives the same document layout as the
-    // lawyer preview and Vault.
-    const versionContent = approval.document.versions[0]?.content;
-    if (!versionContent) throw new AppError('The review document is unavailable.', 404);
-    return generatePdfFromHtml(versionContent, approval.document.language || undefined, approval.document.pageSetup as any);
-  }
-
-  if (storedUrl.startsWith('/api/documents/')) {
-    const asset = await prisma.documentAsset.findFirst({
-      where: { documentId: approval.documentId },
-      orderBy: { createdAt: 'desc' },
-      select: { documentId: true, filename: true, data: true, storageKey: true }
-    });
-    if (!asset) throw new AppError('The review document is unavailable.', 404);
-    return readDocumentAsset(asset);
-  }
-
-  if (storedUrl.startsWith('/exports/')) {
-    const filename = storedUrl.replace(/^\/exports\//, '');
-    if (!/^[a-zA-Z0-9_.-]+\.pdf$/.test(filename)) throw new AppError('The review document is unavailable.', 404);
-    try {
-      const versionMatch = new RegExp(`^document_${approval.documentId}_v(\\d+)\\.pdf$`).exec(filename);
-      if (!versionMatch) throw new Error('Invalid generated document reference.');
-      return await storage.getFile(storageKeys.documentGenerated(approval.documentId, Number(versionMatch[1])));
-    } catch {
-      throw new AppError('The review document is unavailable.', 404);
-    }
-  }
-
-  throw new AppError('The review document is unavailable.', 404);
+  if (!version.content) throw new AppError('The review document is unavailable.', 404);
+  // Never fall back to the current document row or latest version: this link
+  // authorizes precisely the immutable snapshot recorded on the approval.
+  return generatePdfFromHtml(version.content, approval.document.language || undefined, version.pageSetup as any);
 }
 
 const DELIVERY_PRICES_PAISE: Record<string, number> = {
@@ -171,7 +152,7 @@ export async function createClientDeliveryQuote(params: {
   address: string;
   instructions?: string;
 }) {
-  const tokenHash = crypto.createHash('sha256').update(params.rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(params.rawToken, 'REVIEW', 'pay');
   const approval = await prisma.clientAgreementApproval.findUnique({
     where: { tokenHash },
     select: {
@@ -405,7 +386,7 @@ export async function sendAgreementToClient(params: {
 
   // 5. Generate secure 256-bit crypto-random token & hash
   const rawToken = crypto.randomBytes(32).toString('hex');
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(rawToken, 'REVIEW');
 
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + TOKEN_EXPIRY_DAYS);
@@ -426,6 +407,24 @@ export async function sendAgreementToClient(params: {
     }
   });
 
+  // Publish this immutable version only to accounts with both explicit Client
+  // and matter grants. Email is used only to designate the approver after the
+  // grants have been proven; it never grants access on its own.
+  const portalAccounts = env.CLIENT_DOCUMENTS_ENABLED === 'true' ? await prisma.user.findMany({
+    where: {
+      role: 'CLIENT', accountStatus: 'active', emailVerifiedAt: { not: null }, organizationId,
+      clientAccessGrants: { some: { clientId: task.clientId, organizationId, revokedAt: null } },
+      matterAccessGrants: { some: { matterId: task.matterId, organizationId, revokedAt: null } }
+    }, select: { id: true, email: true, matterAccessGrants: { where: { matterId: task.matterId, organizationId, revokedAt: null }, select: { canDecide: true }, take: 1 } }
+  }) : [];
+  for (const account of portalAccounts) {
+    await prisma.clientDocumentRelease.upsert({
+      where: { userId_documentVersionId: { userId: account.id, documentVersionId: latestVersion.id } },
+      create: { userId: account.id, clientId: task.clientId, matterId: task.matterId, documentId: doc.id, documentVersionId: latestVersion.id, approvalId: approval.id, organizationId, releasedById: requestingUserId, canDecide: account.matterAccessGrants[0]?.canDecide === true },
+      update: { approvalId: approval.id, releasedById: requestingUserId, canDecide: account.matterAccessGrants[0]?.canDecide === true, revokedAt: null }
+    });
+  }
+
   // 7. Update Task Status & Document Status to 'under_review'
   await prisma.workflowTask.update({
     where: { id: task.id },
@@ -444,7 +443,12 @@ export async function sendAgreementToClient(params: {
 
   // 8. Build one review URL. The document is fetched only after server-side
   // verification; it is intentionally not attached to the email.
-  const reviewBaseUrl = `${APP_BASE_URL}/api/client-actions/review/${rawToken}`;
+  // Matter access determines whether the workspace is the right destination.
+  // Approval authority only controls the decision buttons; view-only accounts
+  // must still receive the authenticated workspace link for released versions.
+  const portalRecipient = selectWorkspaceReviewRecipient(portalAccounts, task.client.contactEmail);
+  const recipientRelease = portalRecipient ? await prisma.clientDocumentRelease.findUnique({ where: { userId_documentVersionId: { userId: portalRecipient.id, documentVersionId: latestVersion.id } }, select: { id: true } }) : null;
+  const reviewBaseUrl = recipientRelease ? clientWorkspaceUrl(`/client/documents/${recipientRelease.id}`) : `${APP_BASE_URL}/api/client-actions/review/${rawToken}`;
 
   // 9. Dispatch the transactional email through the shared email service.
   const emailResult = await sendAgreementForReviewEmail({
@@ -454,6 +458,7 @@ export async function sendAgreementToClient(params: {
     lawyerName: task.assignee.name,
     versionNumber: latestVersion.versionNumber,
     reviewUrl: reviewBaseUrl,
+    accessMode: recipientRelease ? 'workspace' : 'guest',
     taskId: task.id,
     documentId: doc.id
   });
@@ -485,7 +490,7 @@ export async function sendAgreementToClient(params: {
  * Validates a client review token and returns safe summary metadata for the minimal confirmation view.
  */
 export async function getApprovalReviewDetails(rawToken: string) {
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(rawToken, 'REVIEW');
 
   const approval = await prisma.clientAgreementApproval.findUnique({
     where: { tokenHash },
@@ -530,7 +535,7 @@ export async function getApprovalReviewDetails(rawToken: string) {
 
 /** Returns recent mock delivery notifications for the authenticated review token. */
 export async function getClientDeliveryNotifications(rawToken: string) {
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(rawToken, 'REVIEW');
   const approval = await prisma.clientAgreementApproval.findUnique({
     where: { tokenHash },
     select: { clientId: true, documentId: true, status: true, expiresAt: true }
@@ -546,7 +551,7 @@ export async function getClientDeliveryNotifications(rawToken: string) {
 
 /** Returns the current delivery/payment state for a verified client review token. */
 export async function getClientDeliveryStatus(rawToken: string) {
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(rawToken, 'REVIEW');
   const approval = await prisma.clientAgreementApproval.findUnique({
     where: { tokenHash },
     select: { clientId: true, documentId: true, status: true, expiresAt: true, document: { select: { organizationId: true, organization: { select: { name: true, pickupAddress: true, pickupContactName: true, pickupContactPhone: true, pickupInstructions: true } } } } }
@@ -587,11 +592,12 @@ export async function processClientAction(params: {
   rawToken: string;
   action: 'approve' | 'reject';
   rejectionReason?: string;
+  actorUserId?: string;
 }) {
   if (params.action === 'reject' && !params.rejectionReason?.trim()) {
     return { success: false, code: 'REJECTION_REASON_REQUIRED', message: 'A reason for rejection is required.' };
   }
-  const tokenHash = crypto.createHash('sha256').update(params.rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(params.rawToken, 'REVIEW');
   const now = new Date();
 
   // Find record
@@ -637,7 +643,8 @@ export async function processClientAction(params: {
         usedAt: now,
         approvedAt: params.action === 'approve' ? now : null,
         rejectedAt: params.action === 'reject' ? now : null,
-        rejectionReason: params.rejectionReason || null
+        rejectionReason: params.rejectionReason || null,
+        decidedByUserId: params.actorUserId || null
       }
     });
 
@@ -655,7 +662,7 @@ export async function processClientAction(params: {
     // Record audit log
     await tx.activityLog.create({
       data: {
-        userId: approval.task.assigneeId,
+        userId: params.actorUserId || approval.task.assigneeId,
         action: params.action === 'approve' ? 'CLIENT_APPROVED' : 'CLIENT_REJECTED',
         entityType: EntityType.document,
         entityId: approval.documentId,

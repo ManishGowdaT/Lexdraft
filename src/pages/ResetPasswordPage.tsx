@@ -34,8 +34,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 8) {
-      showToast('Password must be at least 8 characters long.', 'error');
+    if (password.length < 15 || new TextEncoder().encode(password).length > 72) {
+      showToast('Password must be at least 15 characters and no more than 72 UTF-8 bytes.', 'error');
       return;
     }
     if (password !== confirmPassword) {
@@ -47,10 +47,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
     try {
       await api.post(`/auth/reset-password/${token}`, { password });
       setSuccess(true);
-      showToast('Password reset successfully! Redirecting you...', 'success');
-      setTimeout(() => {
-        window.location.href = '/';
-      }, 3000);
+      showToast('Password reset successfully. All sessions were signed out; please sign in again.', 'success');
+      setTimeout(() => { window.location.href = '/client/login'; }, 3000);
     } catch (err: any) {
       showToast(err.message || 'Failed to reset password. Please try again.', 'error');
     } finally {
@@ -138,7 +136,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                   Choose New Password
                 </h2>
                 <p className="text-xs text-[var(--color-fog)] font-light">
-                  Please choose a strong password that is at least 8 characters long.
+                  Please choose a strong password with at least 15 characters.
                 </p>
               </div>
 
@@ -148,7 +146,9 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                   <input
                     type="password"
                     required
-                    placeholder="At least 8 characters"
+                    autoComplete="new-password"
+                    minLength={15}
+                    placeholder="At least 15 characters"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full input-field text-xs font-mono"
@@ -160,6 +160,8 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
                   <input
                     type="password"
                     required
+                    autoComplete="new-password"
+                    minLength={15}
                     placeholder="Repeat password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}

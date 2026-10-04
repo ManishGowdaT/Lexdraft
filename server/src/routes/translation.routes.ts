@@ -19,6 +19,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { authenticate } from '../middlewares/authenticate';
+import { authorizeStaff } from '../middlewares/authorize';
 import { AppError } from '../middlewares/errorHandler';
 import { DocumentLanguage, SUPPORTED_LANGUAGES } from '../../../shared/localization/types';
 import { TranslationService } from '../services/translation/translation.service';
@@ -89,7 +90,7 @@ const TranslateRequestSchema = z.object({
 const router = Router();
 
 // All translation routes require authentication.
-router.use(authenticate);
+router.use(authenticate, authorizeStaff);
 router.use(translationRateLimiter);
 
 /**

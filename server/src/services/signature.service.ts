@@ -1,6 +1,8 @@
 import crypto from 'crypto';
+import { resolveClientActionTokenHash, clientWorkspaceUrl, assertClientMatter } from './client-workspace-security.service';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
+import { assertStaffRole } from '../middlewares/authorize';
 import { storage } from './storage.service';
 import { storageKeys } from './storageKeys.service';
 import {
@@ -268,6 +270,11 @@ export async function createSignatureRequest(params: {
     if (signer.signerType === 'EXISTING_CLIENT' && !signer.clientId) {
       throw new AppError(`Signer "${signer.signerName}" of type EXISTING_CLIENT must have a clientId.`, 422);
     }
+    if (signer.userId && signer.signerType === 'EXISTING_CLIENT') {
+      const grant = await assertClientMatter(signer.userId, organizationId, task.matterId);
+      const account = await prisma.user.findUnique({ where: { id: signer.userId }, select: { email: true } });
+      if (grant.matter.clientId !== signer.clientId || account?.email.toLowerCase() !== signer.signerEmail.trim().toLowerCase()) throw new AppError('The selected Client signer account does not match this matter or recipient.', 422);
+    } else if (signer.userId && signer.signerType !== 'INTERNAL_USER') throw new AppError('External signers cannot include an account assignment.', 422);
   }
 
   const [internalUserIds, clientIds] = [
@@ -275,7 +282,7 @@ export async function createSignatureRequest(params: {
     signers.filter((signer) => signer.signerType === 'EXISTING_CLIENT').map((signer) => signer.clientId!),
   ];
   if (internalUserIds.length) {
-    const matchingUsers = await prisma.user.count({ where: { id: { in: internalUserIds }, organizationId } });
+    const matchingUsers = await prisma.user.count({ where: { id: { in: internalUserIds }, organizationId, role: { in: ['BOSS', 'EMPLOYEE'] }, accountStatus: 'active' } });
     if (matchingUsers !== new Set(internalUserIds).size) throw new AppError('An internal signer does not belong to this organization.', 422);
   }
   if (clientIds.length) {
@@ -311,6 +318,9 @@ export async function createSignatureRequest(params: {
     // Sort signers by signingOrder before inserting
     const sorted = [...signers].sort((a, b) => a.signingOrder - b.signingOrder);
     for (const signer of sorted) {
+      if (signer.signerType === 'EXISTING_CLIENT' && signer.userId) {
+        await tx.clientDocumentRelease.upsert({ where: { userId_documentVersionId: { userId: signer.userId, documentVersionId: latestVersion.id } }, create: { userId: signer.userId, clientId: task.clientId, matterId: task.matterId, organizationId, documentId: doc.id, documentVersionId: latestVersion.id, releasedById: requestingUserId, canDecide: false }, update: {} });
+      }
       await tx.documentSigner.create({
         data: {
           signatureRequestId: req.id,
@@ -452,7 +462,7 @@ export async function activateNextSigner(
     });
   });
 
-  const signingUrl = `${APP_BASE_URL}/api/signatures/signer/${raw}`;
+  const signingUrl = nextSigner.signerType === 'EXISTING_CLIENT' && nextSigner.userId ? clientWorkspaceUrl(`/client/signatures/${nextSigner.id}`) : `${APP_BASE_URL}/api/signatures/signer/${raw}`;
 
   // Dispatch email to this specific signer (NOT the client contact email)
   await sendSignatureRequestEmail({
@@ -473,7 +483,7 @@ export async function activateNextSigner(
  * Returns safe signing page metadata for a given raw token.
  */
 export async function getSignerDetails(rawToken: string) {
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(rawToken, 'SIGNER');
 
   const signer = await prisma.documentSigner.findUnique({
     where: { tokenHash },
@@ -528,7 +538,7 @@ export async function submitSignature(params: {
   userAgent: string;
   deviceInfo?: string;
 }) {
-  const tokenHash = crypto.createHash('sha256').update(params.rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(params.rawToken, 'SIGNER');
   const now = new Date();
 
   const signer = await prisma.documentSigner.findUnique({
@@ -619,7 +629,7 @@ export async function declineSignature(params: {
   ipAddress: string;
   userAgent: string;
 }) {
-  const tokenHash = crypto.createHash('sha256').update(params.rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(params.rawToken, 'SIGNER');
   const now = new Date();
 
   const signer = await prisma.documentSigner.findUnique({
@@ -1022,6 +1032,7 @@ export async function getSignatureRequestForDocument(
   userId?: string,
   role?: string
 ) {
+  if (role !== undefined) assertStaffRole(role);
   const doc = await prisma.legalDocument.findUnique({
     where: { id: documentId },
     include: { tasks: true }
@@ -1059,6 +1070,7 @@ export async function getSignatureRequestsForTask(
   userId?: string,
   role?: string
 ) {
+  if (role !== undefined) assertStaffRole(role);
   const task = await prisma.workflowTask.findUnique({
     where: { id: taskId }
   });
@@ -1191,6 +1203,7 @@ export async function updateSignerEmail(params: {
       where: { id: signerId },
       data: {
         signerEmail: newEmail,
+        ...(signer.signerType === 'EXISTING_CLIENT' ? {userId:null} : {}),
         tokenHash: hash,
         expiresAt
       }
@@ -1215,7 +1228,8 @@ export async function updateSignerEmail(params: {
     await prisma.documentSigner.update({
       where: { id: signerId },
       data: {
-        signerEmail: newEmail
+        signerEmail: newEmail,
+        ...(signer.signerType === 'EXISTING_CLIENT' ? {userId:null} : {})
       }
     });
   }
@@ -1226,4 +1240,3 @@ export async function updateSignerEmail(params: {
     include: { signers: { orderBy: { signingOrder: 'asc' } } }
   });
 }
-
