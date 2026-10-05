@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { SignatureCanvas } from '../components/signatures/SignatureCanvas';
+import { PageLoading } from '../components/common/PageLoading';
 import { SignatureUpload } from '../components/signatures/SignatureUpload';
 import { sanitizeHtml } from '../utils/sanitize';
 
@@ -580,20 +581,7 @@ const PageShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 const LoadingScreen: React.FC<{ message?: string }> = ({ message = 'Loading signing page…' }) => (
-  <div style={cardStyle}>
-    <div style={{ textAlign: 'center', padding: '60px 32px' }}>
-      <div style={{
-        width: '48px',
-        height: '48px',
-        borderRadius: '50%',
-        border: '1px solid #eee9e2',
-        borderTopColor: '#2d8fd4',
-        margin: '0 auto 16px',
-        animation: 'spin 1s linear infinite'
-      }} />
-      <p style={{ margin: 0, color: '#737373', fontSize: '14px' }}>{message}</p>
-    </div>
-  </div>
+  <div style={cardStyle}><PageLoading message={message} /></div>
 );
 
 const StatusScreen: React.FC<{ code: string; message: string }> = ({ code, message }) => {

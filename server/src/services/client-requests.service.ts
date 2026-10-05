@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
 import { sendTaskAssignedEmail } from './email.service';
 import { env } from '../config/env';
-import { CLIENT_INTAKE_TYPES, isSafeClientIntake, toPublicClientCatalogItem } from './client-catalog.policy';
+import { CLIENT_INTAKE_TYPES, isSafeClientIntake, normalizeCatalogIntakeFields, toPublicClientCatalogItem } from './client-catalog.policy';
 import { buildClientRequestTaskHandoff } from './client-request-handoff';
 import { clientWorkspaceUrl, hashCapability } from './client-workspace-security.service';
 import { validateClientRequestAnswers } from './client-request-validation';
@@ -107,7 +107,7 @@ export async function submitRequest(user: { userId: string; organizationId: stri
   if (input.catalogTemplateId) {
     template = await prisma.legalTemplate.findFirst({ where: { id: input.catalogTemplateId, organizationId: user.organizationId, status: 'active', clientCatalogVisibility: 'PUBLIC', clientTitle: { not: null }, clientDescription: { not: null }, clientCategory: { not: null } }, select: { id: true, clientTitle: true, clientIntakeVersion: true, clientIntakeFields: true } });
     if (!template) throw new AppError('Service is unavailable.', 404);
-    title = template.clientTitle!; intakeVersion = template.clientIntakeVersion; intakeFields = template.clientIntakeFields;
+    title = template.clientTitle!; intakeVersion = template.clientIntakeVersion; intakeFields = normalizeCatalogIntakeFields(template.clientIntakeFields);
   } else {
     offering = await prisma.clientServiceOffering.findFirst({ where: { id: input.offeringId, organizationId: user.organizationId, published: true, template: { status: 'active', clientCatalogVisibility: 'HIDDEN' } }, include: { template: { select: { id: true } } } });
     if (!offering || !isSafeClientIntake(offering.intakeFields)) throw new AppError('Service is unavailable.', 404);

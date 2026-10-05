@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
+import { PageLoading } from '../common/PageLoading';
 import {
   Wand2,
   FileText,
@@ -475,11 +476,11 @@ export const DocumentGenerator: React.FC = () => {
   };
 
   if (selectedTaskId && !assignedTask) {
-    return <div role="status" className="flex h-full items-center justify-center p-8 text-sm text-slate-600">Loading the assigned task and its client/matter…</div>;
+    return <PageLoading message="Loading the assigned task and its client and matter…" className="h-full" />;
   }
 
   if (selectedTemplateId && !selectedTemplate) {
-    return <div className="h-full flex items-center justify-center text-sm text-slate-500">Loading activated template…</div>;
+    return <PageLoading message="Loading activated template…" className="h-full" />;
   }
 
   if (step >= 2 && selectedTemplate && selectedTemplateIsPdf && selectedPdfIsReady) {

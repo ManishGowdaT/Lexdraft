@@ -4,6 +4,7 @@ import { ArrowRight, RefreshCw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useWorkspace, WorkspaceState, card } from './ClientWorkspacePages';
 import { ClientOverviewExperience } from '../../components/client/ClientOverviewExperience';
+import { ClientRequestStatus } from '../../components/client/ClientRequestStatus';
 
 export const ClientDashboardPage: React.FC = () => {
   const { currentUser } = useApp();
@@ -45,7 +46,7 @@ export const ClientDashboardPage: React.FC = () => {
             {data.requests.map((request: any) => <article key={request.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <h3 className="font-semibold">{request.serviceTitleSnapshot}</h3>
-                <p className="mt-1 text-sm text-[var(--color-warm-gray)]">{request.status === 'CONVERTED' ? 'Accepted and assigned' : request.status.replaceAll('_', ' ')}</p>
+                <div className="mt-2"><ClientRequestStatus status={request.status} compact /></div>
                 {request.partnerResponse && <p className="mt-3 border-l-2 border-[var(--color-stone-muted)] pl-3 text-sm leading-6 text-[var(--color-warm-gray)]">{request.partnerResponse}</p>}
               </div>
               {request.convertedMatterId && data.cases.some((item: any) => item.matter.id === request.convertedMatterId) && <Link className="shrink-0 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline" to={`/client/matters/${request.convertedMatterId}`}>Track case <ArrowRight size={15} className="ml-1 inline" aria-hidden="true" /></Link>}

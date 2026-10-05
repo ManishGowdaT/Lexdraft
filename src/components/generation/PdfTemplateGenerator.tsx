@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, FileText, Loader2, Save, Send } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, FileText, Save, Send } from 'lucide-react';
+import { PageLoading } from '../common/PageLoading';
 import { api, API_BASE_URL, getAccessToken } from '../../services/api';
 import { mapOccurrenceToViewport } from '../templates/TemplatePartnerReview';
 import { LegalTemplate, Matter, Client, TaskPriority } from '../../types';
@@ -432,7 +433,7 @@ export const PdfTemplateGenerator: React.FC<{
     </div>
   </div>;
 
-  if (loading) return <div className="h-full flex items-center justify-center gap-2"><Loader2 className="animate-spin" /> Loading PDF template…</div>;
+  if (loading) return <PageLoading message="Loading PDF template…" className="h-full" />;
   if (previewOnly) return <div className="flex h-full min-h-0 flex-col">{pdfPreviewPanel}</div>;
   return <div className="p-6 w-full h-full overflow-auto space-y-5">
     <div className="flex items-center justify-between"><div><p className="text-[10px] uppercase tracking-widest text-blue-600 font-bold">PDF Template Generator</p><h1 className="text-xl font-bold">{template.name}</h1><p className="text-xs text-slate-500">Reusable definition · v{template.version}</p></div><button onClick={() => { if (onBack) onBack(); else setActiveTab('template_studio'); }} className="px-3 py-2 border rounded-lg text-xs"><ArrowLeft size={14} className="inline mr-1" />Back</button></div>

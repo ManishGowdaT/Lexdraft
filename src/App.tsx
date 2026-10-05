@@ -7,6 +7,7 @@ import { Header } from './components/common/Header';
 import { Sidebar } from './components/common/Sidebar';
 import { CommandPalette } from './components/common/CommandPalette';
 import { Toast } from './components/common/Toast';
+import { PageLoading } from './components/common/PageLoading';
 import { BossDashboard } from './components/dashboard/BossDashboard';
 import { EmployeeDashboard } from './components/dashboard/EmployeeDashboard';
 import { TemplateStudio } from './components/templates/TemplateStudio';
@@ -131,11 +132,7 @@ import { ClientRequestsPage } from './pages/client/ClientRequestsPage';
 import { PartnerClientRequestsPage } from './pages/PartnerClientRequestsPage';
 import { getLegacyRedirect, getNavTabFromPath, getSafeReturnTo } from './routing';
 
-const LoadingScreen: React.FC = () => (
-  <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600 dark:bg-slate-950 dark:text-slate-300" role="status" aria-live="polite">
-    Checking your session…
-  </div>
-);
+const LoadingScreen: React.FC = () => <PageLoading message="Checking your session…" fullScreen />;
 
 const RequireAuth: React.FC = () => {
   const { isAuthenticated, isAuthChecking } = useApp();

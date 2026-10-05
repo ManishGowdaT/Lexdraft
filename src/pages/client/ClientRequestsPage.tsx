@@ -1,7 +1,9 @@
 import React from 'react';
-import { ArrowRight, ClipboardList, RefreshCw } from 'lucide-react';
+import { ArrowRight, ClipboardList } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { api, ApiError } from '../../services/api';
+import { ClientRequestStatus } from '../../components/client/ClientRequestStatus';
+import { PageLoading } from '../../components/common/PageLoading';
 import { card } from './ClientWorkspacePages';
 
 type ClientRequest = {
@@ -17,14 +19,6 @@ type ClientRequest = {
 };
 
 const fieldClass = 'mt-2 block min-h-11 w-full rounded-md border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] px-3 py-2 text-sm text-[var(--color-ink-black)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-cyan-edge)]';
-
-const requestStatusText = (status: string) => status.toLowerCase().replaceAll('_', ' ');
-const requestStatusClass = (status: string) => {
-  if (status === 'NEEDS_INFORMATION') return 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100';
-  if (status === 'CONVERTED' || status === 'ACCEPTED') return 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100';
-  if (status === 'REJECTED') return 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100';
-  return 'border-[var(--color-stone-border)] bg-[var(--color-paper-mist)] text-[var(--color-ink-black)]';
-};
 
 export const ClientRequestsPage: React.FC = () => {
   const [rows, setRows] = React.useState<ClientRequest[]>([]);
@@ -102,7 +96,7 @@ export const ClientRequestsPage: React.FC = () => {
       <button type="button" onClick={retryLoad} className="client-action-quiet mt-2 min-h-9 border-0 bg-transparent px-0 text-sm font-semibold text-rose-900 underline underline-offset-2">Try again</button>
     </div>}
 
-    {loading && <div role="status" className={`${card} flex items-center gap-3 text-sm text-[var(--color-warm-gray)]`}><RefreshCw size={16} className="animate-spin" aria-hidden="true" />Loading your requests…</div>}
+    {loading && <PageLoading message="Loading your requests…" />}
 
     {!loading && !error && (rows.length ? <section aria-label="Requests submitted from your account" className="space-y-4">
       {rows.map(request => <article key={request.id} className={`${card} p-5 sm:p-6`}>
@@ -111,7 +105,7 @@ export const ClientRequestsPage: React.FC = () => {
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Submitted {new Date(request.createdAt).toLocaleDateString()}</p>
             <h2 className="mt-2 text-xl font-semibold tracking-tight">{request.serviceTitle}</h2>
           </div>
-          <span className={`inline-flex w-fit items-center rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${requestStatusClass(request.status)}`}>{requestStatusText(request.status)}</span>
+          <ClientRequestStatus status={request.status} />
         </div>
 
         {request.partnerResponse && <div className="mt-5 border-l-2 border-[var(--color-cyan-edge)] bg-[var(--color-paper-mist)] px-4 py-3">

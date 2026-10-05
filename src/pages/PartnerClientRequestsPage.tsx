@@ -2,6 +2,7 @@ import React from 'react';
 import { api, ApiError } from '../services/api';
 import { useApp } from '../context/AppContext';
 import { PartnerClientCatalogManager } from './PartnerClientCatalogManager';
+import { PageLoading } from '../components/common/PageLoading';
 
 type RequestRow = {
   id: string;
@@ -174,7 +175,7 @@ export const PartnerClientRequestsPage: React.FC = () => {
         <div><h2 id="client-requests-heading" className="text-xl font-semibold text-slate-950 dark:text-white">Request inbox</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{openRequests} {openRequests === 1 ? 'request needs' : 'requests need'} attention</p></div>
         <button type="button" onClick={() => { setLoading(true); void reload().catch(loadError => setError(getErrorMessage(loadError, 'Could not load Client requests.'))).finally(() => setLoading(false)); }} disabled={loading} className={neutralButtonClass}>{loading ? 'Refreshing…' : 'Refresh inbox'}</button>
       </div>
-      {loading ? <p role="status" className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">Loading Client requests…</p>
+      {loading ? <PageLoading message="Loading Client requests…" />
         : error ? null
         : rows.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-900"><h3 className="font-semibold text-slate-900 dark:text-white">No requests yet</h3><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">New requests from the Client services page will appear here.</p></div>
         : <div className="space-y-4">{rows.map(request => {

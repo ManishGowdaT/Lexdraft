@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight, FileText, FolderOpen, RefreshCw, ShieldCheck } from 'lucide-react';
 import { ClientFulfillmentPanel } from './ClientFulfillmentPanel';
 import { api } from '../../services/api';
+import { PageLoading } from '../../components/common/PageLoading';
 
 type Matter = {
   id: string;
@@ -73,7 +74,7 @@ export const ClientMattersPage: React.FC = () => {
 
   return <section className="mx-auto max-w-5xl space-y-7">
     <PageHeading eyebrow="Shared with you" title="Matters" description="Cases your legal team has securely shared with you." />
-    {loading ? <div role="status" className={`${card} text-sm text-[var(--color-warm-gray)]`}>Loading your matters…</div>
+    {loading ? <PageLoading message="Loading your matters…" />
       : error ? <LoadError onRetry={() => void load()} />
         : rows.length === 0 ? <div className={`${card} px-6 py-12 text-center sm:px-10`}>
           <span className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--color-paper-mist)] text-[var(--color-warm-gray)]"><FolderOpen size={21} aria-hidden="true" /></span>
@@ -116,7 +117,7 @@ export const ClientDocumentsPage: React.FC = () => {
 
   return <section className="mx-auto max-w-5xl space-y-7">
     <PageHeading eyebrow="Released versions" title="Documents" description="Only versions released to your account appear here." />
-    {loading ? <div role="status" className={`${card} text-sm text-[var(--color-warm-gray)]`}>Loading shared documents…</div>
+    {loading ? <PageLoading message="Loading shared documents…" />
       : error ? <LoadError onRetry={() => void load()} />
         : rows.length === 0 ? <div className={`${card} px-6 py-12 text-center sm:px-10`}>
           <span className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--color-paper-mist)] text-[var(--color-warm-gray)]"><FileText size={21} aria-hidden="true" /></span>
@@ -162,7 +163,7 @@ export const ClientMatterDetailPage: React.FC = () => {
 
   return <section className="mx-auto max-w-5xl space-y-7">
     <Link to="/client/matters" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline"><ArrowLeft size={16} aria-hidden="true" />All matters</Link>
-    {loading ? <div role="status" className={card}>Loading matter…</div>
+    {loading ? <PageLoading message="Loading matter…" />
       : error || !matter ? <LoadError onRetry={() => void load()} />
         : <>
           <PageHeading eyebrow={matter.matterCode} title={matter.title} description="Released document versions for this matter." />
@@ -268,7 +269,7 @@ export const ClientDocumentPage: React.FC = () => {
     }
   };
 
-  if (loading) return <div role="status" className={`${card} mx-auto max-w-5xl text-sm text-[var(--color-warm-gray)]`}>Loading released document…</div>;
+  if (loading) return <PageLoading message="Loading released document…" />;
   if (error && !doc) return <div className="mx-auto max-w-5xl"><LoadError onRetry={() => void load()} /></div>;
   if (!doc) return null;
 

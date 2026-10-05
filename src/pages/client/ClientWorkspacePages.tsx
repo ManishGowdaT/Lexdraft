@@ -3,6 +3,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, Check, Clock3, FileText, RefreshCw 
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../../services/api';
 import { SignatureCanvas } from '../../components/signatures/SignatureCanvas';
+import { PageLoading } from '../../components/common/PageLoading';
 
 export const card = 'rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900';
 
@@ -54,7 +55,7 @@ export function useWorkspace(path: string) {
 }
 
 export function WorkspaceState({ data, error, refresh }: ReturnType<typeof useWorkspace>) {
-  if (!data && !error) return <p role="status" className={`${card} text-sm text-[var(--color-warm-gray)]`}>Loading updates…</p>;
+  if (!data && !error) return <PageLoading message="Loading your updates…" />;
   if (error) return <div role="alert" className={card}>
     <p className="text-sm text-[var(--color-warm-gray)]">{error}</p>
     <button type="button" className="mt-3 inline-flex items-center gap-2 border border-[var(--color-stone-border)] px-4 text-sm" onClick={refresh}><RefreshCw size={15} aria-hidden="true" />Try again</button>

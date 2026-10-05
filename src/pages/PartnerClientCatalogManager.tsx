@@ -1,5 +1,6 @@
 import React from 'react';
 import { ApiError, api } from '../services/api';
+import { PageLoading } from '../components/common/PageLoading';
 
 type CatalogTemplate = {
   id: string;
@@ -83,7 +84,7 @@ export const PartnerClientCatalogManager: React.FC = () => {
     }
   };
 
-  if (loading) return <section className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900" aria-busy="true">Loading supported documents…</section>;
+  if (loading) return <section className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-busy="true"><PageLoading message="Loading supported documents…" /></section>;
 
   return <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
     <div><h2 className="font-semibold text-slate-950 dark:text-white">Client document catalogue</h2><p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">Publish supported documents for Clients to request. The public listing shows only the document name, category, and description. Requests include the Client’s contact details; private template content stays internal.</p></div>

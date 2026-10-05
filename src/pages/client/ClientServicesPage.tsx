@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api, ApiError } from '../../services/api';
+import { PageLoading } from '../../components/common/PageLoading';
 import { useApp } from '../../context/AppContext';
 import { ArrowUpRight, FileText } from 'lucide-react';
 import '../../components/client/client-ui.css';
@@ -93,8 +94,8 @@ export const ClientServicesPage: React.FC = () => {
   };
 
   const scopeClass = isPortalClient ? 'client-ui' : 'client-public-services';
-  if (isPublicServicesRoute && isAuthChecking) return <p role="status" className={`${scopeClass} p-8 text-sm text-[var(--color-warm-gray)]`}>Checking your account…</p>;
-  if (isPublicServicesRoute && isPortalClient) return <p role="status" className={`${scopeClass} p-8 text-sm text-[var(--color-warm-gray)]`}>Opening your Client workspace…</p>;
+  if (isPublicServicesRoute && isAuthChecking) return <PageLoading message="Checking your account…" fullScreen />;
+  if (isPublicServicesRoute && isPortalClient) return <PageLoading message="Opening your Client workspace…" fullScreen />;
 
   return <div className={`${scopeClass} client-services-page mx-auto max-w-5xl space-y-8 px-4 py-7 sm:px-6 lg:py-10`} aria-busy={loading || saving}>
     <header className="max-w-2xl border-b border-[var(--color-stone-border)] pb-6">
@@ -103,7 +104,7 @@ export const ClientServicesPage: React.FC = () => {
       <p className="mt-3 text-base leading-7 text-[var(--color-warm-gray)]">Choose the agreement you need. Share your contact details and a Partner will review your request.</p>
     </header>
 
-    {loading && <p role="status" className="rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 text-sm text-[var(--color-warm-gray)]">Loading available documents…</p>}
+    {loading && <PageLoading message="Loading available documents…" />}
     {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900">{error}<button type="button" onClick={() => void loadServices()} className="client-action-quiet ml-3 font-semibold underline underline-offset-2">Try again</button></div>}
 
     {!loading && !error && reference && <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 sm:p-8" role="status">
