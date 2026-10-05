@@ -9,7 +9,12 @@ import { recoverPendingTemplateJobs } from './services/templateProcessing.queue'
 let server: Server;
 let templateWorker: ReturnType<typeof createTemplateProcessingWorker> | undefined;
 
-async function startServer() {
+export type StartupOptions = {
+  server?: Server;
+  onReady?: (application: typeof app) => void;
+};
+
+export async function startServer(options: StartupOptions = {}) {
   try {
     // Test database connection
     logger.info('Verifying database connection...');
@@ -23,8 +28,20 @@ async function startServer() {
       await prisma.$queryRaw`SELECT "pickupAddress", "pickupContactName", "pickupContactPhone", "pickupInstructions" FROM "DocumentDelivery" LIMIT 0`;
       await prisma.$queryRaw`SELECT "pickupAddress", "pickupContactName", "pickupContactPhone", "pickupInstructions" FROM "Organization" LIMIT 0`;
       await prisma.$queryRaw`SELECT "signingMode" FROM "SignatureRequest" LIMIT 0`;
+      if (env.CLIENT_REQUESTS_ENABLED === 'true') {
+        await prisma.$queryRaw`SELECT "intakeVersion" FROM "ClientServiceOffering" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "intakeSnapshot", "convertedTaskId", "catalogTemplateId", "claimTokenHash", "claimExpiresAt", "portalCanDecide", "portalCanPay" FROM "ClientRequest" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "clientCatalogVisibility", "clientIntakeFields", "clientIntakeVersion" FROM "LegalTemplate" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "relationshipVerifiedAt" FROM "ClientAccess" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "revokedAt" FROM "ClientMatterAccess" LIMIT 0`;
+      }
+      if (env.CLIENT_DOCUMENTS_ENABLED === 'true') {
+        await prisma.$queryRaw`SELECT "decidedByUserId" FROM "ClientAgreementApproval" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "documentVersionId", "revokedAt" FROM "ClientDocumentRelease" LIMIT 0`;
+        await prisma.$queryRaw`SELECT "canDecide", "canPay" FROM "ClientMatterAccess" LIMIT 0`;
+      }
     } catch (migrationError) {
-      logger.error('Database schema is missing a required self-pickup or signing-mode migration. Start the server with "npm start" so prisma migrate deploy runs before the API.', migrationError);
+      logger.error('Database schema is missing a required application migration. Apply migrations to the intended database before starting the API.', migrationError);
       process.exit(1);
       return;
     }
@@ -37,7 +54,7 @@ async function startServer() {
     }
 
     const bindServer = () => {
-      server = app.listen(env.PORT, () => {
+      server = app.listen(env.PORT, '0.0.0.0', () => {
         logger.info(`🚀 LexDraft backend server successfully started on port ${env.PORT} [${env.NODE_ENV}]`);
       });
 
@@ -59,7 +76,17 @@ async function startServer() {
       });
     };
 
-    bindServer();
+    if (options.server) {
+      server = options.server;
+      server.on('error', (error) => {
+        logger.error('Server error:', error);
+        process.exit(1);
+      });
+      options.onReady?.(app);
+      logger.info(`🚀 LexDraft backend server successfully started on port ${env.PORT} [${env.NODE_ENV}]`);
+    } else {
+      bindServer();
+    }
   } catch (error) {
     logger.error('Failed to start server due to database connection error:', error);
     process.exit(1);
@@ -99,4 +126,4 @@ async function gracefulShutdown(signal: string) {
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
-startServer();
+if (require.main === module) void startServer();

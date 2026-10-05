@@ -25,6 +25,7 @@ import { initializeSessionOnce } from '../services/sessionInitialization';
 import { getNavTabFromPath, getPathForTab, getWizardPathWithTaskId } from '../routing';
 import { migrateLegacyRememberedCredentials } from '../utils/rememberedCredentials';
 import { createSessionScopedSetter } from '../utils/sessionScopedState';
+import { parseUserRole } from '../utils/roles';
 
 export type NavTab =
   | 'boss_dashboard'
@@ -48,7 +49,8 @@ export type NavTab =
   | 'workflow'
   | 'activity'
   | 'analytics'
-  | 'settings';
+  | 'settings'
+  | 'client_requests';
 
 const WIZARD_TABS = new Set<NavTab>([
   'house_rental_wizard', 'agreement_of_sale_wizard', 'release_deed_wizard', 'gift_deed_wizard',
@@ -341,7 +343,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Fetch all domain data from live API upon successful authentication
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || currentUser.role === 'client') return;
     const sessionGeneration = authSessionGenerationRef.current;
     const isCurrentSession = () => sessionGeneration === authSessionGenerationRef.current;
 
@@ -412,6 +414,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [
     isAuthenticated,
     currentUser.id,
+    currentUser.role,
     setUsers,
     setOrganization,
     setClients,
@@ -480,9 +483,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!isAuthenticated) return;
 
     const handleSessionExpired = () => {
+      const isClientRoute = window.location.pathname === '/client' || window.location.pathname.startsWith('/client/');
       clearAuthenticatedWorkspaceState();
       const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      navigateTo(`/login?returnTo=${encodeURIComponent(returnTo)}`, { replace: true });
+      navigateTo(`${isClientRoute ? '/client/login' : '/login'}?returnTo=${encodeURIComponent(returnTo)}`, { replace: true });
       showToast('Your session has expired. Please sign in again.', 'warning');
     };
 
@@ -497,7 +501,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const res = await api.post('/auth/login', {
         email,
         password: password || 'password123',
-        ...(expectedRole ? { expectedRole: expectedRole === 'boss' ? 'BOSS' : 'EMPLOYEE' } : {}),
+          ...(expectedRole === 'boss' ? { expectedRole: 'BOSS' } : expectedRole === 'employee' ? { expectedRole: 'EMPLOYEE' } : expectedRole === 'client' ? { expectedRole: 'CLIENT' } : {}),
       });
       if (sessionGeneration !== authSessionGenerationRef.current) return null;
       authSessionGenerationRef.current += 1;
@@ -509,13 +513,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         id: user.id,
         name: user.name,
         email: user.email,
-        role: user.role.toLowerCase() === 'boss' ? 'boss' : 'employee',
+        role: parseUserRole(user.role),
         title: user.title || 'Legal Professional',
         avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
         status: 'online',
-        canInviteClients: user.canInviteClients !== false,
-        canDownloadDocuments: user.canDownloadDocuments !== false
+        canInviteClients: user.role === 'CLIENT' ? false : user.canInviteClients !== false,
+        canDownloadDocuments: user.role === 'CLIENT' ? false : user.canDownloadDocuments !== false
       };
+
+      if (mappedUser.role === 'client') {
+        setUsersState([]);
+        setOrganizationState(initialOrganization);
+        setClientsState([]); setMattersState([]); setTemplatesState([]); setDocumentsState([]);
+        setTasksState([]); setActivityLogsState([]); setNotificationsState([]);
+        setSelectedTemplateIdState(null); setSelectedDocumentIdState(null); setSelectedTaskIdState(null);
+      }
 
       setCurrentUser(mappedUser);
       setIsAuthenticated(true);
@@ -553,7 +565,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         id: user.id,
         name: user.name,
         email: user.email,
-        role: user.role.toLowerCase() === 'boss' ? 'boss' : 'employee',
+        role: parseUserRole(user.role),
         title: user.title || 'Legal Professional',
         avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
         status: 'online',
@@ -578,7 +590,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setNotifications([]);
 
       setCurrentUser(mappedUser);
-      setActiveTab(mappedUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
+      if (mappedUser.role === 'client') navigateTo('/client', { replace: true });
+      else setActiveTab(mappedUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
       setIsAuthenticated(true);
       setIsAuthChecking(false);
       authSessionGenerationRef.current += 1;

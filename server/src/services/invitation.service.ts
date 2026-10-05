@@ -4,6 +4,7 @@ import * as invitationRepo from '../repositories/invitation.repository';
 import { sendInvitationEmail } from './email.service';
 import { UserRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import { resetPasswordSchema } from '../schemas/auth.schemas';
 
 const INVITATION_EXPIRY_HOURS = 72;
 
@@ -85,25 +86,33 @@ export async function validateInvitationToken(token: string) {
 }
 
 export async function acceptInvitation(token: string, password: string) {
+  const passwordResult = resetPasswordSchema.safeParse({ password });
+  if (!passwordResult.success) throw new Error(passwordResult.error.issues[0]?.message || 'Password does not meet requirements.');
+  password = passwordResult.data.password;
   const invitation = await validateInvitationToken(token);
 
   // Create the user account
   const passwordHash = await bcrypt.hash(password, 12);
-
-  const user = await prisma.user.create({
-    data: {
-      organizationId: invitation.organizationId,
-      email: invitation.email,
-      name: invitation.name,
-      role: invitation.role,
-      title: invitation.role === 'BOSS' ? 'Partner' : 'Associate Lawyer',
-      passwordHash,
-      accountStatus: 'active',
-    },
+  const user = await prisma.$transaction(async tx => {
+    const consumed = await tx.workspaceInvitation.updateMany({
+      where: { id: invitation.id, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+      data: { acceptedAt: new Date() }
+    });
+    if (consumed.count !== 1) throw new Error('Invitation not found or has already been used.');
+    const created = await tx.user.create({
+      data: {
+        organizationId: invitation.organizationId,
+        email: invitation.email,
+        name: invitation.name,
+        role: invitation.role,
+        title: invitation.role === 'BOSS' ? 'Partner' : 'Associate Lawyer',
+        passwordHash,
+        accountStatus: 'active',
+        emailVerifiedAt: new Date(),
+      },
+    });
+    return created;
   });
-
-  // Mark invitation as accepted
-  await invitationRepo.markInvitationAccepted(invitation.id);
 
   // Log activity
   await prisma.activityLog.create({

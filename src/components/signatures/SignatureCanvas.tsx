@@ -4,12 +4,14 @@ interface SignatureCanvasProps {
   onSignatureChange: (dataUrl: string | null) => void;
   width?: number;
   height?: number;
+  clientPalette?: boolean;
 }
 
 export const SignatureCanvas: React.FC<SignatureCanvasProps> = ({
   onSignatureChange,
   width = 500,
-  height = 150
+  height = 150,
+  clientPalette = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -23,11 +25,11 @@ export const SignatureCanvas: React.FC<SignatureCanvasProps> = ({
     if (!ctx) return;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = '#1e293b';
+    ctx.strokeStyle = clientPalette ? '#0c0a09' : '#1e293b';
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-  }, []);
+  }, [clientPalette]);
 
   const getPos = (e: React.MouseEvent | React.TouchEvent, canvas: HTMLCanvasElement) => {
     const rect = canvas.getBoundingClientRect();
@@ -99,11 +101,11 @@ export const SignatureCanvas: React.FC<SignatureCanvasProps> = ({
   };
 
   return (
-    <div>
+    <div className={clientPalette ? 'signature-canvas--client' : undefined}>
       <div
         style={{
-          border: '2px solid #e2e8f0',
-          borderRadius: '8px',
+          border: `2px solid ${clientPalette ? 'var(--color-stone-border)' : '#e2e8f0'}`,
+          borderRadius: clientPalette ? 'var(--radius-inputs)' : '8px',
           overflow: 'hidden',
           background: '#fff',
           cursor: 'crosshair',
@@ -115,6 +117,8 @@ export const SignatureCanvas: React.FC<SignatureCanvasProps> = ({
           ref={canvasRef}
           width={width}
           height={height}
+          role="img"
+          aria-label="Signature drawing area. Draw your signature using a mouse, touch, or stylus."
           style={{ display: 'block', width: '100%', height: `${height}px` }}
           onMouseDown={startDrawing}
           onMouseMove={handleMouseMove}
@@ -126,7 +130,7 @@ export const SignatureCanvas: React.FC<SignatureCanvasProps> = ({
         />
       </div>
       <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: '13px', color: '#94a3b8' }}>
+        <span role="status" aria-live="polite" style={{ fontSize: '13px', color: clientPalette ? 'var(--color-warm-gray)' : '#64748b' }}>
           {isEmpty ? 'Draw your signature above' : '✓ Signature drawn'}
         </span>
         <button
@@ -134,11 +138,11 @@ export const SignatureCanvas: React.FC<SignatureCanvasProps> = ({
           onClick={clear}
           style={{
             background: 'none',
-            border: '1px solid #e2e8f0',
-            borderRadius: '6px',
+            border: `1px solid ${clientPalette ? 'var(--color-stone-border)' : '#e2e8f0'}`,
+            borderRadius: clientPalette ? 'var(--radius-buttons)' : '6px',
             padding: '4px 10px',
             fontSize: '13px',
-            color: '#64748b',
+            color: clientPalette ? 'var(--color-ink-black)' : '#64748b',
             cursor: 'pointer'
           }}
         >

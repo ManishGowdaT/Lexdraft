@@ -1,0 +1,25 @@
+import { Router, RequestHandler } from 'express';
+import { AppError } from '../middlewares/errorHandler';
+import { env } from '../config/env';
+import { clientRequestRateLimiter } from '../middlewares/rateLimiter';
+import { authenticate } from '../middlewares/authenticate';
+import { authorize } from '../middlewares/authorize';
+import { validate } from '../middlewares/validate';
+import { createOfferingSchema, submitClientRequestSchema, submitPublicClientRequestSchema, updateClientAnswersSchema, reviewRequestSchema, convertRequestSchema, updateClientCatalogSchema } from '../schemas/client-requests.schemas';
+import * as controller from '../controllers/client-requests.controller';
+
+const router = Router();
+const featureEnabled: RequestHandler = (_req, _res, next) => env.CLIENT_REQUESTS_ENABLED === 'true' ? next() : next(new AppError('Client service requests are temporarily unavailable.', 503));
+router.get('/client-services', featureEnabled, controller.offerings);
+router.post('/client-services', featureEnabled, authenticate, authorize('BOSS'), validate(createOfferingSchema), controller.publishOffering);
+router.get('/partner/client-catalog', featureEnabled, authenticate, authorize('BOSS'), controller.partnerCatalog);
+router.patch('/partner/client-catalog/:templateId', featureEnabled, authenticate, authorize('BOSS'), validate(updateClientCatalogSchema), controller.updatePartnerCatalogItem);
+router.post('/client/requests', featureEnabled, clientRequestRateLimiter, authenticate, authorize('CLIENT'), validate(submitClientRequestSchema), controller.createRequest);
+router.post('/public/client-requests', featureEnabled, clientRequestRateLimiter, validate(submitPublicClientRequestSchema), controller.createPublicRequest);
+router.get('/client/requests', featureEnabled, authenticate, authorize('CLIENT'), controller.ownRequests);
+router.get('/client/requests/:id', featureEnabled, authenticate, authorize('CLIENT'), controller.ownRequest);
+router.patch('/client/requests/:id/answers', featureEnabled, authenticate, authorize('CLIENT'), validate(updateClientAnswersSchema), controller.updateOwnRequestAnswers);
+router.get('/partner/client-requests', featureEnabled, authenticate, authorize('BOSS'), controller.partnerRequests);
+router.patch('/partner/client-requests/:id', featureEnabled, authenticate, authorize('BOSS'), validate(reviewRequestSchema), controller.reviewRequest);
+router.post('/partner/client-requests/:id/convert', featureEnabled, authenticate, authorize('BOSS'), validate(convertRequestSchema), controller.convertRequest);
+export default router;

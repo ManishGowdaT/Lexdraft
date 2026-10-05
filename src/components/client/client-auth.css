@@ -1,0 +1,159 @@
+/* Public client authentication pages and the client branch of shared login. */
+.client-auth {
+  --client-action-label: var(--color-ink-black);
+  --radius-buttons: 12px;
+  background: var(--color-stone-canvas);
+  color: var(--color-ink-black);
+  font-family: var(--font-inter);
+}
+
+.client-auth.dark, .dark .client-auth,
+.reset-auth.dark, .dark .reset-auth {
+  --client-action-label: var(--color-soot);
+}
+
+.client-auth :is(h1, h2) {
+  color: var(--color-ink-black);
+  letter-spacing: -0.025em;
+}
+
+.client-auth section {
+  border-color: var(--color-stone-border);
+  border-radius: var(--radius-largecards);
+  background: var(--color-pure-white);
+  box-shadow: var(--shadow-card);
+}
+
+.client-auth :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-height: 2.75rem;
+  border-color: var(--color-stone-border);
+  border-radius: var(--radius-inputs);
+  background: var(--color-pure-white);
+  color: var(--color-ink-black);
+  font: inherit;
+}
+
+.client-auth :is(input, textarea)::placeholder {
+  color: var(--color-warm-gray);
+  opacity: 0.85;
+}
+
+.client-auth :is(input, select, textarea, button, a):focus-visible {
+  outline: 2px solid var(--color-cyan-edge);
+  outline-offset: 2px;
+}
+
+.client-auth input[type="checkbox"] {
+  accent-color: var(--color-cyan-edge);
+}
+
+.client-auth button,
+.client-auth a[class*="inline-flex"] {
+  border-radius: var(--radius-buttons);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.client-auth button {
+  min-height: 2.75rem;
+}
+
+.client-auth :is(button, a)[class*="bg-sky-700"],
+.client-auth :is(button, a)[class*="bg-slate-900"] {
+  border-color: var(--color-cyan-signal);
+  background: var(--color-primary-action-fill);
+  color: var(--client-action-label);
+  font-weight: 600;
+}
+
+.client-auth :is(button, a)[class*="bg-sky-700"]:not(:disabled):hover,
+.client-auth :is(button, a)[class*="bg-slate-900"]:not(:disabled):hover {
+  background: var(--color-cyan-edge);
+  color: var(--client-action-label);
+}
+
+.client-auth button:disabled { cursor: not-allowed; }
+
+.client-auth a[class*="text-sky-800"] {
+  color: var(--color-cyan-edge);
+}
+
+.client-auth [role="alert"] {
+  border-left: 3px solid #b42318;
+  padding-left: 0.75rem;
+}
+
+/* The reset token URL does not carry a role, so use neutral LexDraft styling. */
+.reset-auth {
+  --client-action-label: var(--color-ink-black);
+  min-height: 100vh;
+  background: var(--color-stone-canvas);
+  color: var(--color-ink-black);
+  font-family: var(--font-inter);
+}
+
+.reset-auth > header {
+  min-height: 5rem;
+  padding-inline: 1rem;
+  border-color: var(--color-stone-border);
+  background: var(--color-pure-white);
+  color: var(--color-ink-black);
+}
+
+.reset-auth > main > div {
+  border: 1px solid var(--color-stone-border);
+  border-radius: var(--radius-largecards);
+  background: var(--color-pure-white);
+  box-shadow: var(--shadow-card);
+  color: var(--color-ink-black);
+}
+
+.reset-auth :is(h2, p, label) {
+  color: var(--color-ink-black);
+}
+
+.reset-auth :is(input:not([type="checkbox"]), select, textarea) {
+  min-height: 2.75rem;
+  border-color: var(--color-stone-border);
+  border-radius: var(--radius-inputs);
+  background: var(--color-pure-white);
+  color: var(--color-ink-black);
+  font-family: var(--font-inter);
+}
+
+.reset-auth input::placeholder {
+  color: var(--color-warm-gray);
+  opacity: 0.85;
+}
+
+.reset-auth :is(input, button, a):focus-visible {
+  outline: 2px solid var(--color-cyan-edge);
+  outline-offset: 2px;
+}
+
+.reset-auth button.btn-filled,
+.reset-auth a.btn-filled {
+  border-color: var(--color-cyan-signal);
+  border-radius: var(--radius-buttons);
+  background: var(--color-primary-action-fill);
+  color: var(--client-action-label);
+  font-family: var(--font-inter);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.reset-auth [class*="text-[var(--color-fog)]"] {
+  color: var(--color-warm-gray);
+}
+
+@media (min-width: 768px) {
+  .reset-auth > header {
+    padding-inline: 3rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-auth :is(button, a),
+  .reset-auth :is(button, a) {
+    transition: none;
+  }
+}

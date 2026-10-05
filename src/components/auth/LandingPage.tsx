@@ -432,6 +432,7 @@ export const LandingPage: React.FC = () => {
           <div className="wrap nav" aria-label="Primary navigation">
             <a className="brand" href="#top" aria-label="LexDraft home">LexDraft<i>.</i></a>
             <nav className="nav-links" aria-label="Main navigation">
+              <a href="/services" onClick={(event) => { event.preventDefault(); navigate('/services'); }}>Legal services</a>
               <a href="#workflow" onClick={scrollToSection('workflow')}>Workflow</a>
               <a href="#roles" onClick={scrollToSection('roles')}>Roles</a>
               <a href="#platform" onClick={scrollToSection('platform')}>Platform</a>
@@ -452,6 +453,7 @@ export const LandingPage: React.FC = () => {
             <details className="mobile-nav">
               <summary>Menu</summary>
               <nav aria-label="Mobile navigation">
+                <a href="/client/register" onClick={(event) => { event.preventDefault(); navigate('/client/register'); }}>Create Client account</a>
                 <a href="#workflow" onClick={scrollToSection('workflow')}>Workflow</a>
                 <a href="#roles" onClick={scrollToSection('roles')}>Roles</a>
                 <a href="#platform" onClick={scrollToSection('platform')}>Platform</a>
@@ -853,6 +855,26 @@ export const LandingPage: React.FC = () => {
                   </div>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontFamily: "'Inter',sans-serif", fontWeight: 500, color: 'var(--ink)', padding: '7px 14px', borderRadius: '9999px', border: `1px solid var(--rule)`, transition: 'all 0.12s ease', whiteSpace: 'nowrap', flexShrink: 0 }}>
                     Continue as Partner <ArrowRight style={{ width: '12px', height: '12px', transform: overlayHoveredRow === 'boss' ? 'translateX(3px)' : 'translateX(0)', transition: 'transform 0.12s ease' }} />
+                  </span>
+                </div>
+
+                {/* Client */}
+                <div
+                  role="link" tabIndex={0}
+                  className="role-card client"
+                  onClick={() => { closeWorkspaceOverlay(); navigate('/client/login'); }}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWorkspaceOverlay(); navigate('/client/login'); } }}
+                  onMouseEnter={() => setOverlayHoveredRow('client')}
+                  onMouseLeave={() => setOverlayHoveredRow(null)}
+                  aria-label="Continue to Client sign in"
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '24px 32px', backgroundColor: overlayHoveredRow === 'client' ? 'var(--paper-deep)' : 'transparent', borderBottom: `1px dashed var(--rule)`, cursor: 'pointer', transition: 'background-color 0.12s ease', outline: 'none' }}
+                >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ fontSize: '10px', fontFamily: "var(--mono)", letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 6px 0' }}>Client Workspace</p>
+                    <p style={{ fontSize: '15px', lineHeight: 1.5, color: 'var(--muted)', margin: 0, fontFamily: "'Inter',sans-serif" }}>Access your requests, matters, and documents shared by your legal team.</p>
+                  </div>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontFamily: "'Inter',sans-serif", fontWeight: 500, color: 'var(--ink)', padding: '7px 14px', borderRadius: '9999px', border: `1px solid var(--rule)`, transition: 'all 0.12s ease', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                    Client sign in <ArrowRight style={{ width: '12px', height: '12px', transform: overlayHoveredRow === 'client' ? 'translateX(3px)' : 'translateX(0)', transition: 'transform 0.12s ease' }} />
                   </span>
                 </div>
 

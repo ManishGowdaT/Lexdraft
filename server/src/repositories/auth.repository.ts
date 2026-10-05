@@ -39,7 +39,7 @@ export const findRefreshToken = async (rawToken: string) => {
   const tokenHash = hashToken(rawToken);
   return prisma.refreshToken.findUnique({
     where: { tokenHash },
-    include: { user: true }
+    include: { user: true, session: true }
   });
 };
 
@@ -72,7 +72,7 @@ export const purgeExpiredTokens = async (): Promise<void> => {
  */
 export const findUsersByOrganization = async (organizationId: string): Promise<User[]> => {
   return prisma.user.findMany({
-    where: { organizationId, accountStatus: 'active' }
+    where: { organizationId, accountStatus: 'active', role: { in: ['BOSS', 'EMPLOYEE'] } }
   });
 };
 
@@ -84,18 +84,24 @@ export const suspendOrganizationLawyer = async (
   userId: string,
   organizationId: string
 ): Promise<User | null> => {
-  const result = await prisma.user.updateMany({
-    where: { id: userId, organizationId, role: 'EMPLOYEE', accountStatus: 'active' },
-    data: {
-      accountStatus: 'suspended',
-      status: 'offline',
-      canInviteClients: false,
-      canDownloadDocuments: false
+  const result = await prisma.$transaction(async (tx) => {
+    const updated = await tx.user.updateMany({
+      where: { id: userId, organizationId, role: 'EMPLOYEE', accountStatus: 'active' },
+      data: {
+        accountStatus: 'suspended',
+        status: 'offline',
+        canInviteClients: false,
+        canDownloadDocuments: false,
+        authVersion: { increment: 1 }
+      }
+    });
+    if (updated.count === 1) {
+      await tx.authSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await tx.refreshToken.deleteMany({ where: { userId } });
     }
+    return updated;
   });
   if (result.count !== 1) return null;
-
-  await prisma.refreshToken.deleteMany({ where: { userId } });
   return prisma.user.findFirst({ where: { id: userId, organizationId } });
 };
 

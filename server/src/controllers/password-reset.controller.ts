@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { requestPasswordReset, validateResetToken, resetPassword } from '../services/password-reset.service';
 import { env } from '../config/env';
+import { forgotPasswordSchema, resetPasswordSchema } from '../schemas/auth.schemas';
 
 const FRONTEND_URL = env.FRONTEND_URL || (env.NODE_ENV === 'production' ? 'https://lexdraft-frontend.onrender.com' : 'http://localhost:5173');
 
@@ -10,13 +11,13 @@ const FRONTEND_URL = env.FRONTEND_URL || (env.NODE_ENV === 'production' ? 'https
  */
 export const forgotPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { email } = req.body;
-    if (!email) {
-      res.status(400).json({ status: 'error', message: 'Email is required.' });
+    const parsed = forgotPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ status: 'error', message: 'Enter a valid email address.' });
       return;
     }
 
-    await requestPasswordReset(email, FRONTEND_URL);
+    await requestPasswordReset(parsed.data.email, FRONTEND_URL);
 
     // Always respond successfully to prevent user enumeration
     res.status(200).json({
@@ -51,12 +52,13 @@ export const resetPasswordHandler = async (req: Request, res: Response, next: Ne
     const { token } = req.params;
     const { password } = req.body;
 
-    if (!password || password.length < 8) {
-      res.status(400).json({ status: 'error', message: 'Password must be at least 8 characters.' });
+    const parsed = resetPasswordSchema.safeParse({ password });
+    if (!parsed.success) {
+      res.status(400).json({ status: 'error', message: parsed.error.issues[0]?.message || 'Password does not meet requirements.' });
       return;
     }
 
-    await resetPassword(token, password);
+    await resetPassword(token, parsed.data.password);
 
     res.status(200).json({
       status: 'success',

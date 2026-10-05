@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { resolveClientActionTokenHash } from './client-workspace-security.service';
 import { ClientApprovalStatus, DeliveryEventActorType, PaymentStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
@@ -7,10 +8,11 @@ import { createMockDeliveryNotification } from './mock-delivery-notification.ser
 import { sendMockDeliveryUpdateEmail } from './email.service';
 
 async function getReviewContext(rawToken: string) {
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const tokenHash = await resolveClientActionTokenHash(rawToken, 'REVIEW', 'pay');
   const approval = await prisma.clientAgreementApproval.findUnique({
     where: { tokenHash },
     select: {
+      tokenHash: true,
       status: true,
       expiresAt: true,
       documentId: true,
@@ -46,8 +48,8 @@ export async function createRazorpayTestOrder(params: { rawToken: string; quoteI
     throw new AppError('This quote no longer matches the selected fulfillment option. Request an updated summary.', 409);
   }
 
-  const idempotencyKey = crypto.createHash('sha256').update(`${params.rawToken}:${quote.id}`).digest('hex');
-  const existing = await prisma.paymentOrder.findUnique({ where: { idempotencyKey } });
+  const idempotencyKey = crypto.createHash('sha256').update(`${approval.tokenHash}:${quote.id}`).digest('hex');
+  const existing = await prisma.paymentOrder.findUnique({ where: { idempotencyKey } }) || await prisma.paymentOrder.findFirst({ where: { quoteId: quote.id, documentId: approval.documentId, organizationId: approval.document.organizationId }, orderBy: { createdAt: 'desc' } });
   if (existing) {
     return { paymentOrderId: existing.id, razorpayOrderId: existing.providerOrderId, amountPaise: existing.amountPaise, currency: existing.currency, status: existing.status };
   }

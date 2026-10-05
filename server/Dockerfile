@@ -3,7 +3,7 @@ FROM node:22-bookworm-slim
 # Manual DOCX generation uses LibreOffice to preserve the source document's
 # pagination and formatting when converting the generated DOCX to PDF.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends libreoffice \
+  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libreoffice \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app/server

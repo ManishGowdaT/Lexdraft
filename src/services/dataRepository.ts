@@ -12,15 +12,14 @@ import {
 } from '../types';
 import { DocumentDeliveryDetails } from '../types';
 import { api } from './api';
+import { parseUserRole } from '../utils/roles';
 
 // The API returns { status, data } envelopes. Keep the repository boundary
 // responsible for unwrapping them so the rest of the UI receives domain data.
 const unwrapApiData = (response: any): any =>
   response && response.data && response.status ? response.data : response;
 
-const mapUserRole = (role: string): 'boss' | 'employee' => {
-  return role.toLowerCase() === 'boss' ? 'boss' : 'employee';
-};
+const mapUserRole = parseUserRole;
 
 const mapUser = (u: any): User => ({
   id: u.id,

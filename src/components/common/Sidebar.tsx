@@ -12,7 +12,8 @@ import {
   Briefcase,
   X,
   MousePointer2,
-  Truck
+  Truck,
+  Inbox,
 } from 'lucide-react';
 
 type NavItem = {
@@ -55,6 +56,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
       items: [
         { id: 'boss_dashboard', label: 'Partner Dashboard', icon: LayoutDashboard, bossOnly: true },
         { id: 'lawyer_workbench', label: 'Lawyer Workbench', icon: Briefcase, bossOnly: true, badge: activeTasks || undefined, badgeType: 'urgent' },
+        { id: 'client_requests', label: 'Client Requests', icon: Inbox, bossOnly: true },
         { id: 'employee_dashboard', label: 'My Workbench', icon: Briefcase },
       ],
     },

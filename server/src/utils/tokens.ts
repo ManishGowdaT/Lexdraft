@@ -6,15 +6,41 @@ export interface AccessTokenPayload {
   userId: string;
   email: string;
   name: string;
-  role: 'BOSS' | 'EMPLOYEE';
+  role: 'BOSS' | 'EMPLOYEE' | 'CLIENT';
   organizationId: string;
+  sid?: string;
+  authVersion?: number;
 }
+
+const TOKEN_ISSUER = 'lexdraft-api';
+const TOKEN_AUDIENCE = 'lexdraft-client';
+
+const verifyToken = (token: string, secret: string): AccessTokenPayload => {
+  const decoded = jwt.decode(token);
+  if (!decoded || typeof decoded !== 'object') throw new jwt.JsonWebTokenError('Invalid token payload.');
+  const isCurrent = decoded.iss === TOKEN_ISSUER;
+  if (!isCurrent && decoded.iss !== undefined) throw new jwt.JsonWebTokenError('Invalid token issuer.');
+  const verified = jwt.verify(token, secret, {
+    algorithms: ['HS256'],
+    ...(isCurrent ? { issuer: TOKEN_ISSUER, audience: TOKEN_AUDIENCE } : {})
+  });
+  if (!verified || typeof verified !== 'object' ||
+      typeof verified.userId !== 'string' || typeof verified.email !== 'string' ||
+      typeof verified.name !== 'string' || typeof verified.organizationId !== 'string' ||
+      !['BOSS', 'EMPLOYEE', 'CLIENT'].includes(verified.role)) {
+    throw new jwt.JsonWebTokenError('Invalid token claims.');
+  }
+  if (isCurrent && (typeof verified.sid !== 'string' || !Number.isInteger(verified.authVersion))) {
+    throw new jwt.JsonWebTokenError('Invalid session claims.');
+  }
+  return verified as unknown as AccessTokenPayload;
+};
 
 /**
  * Signs a short-lived JWT access token (15 minutes).
  */
 export const signAccessToken = (payload: AccessTokenPayload): string => {
-  return jwt.sign(payload, env.JWT_ACCESS_SECRET, { expiresIn: '15m' });
+  return jwt.sign(payload, env.JWT_ACCESS_SECRET, { expiresIn: '15m', algorithm: 'HS256', issuer: TOKEN_ISSUER, audience: TOKEN_AUDIENCE });
 };
 
 /**
@@ -24,7 +50,7 @@ export const signRefreshToken = (payload: AccessTokenPayload): string => {
   return jwt.sign(
     { ...payload, jti: crypto.randomUUID() },
     env.JWT_REFRESH_SECRET,
-    { expiresIn: '7d' }
+    { expiresIn: '7d', algorithm: 'HS256', issuer: TOKEN_ISSUER, audience: TOKEN_AUDIENCE }
   );
 };
 
@@ -32,14 +58,14 @@ export const signRefreshToken = (payload: AccessTokenPayload): string => {
  * Verifies and decodes an access token. Throws if invalid or expired.
  */
 export const verifyAccessToken = (token: string): AccessTokenPayload => {
-  return jwt.verify(token, env.JWT_ACCESS_SECRET) as AccessTokenPayload;
+  return verifyToken(token, env.JWT_ACCESS_SECRET);
 };
 
 /**
  * Verifies and decodes a refresh token. Throws if invalid or expired.
  */
 export const verifyRefreshToken = (token: string): AccessTokenPayload => {
-  return jwt.verify(token, env.JWT_REFRESH_SECRET) as AccessTokenPayload;
+  return verifyToken(token, env.JWT_REFRESH_SECRET);
 };
 
 /**

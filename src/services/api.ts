@@ -116,6 +116,22 @@ const getRefreshedAccessToken = (): Promise<string> => {
   return refreshPromise;
 };
 
+const performBlobFetch = async (path: string): Promise<Blob> => {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
+  try {
+    const headers = new Headers();
+    if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+    const response = await fetch(`${API_BASE_URL}${path}`, { headers, credentials: 'include', signal: controller.signal });
+    if (!response.ok) {
+      const contentType = response.headers.get('content-type') || '';
+      const data = contentType.includes('application/json') ? await response.json() : await response.text();
+      throw new ApiError(data?.message || response.statusText, response.status, data);
+    }
+    return response.blob();
+  } finally { clearTimeout(timeoutId); }
+};
+
 export const api = {
   request: async (path: string, options: RequestInit = {}): Promise<any> => {
     const tokenUsedForRequest = accessToken;
@@ -140,6 +156,19 @@ export const api = {
 
   get: (path: string, options: RequestInit = {}) =>
     api.request(path, { ...options, method: 'GET' }),
+
+  getBlob: async (path: string): Promise<Blob> => {
+    const tokenUsedForRequest = accessToken;
+    try { return await performBlobFetch(path); }
+    catch (err: any) {
+      if (err instanceof ApiError && err.status === 401 && !path.includes('/auth/')) {
+        const retryToken = accessToken && accessToken !== tokenUsedForRequest ? accessToken : await getRefreshedAccessToken();
+        setAccessToken(retryToken);
+        return performBlobFetch(path);
+      }
+      throw err;
+    }
+  },
 
   post: (path: string, body?: any, options: RequestInit = {}) =>
     api.request(path, {

@@ -2,6 +2,7 @@ import { DocumentStatus, TaskPriority } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { normalizeManualDocxModel, renderManualDocxHtml } from './manualDocxPersistence.service';
 import { AppError } from '../middlewares/errorHandler';
+import { assertStaffRole } from '../middlewares/authorize';
 import { getExpiryStatus } from '../utils/expiry';
 import { sanitizeAgreementOfSaleHtml, sanitizeReleaseDeedHtml, sanitizeGiftDeedHtml, sanitizeSpecialPowerOfAttorneyHtml, sanitizeCanonicalWizardHtml, sanitizeHtml } from '../utils/sanitize';
 import { DocumentLanguage } from '../../../shared/localization/types';
@@ -244,6 +245,7 @@ export const listDocuments = async (
   role: string,
   filters?: DocumentFilters
 ) => {
+  assertStaffRole(role);
   const authorIdFilter = role === 'BOSS' ? undefined : userId;
   return findAllDocuments(organizationId, authorIdFilter, filters);
 };
@@ -260,6 +262,7 @@ export const getDocument = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   const doc = await findDocumentById(documentId, organizationId);
   if (!doc) {
     throw new AppError('Document not found.', 404);
@@ -398,6 +401,7 @@ export const getDocumentDelivery = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   const document = await prisma.legalDocument.findFirst({
     where: { id: documentId, organizationId },
     select: { id: true, authorId: true }
@@ -463,6 +467,7 @@ export const generateDocument = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   // 1. Verify template exists, belongs to org, and is active
   if (data.templateId === AGREEMENT_OF_SALE_TEMPLATE_ID) {
     await ensureAgreementOfSaleTemplate(organizationId);
@@ -943,6 +948,7 @@ export const saveDraft = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   const doc = await prisma.legalDocument.findFirst({
     where: { id: documentId, organizationId }
   });
@@ -987,6 +993,7 @@ export const restoreVersion = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   const doc = await prisma.legalDocument.findFirst({
     where: { id: documentId, organizationId }
   });
@@ -1148,6 +1155,7 @@ export const listExpiringDocuments = async (
   role: string,
   organizationId: string
 ) => {
+  assertStaffRole(role);
   const authorIdFilter = role === 'BOSS' ? undefined : userId;
   const docs = await findExpiringDocuments(organizationId, authorIdFilter);
 

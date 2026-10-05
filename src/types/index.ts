@@ -1,6 +1,6 @@
 import { DocumentLanguage } from '../../shared/localization/types';
 
-export type UserRole = 'boss' | 'employee'; // boss = Partner, employee = Lawyer
+export type UserRole = 'boss' | 'employee' | 'client'; // Partner, Lawyer, authenticated Client
 
 export type DocumentStatus = 'draft' | 'under_review' | 'approved' | 'rejected';
 export type TaskStatus = 'assigned' | 'in_progress' | 'draft_ready' | 'under_review' | 'approved' | 'completed';
@@ -308,7 +308,7 @@ export interface NotificationItem {
   message: string;
   timestamp: string;
   read: boolean;
-  type: 'review' | 'approval' | 'rejection' | 'customization' | 'task' | 'expiry';
+  type: 'review' | 'approval' | 'rejection' | 'customization' | 'task' | 'client_request' | 'expiry';
   linkId: string;
 }
 

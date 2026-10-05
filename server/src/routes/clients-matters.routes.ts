@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getClients, postClient, patchClient } from '../controllers/clients.controller';
 import { getMatters, postMatter } from '../controllers/clients.controller';
 import { authenticate } from '../middlewares/authenticate';
-import { authorize } from '../middlewares/authorize';
+import { authorize, authorizeStaff } from '../middlewares/authorize';
 import { validate } from '../middlewares/validate';
 import {
   createClientSchema,
@@ -11,6 +11,7 @@ import {
 } from '../schemas/clients-matters-tasks.schemas';
 
 const router = Router();
+router.use(authenticate, authorizeStaff);
 
 // ─── Clients ──────────────────────────────────────────────────────────────────
 

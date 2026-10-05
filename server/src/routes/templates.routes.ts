@@ -24,7 +24,7 @@ import {
   activateTemplate
 } from '../controllers/templates.controller';
 import { authenticate } from '../middlewares/authenticate';
-import { authorize } from '../middlewares/authorize';
+import { authorize, authorizeStaff } from '../middlewares/authorize';
 import { validate } from '../middlewares/validate';
 import {
   createTemplateSchema,
@@ -164,7 +164,7 @@ export function validateDocxUpload(
 const router = Router();
 
 // All routes require a valid access token
-router.use(authenticate);
+router.use(authenticate, authorizeStaff);
 
 // ─── Template Routes ──────────────────────────────────────────────────────────
 

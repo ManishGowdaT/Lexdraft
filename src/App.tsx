@@ -98,6 +98,8 @@ const MainContent: React.FC = () => {
             <p className="text-xs text-slate-500 max-w-sm text-center">System and tenant configurations are restricted to Partners.</p>
           </div>
         );
+      case 'client_requests':
+        return isBoss ? <PartnerClientRequestsPage /> : <EmployeeDashboard />;
       default:
         return isBoss ? <BossDashboard /> : <EmployeeDashboard />;
     }
@@ -116,6 +118,17 @@ const MainContent: React.FC = () => {
 
 import { AcceptInvitationPage } from './pages/AcceptInvitationPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { ClientRegistrationPage } from './pages/ClientRegistrationPage';
+import { ClientEmailVerificationPage } from './pages/ClientEmailVerificationPage';
+import { ClientLayout } from './components/client/ClientLayout';
+import { ClientDocumentPage, ClientDocumentsPage, ClientMattersPage } from './pages/client/ClientMatterPages';
+import { ClientCasePage, ClientClaimPage, ClientSigningPage } from './pages/client/ClientWorkspacePages';
+import { ClientDashboardPage } from './pages/client/ClientDashboardPage';
+import { ClientAccountPage } from './pages/client/ClientAccountPage';
+import { ClientHelpPage } from './pages/client/ClientHelpPage';
+import { ClientServicesPage } from './pages/client/ClientServicesPage';
+import { ClientRequestsPage } from './pages/client/ClientRequestsPage';
+import { PartnerClientRequestsPage } from './pages/PartnerClientRequestsPage';
 import { getLegacyRedirect, getNavTabFromPath, getSafeReturnTo } from './routing';
 
 const LoadingScreen: React.FC = () => (
@@ -131,7 +144,8 @@ const RequireAuth: React.FC = () => {
   if (!isAuthenticated) {
     const returnTo = getSafeReturnTo(`${location.pathname}${location.search}`);
     const search = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
-    return <Navigate to={`/login${search}`} replace />;
+    const loginPath = location.pathname === '/client' || location.pathname.startsWith('/client/') ? '/client/login' : '/login';
+    return <Navigate to={`${loginPath}${search}`} replace />;
   }
   return <Outlet />;
 };
@@ -142,18 +156,18 @@ const PublicEntry: React.FC = () => {
   if (isAuthChecking) return <LoadingScreen />;
   if (isAuthenticated) {
     const returnTo = getSafeReturnTo(new URLSearchParams(location.search).get('returnTo'));
-    return <Navigate to={returnTo ?? (currentUser.role === 'boss' ? '/partner-dashboard' : '/my-workbench')} replace />;
+    return <Navigate to={returnTo ?? (currentUser.role === 'boss' ? '/partner-dashboard' : currentUser.role === 'client' ? '/client' : '/my-workbench')} replace />;
   }
   return <LandingPage />;
 };
 
-const LoginEntry: React.FC<{ expectedRole?: 'boss' | 'employee' }> = ({ expectedRole }) => {
+const LoginEntry: React.FC<{ expectedRole?: 'boss' | 'employee' | 'client' }> = ({ expectedRole }) => {
   const { isAuthenticated, isAuthChecking, currentUser } = useApp();
   const location = useLocation();
   if (isAuthChecking) return <LoadingScreen />;
   if (isAuthenticated) {
     const returnTo = getSafeReturnTo(new URLSearchParams(location.search).get('returnTo'));
-    return <Navigate to={returnTo ?? (currentUser.role === 'boss' ? '/partner-dashboard' : '/my-workbench')} replace />;
+    return <Navigate to={returnTo ?? (currentUser.role === 'boss' ? '/partner-dashboard' : currentUser.role === 'client' ? '/client' : '/my-workbench')} replace />;
   }
   return <LoginPage expectedRole={expectedRole} />;
 };
@@ -198,9 +212,10 @@ const LegacyWizardRedirect: React.FC = () => {
 };
 
 const WorkspaceLayout: React.FC = () => {
-  const { theme } = useApp();
+  const { theme, currentUser } = useApp();
   const isDark = theme === 'dark';
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
+  if (currentUser.role === 'client') return <Navigate to="/client" replace />;
   return (
     <div className={`h-screen flex flex-col selection:bg-blue-900/30 selection:text-blue-900 transition-colors ${
       isDark ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
@@ -219,6 +234,14 @@ const WorkspaceLayout: React.FC = () => {
   );
 };
 
+const RequireClient: React.FC = () => {
+  const { currentUser } = useApp();
+  if (currentUser.role !== 'client') {
+    return <Navigate to={currentUser.role === 'boss' ? '/partner-dashboard' : '/my-workbench'} replace />;
+  }
+  return <Outlet />;
+};
+
 export function App() {
   return (
     <BrowserRouter>
@@ -228,11 +251,30 @@ export function App() {
           <Route path="/login" element={<LoginEntry />} />
           <Route path="/login/partner" element={<LoginEntry expectedRole="boss" />} />
           <Route path="/login/lawyer" element={<LoginEntry expectedRole="employee" />} />
+          <Route path="/client/login" element={<LoginEntry expectedRole="client" />} />
+          <Route path="/client/register" element={<ClientRegistrationPage />} />
+          <Route path="/client/verify-email" element={<ClientEmailVerificationPage />} />
+          <Route path="/services" element={<ClientServicesPage />} />
           <Route path="/accept-invitation/:token" element={<TokenRoute type="invite" />} />
           <Route path="/reset-password/:token" element={<TokenRoute type="reset" />} />
           <Route element={<RequireAuth />}>
+            <Route element={<RequireClient />}>
+              <Route path="/client" element={<ClientLayout />}>
+                <Route index element={<ClientDashboardPage />} />
+                <Route path="account" element={<ClientAccountPage />} />
+                <Route path="help" element={<ClientHelpPage />} />
+                <Route path="services" element={<ClientServicesPage />} />
+                <Route path="requests" element={<ClientRequestsPage />} />
+                <Route path="matters" element={<ClientMattersPage />} />
+                <Route path="matters/:matterId" element={<ClientCasePage />} />
+                <Route path="claim/:token" element={<ClientClaimPage />} /><Route path="signatures/:signerId" element={<ClientSigningPage />} /><Route path="documents" element={<ClientDocumentsPage />} />
+                <Route path="documents/:releaseId" element={<ClientDocumentPage />} />
+                <Route path="*" element={<Navigate to="/client" replace />} />
+              </Route>
+            </Route>
             <Route element={<WorkspaceLayout />}>
               <Route path="partner-dashboard" element={<RoleRoute role="boss" />} />
+              <Route path="partner/client-requests" element={<RoleRoute role="boss" />} />
               <Route path="my-workbench" element={<RouteContent />} />
               <Route path="lawyer-workbench" element={<RoleRoute role="boss" />} />
               <Route path="template-studio" element={<RouteContent />} />

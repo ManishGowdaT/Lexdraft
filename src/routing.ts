@@ -21,6 +21,7 @@ export const TAB_PATHS: Partial<Record<NavTab, string>> = {
   activity: '/activity-logs',
   analytics: '/firm-analytics',
   settings: '/settings',
+  client_requests: '/partner/client-requests',
 };
 
 const WIZARD_PATHS: Record<string, NavTab> = {
@@ -112,6 +113,9 @@ export function getSafeReturnTo(candidate: string | null | undefined): string | 
   try {
     const url = new URL(candidate, 'https://lexdraft.invalid');
     if (url.origin !== 'https://lexdraft.invalid') return null;
+    const clientRoutes = new Set(['/client', '/client/account', '/client/help', '/client/services', '/client/requests', '/client/matters', '/client/documents', '/services']);
+    if (clientRoutes.has(url.pathname)) return url.pathname;
+    if (/^\/client\/(matters|documents|signatures)\/[A-Za-z0-9_-]{1,128}$/.test(url.pathname) || /^\/client\/claim\/[a-f0-9]{64}$/.test(url.pathname)) return url.pathname;
     const pathname = getLegacyRedirect(url.pathname) ?? url.pathname;
     if (getNavTabFromPath(pathname) === null || pathname === '/document-editor' || pathname === '/template-review') return null;
 
@@ -131,4 +135,3 @@ export function getWizardPathWithTaskId(pathname: string, taskId: string | null)
   const canonical = TAB_PATHS[tab]!;
   return taskId ? `${canonical}?taskId=${encodeURIComponent(taskId)}` : canonical;
 }
-

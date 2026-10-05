@@ -76,3 +76,73 @@ test('Partner retains the Settings & Team sidebar link', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Document Generator' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Settings & Team' })).toBeVisible();
 });
+
+test('CLIENT gets an isolated Client shell without loading staff data', async ({ page }) => {
+  const requests: string[] = [];
+  const client = { ...employee, id: 'phase1-client', email: 'client@example.test', role: 'CLIENT' };
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url());
+    requests.push(url.pathname);
+    if (url.pathname.endsWith('/auth/forgot-password')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'success', message: 'If an account exists with this email, a password reset link has been sent.' }) });
+      return;
+    }
+    if (url.pathname.endsWith('/auth/refresh')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { accessToken: 'client-phase1-token' } }) });
+      return;
+    }
+    if (url.pathname.endsWith('/auth/me')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { user: client } }) });
+      return;
+    }
+    await route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Access denied' }) });
+  });
+
+  await page.goto('/document-vault/secret-document');
+  await expect(page).toHaveURL(/\/client$/);
+  await expect(page.getByRole('heading', { name: 'Welcome, Phase' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Client navigation' }).getByRole('link', { name: 'Overview' })).toBeVisible();
+  expect(requests.filter(path => !path.endsWith('/auth/refresh') && !path.endsWith('/auth/me'))).toEqual([]);
+
+  await page.goto('/client/account');
+  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await expect(page.getByText('client@example.test')).toBeVisible();
+  await page.getByRole('button', { name: 'Send password reset link' }).click();
+  await expect(page.getByRole('status')).toContainText('If an account exists');
+  expect(requests).toContain('/api/auth/forgot-password');
+
+  await page.goto('/settings');
+  await expect(page).toHaveURL(/\/client$/);
+  expect(requests.filter(path => !path.endsWith('/auth/refresh') && !path.endsWith('/auth/me') && !path.endsWith('/auth/forgot-password'))).toEqual([]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/client/help');
+  await expect(page.getByRole('heading', { name: 'Help' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Client navigation' }).getByRole('link', { name: 'Account' })).toBeVisible();
+});
+
+test('unauthenticated Client deep links go to Client sign-in and return after auth', async ({ page }) => {
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/auth/refresh')) {
+      await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'Not signed in' }) });
+      return;
+    }
+    if (url.pathname.endsWith('/auth/login')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { accessToken: 'client-token', user: { ...employee, role: 'CLIENT' } } }) });
+      return;
+    }
+    if (url.pathname.endsWith('/auth/forgot-password')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'success', message: 'If an account exists with this email, a password reset link has been sent.' }) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'success', data: {} }) });
+  });
+  await page.goto('/client/account');
+  await expect(page).toHaveURL(/\/client\/login\?returnTo=%2Fclient%2Faccount$/);
+  await page.fill('#login-email', 'client@example.test');
+  await page.fill('#login-password', 'correct horse battery staple');
+  await page.getByRole('button', { name: 'Sign in to LexDraft' }).click();
+  await expect(page).toHaveURL(/\/client\/account$/);
+  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+});

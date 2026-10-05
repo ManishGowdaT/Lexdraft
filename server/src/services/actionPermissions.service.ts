@@ -8,7 +8,10 @@ export const assertActionPermission = async (
   user: { userId: string; role: string },
   action: ActionPermission
 ): Promise<void> => {
-  if (user.role !== 'EMPLOYEE') return;
+  if (user.role === 'BOSS') return;
+  if (user.role !== 'EMPLOYEE') {
+    throw new AppError('This account is not authorized to perform staff actions.', 403);
+  }
   const record = await prisma.user.findUnique({
     where: { id: user.userId },
     select: { canInviteClients: true, canDownloadDocuments: true }

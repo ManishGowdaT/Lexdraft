@@ -25,7 +25,7 @@ import {
   patchResolveComment
 } from '../controllers/review-comments.controller';
 import { authenticate } from '../middlewares/authenticate';
-import { authorize } from '../middlewares/authorize';
+import { authorize, authorizeStaff } from '../middlewares/authorize';
 import { validate } from '../middlewares/validate';
 import {
   generateDocumentSchema,
@@ -42,7 +42,7 @@ import {
 const router = Router();
 
 // All document routes require authentication
-router.use(authenticate);
+router.use(authenticate, authorizeStaff);
 
 // ─── Document Queries & Expiry Check (must precede /:id) ──────────────────────
 
