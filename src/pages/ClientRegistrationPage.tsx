@@ -8,7 +8,7 @@ import '../components/client/client-auth.css';
 export const ClientRegistrationPage: React.FC = () => {
   const [search] = useSearchParams();
   const returnTo = getSafeReturnTo(search.get('returnTo'));
-  const loginLink = '/client/login' + (returnTo ? '?returnTo=' + encodeURIComponent(returnTo) : '');
+  const loginLink = '/login' + (returnTo ? '?returnTo=' + encodeURIComponent(returnTo) : '');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

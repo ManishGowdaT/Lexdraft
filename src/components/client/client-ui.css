@@ -231,6 +231,84 @@
   }
 }
 
+/* Authenticated Client shell aligned with the shared LexDraft workspace frame. */
+.client-workspace-shell { display: flex; min-height: 100vh; flex-direction: column; overflow: hidden; background: #f8fafc; color: #171717; }
+.client-app-header { position: relative; z-index: 30; display: flex; height: 48px; flex: 0 0 48px; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid #e5e5e5; background: #f7f5f2; padding-inline: 20px; color: #171717; }
+.client-app-header-brand, .client-app-header-actions, .client-app-brand, .client-app-identity { display: flex; min-width: 0; align-items: center; }
+.client-app-header-brand { gap: 10px; }
+.client-app-brand { gap: 9px; flex-shrink: 0; color: #171717; font-size: 14px; font-weight: 650; letter-spacing: -.035em; text-decoration: none; }
+.client-app-brand-mark { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 6px; background: #171717; color: #fff; }
+.client-app-brand-context { border-left: 1px solid #d6d3d1; margin-left: 2px; padding-left: 9px; color: #737373; font-size: 10px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+.client-app-header-actions { gap: 10px; }
+.client-app-icon-button { display: inline-flex; min-width: 32px; min-height: 32px; align-items: center; justify-content: center; gap: 7px; border: 1px solid #e5e5e5; border-radius: 7px; background: #fafaf9; color: #525252; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
+.client-app-icon-button:hover { border-color: #d4d4d4; background: #f5f5f4; color: #171717; }
+.client-app-icon-button:focus-visible, .client-app-nav-link:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.client-app-identity { gap: 8px; max-width: 240px; }
+.client-app-avatar { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border: 1px solid #e5e5e5; border-radius: 50%; background: #e7eef7; color: #24558b; font-size: 10px; font-weight: 700; }
+.client-app-identity-copy { display: flex; min-width: 0; flex-direction: column; line-height: 1.2; }
+.client-app-identity-copy strong { overflow: hidden; color: #404040; font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.client-app-identity-copy small { margin-top: 2px; color: #737373; font-size: 9px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.client-app-signout { padding-inline: 9px; font-size: 11px; font-weight: 600; }
+.client-app-mobile-trigger { display: none; }
+.client-app-body { display: flex; min-height: 0; flex: 1; }
+.client-app-sidebar { position: relative; display: flex; width: 256px; flex: 0 0 256px; flex-direction: column; border-right: 1px solid #e5e5e5; background: #fff; padding: 17px 14px 14px; }
+.client-app-nav-caption { margin: 0 0 7px; padding-inline: 10px; color: #a3a3a3; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.client-app-nav-caption-secondary { margin-top: 22px; }
+.client-app-sidebar nav, .client-app-mobile-drawer nav { display: grid; gap: 2px; }
+.client-app-nav-link { display: flex; min-height: 36px; align-items: center; gap: 10px; border-radius: 7px; padding: 7px 10px; color: #525252; font-size: 12px; font-weight: 500; text-decoration: none; transition: background-color 140ms ease, color 140ms ease; }
+.client-app-nav-link svg { flex: 0 0 auto; color: #737373; }
+.client-app-nav-link:hover { background: #f5f5f5; color: #171717; }
+.client-app-nav-link.is-active { background: #dbeaff; color: #171717; font-weight: 600; }
+.client-app-nav-link.is-active svg { color: #2563eb; }
+.client-app-sidebar-note { display: flex; align-items: flex-start; gap: 8px; margin-top: auto; border-top: 1px solid #f0efed; padding: 14px 6px 0; color: #737373; }
+.client-app-sidebar-note svg { flex: 0 0 auto; color: #2563eb; }
+.client-app-sidebar-note p { margin: 0; font-size: 10px; line-height: 1.5; }
+.client-workspace-main { min-width: 0; min-height: 0; flex: 1; overflow: auto; outline: none; background: #f8fafc; padding: 24px 28px 18px; }
+.client-ui #client-main .client-route-content > :is(div, section) { width: 100%; max-width: 1440px; margin-inline: auto; }
+.client-ui #client-main .client-route-content > :is(div, section) > header { max-width: 100%; }
+.client-ui #client-main h1:not(.prose *) { font-size: clamp(30px, 3vw, 42px); font-weight: 650; letter-spacing: -.04em; line-height: 1.12; }
+.client-app-footer { display: flex; justify-content: space-between; gap: 16px; max-width: 1440px; margin: 28px auto 0; border-top: 1px solid #e5e5e5; padding: 14px 0 2px; color: #737373; font-size: 10px; }
+.client-app-footer a { color: #525252; text-decoration: none; }
+.client-app-footer a:hover { color: #171717; text-decoration: underline; text-underline-offset: 3px; }
+.client-app-mobile-backdrop { position: fixed; z-index: 80; inset: 0; display: flex; background: rgb(15 23 42 / 36%); animation: client-menu-enter 160ms ease both; }
+.client-app-mobile-drawer { display: flex; width: min(310px, 88vw); flex-direction: column; background: #fff; padding: 16px 14px; box-shadow: 12px 0 32px rgb(0 0 0 / 12%); animation: client-route-enter 180ms ease both; }
+.client-app-mobile-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.client-app-mobile-footer { display: grid; gap: 12px; margin-top: auto; border-top: 1px solid #e5e5e5; padding-top: 16px; }
+.client-app-mobile-footer > div { display: grid; gap: 4px; min-width: 0; }
+.client-app-mobile-footer strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.client-app-mobile-footer small { overflow: hidden; color: #737373; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.client-app-mobile-footer > button { display: flex; min-height: 38px; align-items: center; gap: 8px; border: 1px solid #e5e5e5; border-radius: 7px; background: #fafaf9; padding-inline: 10px; color: #404040; font-size: 12px; font-weight: 600; }
+.client-ui.dark .client-workspace-shell { background: #0f172a; color: #f1f5f9; }
+.client-ui.dark .client-app-header, .client-ui.dark .client-app-sidebar, .client-ui.dark .client-app-mobile-drawer { border-color: #1e293b; background: #020617; color: #f1f5f9; }
+.client-ui.dark .client-app-brand, .client-ui.dark .client-app-brand-mark { color: #f8fafc; }
+.client-ui.dark .client-app-brand-mark { background: #1e293b; }
+.client-ui.dark .client-app-brand-context, .client-ui.dark .client-app-identity-copy strong, .client-ui.dark .client-app-nav-link { color: #cbd5e1; }
+.client-ui.dark .client-app-identity-copy small, .client-ui.dark .client-app-nav-caption, .client-ui.dark .client-app-sidebar-note { color: #94a3b8; }
+.client-ui.dark .client-app-icon-button, .client-ui.dark .client-app-mobile-footer > button { border-color: #334155; background: #0f172a; color: #cbd5e1; }
+.client-ui.dark .client-app-icon-button:hover, .client-ui.dark .client-app-mobile-footer > button:hover { background: #1e293b; color: #fff; }
+.client-ui.dark .client-app-nav-link:hover { background: #0f172a; color: #f8fafc; }
+.client-ui.dark .client-app-nav-link.is-active { background: #172554; color: #eff6ff; }
+.client-ui.dark .client-app-nav-link.is-active svg { color: #60a5fa; }
+.client-ui.dark .client-workspace-main { background: #0f172a; }
+.client-ui.dark .client-app-footer { border-color: #1e293b; color: #94a3b8; }
+.client-ui.dark .client-app-footer a { color: #cbd5e1; }
+.client-ui.dark .client-app-sidebar-note { border-color: #1e293b; }
+@media (max-width: 767px) {
+  .client-app-header { padding-inline: 12px; }
+  .client-app-mobile-trigger { display: inline-flex; }
+  .client-app-sidebar { display: none; }
+  .client-app-identity-copy { display: none; }
+  .client-app-identity { max-width: 32px; }
+  .client-app-header-actions { gap: 6px; }
+  .client-app-signout { width: 32px; padding: 0; }
+  .client-app-signout span { display: none; }
+  .client-workspace-main { padding: 18px 14px 16px; }
+  .client-app-footer { margin-top: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .client-app-icon-button, .client-app-nav-link, .client-app-mobile-backdrop, .client-app-mobile-drawer { animation: none; transition: none; }
+}
+
 /* Immersive client layout: top navigation and full-width editorial sections. */
 .client-immersive { min-height: 100vh; overflow-x: clip; }
 .client-immersive :is(a, button):focus-visible { outline: 2px solid var(--color-cyan-edge); outline-offset: 5px; }
@@ -268,10 +346,10 @@
 .client-route-content > :is(div, section) > header { animation: client-route-enter 500ms cubic-bezier(.2,.7,.2,1) both; }
 .client-ui #client-main .client-route-content > :is(div, section) { max-width: none; width: 100%; margin-inline: 0; }
 .client-ui #client-main .client-route-content > :is(div, section) > header { max-width: none; }
-.client-ui #client-main h1:not(.prose *) { font-size: clamp(35px, 3.7vw, 60px); font-weight: 600; letter-spacing: -.04em; line-height: 1.12; overflow-wrap: anywhere; }
+.client-ui #client-main h1:not(.prose *) { font-size: 26px; font-weight: 600; letter-spacing: -.03em; line-height: 1.3; overflow-wrap: anywhere; }
 .client-ui #client-main :is(h2, h3, p, dd):not(.prose *) { overflow-wrap: anywhere; }
 .client-ui #client-main .client-route-content > :is(div, section) > section { scroll-margin-top: 90px; }
-.client-ui #client-main .client-route-content > :is(div, section) > section[aria-labelledby] { margin-top: clamp(36px, 5vw, 80px); }
+.client-ui #client-main .client-route-content > :is(div, section) > section[aria-labelledby] { margin-top: 24px; }
 .client-ui #client-main button { transition: background-color 200ms, border-color 200ms, transform 200ms; }
 .client-ui #client-main button:active:not(:disabled) { transform: scale(.98); }
 .client-ui #client-main :is(input, select, textarea) { transition: border-color 180ms, box-shadow 180ms; }
@@ -356,7 +434,7 @@
 .client-card-arrow { position: absolute; right: 24px; bottom: 22px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--color-paper-mist); color: var(--color-cyan-edge); }
 .client-rail-controls { display: flex; justify-content: flex-end; gap: 12px; margin-top: 18px; }
 .client-ui #client-main .client-rail-controls button { width: 38px; min-height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--color-stone-border); border: none; }
-.client-ui #client-main .client-overview > section:not(.client-showcase):not(.client-discover) h2 { font-size: clamp(28px, 2.8vw, 44px); line-height: 1.12; font-weight: 600; letter-spacing: -.04em; }
+.client-ui #client-main .client-overview > section:not(.client-showcase):not(.client-discover) h2 { font-size: 20px; line-height: 1.35; font-weight: 600; letter-spacing: -.02em; }
 .client-ui #client-main .client-overview > section:not(.client-showcase):not(.client-discover) > .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .client-ui #client-main .client-overview > section:not(.client-showcase):not(.client-discover) > .grid > a { padding: 30px; border-radius: 16px; box-shadow: none; transition: transform 300ms, box-shadow 300ms; }
 .client-ui #client-main .client-overview > section > .grid > a:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgb(0 0 0 / 5%); }
@@ -364,9 +442,9 @@
 .client-reveal-visible, .client-reveal:focus-within { opacity: 1; transform: none; }
 .client-ui #client-main .client-services-page { padding: 0; }
 .client-ui #client-main .client-services-page > section[aria-label="Available legal documents"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.client-ui #client-main .client-services-page > section > article { min-width: 0; min-height: 325px; padding: clamp(24px, 2.2vw, 36px); border-radius: 16px; transition: transform 350ms, box-shadow 350ms; }
-.client-ui #client-main .client-services-page > section > article:hover { transform: translateY(-5px); box-shadow: 0 15px 30px rgb(0 0 0 / 5%); }
-.client-ui #client-main .client-services-page > section > article h2 { font-size: clamp(24px, 1.8vw, 30px); line-height: 1.18; letter-spacing: -.025em; }
+.client-ui #client-main .client-services-page > section > article { min-width: 0; min-height: 0; padding: 20px; border-radius: 12px; transition: transform 160ms, box-shadow 160ms; }
+.client-ui #client-main .client-services-page > section > article:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgb(15 23 42 / 7%); }
+.client-ui #client-main .client-services-page > section > article h2 { font-size: 18px; line-height: 1.35; letter-spacing: -.02em; }
 .client-service-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
 .client-service-number { font-size: 12px; letter-spacing: .08em; color: var(--color-warm-gray); }
 .client-service-icon { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 12px; color: var(--color-cyan-edge); background: var(--color-paper-mist); }
@@ -420,4 +498,204 @@
 @media (prefers-reduced-motion: reduce) {
   .client-immersive *, .client-immersive *::before, .client-immersive *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .client-reveal { opacity: 1; transform: none; }
+}
+
+/* Override former immersive sizing inside the shared application shell. */
+.client-ui.client-workspace-shell #client-main .client-route-content > :is(div, section) { max-width: 1440px; width: 100%; margin-inline: auto; }
+.client-ui.client-workspace-shell #client-main .client-route-content > :is(div, section) > header { max-width: 100%; }
+.client-ui.client-workspace-shell #client-main h1:not(.prose *) { font-size: 26px; font-weight: 600; letter-spacing: -.03em; }
+.client-ui.client-workspace-shell #client-main .client-route-content > :is(div, section) > section[aria-labelledby] { margin-top: 26px; }
+.client-ui.client-workspace-shell #client-main .client-overview { padding: clamp(18px, 2.5vw, 32px); border-radius: 16px; box-shadow: 0 1px 2px rgb(15 23 42 / 5%); }
+.client-ui.client-workspace-shell #client-main .client-overview-heading { border-radius: 12px; box-shadow: none; }
+.client-ui.client-workspace-shell #client-main .client-showcase { min-height: 440px; border-radius: 14px; box-shadow: 0 1px 2px rgb(15 23 42 / 5%); }
+.client-ui.client-workspace-shell #client-main .client-destination-strip a,
+.client-ui.client-workspace-shell #client-main .client-overview > section:not(.client-showcase):not(.client-discover) > .grid > a,
+.client-ui.client-workspace-shell #client-main .client-services-page > section > article { border-radius: 12px; box-shadow: 0 1px 2px rgb(15 23 42 / 5%); }
+.client-ui.client-workspace-shell #client-main .client-overview > section:not(.client-showcase):not(.client-discover) > .grid > a:hover,
+.client-ui.client-workspace-shell #client-main .client-services-page > section > article:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgb(15 23 42 / 8%); }
+@media (max-width: 767px) { .client-ui.client-workspace-shell #client-main .client-showcase { min-height: 0; } }
+
+/* Client overview follows the staff workspace hierarchy, not the former landing page. */
+.client-ui.client-workspace-shell #client-main .client-overview {
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.client-ui.client-workspace-shell #client-main .client-overview > :not([hidden]) ~ :not([hidden]) { margin-top: 0; }
+.client-ui.client-workspace-shell #client-main .client-overview > section[aria-labelledby] { margin-top: 24px; }
+.client-ui.client-workspace-shell #client-main .client-overview > header {
+  padding: 0 0 20px;
+  border: 0;
+  border-bottom: 1px solid var(--color-stone-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.client-ui.client-workspace-shell #client-main .client-overview > header > div::before { content: none; }
+.client-ui.client-workspace-shell #client-main .client-overview > header h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -.03em;
+  line-height: 1.3;
+}
+.client-ui.client-workspace-shell #client-main .client-overview > header > div > p:last-child {
+  max-width: none;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.client-ui.client-workspace-shell #client-main .client-overview > header > div > p:first-child {
+  margin: 0;
+  color: var(--color-warm-gray);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .05em;
+}
+.client-ui.client-workspace-shell #client-main .client-overview > section[aria-label="Workspace summary"] { margin-top: 0; }
+.client-ui.client-workspace-shell #client-main .client-overview > section[aria-label="Workspace summary"] a > div { height: 100%; }
+@media (max-width: 767px) {
+  .client-ui.client-workspace-shell #client-main .client-overview > header { padding-bottom: 16px; }
+  .client-ui.client-workspace-shell #client-main .client-overview > header > div > h1 { font-size: 24px; }
+}
+
+/* Shared workspace hierarchy and denser, task-first Client surfaces. */
+.client-ui.client-workspace-shell #client-main h1:not(.prose *) {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -.03em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.client-ui.client-workspace-shell #client-main .client-route-content > :is(div, section) {
+  max-width: 1440px;
+  width: 100%;
+  margin-inline: auto;
+}
+.client-ui.client-workspace-shell #client-main .client-route-content > :is(div, section) > header {
+  max-width: none;
+}
+.client-ui.client-workspace-shell #client-main .client-overview > section[aria-labelledby] h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  line-height: 1.35;
+}
+.client-overview-metric {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 132px;
+  align-items: flex-start;
+  gap: 16px;
+  overflow: hidden;
+  border: 1px solid var(--color-stone-border);
+  border-radius: 12px;
+  background: var(--color-pure-white);
+  padding: 18px 20px;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.client-overview-metric::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--color-cyan-signal);
+  content: '';
+  opacity: .72;
+}
+.client-overview-metric:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--color-cyan-edge) 40%, var(--color-stone-border));
+  box-shadow: 0 8px 20px rgb(15 23 42 / 7%);
+}
+.client-overview-metric:focus-visible {
+  outline: 2px solid var(--color-cyan-edge);
+  outline-offset: 2px;
+}
+.client-overview-metric-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-cyan-signal) 12%, var(--color-pure-white));
+  color: var(--color-cyan-edge);
+}
+.client-overview-metric-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.client-overview-metric-title { color: var(--color-warm-gray); font-size: 12px; font-weight: 500; line-height: 1.4; }
+.client-overview-metric-value { margin-top: 5px; color: var(--color-ink-black); font-size: 28px; font-weight: 600; letter-spacing: -.035em; line-height: 1; }
+.client-overview-metric-action { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; color: var(--color-cyan-edge); font-size: 12px; font-weight: 500; }
+.client-overview-metric-action svg { flex: 0 0 auto; transition: transform 160ms ease; }
+.client-overview-metric:hover .client-overview-metric-action svg { transform: translateX(3px); }
+.client-attention-callout {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid color-mix(in srgb, var(--color-cyan-edge) 28%, var(--color-stone-border));
+  border-left: 3px solid var(--color-cyan-edge);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-cyan-signal) 6%, var(--color-pure-white));
+  padding: 14px 16px;
+}
+.client-attention-icon { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--color-cyan-signal) 14%, var(--color-pure-white)); color: var(--color-cyan-edge); }
+.client-attention-action { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; margin-left: auto; color: var(--color-cyan-edge); font-size: 13px; font-weight: 600; }
+.client-attention-action:hover { text-decoration: underline; text-underline-offset: 3px; }
+.client-activity-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 20px; transition: background-color 140ms ease; }
+.client-activity-row:hover { background: color-mix(in srgb, var(--color-paper-mist) 65%, var(--color-pure-white)); }
+.client-activity-row-main { min-width: 0; flex: 1; }
+.client-activity-row-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.client-activity-row-heading h3 { font-size: 14px; line-height: 1.4; }
+.client-activity-row-response { margin-top: 8px; border-left: 2px solid var(--color-stone-muted); padding-left: 10px; color: var(--color-warm-gray); font-size: 13px; line-height: 1.5; }
+.client-activity-row-action { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; color: var(--color-cyan-edge); font-size: 13px; font-weight: 600; }
+.client-activity-row-action:hover { text-decoration: underline; text-underline-offset: 3px; }
+.client-ui.client-workspace-shell #client-main .client-services-page > section[aria-label="Available legal documents"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.client-ui.client-workspace-shell #client-main .client-services-page .client-service-card {
+  min-height: 0;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.client-ui.client-workspace-shell #client-main .client-services-page .client-service-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--color-cyan-edge) 38%, var(--color-stone-border));
+  box-shadow: 0 8px 20px rgb(15 23 42 / 7%);
+}
+.client-ui.client-workspace-shell #client-main .client-services-page .client-service-card h2 { font-size: 18px; line-height: 1.35; font-weight: 600; letter-spacing: -.02em; }
+.client-ui.client-workspace-shell #client-main .client-service-card-top { margin-bottom: 16px; }
+.client-ui.client-workspace-shell #client-main .client-service-icon { width: 42px; height: 42px; border-radius: 10px; }
+.client-ui.client-workspace-shell #client-main .client-service-icon svg { width: 21px; height: 21px; }
+.client-ui.client-workspace-shell #client-main .client-service-card .client-action-primary { min-height: 40px; border-radius: 8px; padding-inline: 14px; font-size: 13px; }
+.client-ui.client-workspace-shell #client-main :is(.client-matter-card, .client-document-card, .client-page-panel) {
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+}
+.client-ui.dark .client-overview-metric { border-color: #334155; background: #0f172a; }
+.client-ui.dark .client-overview-metric::before { background: var(--color-cyan-signal); }
+.client-ui.dark .client-overview-metric-icon, .client-ui.dark .client-attention-icon { background: #172554; color: #93c5fd; }
+.client-ui.dark .client-overview-metric-title { color: #94a3b8; }
+.client-ui.dark .client-overview-metric-value { color: #f1f5f9; }
+.client-ui.dark .client-attention-callout { border-color: #334155; border-left-color: #60a5fa; background: #111c32; }
+.client-ui.dark .client-activity-row:hover { background: #172033; }
+@media (max-width: 900px) {
+  .client-ui.client-workspace-shell #client-main .client-services-page > section[aria-label="Available legal documents"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .client-ui.client-workspace-shell #client-main h1:not(.prose *) { font-size: 24px; }
+  .client-overview-metric { min-height: 0; padding: 16px; }
+  .client-attention-callout { align-items: flex-start; flex-wrap: wrap; }
+  .client-attention-action { width: 100%; margin-left: 50px; }
+  .client-activity-row { align-items: flex-start; flex-direction: column; gap: 10px; padding: 15px 16px; }
+  .client-activity-row-action { margin-left: 1px; }
+  .client-ui.client-workspace-shell #client-main .client-services-page > section[aria-label="Available legal documents"] { grid-template-columns: 1fr; gap: 12px; }
+  .client-ui.client-workspace-shell #client-main .client-services-page .client-service-card { padding: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .client-overview-metric, .client-overview-metric-action svg, .client-activity-row, .client-ui.client-workspace-shell #client-main .client-services-page .client-service-card { transition: none; }
 }

@@ -35,24 +35,10 @@ export const login = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { email, password, isSwitch, expectedRole } = req.body;
+    const { email, password, expectedRole } = req.body;
     const { accessToken, refreshToken, user } = await loginUser(email, password, expectedRole);
 
     res.cookie(COOKIE_NAME, refreshToken, COOKIE_OPTIONS);
-
-    if (isSwitch) {
-      await prisma.activityLog.create({
-        data: {
-          userId: (user as any).id,
-          action: 'ACCOUNT_SWITCH_LOGIN',
-          entityType: 'user',
-          entityId: (user as any).id,
-          entityName: (user as any).name,
-          details: `Account switch successful: switched to ${(user as any).email}`,
-          organizationId: (user as any).organizationId,
-        }
-      });
-    }
 
     res.status(200).json({
       status: 'success',

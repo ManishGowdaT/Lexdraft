@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, KeyRound, Mail, UserRound } from 'lucide-react';
 import { api } from '../../services/api';
 import { useApp } from '../../context/AppContext';
+import { PageHeader } from '../../components/common/PageHeader';
 
 export const ClientAccountPage: React.FC = () => {
   const { currentUser } = useApp();
@@ -23,12 +24,8 @@ export const ClientAccountPage: React.FC = () => {
     }
   };
 
-  return <div className="mx-auto max-w-4xl space-y-8">
-    <header className="max-w-2xl border-b border-[var(--color-stone-border)] pb-6">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-cyan-edge)]">Personal settings</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Account</h1>
-      <p className="mt-3 text-base leading-7 text-[var(--color-warm-gray)]">Review the contact details associated with your sign-in.</p>
-    </header>
+  return <div className="mx-auto w-full space-y-6">
+    <PageHeader eyebrow="PERSONAL SETTINGS" title="Account" subtitle="Review the contact details associated with your sign-in." />
 
     <section className="overflow-hidden rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)]" aria-labelledby="profile-title">
       <div className="flex items-center gap-3 border-b border-[var(--color-stone-border)] px-5 py-4 sm:px-6">

@@ -130,19 +130,19 @@ import { ClientHelpPage } from './pages/client/ClientHelpPage';
 import { ClientServicesPage } from './pages/client/ClientServicesPage';
 import { ClientRequestsPage } from './pages/client/ClientRequestsPage';
 import { PartnerClientRequestsPage } from './pages/PartnerClientRequestsPage';
-import { getLegacyRedirect, getNavTabFromPath, getSafeReturnTo } from './routing';
+import { getLegacyRedirect, getNavTabFromPath, getRoleSafeReturnTo, getSafeReturnTo } from './routing';
 
 const LoadingScreen: React.FC = () => <PageLoading message="Checking your session…" fullScreen />;
 
 const RequireAuth: React.FC = () => {
-  const { isAuthenticated, isAuthChecking } = useApp();
+  const { isAuthenticated, isAuthChecking, isLoggingOut } = useApp();
   const location = useLocation();
   if (isAuthChecking) return <LoadingScreen />;
   if (!isAuthenticated) {
+    if (isLoggingOut) return <Navigate to="/login" replace />;
     const returnTo = getSafeReturnTo(`${location.pathname}${location.search}`);
     const search = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
-    const loginPath = location.pathname === '/client' || location.pathname.startsWith('/client/') ? '/client/login' : '/login';
-    return <Navigate to={`${loginPath}${search}`} replace />;
+    return <Navigate to={`/login${search}`} replace />;
   }
   return <Outlet />;
 };
@@ -152,21 +152,28 @@ const PublicEntry: React.FC = () => {
   const location = useLocation();
   if (isAuthChecking) return <LoadingScreen />;
   if (isAuthenticated) {
-    const returnTo = getSafeReturnTo(new URLSearchParams(location.search).get('returnTo'));
+    const returnTo = getRoleSafeReturnTo(new URLSearchParams(location.search).get('returnTo'), currentUser.role);
     return <Navigate to={returnTo ?? (currentUser.role === 'boss' ? '/partner-dashboard' : currentUser.role === 'client' ? '/client' : '/my-workbench')} replace />;
   }
   return <LandingPage />;
 };
 
-const LoginEntry: React.FC<{ expectedRole?: 'boss' | 'employee' | 'client' }> = ({ expectedRole }) => {
+const LoginEntry: React.FC = () => {
   const { isAuthenticated, isAuthChecking, currentUser } = useApp();
   const location = useLocation();
   if (isAuthChecking) return <LoadingScreen />;
   if (isAuthenticated) {
-    const returnTo = getSafeReturnTo(new URLSearchParams(location.search).get('returnTo'));
+    const returnTo = getRoleSafeReturnTo(new URLSearchParams(location.search).get('returnTo'), currentUser.role);
     return <Navigate to={returnTo ?? (currentUser.role === 'boss' ? '/partner-dashboard' : currentUser.role === 'client' ? '/client' : '/my-workbench')} replace />;
   }
-  return <LoginPage expectedRole={expectedRole} />;
+  return <LoginPage />;
+};
+
+const LegacyLoginRedirect: React.FC = () => {
+  const location = useLocation();
+  const returnTo = getSafeReturnTo(new URLSearchParams(location.search).get('returnTo'));
+  const query = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
+  return <Navigate to={`/login${query}`} replace />;
 };
 
 const TokenRoute: React.FC<{ type: 'invite' | 'reset' }> = ({ type }) => {
@@ -246,9 +253,9 @@ export function App() {
         <Routes>
           <Route path="/" element={<PublicEntry />} />
           <Route path="/login" element={<LoginEntry />} />
-          <Route path="/login/partner" element={<LoginEntry expectedRole="boss" />} />
-          <Route path="/login/lawyer" element={<LoginEntry expectedRole="employee" />} />
-          <Route path="/client/login" element={<LoginEntry expectedRole="client" />} />
+          <Route path="/login/partner" element={<LegacyLoginRedirect />} />
+          <Route path="/login/lawyer" element={<LegacyLoginRedirect />} />
+          <Route path="/client/login" element={<LegacyLoginRedirect />} />
           <Route path="/client/register" element={<ClientRegistrationPage />} />
           <Route path="/client/verify-email" element={<ClientEmailVerificationPage />} />
           <Route path="/services" element={<ClientServicesPage />} />

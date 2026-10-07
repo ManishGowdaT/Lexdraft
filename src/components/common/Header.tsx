@@ -6,10 +6,7 @@ import {
   Search,
   Command,
   Bell,
-  CheckCircle,
   ChevronDown,
-  ShieldCheck,
-  Briefcase,
   Sun,
   Moon,
   LogOut,
@@ -20,13 +17,11 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
   const navigate = useNavigate();
   const {
     currentUser,
-    users,
     organization,
     notifications,
     theme,
     toggleTheme,
     logout,
-    switchUser,
     setIsCommandPaletteOpen,
     setActiveTab,
     setSelectedDocumentId,
@@ -36,29 +31,6 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
-
-  const [switchingUser, setSwitchingUser] = useState<any | null>(null);
-  const [switchEmail, setSwitchEmail] = useState('');
-  const [switchPassword, setSwitchPassword] = useState('');
-  const [switchError, setSwitchError] = useState<string | null>(null);
-  const [switchLoading, setSwitchLoading] = useState(false);
-
-  const handleSwitchSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSwitchError(null);
-    setSwitchLoading(true);
-    try {
-      const success = await switchUser(switchEmail, switchPassword);
-      if (success) {
-        setSwitchingUser(null);
-        setSwitchPassword('');
-      }
-    } catch (err: any) {
-      setSwitchError(err.message || 'Invalid email or password.');
-    } finally {
-      setSwitchLoading(false);
-    }
-  };
 
   const unreadCount = notifications.filter(n => !n.read).length;
   const isDark = theme === 'dark';
@@ -107,48 +79,8 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
         </button>
       </div>
 
-      {/* Right Actions: Role Switcher, Theme Toggle & User Profile */}
+      {/* Right Actions: Theme Toggle & User Profile */}
       <div className="flex items-center space-x-3">
-        {/* Role Switcher Pills */}
-        <div className="hidden lg:flex items-center p-0.5 rounded-full border border-[var(--color-stone-border)] bg-[var(--color-paper-mist)]">
-          <button
-            onClick={() => {
-              if (currentUser.role === 'boss') return;
-              const target = users.find(u => u.role === 'boss') || { name: 'Senior Partner', email: 'partner@apexlegal.in', role: 'boss', avatar: 'https://ui-avatars.com/api/?name=Partner' };
-              setSwitchingUser(target);
-              setSwitchEmail(target.email);
-              setSwitchPassword('');
-              setSwitchError(null);
-            }}
-            className={`px-3.5 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all ${
-              currentUser.role === 'boss'
-                ? 'bg-[var(--color-ink-black)] text-[var(--color-pure-white)]'
-                : 'text-[var(--color-warm-gray)] hover:text-[var(--color-ink-black)] cursor-pointer'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Partner</span>
-          </button>
-          <button
-            onClick={() => {
-              if (currentUser.role === 'employee') return;
-              const target = users.find(u => u.role === 'employee') || { name: 'Associate Lawyer', email: 'lawyer@apexlegal.in', role: 'employee', avatar: 'https://ui-avatars.com/api/?name=Lawyer' };
-              setSwitchingUser(target);
-              setSwitchEmail(target.email);
-              setSwitchPassword('');
-              setSwitchError(null);
-            }}
-            className={`px-3.5 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all ${
-              currentUser.role === 'employee'
-                ? 'bg-[var(--color-ink-black)] text-[var(--color-pure-white)]'
-                : 'text-[var(--color-warm-gray)] hover:text-[var(--color-ink-black)] cursor-pointer'
-            }`}
-          >
-            <Briefcase className="w-3.5 h-3.5" />
-            <span>Lawyer</span>
-          </button>
-        </div>
-
         {/* Theme Toggle */}
         <button
           onClick={toggleTheme}
@@ -257,47 +189,15 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
             <ChevronDown className="w-3.5 h-3.5 text-[var(--color-fog)]" />
           </button>
 
-          {/* User Switcher Dropdown */}
+          {/* Account menu */}
           {showUserDropdown && (
             <div className="absolute right-0 mt-2 w-64 border border-[var(--color-ash)] rounded-xl shadow-none z-50 overflow-hidden divide-y divide-[var(--color-ash)] bg-[var(--color-canvas-white)] text-[var(--color-charcoal)]">
               <div className="p-3 bg-[var(--color-paper-mist)]">
-                <p className="text-[10px] font-bold text-[var(--color-fog)] uppercase tracking-wider">Switch Account</p>
-                <p className="text-[10px] text-[var(--color-slate)] font-light">Test partner vs lawyer features</p>
-              </div>
-
-              <div className="p-1.5 space-y-1">
-                {users.map((u) => (
-                  <button
-                    key={u.id}
-                    onClick={() => {
-                      if (currentUser.id === u.id) {
-                        setShowUserDropdown(false);
-                        return;
-                      }
-                      setSwitchingUser(u);
-                      setSwitchEmail(u.email);
-                      setSwitchPassword('');
-                      setSwitchError(null);
-                      setShowUserDropdown(false);
-                    }}
-                    className={`w-full text-left p-2 rounded-lg flex items-center justify-between transition-colors ${
-                      currentUser.id === u.id
-                        ? 'bg-[var(--color-paper-mist)] border border-[var(--color-ash)]'
-                        : 'hover:bg-[var(--color-paper-mist)]'
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2.5">
-                      <img src={u.avatar} alt={u.name} className="w-6 h-6 rounded-full object-cover" />
-                      <div>
-                        <p className="text-xs font-semibold">{u.name}</p>
-                        <p className="text-[9px] text-[var(--color-fog)] capitalize">{u.role === 'boss' ? 'Senior Partner' : 'Associate Lawyer'}</p>
-                      </div>
-                    </div>
-                    {currentUser.id === u.id && (
-                      <CheckCircle className="w-3.5 h-3.5 text-[var(--color-slate)]" />
-                    )}
-                  </button>
-                ))}
+                <p className="text-xs font-semibold">{currentUser.name}</p>
+                <p className="text-[10px] text-[var(--color-fog)]">{currentUser.email}</p>
+                <p className="mt-1 text-[10px] font-bold text-[var(--color-fog)] uppercase tracking-wider">
+                  {currentUser.role === 'boss' ? 'Partner' : 'Lawyer'}
+                </p>
               </div>
 
               <div className="p-2 bg-[var(--color-paper-mist)]">
@@ -306,7 +206,7 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
                   className="w-full p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg text-sm font-semibold flex items-center justify-center space-x-2 transition-colors"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span>Sign Out to Landing Page</span>
+                  <span>Sign out</span>
                 </button>
               </div>
             </div>
@@ -314,83 +214,6 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
         </div>
       </div>
 
-      {/* Switch Account Auth Modal */}
-      {switchingUser && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-md border border-[var(--color-ash)] rounded-xl bg-[var(--color-canvas-white)] text-[var(--color-charcoal)] p-6 space-y-6 animate-page-fade">
-            <div className="flex items-center justify-between border-b border-[var(--color-ash)] pb-3">
-              <div className="flex items-center space-x-2">
-                <Scale className="w-4 h-4 text-[var(--color-graphite)]" />
-                <h3 className="text-base font-semibold serif-heading">
-                  Switch Account
-                </h3>
-              </div>
-              <button 
-                onClick={() => setSwitchingUser(null)} 
-                className="text-[var(--color-fog)] hover:text-[var(--color-charcoal)] p-1 cursor-pointer font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="p-4 rounded-xl bg-[var(--color-paper-mist)] border border-[var(--color-ash)] flex items-center space-x-3">
-              <img src={switchingUser.avatar} className="w-10 h-10 rounded-full object-cover border border-[var(--color-ash)]" alt="" />
-              <div className="text-left">
-                <p className="text-sm font-semibold">{switchingUser.name}</p>
-                <p className="text-[10px] text-[var(--color-fog)] capitalize">{switchingUser.role === 'boss' ? 'Senior Partner' : 'Associate Lawyer'}</p>
-              </div>
-            </div>
-
-            {switchError && (
-              <div className="p-3 bg-rose-500/10 text-rose-600 border border-rose-500/20 text-xs rounded-lg font-medium text-left">
-                {switchError}
-              </div>
-            )}
-
-            <form onSubmit={handleSwitchSubmit} className="space-y-4">
-              <div>
-                <label className="text-[10px] font-bold text-[var(--color-fog)] uppercase tracking-wider block mb-1 text-left">Firm Email Address</label>
-                <input
-                  type="email"
-                  required
-                  value={switchEmail}
-                  onChange={(e) => setSwitchEmail(e.target.value)}
-                  className="w-full input-field text-xs font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] font-bold text-[var(--color-fog)] uppercase tracking-wider block mb-1 text-left">Password</label>
-                <input
-                  type="password"
-                  required
-                  placeholder="Enter account password"
-                  value={switchPassword}
-                  onChange={(e) => setSwitchPassword(e.target.value)}
-                  className="w-full input-field text-xs font-mono"
-                />
-              </div>
-
-              <div className="flex gap-3 pt-2 border-t border-[var(--color-ash)]">
-                <button
-                  type="button"
-                  onClick={() => setSwitchingUser(null)}
-                  className="flex-1 btn-ghost text-xs"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={switchLoading}
-                  className="flex-1 btn-filled text-xs"
-                >
-                  {switchLoading ? 'Authenticating...' : 'Sign In'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </header>
   );
 };

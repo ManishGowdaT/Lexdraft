@@ -52,7 +52,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
 
   const navGroups: NavGroup[] = [
     {
-      label: 'WORKSPACE',
+      label: isBoss ? 'WORKSPACE' : 'MY WORK',
       items: [
         { id: 'boss_dashboard', label: 'Partner Dashboard', icon: LayoutDashboard, bossOnly: true },
         { id: 'lawyer_workbench', label: 'Lawyer Workbench', icon: Briefcase, bossOnly: true, badge: activeTasks || undefined, badgeType: 'urgent' },
@@ -61,7 +61,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
       ],
     },
     {
-      label: 'DOCUMENTS',
+      label: isBoss ? 'DOCUMENTS' : 'DRAFTING',
       items: [
         { id: 'document_generator', label: 'Document Generator', icon: PlusCircle },
         { id: 'documents', label: 'Document Vault', icon: FileText, badge: documents.length, badgeType: 'neutral' },
@@ -69,7 +69,7 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
       ],
     },
     {
-      label: 'OPERATIONS',
+      label: isBoss ? 'OPERATIONS' : 'WORKFLOW & RESOURCES',
       items: [
         { id: 'workflow', label: 'Workflow Kanban', icon: Kanban, badge: activeTasks || undefined, badgeType: 'urgent' },
         {
@@ -82,9 +82,9 @@ export const Sidebar: React.FC<{ isOpen?: boolean; onClose?: () => void }> = ({ 
       ],
     },
     {
-      label: 'ADMIN',
+      label: isBoss ? 'ADMIN' : 'ACTIVITY',
       items: [
-        { id: 'activity', label: 'Activity Logs', icon: History },
+        { id: 'activity', label: isBoss ? 'Activity Logs' : 'My Activity', icon: History },
         { id: 'analytics', label: 'Firm Analytics', icon: BarChart3, bossOnly: true },
         { id: 'settings', label: 'Settings & Team', icon: Settings, bossOnly: true },
       ],

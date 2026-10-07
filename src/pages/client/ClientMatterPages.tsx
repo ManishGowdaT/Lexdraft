@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, FileText, FolderOpen, RefreshCw, ShieldCheck } f
 import { ClientFulfillmentPanel } from './ClientFulfillmentPanel';
 import { api } from '../../services/api';
 import { PageLoading } from '../../components/common/PageLoading';
+import { PageHeader } from '../../components/common/PageHeader';
 
 type Matter = {
   id: string;
@@ -37,11 +38,7 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
 }
 
 function PageHeading({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
-  return <header className="max-w-3xl border-b border-[var(--color-stone-border)] pb-6">
-    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-cyan-edge)]">{eyebrow}</p>
-    <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
-    <p className="mt-3 text-base leading-7 text-[var(--color-warm-gray)]">{description}</p>
-  </header>;
+  return <PageHeader eyebrow={eyebrow} title={title} subtitle={description} />;
 }
 
 function ReviewStatus({ status }: { status?: string }) {
@@ -72,7 +69,7 @@ export const ClientMattersPage: React.FC = () => {
   }, []);
   React.useEffect(() => { void load(); }, [load]);
 
-  return <section className="mx-auto max-w-5xl space-y-7">
+  return <section className="mx-auto w-full space-y-6">
     <PageHeading eyebrow="Shared with you" title="Matters" description="Cases your legal team has securely shared with you." />
     {loading ? <PageLoading message="Loading your matters…" />
       : error ? <LoadError onRetry={() => void load()} />
@@ -115,7 +112,7 @@ export const ClientDocumentsPage: React.FC = () => {
   }, []);
   React.useEffect(() => { void load(); }, [load]);
 
-  return <section className="mx-auto max-w-5xl space-y-7">
+  return <section className="mx-auto w-full space-y-6">
     <PageHeading eyebrow="Released versions" title="Documents" description="Only versions released to your account appear here." />
     {loading ? <PageLoading message="Loading shared documents…" />
       : error ? <LoadError onRetry={() => void load()} />
@@ -161,7 +158,7 @@ export const ClientMatterDetailPage: React.FC = () => {
   }, [matterId]);
   React.useEffect(() => { void load(); }, [load]);
 
-  return <section className="mx-auto max-w-5xl space-y-7">
+  return <section className="mx-auto w-full space-y-6">
     <Link to="/client/matters" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline"><ArrowLeft size={16} aria-hidden="true" />All matters</Link>
     {loading ? <PageLoading message="Loading matter…" />
       : error || !matter ? <LoadError onRetry={() => void load()} />
@@ -276,7 +273,7 @@ export const ClientDocumentPage: React.FC = () => {
   const pending = doc.approval?.status === 'PENDING';
   const approvalExpiry = doc.approval?.expiresAt ? new Date(doc.approval.expiresAt).toLocaleDateString() : null;
 
-  return <section className="mx-auto max-w-6xl space-y-6">
+  return <section className="mx-auto w-full space-y-6">
     <Link to={`/client/matters/${doc.matter.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline"><ArrowLeft size={16} aria-hidden="true" />{doc.matter.title}</Link>
     <header className="border-b border-[var(--color-stone-border)] pb-6">
       <div className="flex flex-wrap items-center gap-3">

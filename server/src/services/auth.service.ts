@@ -187,10 +187,18 @@ export const refreshUserSession = async (
       if (!record.sessionId) {
         await tx.authSession.create({ data: { id: sessionId, userId: user.id, expiresAt, lastUsedAt: now } });
       } else {
-        const session = record.session;
-        if (!session || session.revokedAt || session.expiresAt <= now) {
+        // The session row is the serialization point for refresh and logout.
+        // Lock and re-read it inside the transaction so a concurrent logout
+        // cannot be overwritten by a refresh based on a stale preflight read.
+        await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "AuthSession" WHERE "id" = ${sessionId} FOR UPDATE`;
+        const session = await tx.authSession.findUnique({ where: { id: sessionId } });
+        if (!session || session.userId !== user.id || session.revokedAt || session.expiresAt <= now) {
           throw new AppError('Session has expired. Please sign in again.', 401);
         }
+      }
+      const currentToken = await tx.refreshToken.findUnique({ where: { id: record.id } });
+      if (!currentToken || currentToken.usedAt || currentToken.expiresAt <= now) {
+        throw new AppError('Session refresh is already in progress. Retry shortly.', 409);
       }
       const consumed = await tx.refreshToken.updateMany({
         where: { id: record.id, usedAt: null, expiresAt: { gt: now } },
@@ -202,7 +210,7 @@ export const refreshUserSession = async (
     });
   } catch (error) {
     if (error instanceof AppError) throw error;
-    throw new AppError('Unable to refresh session. Please sign in again.', 401);
+    throw new AppError('Unable to refresh the session right now. Please retry shortly.', 503);
   }
 
   return { accessToken, newRefreshToken: newRawRefreshToken };
@@ -214,10 +222,17 @@ export const refreshUserSession = async (
 export const logoutUser = async (rawRefreshToken: string): Promise<void> => {
   const record = await findRefreshToken(rawRefreshToken);
   if (!record) return;
-  if (record.sessionId) {
-    await prisma.authSession.updateMany({ where: { id: record.sessionId, revokedAt: null }, data: { revokedAt: new Date() } });
-  }
-  await deleteRefreshToken(rawRefreshToken);
+  await prisma.$transaction(async tx => {
+    if (record.sessionId) {
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "AuthSession" WHERE "id" = ${record.sessionId} FOR UPDATE`;
+      await tx.authSession.updateMany({ where: { id: record.sessionId, userId: record.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      // Revoke every rotated token in this session, including a replacement
+      // created immediately before this logout acquired the row lock.
+      await tx.refreshToken.deleteMany({ where: { sessionId: record.sessionId } });
+    } else {
+      await tx.refreshToken.deleteMany({ where: { id: record.id, userId: record.userId } });
+    }
+  });
 };
 
 /**

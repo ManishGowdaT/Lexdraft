@@ -50,7 +50,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
       await api.post(`/auth/reset-password/${token}`, { password });
       setSuccess(true);
       showToast('Password reset successfully. All sessions were signed out; please sign in again.', 'success');
-      setTimeout(() => { window.location.href = '/client/login'; }, 3000);
+      setTimeout(() => { window.location.href = '/login'; }, 3000);
     } catch (err: any) {
       showToast(err.message || 'Failed to reset password. Please try again.', 'error');
     } finally {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, FileQuestion, KeyRound, MailQuestion, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router';
+import { PageHeader } from '../../components/common/PageHeader';
 
 const helpTopics = [
   {
@@ -20,12 +21,8 @@ const helpTopics = [
   },
 ];
 
-export const ClientHelpPage: React.FC = () => <div className="mx-auto max-w-4xl space-y-8">
-  <header className="max-w-2xl border-b border-[var(--color-stone-border)] pb-6">
-    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-cyan-edge)]">Client support</p>
-    <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Help</h1>
-    <p className="mt-3 text-base leading-7 text-[var(--color-warm-gray)]">Guidance for using your secure Client workspace.</p>
-  </header>
+export const ClientHelpPage: React.FC = () => <div className="mx-auto w-full space-y-6">
+  <PageHeader eyebrow="CLIENT SUPPORT" title="Help" subtitle="Guidance for using your secure Client workspace." />
 
   <section className="overflow-hidden rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)]" aria-label="Help topics">
     {helpTopics.map(({ title, description, icon: Icon }, index) => <article key={title} className={`flex gap-4 p-5 sm:p-6 ${index > 0 ? 'border-t border-[var(--color-stone-border)]' : ''}`}>

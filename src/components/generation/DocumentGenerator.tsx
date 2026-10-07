@@ -591,9 +591,9 @@ export const DocumentGenerator: React.FC = () => {
     <div className="p-6 space-y-6 w-full animate-page-fade">
       {/* Top Banner */}
       <PageHeader
-        eyebrow="DOCUMENT CREATOR · AI COMPILATION ENGINE"
-        title="Document Generator"
-        subtitle="Select a template, populate client variables, and let LexDraft compile a customized draft agreement."
+        eyebrow={isPartner ? 'DOCUMENT CREATOR · AI COMPILATION ENGINE' : 'DOCUMENT DRAFTING'}
+        title={isPartner ? 'Document Generator' : 'Create a document draft'}
+        subtitle={isPartner ? 'Select a template, populate client variables, and let LexDraft compile a customized draft agreement.' : 'Choose an approved template, enter the matter details, then save your draft for review.'}
       />
 
       {step === 1 && (

@@ -1,23 +1,22 @@
 import React from 'react';
 import { AlertCircle, ArrowLeft, ArrowRight, Check, Clock3, FileText, RefreshCw } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { api } from '../../services/api';
+import { api, ApiError } from '../../services/api';
 import { SignatureCanvas } from '../../components/signatures/SignatureCanvas';
 import { PageLoading } from '../../components/common/PageLoading';
+import { PageHeader } from '../../components/common/PageHeader';
 
 export const card = 'rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900';
 
 export function useWorkspace(path: string) {
-  const [data, setData] = React.useState<any>(null);
-  const [error, setError] = React.useState('');
-  const [revision, setRevision] = React.useState(0);
-  const refresh = () => setRevision(current => current + 1);
+  const [snapshot, setSnapshot] = React.useState<{ path: string; data: any; error: string }>({ path, data: null, error: '' });
+  const loadRef = React.useRef<(() => Promise<void>) | null>(null);
+  const refresh = React.useCallback(() => { void loadRef.current?.(); }, []);
 
   React.useEffect(() => {
     const controller = new AbortController();
     let busy = false;
-    setData(null);
-    setError('');
+    setSnapshot({ path, data: null, error: '' });
 
     const load = async () => {
       if (busy || controller.signal.aborted) return;
@@ -25,13 +24,12 @@ export function useWorkspace(path: string) {
       try {
         const response = await api.get(path, { signal: controller.signal });
         if (!controller.signal.aborted) {
-          setData(response.data);
-          setError('');
+          setSnapshot({ path, data: response.data, error: '' });
         }
       } catch (loadError) {
         if (!controller.signal.aborted) {
-          setData(null);
-          setError(loadError instanceof Error ? loadError.message : 'Unable to load updates.');
+          const clearData = loadError instanceof ApiError && [401, 403, 404, 410].includes(loadError.status);
+          setSnapshot(previous => ({ path, data: clearData ? null : previous.path === path ? previous.data : null, error: loadError instanceof Error ? loadError.message : 'Unable to load updates.' }));
         }
       } finally {
         busy = false;
@@ -39,25 +37,29 @@ export function useWorkspace(path: string) {
     };
 
     const visible = () => { if (document.visibilityState === 'visible') void load(); };
+    loadRef.current = load;
     void load();
     const timer = window.setInterval(visible, 45000);
     window.addEventListener('focus', visible);
+    window.addEventListener('online', visible);
     document.addEventListener('visibilitychange', visible);
     return () => {
       controller.abort();
+      if (loadRef.current === load) loadRef.current = null;
       window.clearInterval(timer);
       window.removeEventListener('focus', visible);
+      window.removeEventListener('online', visible);
       document.removeEventListener('visibilitychange', visible);
     };
-  }, [path, revision]);
+  }, [path]);
 
-  return { data, error, refresh };
+  return { data: snapshot.path === path ? snapshot.data : null, error: snapshot.path === path ? snapshot.error : '', refresh };
 }
 
 export function WorkspaceState({ data, error, refresh }: ReturnType<typeof useWorkspace>) {
   if (!data && !error) return <PageLoading message="Loading your updates…" />;
   if (error) return <div role="alert" className={card}>
-    <p className="text-sm text-[var(--color-warm-gray)]">{error}</p>
+    <p className="text-sm text-[var(--color-warm-gray)]">{error}{data && ' Showing your last loaded updates; they may be out of date.'}</p>
     <button type="button" className="mt-3 inline-flex items-center gap-2 border border-[var(--color-stone-border)] px-4 text-sm" onClick={refresh}><RefreshCw size={15} aria-hidden="true" />Try again</button>
   </div>;
   return null;
@@ -68,17 +70,11 @@ export function ClientCasePage() {
   const state = useWorkspace(`/client/matters/${matterId}/lifecycle`);
   const data = state.data;
 
-  return <section className="mx-auto max-w-5xl space-y-7">
+  return <section className="mx-auto w-full space-y-6">
     <Link to="/client" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline"><ArrowLeft size={16} aria-hidden="true" />Workspace</Link>
     <WorkspaceState {...state} />
     {data && <>
-      <header className="flex flex-col gap-4 border-b border-[var(--color-stone-border)] pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--color-cyan-edge)]">Case overview</p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{data.matter.title}</h1>
-        </div>
-        <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 self-start border border-[var(--color-stone-border)] px-4 text-sm" onClick={state.refresh}><RefreshCw size={15} aria-hidden="true" />Refresh updates</button>
-      </header>
+      <PageHeader eyebrow="CASE OVERVIEW" title={data.matter.title} actions={<button type="button" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--color-stone-border)] bg-white px-4 text-sm" onClick={state.refresh}><RefreshCw size={15} aria-hidden="true" />Refresh updates</button>} />
 
       <section className={card} aria-labelledby="case-tasks-heading">
         <div className="flex items-center gap-3">
@@ -202,7 +198,7 @@ export function ClientSigningPage() {
     }
   };
 
-  return <section className="mx-auto max-w-5xl space-y-6">
+  return <section className="mx-auto w-full space-y-6">
     <Link to="/client" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline"><ArrowLeft size={16} aria-hidden="true" />Workspace</Link>
     {message && <p role={responseRecorded ? 'status' : 'alert'} className={`${card} flex items-center gap-2 text-sm`}>
       {responseRecorded ? <Check size={16} className="shrink-0 text-[var(--color-vivid-green)]" aria-hidden="true" /> : <AlertCircle size={16} className="shrink-0 text-rose-700" aria-hidden="true" />}
@@ -210,11 +206,7 @@ export function ClientSigningPage() {
     </p>}
     <WorkspaceState {...state} />
     {state.data && <>
-      <header className="border-b border-[var(--color-stone-border)] pb-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--color-cyan-edge)]">Secure signing invitation</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Sign {state.data.title}</h1>
-        <p className="mt-3 text-sm text-[var(--color-warm-gray)]">Version {state.data.version} · Prepared for {state.data.signerName}</p>
-      </header>
+      <PageHeader eyebrow="SECURE SIGNING INVITATION" title={`Sign ${state.data.title}`} subtitle={`Version ${state.data.version} · Prepared for ${state.data.signerName}`} />
 
       <section className={card} aria-labelledby="signature-document-heading">
         <div className="mb-4 flex items-center gap-3 border-b border-[var(--color-stone-border)] pb-4">

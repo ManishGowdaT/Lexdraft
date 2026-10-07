@@ -404,11 +404,11 @@ export const TemplateStudio: React.FC = () => {
         document.body,
       )}
       <PageHeader
-        eyebrow="LEGAL TEMPLATES · MASTER COMPILER"
-        title="Template Studio"
+        eyebrow={isBoss ? 'LEGAL TEMPLATES · MASTER COMPILER' : 'DRAFTING RESOURCES'}
+        title={isBoss ? 'Template Studio' : 'Template Library'}
         subtitle={isBoss
           ? 'Review custom variable additions requested by associates, approve updates, and maintain template versions.'
-          : 'Browse reusable agreements or request custom clause variables awaiting Senior Partner approval.'
+          : 'Browse approved templates for drafting, or track clause changes you have asked your Partner to review.'
         }
         actions={
           <div className={`flex items-center p-0.5 rounded-full border shrink-0 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-mist-gray/60 border-slate-200/60'
@@ -421,7 +421,7 @@ export const TemplateStudio: React.FC = () => {
                 }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Templates Library ({templates.filter((template) => template.status !== 'inactive').length})</span>
+              <span>{isBoss ? 'Templates Library' : 'Approved templates'} ({templates.filter((template) => template.status !== 'inactive').length})</span>
             </button>
 
             {isBoss ? (

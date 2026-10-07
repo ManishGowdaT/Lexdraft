@@ -1,10 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowRight, RefreshCw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useWorkspace, WorkspaceState, card } from './ClientWorkspacePages';
 import { ClientOverviewExperience } from '../../components/client/ClientOverviewExperience';
 import { ClientRequestStatus } from '../../components/client/ClientRequestStatus';
+import { PageHeader } from '../../components/common/PageHeader';
 
 export const ClientDashboardPage: React.FC = () => {
   const { currentUser } = useApp();
@@ -16,20 +17,26 @@ export const ClientDashboardPage: React.FC = () => {
       .slice(0, 20)
     : [];
 
-  return <div className="client-overview mx-auto max-w-5xl space-y-9">
-    <header className="client-overview-heading flex flex-col gap-5 pb-7 sm:flex-row sm:items-end sm:justify-between">
-      <div className="max-w-2xl">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-cyan-edge)]">Client workspace</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Welcome, {currentUser.name.split(' ')[0]}</h1>
-        <p className="mt-3 text-base leading-7 text-[var(--color-warm-gray)]">Track your requests, legal team progress, documents, signing, payments and delivery here.</p>
-      </div>
-      <button type="button" onClick={state.refresh} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--color-stone-border)] px-4 text-sm font-medium hover:bg-[var(--color-paper-mist)]">
-        <RefreshCw size={16} aria-hidden="true" />
-        Refresh updates
-      </button>
-    </header>
+  return <div className="client-overview w-full space-y-6">
+    <PageHeader
+      eyebrow="CLIENT WORKSPACE"
+      title={`Welcome, ${currentUser.name.split(' ')[0]}`}
+      subtitle="Track requests, shared matters, documents, and updates from your legal team."
+      actions={<>
+        <Link to="/client/services" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">Browse services <ArrowRight size={15} aria-hidden="true" /></Link>
+        <button type="button" aria-label="Refresh updates" onClick={state.refresh} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--color-stone-border)] bg-white px-4 text-sm font-medium transition-colors hover:bg-[var(--color-paper-mist)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+          <RefreshCw size={15} aria-hidden="true" />
+          Refresh
+        </button>
+      </>}
+    />
 
     <ClientOverviewExperience summary={data ? { requests: data.requests.length, matters: data.cases.length, documents: data.cases.reduce((total: number, item: any) => total + item.documents.length, 0) } : undefined} />
+    {data?.requests.some((request: any) => request.status === 'NEEDS_INFORMATION') && <div className="client-attention-callout" role="status">
+      <span className="client-attention-icon"><AlertCircle size={18} aria-hidden="true" /></span>
+      <div className="min-w-0"><p className="font-semibold">A response is needed from you</p><p className="mt-1 text-sm">Your legal team requested information for a service request.</p></div>
+      <Link to="/client/requests" className="client-attention-action">Review request <ArrowRight size={15} aria-hidden="true" /></Link>
+    </div>}
     <WorkspaceState {...state} />
 
     {data && <>
@@ -41,15 +48,17 @@ export const ClientDashboardPage: React.FC = () => {
           </div>
           <Link to="/client/requests" className="text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline">All requests <ArrowRight size={15} className="ml-1 inline" aria-hidden="true" /></Link>
         </div>
-        <div className={card}>
+        <div className={`${card} overflow-hidden p-0`}>
           {data.requests.length ? <div className="divide-y divide-[var(--color-stone-border)]">
-            {data.requests.map((request: any) => <article key={request.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                <h3 className="font-semibold">{request.serviceTitleSnapshot}</h3>
-                <div className="mt-2"><ClientRequestStatus status={request.status} compact /></div>
-                {request.partnerResponse && <p className="mt-3 border-l-2 border-[var(--color-stone-muted)] pl-3 text-sm leading-6 text-[var(--color-warm-gray)]">{request.partnerResponse}</p>}
+            {data.requests.map((request: any) => <article key={request.id} className="client-activity-row">
+              <div className="client-activity-row-main">
+                <div className="client-activity-row-heading">
+                  <h3 className="font-semibold">{request.serviceTitleSnapshot}</h3>
+                  <ClientRequestStatus status={request.status} compact />
+                </div>
+                {request.partnerResponse && <p className="client-activity-row-response">{request.partnerResponse}</p>}
               </div>
-              {request.convertedMatterId && data.cases.some((item: any) => item.matter.id === request.convertedMatterId) && <Link className="shrink-0 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline" to={`/client/matters/${request.convertedMatterId}`}>Track case <ArrowRight size={15} className="ml-1 inline" aria-hidden="true" /></Link>}
+              {request.convertedMatterId && data.cases.some((item: any) => item.matter.id === request.convertedMatterId) && <Link className="client-activity-row-action" to={`/client/matters/${request.convertedMatterId}`}>Track matter <ArrowRight size={15} aria-hidden="true" /></Link>}
             </article>)}
           </div> : <div className="py-2">
             <p className="font-medium">No requests connected yet</p>

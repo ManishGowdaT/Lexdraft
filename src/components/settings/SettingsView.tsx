@@ -1,15 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
-import { Settings, Shield, Users, Building, Plus, Briefcase, Mail, Phone, CheckCircle2, UserX, Clock, Check, RefreshCw, UserPlus, Edit3, MapPin } from 'lucide-react';
+import { Shield, Users, Building, Plus, Briefcase, Mail, Phone, UserX, Clock, RefreshCw, UserPlus, Edit3, MapPin, Search } from 'lucide-react';
 import { validatePhone, validateEmailSyntax, normalizePhone } from '../../utils/validation';
 import { PageHeader } from '../common/PageHeader';
 
 export const SettingsView: React.FC = () => {
-  const { organization, showToast, theme, clients, matters, createClient, updateClient, createMatter, users, currentUser, updateUserActionPermissions, removeOrganizationLawyer, updateLawyerLimit } = useApp();
-  const isDark = theme === 'dark';
+  const { organization, showToast, clients, matters, createClient, updateClient, createMatter, users, currentUser, updateUserActionPermissions, removeOrganizationLawyer, updateLawyerLimit } = useApp();
   const [lawyerLimit, setLawyerLimit] = useState(String(organization.lawyerLimit ?? 10));
+  const [savedLawyerLimit, setSavedLawyerLimit] = useState(String(organization.lawyerLimit ?? 10));
   const [isSavingLawyerLimit, setIsSavingLawyerLimit] = useState(false);
+  const lawyerLimitSaveLock = useRef(false);
   const [pickupLocation, setPickupLocation] = useState({ pickupAddress: '', pickupContactName: '', pickupContactPhone: '', pickupInstructions: '' });
   const [savedPickupLocation, setSavedPickupLocation] = useState({ pickupAddress: '', pickupContactName: '', pickupContactPhone: '', pickupInstructions: '' });
   const [isEditingPickupLocation, setIsEditingPickupLocation] = useState(false);
@@ -17,7 +18,9 @@ export const SettingsView: React.FC = () => {
   const [isSavingPickupLocation, setIsSavingPickupLocation] = useState(false);
 
   useEffect(() => {
-    setLawyerLimit(String(organization.lawyerLimit ?? 10));
+    const currentLimit = String(organization.lawyerLimit ?? 10);
+    setLawyerLimit(currentLimit);
+    setSavedLawyerLimit(currentLimit);
   }, [organization.lawyerLimit]);
 
   useEffect(() => {
@@ -74,14 +77,25 @@ export const SettingsView: React.FC = () => {
 
   const saveLawyerLimit = async (event?: React.FormEvent) => {
     event?.preventDefault();
+    if (lawyerLimitSaveLock.current || lawyerLimit.trim() === savedLawyerLimit) return;
     const limit = Number(lawyerLimit);
-    if (!Number.isInteger(limit) || limit < 0) {
-      showToast('Lawyer limit must be a whole number of 0 or more.', 'warning');
+    if (!Number.isInteger(limit) || limit < 0 || limit > 100000) {
+      showToast('Enter a whole number from 0 to 100,000 for the Lawyer seat limit.', 'warning');
       return;
     }
+    lawyerLimitSaveLock.current = true;
     setIsSavingLawyerLimit(true);
-    await updateLawyerLimit(limit);
-    setIsSavingLawyerLimit(false);
+    try {
+      const updated = await updateLawyerLimit(limit);
+      if (updated) {
+        setLawyerLimit(String(updated.lawyerLimit));
+        setSavedLawyerLimit(String(updated.lawyerLimit));
+        showToast('Lawyer seat limit updated.', 'success');
+      }
+    } finally {
+      lawyerLimitSaveLock.current = false;
+      setIsSavingLawyerLimit(false);
+    }
   };
 
   const [inviteEmail, setInviteEmail] = useState('');
@@ -91,6 +105,10 @@ export const SettingsView: React.FC = () => {
 
   const [invitations, setInvitations] = useState<any[]>([]);
   const [loadingInvites, setLoadingInvites] = useState(false);
+  const [invitationError, setInvitationError] = useState('');
+  const invitationSubmitLock = useRef(false);
+  const [savingPermissions, setSavingPermissions] = useState<Set<string>>(new Set());
+  const permissionSaveLocks = useRef(new Set<string>());
 
   const activeLawyerCount = users.filter((member) => member.role === 'employee').length;
   const pendingLawyerCount = invitations.filter((invitation) =>
@@ -99,9 +117,11 @@ export const SettingsView: React.FC = () => {
     !invitation.revokedAt &&
     (!invitation.expiresAt || new Date(invitation.expiresAt).getTime() > Date.now())
   ).length;
-  const lawyerLimitReached = Number.isInteger(Number(lawyerLimit)) &&
-    Number(lawyerLimit) >= 0 &&
-    activeLawyerCount + pendingLawyerCount >= Number(lawyerLimit);
+  const lawyerSeatsUsed = activeLawyerCount + pendingLawyerCount;
+  const effectiveLawyerLimit = organization.lawyerLimit ?? 10;
+  const lawyerLimitReached = lawyerSeatsUsed >= effectiveLawyerLimit;
+  const lawyerSeatsAvailable = Math.max(0, effectiveLawyerLimit - lawyerSeatsUsed);
+  const hasValidLawyerLimit = lawyerLimit.trim() !== '' && Number.isInteger(Number(lawyerLimit)) && Number(lawyerLimit) >= 0 && Number(lawyerLimit) <= 100000;
 
   // Client addition modal / form
   const [showAddClient, setShowAddClient] = useState(false);
@@ -110,13 +130,25 @@ export const SettingsView: React.FC = () => {
   const [clientPhone, setClientPhone] = useState('');
   const [initialMatter, setInitialMatter] = useState('');
   const [isSubmittingClient, setIsSubmittingClient] = useState(false);
+  const clientSubmitLock = useRef(false);
+  const [clientDirectorySearch, setClientDirectorySearch] = useState('');
+  const [pendingInitialMatter, setPendingInitialMatter] = useState<{ clientId: string; title: string; matterCode: string } | null>(null);
 
   const setLawyerPermission = async (member: any, key: 'canInviteClients' | 'canDownloadDocuments') => {
-    await updateUserActionPermissions(member.id, {
-      canInviteClients: member.canInviteClients !== false,
-      canDownloadDocuments: member.canDownloadDocuments !== false,
-      [key]: !(member[key] !== false)
-    });
+    const operationKey = `${member.id}:${key}`;
+    if (permissionSaveLocks.current.has(operationKey)) return;
+    permissionSaveLocks.current.add(operationKey);
+    setSavingPermissions(current => new Set(current).add(operationKey));
+    try {
+      await updateUserActionPermissions(member.id, {
+        canInviteClients: member.canInviteClients !== false,
+        canDownloadDocuments: member.canDownloadDocuments !== false,
+        [key]: !(member[key] !== false)
+      });
+    } finally {
+      permissionSaveLocks.current.delete(operationKey);
+      setSavingPermissions(current => { const next = new Set(current); next.delete(operationKey); return next; });
+    }
   };
 
   const handleRemoveLawyer = async (member: any) => {
@@ -132,6 +164,7 @@ export const SettingsView: React.FC = () => {
   const [editClientName, setEditClientName] = useState('');
   const [editClientEmail, setEditClientEmail] = useState('');
   const [editClientPhone, setEditClientPhone] = useState('');
+  const [editClientPhoneError, setEditClientPhoneError] = useState('');
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
 
   // Validation errors
@@ -147,6 +180,11 @@ export const SettingsView: React.FC = () => {
     }
     if (!validateEmailSyntax(editClientEmail.trim())) {
       showToast('Please enter a valid email address.', 'error');
+      return;
+    }
+    setEditClientPhoneError('');
+    if (!validatePhone(editClientPhone.trim())) {
+      setEditClientPhoneError('Enter a valid phone number with 7 to 15 digits.');
       return;
     }
     setIsSubmittingEdit(true);
@@ -167,15 +205,24 @@ export const SettingsView: React.FC = () => {
 
   const fetchInvitations = async () => {
     setLoadingInvites(true);
+    setInvitationError('');
     try {
       const res = await api.get('/invitations');
       setInvitations(res.data.invitations || []);
     } catch (err: any) {
-      console.error('Failed to fetch workspace invitations:', err);
+      setInvitationError(err.message || 'Could not load invitations. Please try again.');
     } finally {
       setLoadingInvites(false);
     }
   };
+
+  const pendingInvitations = invitations.filter(invitation =>
+    !invitation.acceptedAt && !invitation.revokedAt && (!invitation.expiresAt || new Date(invitation.expiresAt).getTime() > Date.now())
+  );
+  const filteredClients = clients.filter(client => {
+    const query = clientDirectorySearch.trim().toLowerCase();
+    return !query || `${client.name} ${client.contactEmail} ${client.contactPhone}`.toLowerCase().includes(query);
+  });
 
   useEffect(() => {
     fetchInvitations();
@@ -183,6 +230,7 @@ export const SettingsView: React.FC = () => {
 
   const handleCreateClient = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (clientSubmitLock.current || pendingInitialMatter) return;
     let hasError = false;
     setClientNameError('');
     setClientEmailError('');
@@ -213,6 +261,7 @@ export const SettingsView: React.FC = () => {
 
     if (hasError) return;
 
+    clientSubmitLock.current = true;
     setIsSubmittingClient(true);
     try {
       const email = emailInput;
@@ -220,24 +269,49 @@ export const SettingsView: React.FC = () => {
       const created = await createClient(clientName.trim(), email, phone);
       if (created) {
         const mTitle = initialMatter.trim() || `${clientName.trim()} - General Legal Matter`;
-        const mCode = `MAT-${Date.now().toString().slice(-4)}`;
-        await createMatter(created.id, mTitle, mCode);
-        setShowAddClient(false);
-        setClientName('');
-        setClientEmail('');
-        setClientPhone('');
-        setInitialMatter('');
-        showToast(`Client "${created.name}" created successfully!`, 'success');
+        const mCode = `MAT-${crypto.randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`;
+        const matter = await createMatter(created.id, mTitle, mCode);
+        if (matter) {
+          setShowAddClient(false);
+          setClientName('');
+          setClientEmail('');
+          setClientPhone('');
+          setInitialMatter('');
+          showToast(`Client "${created.name}" and the initial matter were created.`, 'success');
+        } else {
+          setPendingInitialMatter({ clientId: created.id, title: mTitle, matterCode: mCode });
+          showToast('The Client was created, but the initial matter could not be saved. Retry the matter step below; this will not create another Client.', 'warning');
+        }
       }
     } catch (err: any) {
       showToast(err.message || 'Failed to create client', 'error');
     } finally {
+      clientSubmitLock.current = false;
+      setIsSubmittingClient(false);
+    }
+  };
+
+  const retryInitialMatter = async () => {
+    if (!pendingInitialMatter || clientSubmitLock.current) return;
+    clientSubmitLock.current = true;
+    setIsSubmittingClient(true);
+    try {
+      const matter = await createMatter(pendingInitialMatter.clientId, pendingInitialMatter.title, pendingInitialMatter.matterCode);
+      if (matter) {
+        setPendingInitialMatter(null);
+        setShowAddClient(false);
+        setClientName(''); setClientEmail(''); setClientPhone(''); setInitialMatter('');
+        showToast('Initial matter created successfully.', 'success');
+      }
+    } finally {
+      clientSubmitLock.current = false;
       setIsSubmittingClient(false);
     }
   };
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (invitationSubmitLock.current) return;
     if (String(inviteRole).toUpperCase() === 'EMPLOYEE' && lawyerLimitReached) {
       showToast(`Lawyer invitation limit reached (${lawyerLimit}).`, 'warning');
       return;
@@ -250,6 +324,7 @@ export const SettingsView: React.FC = () => {
       return;
     }
 
+    invitationSubmitLock.current = true;
     setIsInviting(true);
     try {
       const res = await api.post('/invitations', {
@@ -260,10 +335,11 @@ export const SettingsView: React.FC = () => {
       showToast(res.message || 'Invitation sent successfully.', 'success');
       setInviteEmail('');
       setInviteName('');
-      fetchInvitations();
+      await fetchInvitations();
     } catch (err: any) {
       showToast(err.message || 'Failed to send invitation.', 'error');
     } finally {
+      invitationSubmitLock.current = false;
       setIsInviting(false);
     }
   };
@@ -282,50 +358,59 @@ export const SettingsView: React.FC = () => {
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       <PageHeader
-        eyebrow="ADMIN PORTAL · FIRM SCOPE CONTROLS"
-        title="Settings & Firm Profile"
-        subtitle="Manage law firm organization profile parameters, subscription settings, and lawyer account invites."
+        eyebrow="ORGANIZATION · ACCESS & OPERATIONS"
+        title="Firm settings"
+        subtitle="Manage team access, Lawyer seats, pickup details, and your client directory."
       />
+
+      <nav aria-label="Settings sections" className="flex flex-wrap gap-2 border-b border-slate-200 pb-4 dark:border-slate-800">
+        {[
+          ['organization-settings', 'Organization'],
+          ...(currentUser.role === 'boss' ? [['pickup-settings', 'Pickup details']] : []),
+          ['team-access-settings', 'Team access'],
+          ['client-directory-settings', 'Client directory'],
+          ['role-access-settings', 'Role access'],
+        ].map(([id, label]) => <a key={id} href={`#${id}`} className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-white">{label}</a>)}
+      </nav>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Main section */}
         <div className="lg:col-span-2 space-y-8">
           {/* Workspace info */}
-          <div className="floating-artifact space-y-6">
+          <div id="organization-settings" className="floating-artifact scroll-mt-6 space-y-6">
             <h3 className="text-lg serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
               <Building className="w-4 h-4 text-slate-450" />
-              <span>Law Firm Workspace Info</span>
+              <span>Organization overview</span>
             </h3>
 
             <div className="grid grid-cols-2 gap-4 p-5 rounded-[20px] bg-mist-gray/40 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800 text-xs">
               <div className="space-y-1">
-                <span className="text-slate-400 font-light">Firm Name:</span>
+                <span className="text-slate-400 font-light">Organization</span>
                 <p className="font-semibold text-ink-black dark:text-white mt-0.5">{organization.name}</p>
               </div>
               <div className="space-y-1">
-                <span className="text-slate-400 font-light">Service Tier:</span>
+                <span className="text-slate-400 font-light">Plan</span>
                 <p className="font-semibold text-sienna-brown dark:text-blush-peach mt-0.5">{organization.plan} Edition</p>
               </div>
               <div className="space-y-1">
-                <span className="text-slate-400 font-light">Seat Allocations:</span>
-                <p className="font-semibold text-ink-black dark:text-white mt-0.5">{organization.totalMembers} Members</p>
+                <span className="text-slate-400 font-light">Team members</span>
+                <p className="font-semibold text-ink-black dark:text-white mt-0.5">{organization.totalMembers} active members</p>
               </div>
               <div className="space-y-1">
-                <span className="text-slate-400 font-light">Lawyer Limit:</span>
-                <form onSubmit={saveLawyerLimit} className="flex items-center gap-2 mt-0.5">
-                  <input type="number" min="0" step="1" value={lawyerLimit} onChange={(event) => setLawyerLimit(event.target.value)} onBlur={() => void saveLawyerLimit()} className="input-composer w-20 py-1 px-2 text-xs" aria-label="Lawyer invitation limit" />
-                  <button type="submit" disabled={isSavingLawyerLimit} className="px-2.5 py-1 rounded-full bg-ink-black text-white text-[10px] font-semibold disabled:opacity-50">{isSavingLawyerLimit ? 'Saving…' : 'Save'}</button>
+                <span className="text-slate-400 font-light">Lawyer seat limit</span>
+                <form onSubmit={saveLawyerLimit} className="mt-1 space-y-2" aria-busy={isSavingLawyerLimit}>
+                  <div className="flex items-center gap-2">
+                    <input type="number" min="0" max="100000" step="1" value={lawyerLimit} onChange={(event) => setLawyerLimit(event.target.value)} className="input-composer w-24 py-2 px-2 text-sm" aria-label="Lawyer seat limit" aria-describedby="lawyer-seat-help" aria-invalid={!hasValidLawyerLimit} />
+                    <button type="submit" disabled={isSavingLawyerLimit || lawyerLimit.trim() === savedLawyerLimit} className="min-h-9 rounded-lg bg-ink-black px-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{isSavingLawyerLimit ? 'Saving…' : 'Save limit'}</button>
+                  </div>
+                  <p id="lawyer-seat-help" className="text-[11px] leading-5 text-slate-500">{lawyerSeatsUsed} of {effectiveLawyerLimit} seats used · {lawyerSeatsAvailable} available, including pending invitations.{lawyerLimit.trim() !== savedLawyerLimit && <span className="block text-amber-700 dark:text-amber-300">Save the new limit to apply it; invitation checks use the current saved limit.</span>}</p>
                 </form>
-              </div>
-              <div className="space-y-1">
-                <span className="text-slate-400 font-light">Sandbox Status:</span>
-                <p className="font-semibold text-emerald-600 dark:text-emerald-450 mt-0.5">Active Isolation Sandbox</p>
               </div>
             </div>
           </div>
 
           {currentUser.role === 'boss' && (
-            <form onSubmit={savePickupLocation} className="floating-artifact space-y-4">
+            <form id="pickup-settings" onSubmit={savePickupLocation} className="floating-artifact scroll-mt-6 space-y-4">
               <h3 className="text-lg serif-heading font-normal text-ink-black dark:text-paper-white flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-slate-450" /> Firm self-pickup location
               </h3>
@@ -373,18 +458,23 @@ export const SettingsView: React.FC = () => {
           )}
 
           {/* Invitation Form */}
-          <div className="floating-artifact space-y-6">
+          <div id="team-access-settings" className="floating-artifact scroll-mt-6 space-y-6">
             <h3 className="text-lg serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
               <Users className="w-4 h-4 text-slate-450" />
-              <span>Invite Lawyer to Workspace</span>
+              <span>Invite a team member</span>
             </h3>
+            <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Send an invitation to add a Lawyer or Partner to this organization. Invitations expire automatically if they are not accepted.</p>
+            <div className={`rounded-lg border px-4 py-3 text-sm ${lawyerLimitReached ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100' : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300'}`} role={lawyerLimitReached ? 'status' : undefined}>
+              {lawyerLimitReached ? `Lawyer seat limit reached (${lawyerSeatsUsed}/${effectiveLawyerLimit}). Save a higher limit above or revoke a pending Lawyer invitation.` : `${activeLawyerCount} active Lawyer${activeLawyerCount === 1 ? '' : 's'} · ${pendingLawyerCount} pending invitation${pendingLawyerCount === 1 ? '' : 's'} · ${lawyerSeatsAvailable} seat${lawyerSeatsAvailable === 1 ? '' : 's'} available`}
+            </div>
 
             <form onSubmit={handleInvite} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Full Name</label>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1" htmlFor="invite-name">Full name</label>
                   <input
                     type="text"
+                    id="invite-name"
                     required
                     value={inviteName}
                     onChange={(e) => setInviteName(e.target.value)}
@@ -393,9 +483,10 @@ export const SettingsView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Email Address</label>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1" htmlFor="invite-email">Work email</label>
                   <input
                     type="email"
+                    id="invite-email"
                     required
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
@@ -404,14 +495,15 @@ export const SettingsView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Role</label>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1" htmlFor="invite-role">Role</label>
                   <select
+                    id="invite-role"
                     value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value as any)}
+                    onChange={(e) => setInviteRole(e.target.value.toLowerCase() as 'boss' | 'employee')}
                     className="w-full input-composer text-sm py-2 px-3 cursor-pointer"
                   >
-                    <option value="EMPLOYEE">Associate Lawyer</option>
-                    <option value="BOSS">Senior Partner</option>
+                    <option value="employee">Lawyer</option>
+                    <option value="boss">Partner</option>
                   </select>
                 </div>
               </div>
@@ -419,11 +511,11 @@ export const SettingsView: React.FC = () => {
               <button
                 type="submit"
                 disabled={isInviting || (String(inviteRole).toUpperCase() === 'EMPLOYEE' && lawyerLimitReached)}
-                title={String(inviteRole).toUpperCase() === 'EMPLOYEE' && lawyerLimitReached ? `Lawyer invitation limit reached (${lawyerLimit})` : undefined}
+                title={String(inviteRole).toUpperCase() === 'EMPLOYEE' && lawyerLimitReached ? `Lawyer invitation limit reached (${effectiveLawyerLimit})` : undefined}
                 className="flex items-center gap-2 px-5 py-2.5 bg-[#171717] hover:bg-[#262626] dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer shadow-xs"
               >
                 <UserPlus className="w-4 h-4" />
-                <span>{isInviting ? 'Sending Invitation...' : 'Send Invitation'}</span>
+                <span>{isInviting ? 'Sending invite…' : 'Send invitation'}</span>
               </button>
             </form>
 
@@ -432,37 +524,40 @@ export const SettingsView: React.FC = () => {
               
               {/* Active Workspace Members */}
               <div className="space-y-3">
-                <h4 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Active Firm Members ({users.length})</h4>
+                <h4 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Team members ({users.length})</h4>
                 <div className="grid grid-cols-1 gap-2">
                   {users.map((member) => (
                     <div
                       key={member.id}
-                      className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30"
+                      className="flex flex-col gap-3 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="flex items-center space-x-3">
-                        <img src={member.avatar || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=200'} className="w-8 h-8 rounded-full object-cover" alt="" />
+                        {member.avatar ? <img src={member.avatar} className="w-8 h-8 rounded-full object-cover" alt="" /> : <div aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-100">{member.name.split(/\s+/).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase()}</div>}
                         <div>
                           <div className="text-sm font-semibold text-ink-black dark:text-white flex items-center gap-1.5">
                             {member.name}
-                            {member.id === users[0]?.id && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-md bg-[#f5f5f5] text-[#404040] dark:bg-slate-800 dark:text-slate-200 border border-[#e5e5e5] dark:border-slate-700 font-medium uppercase">Owner</span>
+                            {member.id === currentUser.id && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-md bg-[#f5f5f5] text-[#404040] dark:bg-slate-800 dark:text-slate-200 border border-[#e5e5e5] dark:border-slate-700 font-medium uppercase">You</span>
                             )}
                           </div>
                           <div className="text-xs text-slate-400 font-light font-mono">{member.email}</div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4">
+                      <div className="flex flex-wrap items-center justify-start gap-3 sm:justify-end">
                         {member.role === 'employee' && currentUser.role === 'boss' && (
-                          <div className="flex items-center gap-3 text-[10px] text-slate-500">
+                          <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-500">
                             {(['canInviteClients', 'canDownloadDocuments'] as const).map((permission) => {
                               const enabled = member[permission] !== false;
-                              const label = permission === 'canInviteClients' ? 'Allow Client Invitation' : 'Allow Agreement Download';
-                              return <label key={permission} className="flex items-center gap-1.5 whitespace-nowrap cursor-pointer" title={label}>
-                                <span>{label}</span>
-                                <button type="button" role="switch" aria-checked={enabled} aria-label={`${label} for ${member.name}`} onClick={() => void setLawyerPermission(member, permission)} className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${enabled ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'}`}>
+                              const label = permission === 'canInviteClients' ? 'Client invitations' : 'Document downloads';
+                              const operationKey = `${member.id}:${permission}`;
+                              const isSaving = savingPermissions.has(operationKey);
+                              return <div key={permission} className="flex items-center gap-2 whitespace-nowrap" title={label}>
+                                <span id={`permission-label-${member.id}-${permission}`}>{label}</span>
+                <button type="button" role="switch" aria-labelledby={`permission-label-${member.id}-${permission}`} aria-checked={enabled} disabled={isSaving} onClick={() => void setLawyerPermission(member, permission)} className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:cursor-wait disabled:opacity-60 ${enabled ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'}`}>
                                   <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${enabled ? 'translate-x-4' : 'translate-x-1'}`} />
                                 </button>
-                              </label>;
+                                {isSaving && <span className="text-[10px] text-slate-500">Saving</span>}
+                              </div>;
                             })}
                             <button
                               type="button"
@@ -493,7 +588,7 @@ export const SettingsView: React.FC = () => {
               {/* Pending Workspace Invitations */}
               <div className="space-y-3 pt-2">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Pending Invitations ({invitations.filter(i => !i.acceptedAt && !i.revokedAt && new Date(i.expiresAt) > new Date()).length})</h4>
+                  <h4 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Pending invitations ({pendingInvitations.length})</h4>
                   <button
                     type="button"
                     onClick={fetchInvitations}
@@ -505,23 +600,24 @@ export const SettingsView: React.FC = () => {
                   </button>
                 </div>
 
+                {invitationError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><span>{invitationError}</span><button type="button" onClick={() => void fetchInvitations()} disabled={loadingInvites} className="font-semibold underline disabled:opacity-50">{loadingInvites ? 'Retrying…' : 'Try again'}</button></div>}
                 {loadingInvites && invitations.length === 0 ? (
                   <div className="text-center py-4 text-xs text-slate-450">Loading invitations...</div>
-                ) : invitations.filter(i => !i.acceptedAt && !i.revokedAt && new Date(i.expiresAt) > new Date()).length === 0 ? (
+                ) : invitationError && invitations.length === 0 ? null : pendingInvitations.length === 0 ? (
                   <div className="text-center py-4 text-xs text-slate-400 dark:text-slate-500 font-light border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">No pending invitations.</div>
                 ) : (
                   <div className="grid grid-cols-1 gap-2">
-                    {invitations.filter(i => !i.acceptedAt && !i.revokedAt && new Date(i.expiresAt) > new Date()).map((invite) => (
+                    {pendingInvitations.map((invite) => (
                       <div
                         key={invite.id}
-                        className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-xs"
+                        className="flex flex-col gap-3 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-xs sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="space-y-1">
                           <div className="text-sm font-semibold text-ink-black dark:text-white">{invite.name}</div>
                           <div className="text-xs text-slate-400 font-light font-mono">{invite.email}</div>
                           <div className="flex items-center space-x-1.5 text-xs text-slate-450 pt-0.5">
                             <Clock className="w-3.5 h-3.5" />
-                            <span>Expires {new Date(invite.expiresAt).toLocaleDateString()} {new Date(invite.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            <span>{invite.expiresAt && Number.isFinite(new Date(invite.expiresAt).getTime()) ? <>Expires {new Date(invite.expiresAt).toLocaleDateString()} {new Date(invite.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</> : 'Expiry date unavailable'}</span>
                           </div>
                         </div>
                         <div className="flex items-center space-x-3">
@@ -552,24 +648,23 @@ export const SettingsView: React.FC = () => {
           </div>
 
           {/* Clients & Retainers Directory */}
-          <div className="floating-artifact space-y-6">
-            <div className="flex items-center justify-between">
+          <div id="client-directory-settings" className="floating-artifact scroll-mt-6 space-y-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="text-lg serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
                 <Briefcase className="w-4 h-4 text-slate-450" />
-                <span>Firm Clients & Retainers ({clients.length})</span>
+                <span>Client directory ({clients.length})</span>
               </h3>
-              <button
-                onClick={() => setShowAddClient(true)}
-                className="btn-filled text-xs rounded-full cursor-pointer flex items-center space-x-1 py-1.5 px-3"
-              >
+              <button type="button" onClick={() => setShowAddClient(true)} className="btn-filled min-h-10 text-xs rounded-full cursor-pointer flex items-center justify-center space-x-1 py-1.5 px-3">
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Client</span>
               </button>
             </div>
 
+            {clients.length > 0 && <div className="relative w-full sm:max-w-sm"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input type="search" value={clientDirectorySearch} onChange={event => setClientDirectorySearch(event.target.value)} aria-label="Search clients by name, email, or phone" placeholder="Search clients by name or contact" className="input-composer min-h-10 w-full py-2 pl-10 pr-3 text-sm" /></div>}
+
             {/* List of Clients */}
             <div className="space-y-3">
-              {clients.map(c => {
+              {filteredClients.length === 0 ? <div className="rounded-xl border border-dashed border-slate-200 px-5 py-10 text-center dark:border-slate-800"><p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{clients.length === 0 ? 'No clients yet' : 'No clients match that search'}</p><p className="mt-1 text-sm text-slate-500">{clients.length === 0 ? 'Add a client to start a matter in your workspace.' : 'Try another name, email, or phone number.'}</p>{clients.length === 0 && <button type="button" onClick={() => setShowAddClient(true)} className="mt-4 btn-filled min-h-10 rounded-full px-4 text-xs font-semibold">Add your first client</button>}</div> : filteredClients.map(c => {
                 const clientMatters = matters.filter(m => m.clientId === c.id);
                 return (
                   <div
@@ -614,12 +709,14 @@ export const SettingsView: React.FC = () => {
                           setEditClientName(c.name);
                           setEditClientEmail(c.contactEmail);
                           setEditClientPhone(c.contactPhone);
+                          setEditClientPhoneError('');
                         }}
                         className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer flex items-center space-x-1.5 text-xs font-semibold shrink-0 shadow-2xs"
-                        title="Edit Client Email & Details"
+                        title="Edit client contact details"
+                        type="button"
                       >
                         <Edit3 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                        <span>Edit Email</span>
+                        <span>Edit contact</span>
                       </button>
                     </div>
                   </div>
@@ -630,16 +727,19 @@ export const SettingsView: React.FC = () => {
 
           {/* Edit Client Modal */}
           {editingClient && (
-            <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-              <div className="w-full max-w-md border border-slate-150 dark:border-slate-850 rounded-[24px] bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-5">
+            <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4" onKeyDown={(event) => { if (event.key === 'Escape' && !isSubmittingEdit) setEditingClient(null); }}>
+              <div role="dialog" aria-modal="true" aria-labelledby="edit-client-heading" className="w-full max-w-md max-h-[90vh] overflow-y-auto border border-slate-150 dark:border-slate-850 rounded-[24px] bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-5">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                   <div className="flex items-center space-x-2">
                     <Mail className="w-4 h-4 text-blue-600" />
-                    <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
-                      Edit Client Email & Details
+                    <h3 id="edit-client-heading" className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
+                      Edit client contact details
                     </h3>
                   </div>
                   <button
+                    type="button"
+                    aria-label="Close edit client dialog"
+                    disabled={isSubmittingEdit}
                     onClick={() => setEditingClient(null)}
                     className="text-slate-400 hover:text-ink-black dark:hover:text-white p-1 cursor-pointer"
                   >
@@ -647,14 +747,16 @@ export const SettingsView: React.FC = () => {
                   </button>
                 </div>
 
-                <form onSubmit={handleSaveClientEdit} className="space-y-4">
+                <form onSubmit={handleSaveClientEdit} className="space-y-4" aria-busy={isSubmittingEdit}>
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                      Client Name *
+                    <label htmlFor="edit-client-name" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Client name *
                     </label>
                     <input
                       type="text"
+                      id="edit-client-name"
                       required
+                      autoFocus
                       value={editClientName}
                       onChange={(e) => setEditClientName(e.target.value)}
                       className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
@@ -662,40 +764,47 @@ export const SettingsView: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                      Contact Email (All Reviews & Agreements sent here) *
+                    <label htmlFor="edit-client-email" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Contact email *
                     </label>
                     <input
                       type="email"
+                      id="edit-client-email"
                       required
                       value={editClientEmail}
                       onChange={(e) => setEditClientEmail(e.target.value)}
+                      aria-describedby="edit-client-email-help"
                       className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
                       placeholder="client@company.com"
                     />
-                    <p className="text-[10px] text-slate-400 mt-1">
-                      Updating this email will ensure all future client review links, signature dispatches, and PDF emails go to this updated address.
+                    <p id="edit-client-email-help" className="text-[10px] text-slate-400 mt-1">
+                      Future review, signing, and delivery messages for this client will use this address.
                     </p>
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                      Contact Phone *
+                    <label htmlFor="edit-client-phone" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Contact phone *
                     </label>
                     <input
-                      type="text"
+                      type="tel"
+                      id="edit-client-phone"
                       required
                       value={editClientPhone}
-                      onChange={(e) => setEditClientPhone(e.target.value)}
+                      aria-invalid={Boolean(editClientPhoneError)}
+                      aria-describedby={editClientPhoneError ? 'edit-client-phone-error' : undefined}
+                      onChange={(e) => { setEditClientPhone(e.target.value); setEditClientPhoneError(''); }}
                       className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium focus:outline-none focus:border-blue-500 text-slate-900 dark:text-white"
                     />
+                    {editClientPhoneError && <p id="edit-client-phone-error" role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">{editClientPhoneError}</p>}
                   </div>
 
                   <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                     <button
                       type="button"
+                      disabled={isSubmittingEdit}
                       onClick={() => setEditingClient(null)}
-                      className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -714,16 +823,19 @@ export const SettingsView: React.FC = () => {
 
           {/* Add Client Modal */}
           {showAddClient && (
-            <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-              <div className="w-full max-w-md border border-slate-150 dark:border-slate-850 rounded-[24px] bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-5">
+            <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4" onKeyDown={(event) => { if (event.key === 'Escape' && !isSubmittingClient) setShowAddClient(false); }}>
+              <div role="dialog" aria-modal="true" aria-labelledby="add-client-heading" className="w-full max-w-md max-h-[90vh] overflow-y-auto border border-slate-150 dark:border-slate-850 rounded-[24px] bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-5">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                   <div className="flex items-center space-x-2">
                     <Briefcase className="w-4 h-4 text-blue-600" />
-                    <h3 className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
-                      Add New Law Firm Client
+                    <h3 id="add-client-heading" className="text-base font-semibold serif-heading text-ink-black dark:text-paper-white">
+                      Add a client
                     </h3>
                   </div>
                   <button
+                    type="button"
+                    aria-label="Close add client dialog"
+                    disabled={isSubmittingClient}
                     onClick={() => setShowAddClient(false)}
                     className="text-slate-400 hover:text-ink-black dark:hover:text-white p-1 cursor-pointer"
                   >
@@ -731,75 +843,96 @@ export const SettingsView: React.FC = () => {
                   </button>
                 </div>
 
-                <form onSubmit={handleCreateClient} className="space-y-4">
+                {pendingInitialMatter ? <div className="space-y-4" role="alert">
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+                    <p className="font-semibold">Client created; matter setup is incomplete</p>
+                    <p className="mt-1">The client record is saved. Retry creating the initial matter below; this will not add the client again.</p>
+                  </div>
+                  <button type="button" onClick={() => void retryInitialMatter()} disabled={isSubmittingClient} className="btn-filled min-h-10 rounded-full px-4 text-xs font-semibold disabled:cursor-wait disabled:opacity-50">
+                    {isSubmittingClient ? 'Creating matter…' : 'Retry matter setup'}
+                  </button>
+                </div> : <form onSubmit={handleCreateClient} className="space-y-4" aria-busy={isSubmittingClient}>
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                      Client / Entity Name *
+                    <label htmlFor="new-client-name" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Client or entity name *
                     </label>
                     <input
                       type="text"
+                      id="new-client-name"
                       required
+                      autoFocus
                       value={clientName}
-                      onChange={(e) => setClientName(e.target.value)}
+                      onChange={(e) => { setClientName(e.target.value); setClientNameError(''); }}
+                      aria-invalid={Boolean(clientNameError)}
+                      aria-describedby={clientNameError ? 'new-client-name-error' : undefined}
                       placeholder="e.g. Ramesh Enterprises Pvt Ltd"
                       className="w-full input-composer text-xs"
                     />
                     {clientNameError && (
-                      <p className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{clientNameError}</p>
+                      <p id="new-client-name-error" className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{clientNameError}</p>
                     )}
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                      Contact Email *
+                    <label htmlFor="new-client-email" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Contact email *
                     </label>
                     <input
                       type="email"
+                      id="new-client-email"
                       required
                       value={clientEmail}
-                      onChange={(e) => setClientEmail(e.target.value)}
+                      onChange={(e) => { setClientEmail(e.target.value); setClientEmailError(''); }}
+                      aria-invalid={Boolean(clientEmailError)}
+                      aria-describedby={clientEmailError ? 'new-client-email-error' : undefined}
                       placeholder="contact@ramesh.in"
                       className="w-full input-composer text-xs"
                     />
                     {clientEmailError && (
-                      <p className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{clientEmailError}</p>
+                      <p id="new-client-email-error" className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{clientEmailError}</p>
                     )}
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                      Contact Phone *
+                    <label htmlFor="new-client-phone" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Contact phone *
                     </label>
                     <input
                       type="tel"
+                      id="new-client-phone"
                       required
                       value={clientPhone}
-                      onChange={(e) => setClientPhone(e.target.value)}
+                      onChange={(e) => { setClientPhone(e.target.value); setClientPhoneError(''); }}
+                      aria-invalid={Boolean(clientPhoneError)}
+                      aria-describedby={clientPhoneError ? 'new-client-phone-error' : undefined}
                       placeholder="+91 9876543210"
                       className="w-full input-composer text-xs"
                     />
                     {clientPhoneError && (
-                      <p className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{clientPhoneError}</p>
+                      <p id="new-client-phone-error" className="text-[10px] text-red-650 dark:text-red-400 mt-0.5">{clientPhoneError}</p>
                     )}
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                      Primary Matter Title (Optional)
+                    <label htmlFor="new-client-matter" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                      Initial matter title (optional)
                     </label>
                     <input
                       type="text"
+                      id="new-client-matter"
                       value={initialMatter}
                       onChange={(e) => setInitialMatter(e.target.value)}
                       placeholder="e.g. Commercial Lease Diligence"
                       className="w-full input-composer text-xs"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500">Leave blank to use “{clientName.trim() || 'Client name'} - General Legal Matter”.</p>
                   </div>
 
                   <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                     <button
                       type="button"
                       onClick={() => setShowAddClient(false)}
+                      disabled={isSubmittingClient}
                       className="px-4 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
                     >
                       Cancel
@@ -812,22 +945,24 @@ export const SettingsView: React.FC = () => {
                       {isSubmittingClient ? 'Creating...' : 'Create Client'}
                     </button>
                   </div>
-                </form>
+                </form>}
               </div>
             </div>
           )}
         </div>
 
         {/* Permissions Matrix */}
-        <div className="card-neutral h-fit space-y-6">
+        <div id="role-access-settings" className="card-neutral h-fit scroll-mt-6 space-y-6">
           <h3 className="text-base font-semibold text-ink-black dark:text-paper-white flex items-center space-x-2">
             <Shield className="w-4 h-4 text-slate-405" />
-            <span>Firm Role Matrix</span>
+            <span>Role access at a glance</span>
           </h3>
+
+          <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">Typical responsibilities for each role. Individual Lawyer permissions can also be restricted here.</p>
 
           <div className="space-y-4 text-xs">
             <div className="space-y-2">
-              <span className="font-bold text-sienna-brown dark:text-blush-peach uppercase text-[10px] tracking-wider">Senior Partner</span>
+              <span className="font-bold text-sienna-brown dark:text-blush-peach uppercase text-[10px] tracking-wider">Partner</span>
               <ul className="text-[11px] text-slate-450 dark:text-slate-500 list-disc pl-4 space-y-1 font-light leading-relaxed">
                 <li>Manage master legal templates</li>
                 <li>Assign and review workbench tasks</li>
@@ -837,7 +972,7 @@ export const SettingsView: React.FC = () => {
             </div>
 
             <div className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
-              <span className="font-bold text-slate-650 dark:text-slate-350 uppercase text-[10px] tracking-wider">Associate Lawyer</span>
+              <span className="font-bold text-slate-650 dark:text-slate-350 uppercase text-[10px] tracking-wider">Lawyer</span>
               <ul className="text-[11px] text-slate-455 dark:text-slate-500 list-disc pl-4 space-y-1 font-light leading-relaxed">
                 <li>Draft new agreements</li>
                 <li>Edit documents in workspace editor</li>

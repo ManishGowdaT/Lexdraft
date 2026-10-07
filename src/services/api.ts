@@ -4,12 +4,73 @@ export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5
 
 let accessToken: string | null = null;
 let refreshPromise: Promise<string> | null = null;
+let refreshPromiseEpoch = -1;
+let sessionEpoch = 0;
+const AuthBroadcastChannel = typeof window !== 'undefined'
+  ? (window as unknown as { BroadcastChannel?: typeof BroadcastChannel }).BroadcastChannel
+  : undefined;
+
+class AuthTransitionError extends Error {
+  constructor() { super('The session changed while this request was in progress.'); }
+}
 
 export const setAccessToken = (token: string | null) => {
   accessToken = token;
 };
 
 export const getAccessToken = () => accessToken;
+
+export const getAuthEpoch = () => sessionEpoch;
+
+if (typeof window !== 'undefined') {
+  const receiveInvalidation = () => {
+    sessionEpoch += 1;
+    accessToken = null;
+    refreshPromise = null;
+    refreshPromiseEpoch = -1;
+    window.dispatchEvent(new Event('lexdraft:session-invalidated'));
+  };
+  if (AuthBroadcastChannel) {
+    const channel = new AuthBroadcastChannel('lexdraft-auth');
+    channel.addEventListener('message', event => {
+      if (event.data?.type === 'invalidate') receiveInvalidation();
+    });
+  } else {
+    window.addEventListener('storage', event => {
+      if (event.key === 'lexdraft-auth-invalidation' && event.newValue) receiveInvalidation();
+    });
+  }
+}
+
+/** Invalidate pending refreshes before logout or a new login attempt. */
+export const invalidateAuthSession = (broadcast = false) => {
+  sessionEpoch += 1;
+  accessToken = null;
+  refreshPromise = null;
+  refreshPromiseEpoch = -1;
+  if (broadcast && typeof window !== 'undefined') {
+    const event = { type: 'invalidate', at: Date.now(), nonce: crypto.randomUUID() };
+    try {
+      if (AuthBroadcastChannel) {
+        const channel = new AuthBroadcastChannel('lexdraft-auth');
+        channel.postMessage(event);
+        channel.close();
+      } else {
+        localStorage.setItem('lexdraft-auth-invalidation', JSON.stringify(event));
+      }
+    } catch { /* Cross-tab synchronization is best effort; server sessions remain authoritative. */ }
+  }
+  return sessionEpoch;
+};
+
+export const refreshAccessToken = (): Promise<string> => getRefreshedAccessToken(sessionEpoch);
+
+const withAuthCookieLock = async <T,>(operation: () => Promise<T>): Promise<T> => {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  return locks
+    ? locks.request('lexdraft-auth-refresh-v1', { mode: 'exclusive' }, operation)
+    : operation();
+};
 
 export class ApiError extends Error {
   status: number;
@@ -88,21 +149,45 @@ const performFetch = async (path: string, options: RequestInit = {}): Promise<an
 };
 
 /** Share one rotating refresh-token request across all concurrent 401 responses. */
-const getRefreshedAccessToken = (): Promise<string> => {
-  if (!refreshPromise) {
-    const refreshOperation = performFetch('/auth/refresh', { method: 'POST' })
-      .then((refreshResult) => {
-        const newAccessToken = refreshResult?.data?.accessToken;
-        if (typeof newAccessToken !== 'string' || newAccessToken.length === 0) {
-          throw new ApiError('The session refresh response did not include an access token.', 502, refreshResult);
+const getRefreshedAccessToken = (expectedEpoch: number): Promise<string> => {
+  if (expectedEpoch !== sessionEpoch) return Promise.reject(new AuthTransitionError());
+  if (!refreshPromise || refreshPromiseEpoch !== expectedEpoch) {
+    const refreshOperation = (async () => {
+      const refreshRequest = async () => {
+        if (expectedEpoch !== sessionEpoch) throw new AuthTransitionError();
+        return performFetch('/auth/refresh', { method: 'POST' });
+      };
+      let refreshResult: any;
+      try {
+        // Serializing cookie rotation across tabs prevents two tabs from consuming
+        // the same one-time refresh token at once. The cookie itself is never shared.
+        refreshResult = await withAuthCookieLock(refreshRequest);
+      } catch (error) {
+        // A tab may have rotated the shared cookie immediately before this tab's
+        // request reached the server. Retry once after the cookie update settles.
+        if (error instanceof ApiError && error.status === 409 && expectedEpoch === sessionEpoch) {
+          await new Promise(resolve => setTimeout(resolve, 300));
+          refreshResult = await withAuthCookieLock(refreshRequest);
+        } else {
+          throw error;
         }
-        setAccessToken(newAccessToken);
-        return newAccessToken;
-      })
+      }
+      if (expectedEpoch !== sessionEpoch) throw new AuthTransitionError();
+      const newAccessToken = refreshResult?.data?.accessToken;
+      if (typeof newAccessToken !== 'string' || newAccessToken.length === 0) {
+        throw new ApiError('The session refresh response did not include an access token.', 502, refreshResult);
+      }
+      setAccessToken(newAccessToken);
+      return newAccessToken;
+    })()
       .catch((error) => {
-        setAccessToken(null);
-        if (error instanceof ApiError && error.status === 401 && typeof window !== 'undefined') {
-          window.dispatchEvent(new Event('lexdraft:session-expired'));
+        const message = error instanceof ApiError ? String(error.data?.message ?? '').toLowerCase() : '';
+        const terminalAuthFailure = error instanceof ApiError && (
+          error.status === 401 || (error.status === 403 && !message.includes('origin is not authorized'))
+        );
+        if (expectedEpoch === sessionEpoch && terminalAuthFailure) {
+          setAccessToken(null);
+          if (typeof window !== 'undefined') window.dispatchEvent(new Event('lexdraft:session-expired'));
         }
         throw error;
       });
@@ -111,6 +196,7 @@ const getRefreshedAccessToken = (): Promise<string> => {
       if (refreshPromise === coordinatedRefresh) refreshPromise = null;
     });
     refreshPromise = coordinatedRefresh;
+    refreshPromiseEpoch = expectedEpoch;
   }
 
   return refreshPromise;
@@ -135,15 +221,19 @@ const performBlobFetch = async (path: string): Promise<Blob> => {
 export const api = {
   request: async (path: string, options: RequestInit = {}): Promise<any> => {
     const tokenUsedForRequest = accessToken;
+    const requestEpoch = sessionEpoch;
     try {
       return await performFetch(path, options);
     } catch (err: any) {
       if (err instanceof ApiError && err.status === 401 && !path.includes('/auth/login') && !path.includes('/auth/refresh') && !path.includes('/auth/logout')) {
+        if (requestEpoch !== sessionEpoch) throw new AuthTransitionError();
         // Another request may have refreshed the token while this request was in flight.
         // Reuse that token instead of rotating the refresh cookie again.
         const retryToken = accessToken && accessToken !== tokenUsedForRequest
           ? accessToken
-          : await getRefreshedAccessToken();
+          : await getRefreshedAccessToken(requestEpoch);
+
+        if (requestEpoch !== sessionEpoch) throw new AuthTransitionError();
 
         const retryHeaders = new Headers(options.headers || {});
         retryHeaders.set('Authorization', `Bearer ${retryToken}`);
@@ -159,10 +249,13 @@ export const api = {
 
   getBlob: async (path: string): Promise<Blob> => {
     const tokenUsedForRequest = accessToken;
+    const requestEpoch = sessionEpoch;
     try { return await performBlobFetch(path); }
     catch (err: any) {
       if (err instanceof ApiError && err.status === 401 && !path.includes('/auth/')) {
-        const retryToken = accessToken && accessToken !== tokenUsedForRequest ? accessToken : await getRefreshedAccessToken();
+        if (requestEpoch !== sessionEpoch) throw new AuthTransitionError();
+        const retryToken = accessToken && accessToken !== tokenUsedForRequest ? accessToken : await getRefreshedAccessToken(requestEpoch);
+        if (requestEpoch !== sessionEpoch) throw new AuthTransitionError();
         setAccessToken(retryToken);
         return performBlobFetch(path);
       }
@@ -179,6 +272,12 @@ export const api = {
       // JSON.stringify(new FormData()) === "{}" which destroys file data.
       body: body instanceof FormData ? body : (body ? JSON.stringify(body) : undefined)
     }),
+
+  /** Serialize login/logout cookie changes with refresh-token rotation. */
+  authPost: async (path: string, body?: any): Promise<any> => withAuthCookieLock(() => performFetch(path, {
+    method: 'POST',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })),
 
   put: (path: string, body?: any, options: RequestInit = {}) =>
     api.request(path, {

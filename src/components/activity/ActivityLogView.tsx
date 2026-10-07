@@ -31,14 +31,15 @@ export const ActivityLogView: React.FC = () => {
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       <PageHeader
-        eyebrow="SYSTEM AUDIT · FIRM LOGS"
-        title="Activity Logs"
-        subtitle="Immutable audit trail of agreement creation, edits, approvals, and vault operations."
+        eyebrow={currentUser.role === 'boss' ? 'SYSTEM AUDIT · FIRM LOGS' : 'YOUR WORKSPACE'}
+        title={currentUser.role === 'boss' ? 'Activity Logs' : 'My Activity'}
+        subtitle={currentUser.role === 'boss' ? 'Immutable audit trail of agreement creation, edits, approvals, and vault operations.' : 'Review actions recorded for your account, including document updates and review submissions.'}
         actions={
           <div className="relative w-full sm:w-64">
             <Search className="w-3.5 h-3.5 absolute left-3.5 top-2.5" style={{ color: 'var(--color-ash-gray)' }} />
             <input
               type="text"
+              aria-label="Filter activity by user, action, or item"
               placeholder="Filter logs…"
               value={filterQuery}
               onChange={(e) => {
@@ -75,7 +76,7 @@ export const ActivityLogView: React.FC = () => {
                 </div>
 
                 <span className="text-xs font-mono text-slate-400 shrink-0 font-light pt-0.5">
-                  {new Date(log.timestamp).toLocaleString()}
+                  {new Date(log.timestamp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
                 </span>
               </div>
             ))

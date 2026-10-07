@@ -25,6 +25,7 @@ export const PartnerClientCatalogManager: React.FC = () => {
   const [saving, setSaving] = React.useState(false);
   const [loadError, setLoadError] = React.useState('');
   const [message, setMessage] = React.useState('');
+  const savingRef = React.useRef(false);
 
   const load = React.useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
@@ -55,11 +56,12 @@ export const PartnerClientCatalogManager: React.FC = () => {
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || savingRef.current) return;
     if (selected.visibility === 'PUBLIC' && !confirmRemove) {
       setConfirmRemove(true);
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setMessage('');
     setLoadError('');
@@ -80,6 +82,7 @@ export const PartnerClientCatalogManager: React.FC = () => {
     } catch (error) {
       setLoadError(error instanceof ApiError ? error.message : 'The catalogue could not be updated. Check the details and try again.');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -90,16 +93,17 @@ export const PartnerClientCatalogManager: React.FC = () => {
     <div><h2 className="font-semibold text-slate-950 dark:text-white">Client document catalogue</h2><p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">Publish supported documents for Clients to request. The public listing shows only the document name, category, and description. Requests include the Client’s contact details; private template content stays internal.</p></div>
     {message && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100">{message}</p>}
     {loadError && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100">{loadError}<button type="button" onClick={() => void load()} className="ml-3 font-semibold underline">Try again</button></div>}
-    {!loadError && templates.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 p-5 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">No active documents are available to publish. Activate a supported template first.</p> : templates.length > 0 && <form onSubmit={event => void save(event)} className="space-y-4">
-      <label htmlFor="client-catalog-template" className="block text-sm font-medium text-slate-800 dark:text-slate-100">Supported document<select id="client-catalog-template" value={selectedId} onChange={event => { setSelectedId(event.target.value); setMessage(''); setLoadError(''); }} className={inputClass}>{templates.map(item => <option key={item.id} value={item.id}>{item.name} · {item.visibility === 'PUBLIC' ? 'Published' : 'Not published'}</option>)}</select></label>
+    {!loadError && templates.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 p-5 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">No active documents are available to publish. Activate a supported template first.</p> : templates.length > 0 && <form aria-busy={saving} onSubmit={event => void save(event)} className="space-y-4">
+      <label htmlFor="client-catalog-template" className="block text-sm font-medium text-slate-800 dark:text-slate-100">Supported document<select disabled={saving} id="client-catalog-template" value={selectedId} onChange={event => { setSelectedId(event.target.value); setMessage(''); setLoadError(''); }} className={inputClass}>{templates.map(item => <option key={item.id} value={item.id}>{item.name} · {item.visibility === 'PUBLIC' ? 'Published' : 'Not published'}</option>)}</select></label>
       {selected && <>
+        {selected.visibility === 'PUBLIC' && <p className="text-sm text-slate-600 dark:text-slate-300">Published details are read-only. To revise them, remove the listing, edit the details, then approve and publish it again. Existing requests are unaffected.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
-          <label htmlFor="client-catalog-title" className="text-sm font-medium text-slate-800 dark:text-slate-100">Client-facing document name<input id="client-catalog-title" required minLength={3} maxLength={120} value={title} onChange={event => setTitle(event.target.value)} className={inputClass} /></label>
-          <label htmlFor="client-catalog-category" className="text-sm font-medium text-slate-800 dark:text-slate-100">Category<input id="client-catalog-category" required minLength={2} maxLength={80} value={category} onChange={event => setCategory(event.target.value)} className={inputClass} /></label>
-          <label htmlFor="client-catalog-description" className="text-sm font-medium text-slate-800 dark:text-slate-100 sm:col-span-2">Short public description<textarea id="client-catalog-description" required minLength={10} maxLength={1000} value={description} onChange={event => setDescription(event.target.value)} className={`${inputClass} min-h-24 py-3`} /><span className="mt-1 block text-xs font-normal text-slate-500">Describe the service in plain language. Do not include confidential or case-specific details.</span></label>
+          <label htmlFor="client-catalog-title" className="text-sm font-medium text-slate-800 dark:text-slate-100">Client-facing document name<input readOnly={selected.visibility === 'PUBLIC'} disabled={saving} id="client-catalog-title" required minLength={3} maxLength={120} value={title} onChange={event => setTitle(event.target.value)} className={inputClass} /></label>
+          <label htmlFor="client-catalog-category" className="text-sm font-medium text-slate-800 dark:text-slate-100">Category<input readOnly={selected.visibility === 'PUBLIC'} disabled={saving} id="client-catalog-category" required minLength={2} maxLength={80} value={category} onChange={event => setCategory(event.target.value)} className={inputClass} /></label>
+          <label htmlFor="client-catalog-description" className="text-sm font-medium text-slate-800 dark:text-slate-100 sm:col-span-2">Short public description<textarea readOnly={selected.visibility === 'PUBLIC'} disabled={saving} id="client-catalog-description" required minLength={10} maxLength={1000} value={description} onChange={event => setDescription(event.target.value)} className={`${inputClass} min-h-24 py-3`} /><span className="mt-1 block text-xs font-normal text-slate-500">Describe the service in plain language. Do not include confidential or case-specific details.</span></label>
         </div>
-        {selected.visibility === 'HIDDEN' ? <label className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-950/60 dark:text-slate-200"><input type="checkbox" checked={confirmPublish} onChange={event => setConfirmPublish(event.target.checked)} className="mt-1" /><span>I reviewed and approve this name and description for public display.</span></label> : confirmRemove && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><p className="font-semibold">Remove this document from the public catalogue?</p><p className="mt-1">Clients will no longer be able to start new requests for it. Existing requests and matters will remain unchanged.</p></div>}
-        <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving || (selected.visibility === 'HIDDEN' && !confirmPublish)} className={`min-h-11 rounded-lg px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${selected.visibility === 'PUBLIC' ? 'bg-rose-800 hover:bg-rose-900' : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'}`}>{saving ? 'Saving…' : selected.visibility === 'PUBLIC' ? confirmRemove ? 'Confirm removal' : 'Remove from Client catalogue' : 'Approve and publish document'}</button>{confirmRemove && <button type="button" onClick={() => setConfirmRemove(false)} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Keep published</button>}</div>
+        {selected.visibility === 'HIDDEN' ? <label className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-950/60 dark:text-slate-200"><input disabled={saving} type="checkbox" checked={confirmPublish} onChange={event => setConfirmPublish(event.target.checked)} className="mt-1" /><span>I reviewed and approve this name and description for public display.</span></label> : confirmRemove && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><p className="font-semibold">Remove this document from the public catalogue?</p><p className="mt-1">Clients will no longer be able to start new requests for it. Existing requests and matters will remain unchanged.</p></div>}
+        <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving || (selected.visibility === 'HIDDEN' && !confirmPublish)} className={`min-h-11 rounded-lg px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${selected.visibility === 'PUBLIC' ? 'bg-rose-800 hover:bg-rose-900' : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'}`}>{saving ? 'Saving…' : selected.visibility === 'PUBLIC' ? confirmRemove ? 'Confirm removal' : 'Remove from Client catalogue' : 'Approve and publish document'}</button>{confirmRemove && <button disabled={saving} type="button" onClick={() => setConfirmRemove(false)} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Keep published</button>}</div>
       </>}
     </form>}
   </section>;
