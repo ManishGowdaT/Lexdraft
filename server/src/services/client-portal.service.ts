@@ -1,4 +1,4 @@
-import { ClientApprovalStatus, EntityType } from '@prisma/client';
+import { ClientApprovalStatus, EntityType, TaskStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
 import { sanitizeHtml } from '../utils/sanitize';
@@ -48,7 +48,7 @@ export async function listClientMatterDocuments(matterId: string | undefined, us
 }
 
 async function getAuthorizedRelease(id: string, userId: string, organizationId: string) {
-  const release = await prisma.clientDocumentRelease.findFirst({ where: releaseQuery(id, userId, organizationId), include: { document: { select: { id: true, title: true, clientId: true, matterId: true, organizationId: true, language: true, template: { select: { documentType: true } } } }, documentVersion: true, matter: { select: { id: true, title: true, matterCode: true, clientId: true } }, approval: true } });
+  const release = await prisma.clientDocumentRelease.findFirst({ where: releaseQuery(id, userId, organizationId), include: { document: { select: { id: true, title: true, clientId: true, matterId: true, organizationId: true, currentVersion: true, language: true, template: { select: { documentType: true } } } }, documentVersion: true, matter: { select: { id: true, title: true, matterCode: true, clientId: true } }, approval: true } });
   if (!release || release.documentVersion.documentId !== release.documentId || release.document.clientId !== release.clientId || release.document.matterId !== release.matterId || release.document.organizationId !== organizationId || release.matter.id !== release.matterId || release.matter.clientId !== release.clientId) throw new AppError('Document release not found.', 404);
   return release;
 }
@@ -98,7 +98,26 @@ export async function decideClientRelease(params: { id: string; userId: string; 
     await prisma.$transaction(async tx => {
       const updated = await tx.clientAgreementApproval.updateMany({ where: { id: release.approval!.id, documentVersionId: release.documentVersionId, status: ClientApprovalStatus.PENDING, expiresAt: { gt: now } }, data: { status: nextStatus, usedAt: now, approvedAt: params.action === 'approve' ? now : null, rejectedAt: params.action === 'reject' ? now : null, rejectionReason: params.action === 'reject' ? params.rejectionReason!.trim() : null, decidedByUserId: params.userId } });
       if (!updated.count) throw new AppError('This approval has already been recorded or expired.', 409);
-      if (params.action === 'reject') await tx.legalDocument.updateMany({ where: { id: release.documentId, organizationId: params.organizationId, status: { not: 'approved' } }, data: { status: 'rejected' } });
+      if (params.action === 'reject') {
+        // Reopen only the exact version the Client decided on. The immutable
+        // release/version remains available for audit and download, while the
+        // live document becomes a new editable revision rather than staying
+        // sealed after a prior Partner approval.
+        const reopened = await tx.legalDocument.updateMany({
+          where: {
+            id: release.documentId,
+            organizationId: params.organizationId,
+            currentVersion: release.documentVersion.versionNumber
+          },
+          data: { status: 'rejected', lockedAt: null, pdfExportUrl: null }
+        });
+        if (reopened.count > 0) {
+          await tx.workflowTask.updateMany({
+            where: { id: release.approval!.taskId, documentId: release.documentId, organizationId: params.organizationId, status: TaskStatus.under_review },
+            data: { status: TaskStatus.in_progress }
+          });
+        }
+      }
       const task = await tx.workflowTask.findFirst({ where: { documentId: release.documentId, organizationId: params.organizationId }, orderBy: { updatedAt: 'desc' }, select: { assigneeId: true, assignedById: true, client: { select: { name: true } } } });
       await tx.activityLog.create({ data: { userId: params.userId, action: params.action === 'approve' ? 'CLIENT_PORTAL_APPROVED' : 'CLIENT_PORTAL_REJECTED', entityType: EntityType.document, entityId: release.documentId, entityName: release.document.title, details: `Client account recorded ${params.action} for released version ${release.documentVersion.versionNumber}.${params.action === 'reject' ? ` Reason: ${params.rejectionReason!.trim()}` : ''}`, organizationId: params.organizationId } });
       if (task) {

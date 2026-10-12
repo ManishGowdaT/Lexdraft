@@ -44,15 +44,20 @@ export const submitForReview = async (
     throw new AppError('Document not found.', 404);
   }
 
-  // Match document-view access: an associate may submit a draft they authored
-  // or a draft explicitly assigned to them through a workflow task.
-  if (role === 'EMPLOYEE' && doc.authorId !== userId) {
+  // Match document-view access. For a client-rejected document, only its
+  // currently assigned lawyer may return the revised version to the Partner.
+  if (role === 'EMPLOYEE') {
     const assignedTask = await prisma.workflowTask.findFirst({
-      where: { documentId: doc.id, assigneeId: userId, organizationId },
-      select: { id: true }
+      where: { documentId: doc.id, organizationId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, assigneeId: true }
     });
-    if (!assignedTask) {
-      throw new AppError('Access denied. You can only submit documents you authored or were assigned.', 403);
+    const isAssigned = assignedTask?.assigneeId === userId;
+    const canSubmit = doc.status === DocumentStatus.rejected
+      ? isAssigned
+      : doc.authorId === userId || isAssigned;
+    if (!canSubmit) {
+      throw new AppError('Access denied. You can only submit documents you authored or that are assigned to you.', 403);
     }
   }
 
