@@ -956,9 +956,22 @@ export const saveDraft = async (
     throw new AppError('Document not found.', 404);
   }
 
-  // IDOR check
-  if (role === 'EMPLOYEE' && doc.authorId !== userId) {
-    throw new AppError('Access denied. You can only edit documents you authored.', 403);
+  // Employees may edit their own documents or documents assigned to them.
+  // Once a client has rejected a release, only the currently assigned lawyer
+  // may revise it; authorship alone must not bypass the assignment boundary.
+  if (role === 'EMPLOYEE') {
+    const assignedTask = await prisma.workflowTask.findFirst({
+      where: { documentId: doc.id, organizationId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, assigneeId: true }
+    });
+    const isAssigned = assignedTask?.assigneeId === userId;
+    const canEdit = doc.status === DocumentStatus.rejected
+      ? isAssigned
+      : doc.authorId === userId || isAssigned;
+    if (!canEdit) {
+      throw new AppError('Access denied. You can only edit documents you authored or that are assigned to you.', 403);
+    }
   }
 
   // Sealed / locked check
@@ -1001,9 +1014,20 @@ export const restoreVersion = async (
     throw new AppError('Document not found.', 404);
   }
 
-  // IDOR check
-  if (role === 'EMPLOYEE' && doc.authorId !== userId) {
-    throw new AppError('Access denied. You can only restore versions on documents you authored.', 403);
+  // Keep version restoration under the same author/assignee rules as saving.
+  if (role === 'EMPLOYEE') {
+    const assignedTask = await prisma.workflowTask.findFirst({
+      where: { documentId: doc.id, organizationId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, assigneeId: true }
+    });
+    const isAssigned = assignedTask?.assigneeId === userId;
+    const canRestore = doc.status === DocumentStatus.rejected
+      ? isAssigned
+      : doc.authorId === userId || isAssigned;
+    if (!canRestore) {
+      throw new AppError('Access denied. You can only restore versions on documents you authored or that are assigned to you.', 403);
+    }
   }
 
   // Sealed / locked check

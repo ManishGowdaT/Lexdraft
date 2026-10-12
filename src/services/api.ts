@@ -1,11 +1,18 @@
+import { AUTH_SESSION_AUTO, AUTH_SESSION_BOUNDARY_HEADER, type AuthSessionBoundary, type AuthSessionBoundaryRequest } from '../../shared/authSessionBoundary';
+
 // API base URL — reads VITE_API_URL from environment (set in Render/Vercel dashboard)
 // Falls back to localhost for local development
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5001/api').replace(/\/+$/, '');
 
 let accessToken: string | null = null;
-let refreshPromise: Promise<string> | null = null;
-let refreshPromiseEpoch = -1;
+const refreshPromises = new Map<string, Promise<string>>();
 let sessionEpoch = 0;
+let activeSessionBoundary: AuthSessionBoundaryRequest | null = null;
+const authTabId = typeof window !== 'undefined'
+  ? (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`)
+  : null;
 const AuthBroadcastChannel = typeof window !== 'undefined'
   ? (window as unknown as { BroadcastChannel?: typeof BroadcastChannel }).BroadcastChannel
   : undefined;
@@ -22,54 +29,89 @@ export const getAccessToken = () => accessToken;
 
 export const getAuthEpoch = () => sessionEpoch;
 
-if (typeof window !== 'undefined') {
-  const receiveInvalidation = () => {
+export const setAuthSessionBoundary = (boundary: AuthSessionBoundaryRequest | null) => {
+  if (activeSessionBoundary === boundary) return;
+  const adoptingResolvedRole = activeSessionBoundary === AUTH_SESSION_AUTO &&
+    (boundary === 'client' || boundary === 'staff');
+  activeSessionBoundary = boundary;
+  if (!adoptingResolvedRole) {
     sessionEpoch += 1;
     accessToken = null;
-    refreshPromise = null;
-    refreshPromiseEpoch = -1;
-    window.dispatchEvent(new Event('lexdraft:session-invalidated'));
+    refreshPromises.clear();
+  }
+};
+
+if (typeof window !== 'undefined') {
+  const receiveInvalidation = () => {
+    const invalidatedBoundary = activeSessionBoundary;
+    sessionEpoch += 1;
+    accessToken = null;
+    refreshPromises.clear();
+    activeSessionBoundary = null;
+    window.dispatchEvent(new CustomEvent('lexdraft:session-invalidated', { detail: { boundary: invalidatedBoundary } }));
   };
   if (AuthBroadcastChannel) {
     const channel = new AuthBroadcastChannel('lexdraft-auth');
     channel.addEventListener('message', event => {
-      if (event.data?.type === 'invalidate') receiveInvalidation();
+      if (event.data?.sourceId !== authTabId && event.data?.type === 'invalidate' &&
+          event.data.boundary === activeSessionBoundary) receiveInvalidation();
     });
   } else {
     window.addEventListener('storage', event => {
-      if (event.key === 'lexdraft-auth-invalidation' && event.newValue) receiveInvalidation();
+      if (event.key !== 'lexdraft-auth-invalidation' || !event.newValue) return;
+      try {
+        const message = JSON.parse(event.newValue);
+        if (message?.sourceId !== authTabId && message?.type === 'invalidate' &&
+            message.boundary === activeSessionBoundary) receiveInvalidation();
+      } catch { /* Ignore malformed cross-tab messages. */ }
     });
   }
 }
 
 /** Invalidate pending refreshes before logout or a new login attempt. */
-export const invalidateAuthSession = (broadcast = false) => {
+export const invalidateAuthSession = () => {
   sessionEpoch += 1;
   accessToken = null;
-  refreshPromise = null;
-  refreshPromiseEpoch = -1;
-  if (broadcast && typeof window !== 'undefined') {
-    const event = { type: 'invalidate', at: Date.now(), nonce: crypto.randomUUID() };
-    try {
-      if (AuthBroadcastChannel) {
-        const channel = new AuthBroadcastChannel('lexdraft-auth');
-        channel.postMessage(event);
-        channel.close();
-      } else {
-        localStorage.setItem('lexdraft-auth-invalidation', JSON.stringify(event));
-      }
-    } catch { /* Cross-tab synchronization is best effort; server sessions remain authoritative. */ }
-  }
+  refreshPromises.clear();
+  activeSessionBoundary = null;
   return sessionEpoch;
 };
 
-export const refreshAccessToken = (): Promise<string> => getRefreshedAccessToken(sessionEpoch);
+/** Notify only tabs using the same cookie/session partition. */
+export const broadcastAuthSessionInvalidation = (boundary: AuthSessionBoundary) => {
+  if (typeof window === 'undefined') return;
+  try {
+    const nonce = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const event = { type: 'invalidate', boundary, sourceId: authTabId, at: Date.now(), nonce };
+    if (AuthBroadcastChannel) {
+      const channel = new AuthBroadcastChannel('lexdraft-auth');
+      channel.postMessage(event);
+      channel.close();
+    } else {
+      localStorage.setItem('lexdraft-auth-invalidation', JSON.stringify(event));
+    }
+  } catch { /* Cross-tab synchronization is best effort; server sessions remain authoritative. */ }
+};
 
-const withAuthCookieLock = async <T,>(operation: () => Promise<T>): Promise<T> => {
+export const refreshAccessToken = (boundary: AuthSessionBoundaryRequest = activeSessionBoundary ?? AUTH_SESSION_AUTO): Promise<string> =>
+  getRefreshedAccessToken(sessionEpoch, boundary);
+
+const withAuthCookieLock = async <T,>(boundary: AuthSessionBoundaryRequest, operation: () => Promise<T>): Promise<T> => {
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-  return locks
-    ? locks.request('lexdraft-auth-refresh-v1', { mode: 'exclusive' }, operation)
-    : operation();
+  if (!locks) return operation();
+
+  // `auto` can resolve to either cookie, so hold both locks in a stable order.
+  // A login also uses `auto` because the server determines the role from the account.
+  const boundaries: AuthSessionBoundary[] = boundary === AUTH_SESSION_AUTO
+    ? ['client', 'staff']
+    : [boundary];
+  const acquire = (index: number): Promise<T> => {
+    if (index >= boundaries.length) return operation();
+    return locks.request(`lexdraft-auth-session-${boundaries[index]}`, { mode: 'exclusive' }, () => acquire(index + 1));
+  };
+  return acquire(0);
 };
 
 export class ApiError extends Error {
@@ -149,58 +191,78 @@ const performFetch = async (path: string, options: RequestInit = {}): Promise<an
 };
 
 /** Share one rotating refresh-token request across all concurrent 401 responses. */
-const getRefreshedAccessToken = (expectedEpoch: number): Promise<string> => {
+const getRefreshedAccessToken = (
+  expectedEpoch: number,
+  boundary: AuthSessionBoundaryRequest = activeSessionBoundary ?? AUTH_SESSION_AUTO,
+): Promise<string> => {
   if (expectedEpoch !== sessionEpoch) return Promise.reject(new AuthTransitionError());
-  if (!refreshPromise || refreshPromiseEpoch !== expectedEpoch) {
-    const refreshOperation = (async () => {
-      const refreshRequest = async () => {
-        if (expectedEpoch !== sessionEpoch) throw new AuthTransitionError();
-        return performFetch('/auth/refresh', { method: 'POST' });
-      };
-      let refreshResult: any;
-      try {
-        // Serializing cookie rotation across tabs prevents two tabs from consuming
-        // the same one-time refresh token at once. The cookie itself is never shared.
-        refreshResult = await withAuthCookieLock(refreshRequest);
-      } catch (error) {
-        // A tab may have rotated the shared cookie immediately before this tab's
-        // request reached the server. Retry once after the cookie update settles.
-        if (error instanceof ApiError && error.status === 409 && expectedEpoch === sessionEpoch) {
-          await new Promise(resolve => setTimeout(resolve, 300));
-          refreshResult = await withAuthCookieLock(refreshRequest);
-        } else {
-          throw error;
-        }
-      }
-      if (expectedEpoch !== sessionEpoch) throw new AuthTransitionError();
-      const newAccessToken = refreshResult?.data?.accessToken;
-      if (typeof newAccessToken !== 'string' || newAccessToken.length === 0) {
-        throw new ApiError('The session refresh response did not include an access token.', 502, refreshResult);
-      }
-      setAccessToken(newAccessToken);
-      return newAccessToken;
-    })()
-      .catch((error) => {
-        const message = error instanceof ApiError ? String(error.data?.message ?? '').toLowerCase() : '';
-        const terminalAuthFailure = error instanceof ApiError && (
-          error.status === 401 || (error.status === 403 && !message.includes('origin is not authorized'))
-        );
-        if (expectedEpoch === sessionEpoch && terminalAuthFailure) {
-          setAccessToken(null);
-          if (typeof window !== 'undefined') window.dispatchEvent(new Event('lexdraft:session-expired'));
-        }
-        throw error;
-      });
-
-    const coordinatedRefresh = refreshOperation.finally(() => {
-      if (refreshPromise === coordinatedRefresh) refreshPromise = null;
-    });
-    refreshPromise = coordinatedRefresh;
-    refreshPromiseEpoch = expectedEpoch;
+  if ((activeSessionBoundary === null && boundary !== AUTH_SESSION_AUTO) ||
+      (activeSessionBoundary !== null && activeSessionBoundary !== boundary)) {
+    return Promise.reject(new AuthTransitionError());
   }
+  const refreshKey = `${expectedEpoch}:${boundary}`;
+  const existingRefresh = refreshPromises.get(refreshKey);
+  if (existingRefresh) return existingRefresh;
 
-  return refreshPromise;
+  const refreshOperation = (async () => {
+    const refreshRequest = async () => {
+        if (expectedEpoch !== sessionEpoch || !isBoundaryActive(boundary)) {
+        throw new AuthTransitionError();
+      }
+      return performFetch('/auth/refresh', {
+        method: 'POST',
+        headers: { [AUTH_SESSION_BOUNDARY_HEADER]: boundary },
+      });
+    };
+    let refreshResult: any;
+    try {
+      // Serialize rotation within a cookie boundary. `auto` holds both locks
+      // because the server may select either cookie from the public entry point.
+      refreshResult = await withAuthCookieLock(boundary, refreshRequest);
+    } catch (error) {
+      // A tab may have rotated the cookie immediately before this request
+      // reached the server. Retry once after the cookie update settles.
+      if (error instanceof ApiError && error.status === 409 && expectedEpoch === sessionEpoch) {
+        await new Promise(resolve => setTimeout(resolve, 300));
+        refreshResult = await withAuthCookieLock(boundary, refreshRequest);
+      } else {
+        throw error;
+      }
+    }
+    if (expectedEpoch !== sessionEpoch || !isBoundaryActive(boundary)) {
+      throw new AuthTransitionError();
+    }
+    const newAccessToken = refreshResult?.data?.accessToken;
+    if (typeof newAccessToken !== 'string' || newAccessToken.length === 0) {
+      throw new ApiError('The session refresh response did not include an access token.', 502, refreshResult);
+    }
+    setAccessToken(newAccessToken);
+    return newAccessToken;
+  })().catch((error) => {
+    const message = error instanceof ApiError ? String(error.data?.message ?? '').toLowerCase() : '';
+    const terminalAuthFailure = error instanceof ApiError && (
+      error.status === 401 || (error.status === 403 && !message.includes('origin is not authorized'))
+    );
+    if (expectedEpoch === sessionEpoch && isBoundaryActive(boundary) && terminalAuthFailure) {
+      setAccessToken(null);
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('lexdraft:session-expired'));
+    }
+    throw error;
+  });
+
+  let coordinatedRefresh: Promise<string>;
+  coordinatedRefresh = refreshOperation.finally(() => {
+    if (refreshPromises.get(refreshKey) === coordinatedRefresh) refreshPromises.delete(refreshKey);
+  });
+  refreshPromises.set(refreshKey, coordinatedRefresh);
+  return coordinatedRefresh;
 };
+
+const isCurrentRequestSession = (epoch: number, boundary: AuthSessionBoundaryRequest): boolean =>
+  epoch === sessionEpoch && isBoundaryActive(boundary);
+
+const isBoundaryActive = (boundary: AuthSessionBoundaryRequest): boolean =>
+  activeSessionBoundary === boundary || (activeSessionBoundary === null && boundary === AUTH_SESSION_AUTO);
 
 const performBlobFetch = async (path: string): Promise<Blob> => {
   const controller = new AbortController();
@@ -222,18 +284,19 @@ export const api = {
   request: async (path: string, options: RequestInit = {}): Promise<any> => {
     const tokenUsedForRequest = accessToken;
     const requestEpoch = sessionEpoch;
+    const requestBoundary = activeSessionBoundary ?? AUTH_SESSION_AUTO;
     try {
       return await performFetch(path, options);
     } catch (err: any) {
       if (err instanceof ApiError && err.status === 401 && !path.includes('/auth/login') && !path.includes('/auth/refresh') && !path.includes('/auth/logout')) {
-        if (requestEpoch !== sessionEpoch) throw new AuthTransitionError();
+        if (!isCurrentRequestSession(requestEpoch, requestBoundary)) throw new AuthTransitionError();
         // Another request may have refreshed the token while this request was in flight.
         // Reuse that token instead of rotating the refresh cookie again.
         const retryToken = accessToken && accessToken !== tokenUsedForRequest
           ? accessToken
-          : await getRefreshedAccessToken(requestEpoch);
+          : await getRefreshedAccessToken(requestEpoch, requestBoundary);
 
-        if (requestEpoch !== sessionEpoch) throw new AuthTransitionError();
+        if (!isCurrentRequestSession(requestEpoch, requestBoundary)) throw new AuthTransitionError();
 
         const retryHeaders = new Headers(options.headers || {});
         retryHeaders.set('Authorization', `Bearer ${retryToken}`);
@@ -250,12 +313,13 @@ export const api = {
   getBlob: async (path: string): Promise<Blob> => {
     const tokenUsedForRequest = accessToken;
     const requestEpoch = sessionEpoch;
+    const requestBoundary = activeSessionBoundary ?? AUTH_SESSION_AUTO;
     try { return await performBlobFetch(path); }
     catch (err: any) {
       if (err instanceof ApiError && err.status === 401 && !path.includes('/auth/')) {
-        if (requestEpoch !== sessionEpoch) throw new AuthTransitionError();
-        const retryToken = accessToken && accessToken !== tokenUsedForRequest ? accessToken : await getRefreshedAccessToken(requestEpoch);
-        if (requestEpoch !== sessionEpoch) throw new AuthTransitionError();
+        if (!isCurrentRequestSession(requestEpoch, requestBoundary)) throw new AuthTransitionError();
+        const retryToken = accessToken && accessToken !== tokenUsedForRequest ? accessToken : await getRefreshedAccessToken(requestEpoch, requestBoundary);
+        if (!isCurrentRequestSession(requestEpoch, requestBoundary)) throw new AuthTransitionError();
         setAccessToken(retryToken);
         return performBlobFetch(path);
       }
@@ -273,11 +337,16 @@ export const api = {
       body: body instanceof FormData ? body : (body ? JSON.stringify(body) : undefined)
     }),
 
-  /** Serialize login/logout cookie changes with refresh-token rotation. */
-  authPost: async (path: string, body?: any): Promise<any> => withAuthCookieLock(() => performFetch(path, {
-    method: 'POST',
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })),
+  /** Serialize login/logout cookie changes with the affected refresh boundary. */
+  authPost: async (path: string, body?: any, boundary?: AuthSessionBoundaryRequest): Promise<any> => {
+    const headers = boundary ? { [AUTH_SESSION_BOUNDARY_HEADER]: boundary } : undefined;
+    const cookieBoundary = boundary ?? AUTH_SESSION_AUTO;
+    return withAuthCookieLock(cookieBoundary, () => performFetch(path, {
+      method: 'POST',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }));
+  },
 
   put: (path: string, body?: any, options: RequestInit = {}) =>
     api.request(path, {

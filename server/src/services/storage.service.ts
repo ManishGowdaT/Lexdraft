@@ -212,19 +212,43 @@ function contentTypeFor(filename: string): string {
  * 1 GB and expires after 30 days; production deployments should use object storage.
  */
 export class DatabaseStorageProvider implements StorageProvider {
-  private parse(filename: string): { templateId: string; filename: string } {
+  private parse(filename: string):
+    | { kind: 'template'; templateId: string; filename: string }
+    | { kind: 'sealed-document'; documentId: string; filename: string } {
     const normalized = filename.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
     const nestedMatch = /^templates\/([0-9a-f-]{36})\/(master|masked)\.pdf$/i.exec(normalized);
     const safeFilename = nestedMatch
       ? `template_${nestedMatch[1]}_${nestedMatch[2]}.pdf`
       : path.basename(normalized);
     const match = /^template_([0-9a-f-]{36})_(.+)$/.exec(safeFilename);
-    if (!match) throw new Error('Database storage filenames must be template-scoped master PDFs.');
-    return { templateId: match[1], filename: safeFilename };
+    if (match) return { kind: 'template', templateId: match[1], filename: safeFilename };
+
+    // Final signed agreements are stored under a document-scoped key. Keep
+    // these bytes in DocumentAsset so they can be read by the existing
+    // authenticated download and Client release routes when Render uses the
+    // PostgreSQL-backed storage driver.
+    const sealedMatch = /^documents\/([^/]+)\/sealed\.pdf$/i.exec(normalized);
+    if (sealedMatch) {
+      const documentId = sealedMatch[1];
+      if (!documentId || documentId === '.' || documentId === '..') throw new Error('Invalid sealed document id.');
+      return { kind: 'sealed-document', documentId, filename: `doc_${documentId}_sealed.pdf` };
+    }
+
+    throw new Error('Database storage supports template PDFs and sealed signed documents only.');
   }
 
   async saveFile(filename: string, data: Buffer | Uint8Array): Promise<string> {
     const parsed = this.parse(filename);
+    if (parsed.kind === 'sealed-document') {
+      const bytes = Buffer.from(data);
+      await prisma.documentAsset.upsert({
+        where: { documentId_filename: { documentId: parsed.documentId, filename: parsed.filename } },
+        create: { documentId: parsed.documentId, filename: parsed.filename, contentType: 'application/pdf', data: bytes, storageKey: null },
+        update: { contentType: 'application/pdf', data: bytes, storageKey: null },
+      });
+      return this.getPublicUrl(filename);
+    }
+
     await prisma.templateAsset.upsert({
       where: { templateId_filename: { templateId: parsed.templateId, filename: parsed.filename } },
       create: { templateId: parsed.templateId, filename: parsed.filename, contentType: 'application/pdf', data: Buffer.from(data) },
@@ -235,6 +259,16 @@ export class DatabaseStorageProvider implements StorageProvider {
 
   async getFile(filename: string): Promise<Buffer> {
     const parsed = this.parse(filename);
+    if (parsed.kind === 'sealed-document') {
+      const asset = await prisma.documentAsset.findUnique({
+        where: { documentId_filename: { documentId: parsed.documentId, filename: parsed.filename } },
+        select: { data: true },
+      });
+      if (!asset) throw new Error(`Stored sealed document not found: ${parsed.filename}`);
+      if (!asset.data) throw new Error(`Stored sealed document has no database bytes: ${parsed.filename}`);
+      return Buffer.from(asset.data);
+    }
+
     const asset = await prisma.templateAsset.findUnique({
       where: { templateId_filename: { templateId: parsed.templateId, filename: parsed.filename } },
       select: { data: true },
@@ -246,17 +280,29 @@ export class DatabaseStorageProvider implements StorageProvider {
 
   async deleteFile(filename: string): Promise<void> {
     const parsed = this.parse(filename);
+    if (parsed.kind === 'sealed-document') {
+      await prisma.documentAsset.deleteMany({ where: { documentId: parsed.documentId, filename: parsed.filename } });
+      return;
+    }
     await prisma.templateAsset.deleteMany({ where: { templateId: parsed.templateId, filename: parsed.filename } });
   }
 
   async fileExists(filename: string): Promise<boolean> {
     const parsed = this.parse(filename);
+    if (parsed.kind === 'sealed-document') {
+      const asset = await prisma.documentAsset.findUnique({
+        where: { documentId_filename: { documentId: parsed.documentId, filename: parsed.filename } },
+        select: { data: true },
+      });
+      return Boolean(asset?.data);
+    }
     const count = await prisma.templateAsset.count({ where: { templateId: parsed.templateId, filename: parsed.filename } });
     return count > 0;
   }
 
   getPublicUrl(filename: string): string {
     const parsed = this.parse(filename);
+    if (parsed.kind === 'sealed-document') return `/exports/${parsed.filename}`;
     return `/templates/${parsed.templateId}/pdf-asset?filename=${encodeURIComponent(parsed.filename)}`;
   }
 }

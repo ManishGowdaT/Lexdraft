@@ -11,13 +11,18 @@ const mocks = vi.hoisted(() => ({
   signatureRequest: { findMany: vi.fn() },
   clientAgreementApproval: { updateMany: vi.fn() },
   legalDocument: { updateMany: vi.fn() },
-  workflowTask: { findFirst: vi.fn() },
+  workflowTask: { findFirst: vi.fn(), updateMany: vi.fn() },
   activityLog: { create: vi.fn() },
   notification: { createMany: vi.fn() },
   $transaction: vi.fn()
 }));
 
 vi.mock('../../server/src/lib/prisma', () => ({ prisma: mocks }));
+vi.mock('../../server/src/services/email.service', () => ({
+  sendClientApprovalNotification: vi.fn(async () => ({ success: true })),
+  sendClientRejectionNotification: vi.fn(async () => ({ success: true })),
+  sendMockDeliveryUpdateEmail: vi.fn(async () => ({ success: true })),
+}));
 
 import { decideClientRelease, getClientRelease, grantClientMatterAccess } from '../../server/src/services/client-portal.service';
 
@@ -25,10 +30,10 @@ const release = (overrides: Record<string, unknown> = {}) => ({
   id: 'release-1', userId: 'client-user', organizationId: 'org-1', revokedAt: null,
   clientId: 'client-1', matterId: 'matter-1', documentId: 'doc-1', documentVersionId: 'version-3',
   canDecide: true, createdAt: new Date(),
-  document: { id: 'doc-1', title: 'Agreement', clientId: 'client-1', matterId: 'matter-1', organizationId: 'org-1', language: 'en', template: { documentType: 'html' } },
+  document: { id: 'doc-1', title: 'Agreement', clientId: 'client-1', matterId: 'matter-1', organizationId: 'org-1', currentVersion: 3, language: 'en', template: { documentType: 'html' } },
   documentVersion: { id: 'version-3', documentId: 'doc-1', versionNumber: 3, content: '<p>Version 3</p>', pageSetup: null },
   matter: { id: 'matter-1', title: 'Matter', matterCode: 'M-1', clientId: 'client-1' },
-  approval: { id: 'approval-1', documentId: 'doc-1', clientId: 'client-1', documentVersionId: 'version-3', status: 'PENDING', expiresAt: new Date(Date.now() + 60_000) },
+  approval: { id: 'approval-1', taskId: 'task-1', documentId: 'doc-1', clientId: 'client-1', documentVersionId: 'version-3', status: 'PENDING', expiresAt: new Date(Date.now() + 60_000) },
   ...overrides
 });
 
@@ -37,6 +42,7 @@ describe('Client portal release authorization', () => {
     vi.clearAllMocks();
     mocks.$transaction.mockImplementation(async (callback: (tx: typeof mocks) => unknown) => callback(mocks));
     mocks.clientAgreementApproval.updateMany.mockResolvedValue({ count: 1 });
+    mocks.legalDocument.updateMany.mockResolvedValue({ count: 1 });
     mocks.activityLog.create.mockResolvedValue({});
     mocks.notification.createMany.mockResolvedValue({ count: 0 });
     mocks.workflowTask.findFirst.mockResolvedValue(null);
@@ -68,6 +74,37 @@ describe('Client portal release authorization', () => {
     expect(result.status).toBe('ACCEPTED');
     expect(mocks.clientAgreementApproval.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: 'approval-1', documentVersionId: 'version-3', status: 'PENDING' }, data: { decidedByUserId: 'client-user' } });
     expect(mocks.activityLog.create.mock.calls[0][0].data.userId).toBe('client-user');
+  });
+
+  it('reopens the exact rejected version and returns its task to the assigned lawyer', async () => {
+    mocks.clientDocumentRelease.findFirst.mockResolvedValue(release());
+    mocks.clientMatterAccess.findFirst.mockResolvedValue({ id: 'matter-grant' });
+    mocks.workflowTask.findFirst.mockResolvedValue({ id: 'task-1', client: { name: 'Client' }, assignee: { name: 'Lawyer', email: 'lawyer@example.test' }, assignedBy: { email: 'partner@example.test' } });
+
+    const result = await decideClientRelease({ id: 'release-1', userId: 'client-user', organizationId: 'org-1', action: 'reject', rejectionReason: 'Please correct clause 4.' });
+
+    expect(result.status).toBe('REJECTED');
+    expect(mocks.legalDocument.updateMany.mock.calls[0][0]).toMatchObject({
+      where: { id: 'doc-1', organizationId: 'org-1', currentVersion: 3 },
+      data: { status: 'rejected', lockedAt: null, pdfExportUrl: null }
+    });
+    expect(mocks.workflowTask.updateMany.mock.calls[0][0]).toMatchObject({
+      where: { id: 'task-1', documentId: 'doc-1', organizationId: 'org-1', status: 'under_review' },
+      data: { status: 'in_progress' }
+    });
+  });
+
+  it('does not reopen or reset workflow for a stale rejected release', async () => {
+    mocks.clientDocumentRelease.findFirst.mockResolvedValue(release({
+      document: { ...release().document, currentVersion: 4 }
+    }));
+    mocks.clientMatterAccess.findFirst.mockResolvedValue({ id: 'matter-grant' });
+    mocks.legalDocument.updateMany.mockResolvedValue({ count: 0 });
+
+    await decideClientRelease({ id: 'release-1', userId: 'client-user', organizationId: 'org-1', action: 'reject', rejectionReason: 'This version is outdated.' });
+
+    expect(mocks.legalDocument.updateMany.mock.calls[0][0].where.currentVersion).toBe(3);
+    expect(mocks.workflowTask.updateMany).not.toHaveBeenCalled();
   });
 
   it('rejects duplicate or raced decisions when the conditional approval update loses', async () => {

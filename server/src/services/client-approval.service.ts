@@ -319,6 +319,12 @@ export async function sendAgreementToClient(params: {
 }) {
   const { taskId, requestingUserId, requestingUserRole, organizationId } = params;
 
+  // Client release is a Partner handoff. Lawyers submit revisions for Partner
+  // review and must not bypass that step by calling this endpoint directly.
+  if (requestingUserRole !== 'BOSS') {
+    throw new AppError('Access denied. Only a Partner can send an agreement to the Client.', 403);
+  }
+
   // 1. Validate Task
   const task = await prisma.workflowTask.findFirst({
     where: { id: taskId, organizationId },
@@ -332,11 +338,6 @@ export async function sendAgreementToClient(params: {
 
   if (!task) {
     throw new AppError('Workflow task not found.', 404);
-  }
-
-  // IDOR check for associates
-  if (requestingUserRole === 'EMPLOYEE' && task.assigneeId !== requestingUserId) {
-    throw new AppError('Access denied. You can only send agreements for tasks assigned to you.', 403);
   }
 
   // 2. Validate Document
@@ -355,6 +356,21 @@ export async function sendAgreementToClient(params: {
 
   if (!doc) {
     throw new AppError('Legal document not found.', 404);
+  }
+
+  if (doc.clientId !== task.clientId || doc.matterId !== task.matterId || doc.templateId !== task.templateId || (task.documentId && task.documentId !== doc.id)) {
+    throw new AppError('The selected document does not match this workflow task.', 422);
+  }
+
+  // A rejected client version must first be revised and saved as a new version
+  // before the Partner can release it again.
+  const latestClientRejection = await prisma.clientAgreementApproval.findFirst({
+    where: { taskId: task.id, documentId: doc.id, status: ClientApprovalStatus.REJECTED },
+    orderBy: { documentVersion: 'desc' },
+    select: { documentVersion: true }
+  });
+  if (latestClientRejection && doc.currentVersion <= latestClientRejection.documentVersion) {
+    throw new AppError('Save a new revised document version before sending it to the Client again.', 422);
   }
 
   // 3. Ensure exact DocumentVersion snapshot exists
@@ -653,10 +669,20 @@ export async function processClientAction(params: {
     }
 
     if (params.action === 'reject') {
-      await tx.legalDocument.updateMany({
-        where: { id: approval.documentId, status: { not: DocumentStatus.approved } },
-        data: { status: DocumentStatus.rejected }
+      const reopened = await tx.legalDocument.updateMany({
+        where: {
+          id: approval.documentId,
+          organizationId: approval.task.organizationId,
+          currentVersion: approval.documentVersion
+        },
+        data: { status: DocumentStatus.rejected, lockedAt: null, pdfExportUrl: null }
       });
+      if (reopened.count > 0) {
+        await tx.workflowTask.updateMany({
+          where: { id: approval.taskId, documentId: approval.documentId, organizationId: approval.task.organizationId, status: 'under_review' },
+          data: { status: 'in_progress' }
+        });
+      }
     }
 
     // Record audit log

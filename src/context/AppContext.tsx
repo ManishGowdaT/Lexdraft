@@ -20,12 +20,13 @@ import {
 import { initialUsers, initialOrganization } from '../data/initialData';
 import { checkPermission, canUpdateTask } from '../utils/permissions';
 import { dataRepository } from '../services/dataRepository';
-import { api, getAuthEpoch, invalidateAuthSession, setAccessToken } from '../services/api';
+import { api, broadcastAuthSessionInvalidation, getAuthEpoch, invalidateAuthSession, setAccessToken, setAuthSessionBoundary } from '../services/api';
 import { initializeSessionOnce } from '../services/sessionInitialization';
 import { getNavTabFromPath, getPathForTab, getSafeReturnTo, getWizardPathWithTaskId } from '../routing';
 import { migrateLegacyRememberedCredentials } from '../utils/rememberedCredentials';
 import { createSessionScopedSetter } from '../utils/sessionScopedState';
 import { parseUserRole } from '../utils/roles';
+import { AUTH_SESSION_AUTO, getAuthSessionBoundary, getAuthSessionBoundaryForPath } from '../../shared/authSessionBoundary';
 
 export type NavTab =
   | 'boss_dashboard'
@@ -203,6 +204,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const selectedTemplateIdRef = useRef(selectedTemplateId);
   const selectedDocumentIdRef = useRef(selectedDocumentId);
   const selectedTaskIdRef = useRef(selectedTaskId);
+  const initialLocationRef = useRef({ pathname: location.pathname, search: location.search });
   const hasPendingDocumentRouteRef = useRef(false);
   const currentUrlRef = useRef(`${location.pathname}${location.search}`);
 
@@ -325,11 +327,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // development; callers share the in-flight refresh/profile request sequence.
   useEffect(() => {
     let isCurrentEffect = true;
+    const requestedBoundary = getAuthSessionBoundaryForPath(initialLocationRef.current.pathname, initialLocationRef.current.search);
+    setAuthSessionBoundary(requestedBoundary);
     const sessionEpoch = getAuthEpoch();
 
-    void initializeSessionOnce().then((user) => {
+    void initializeSessionOnce(requestedBoundary).then((user) => {
       if (!isCurrentEffect || sessionEpoch !== getAuthEpoch()) return;
       if (user) {
+        setAuthSessionBoundary(getAuthSessionBoundary(user.role));
         setCurrentUser(user);
         setIsAuthenticated(true);
       } else {
@@ -443,6 +448,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const clearAuthenticatedWorkspaceState = useCallback(() => {
     setAccessToken(null);
+    setAuthSessionBoundary(null);
     setIsAuthenticated(false);
     setIsAuthChecking(false);
     setCurrentUser(initialUsers[0]);
@@ -484,8 +490,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (!isAuthenticated) return;
 
+    const boundary = getAuthSessionBoundary(currentUser.role);
     const handleSessionExpired = () => {
-      invalidateAuthSession(true);
+      invalidateAuthSession();
+      if (boundary) broadcastAuthSessionInvalidation(boundary);
       clearAuthenticatedWorkspaceState();
       const returnTo = getSafeReturnTo(`${window.location.pathname}${window.location.search}`);
       navigateTo(`/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`, { replace: true });
@@ -493,7 +501,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     window.addEventListener('lexdraft:session-expired', handleSessionExpired);
-    const handleRemoteInvalidation = () => {
+    const handleRemoteInvalidation = (event: Event) => {
+      const eventBoundary = (event as CustomEvent<{ boundary?: unknown }>).detail?.boundary;
+      if (!boundary || eventBoundary !== boundary) return;
       clearAuthenticatedWorkspaceState();
       const returnTo = getSafeReturnTo(`${window.location.pathname}${window.location.search}`);
       navigateTo(`/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`, { replace: true });
@@ -504,23 +514,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       window.removeEventListener('lexdraft:session-expired', handleSessionExpired);
       window.removeEventListener('lexdraft:session-invalidated', handleRemoteInvalidation);
     };
-  }, [isAuthenticated, clearAuthenticatedWorkspaceState, navigateTo, showToast]);
+  }, [isAuthenticated, currentUser.role, clearAuthenticatedWorkspaceState, navigateTo, showToast]);
 
   // Auth Methods
   const login = async (email: string, password: string): Promise<UserRole | null> => {
     setIsLoggingOut(false);
-    invalidateAuthSession(true);
+    // A failed login attempt must not sign out the same workspace in another tab.
+    invalidateAuthSession();
+    setAuthSessionBoundary(null);
     const sessionGeneration = ++authSessionGenerationRef.current;
     try {
       const res = await api.authPost('/auth/login', {
         email,
         password,
-      });
+      }, AUTH_SESSION_AUTO);
       if (sessionGeneration !== authSessionGenerationRef.current) return null;
       const token = res.data.accessToken;
-      setAccessToken(token);
-
       const user = res.data.user;
+      const sessionBoundary = getAuthSessionBoundary(user.role);
+      if (!sessionBoundary) throw new Error('The account role is not supported.');
+      setAuthSessionBoundary(sessionBoundary);
+      setAccessToken(token);
+      // Only after successful authentication, invalidate tabs sharing this
+      // workspace cookie. Client and staff tabs remain independent.
+      broadcastAuthSessionInvalidation(sessionBoundary);
       const mappedUser: User = {
         id: user.id,
         name: user.name,
@@ -555,16 +572,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = async () => {
     // Start the request while the bearer token is still available, then clear
     // local authorization and workspace data without waiting on the network.
-    const logoutRequest = api.authPost('/auth/logout');
+    const boundary = getAuthSessionBoundary(currentUser.role) ?? AUTH_SESSION_AUTO;
+    const logoutRequest = api.authPost('/auth/logout', undefined, boundary);
     setIsLoggingOut(true);
-    invalidateAuthSession(true);
+    invalidateAuthSession();
+    if (boundary !== AUTH_SESSION_AUTO) broadcastAuthSessionInvalidation(boundary);
+    setAuthSessionBoundary(null);
     clearAuthenticatedWorkspaceState();
+    const logoutGeneration = authSessionGenerationRef.current;
     navigateTo('/login', { replace: true });
     try {
       await logoutRequest;
-      showToast('Signed out successfully.', 'info');
+      if (logoutGeneration === authSessionGenerationRef.current) showToast('Signed out successfully.', 'info');
     } catch (error: any) {
-      showToast(error.message || 'You are signed out on this device, but server session revocation could not be confirmed. Check your connection and sign in again.', 'warning');
+      if (logoutGeneration === authSessionGenerationRef.current) {
+        showToast(error.message || 'You are signed out on this device, but server session revocation could not be confirmed. Check your connection and sign in again.', 'warning');
+      }
     }
   };
   // Client & Matter Actions

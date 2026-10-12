@@ -676,17 +676,18 @@ export const LegalDocumentEditor: React.FC = () => {
     }
   };
 
-  const handleConfirmSave = () => {
-    if (!doc) return;
+  const handleConfirmSave = async (): Promise<boolean> => {
+    if (!doc) return false;
     if (isApproved) {
       showToast('This document is approved and locked. Modifications are not allowed.', 'warning');
-      return;
+      return false;
     }
     const finalHtml = isCanonicalGuidedDocument
       ? agreementOfSaleIframeRef.current?.contentDocument?.documentElement?.outerHTML || doc.content || contentHtml
       : editorRef.current?.innerHTML || contentHtml;
-    saveDocumentDraft(doc.id, finalHtml, doc.variables || {}, changeNoteInput, pageSetup);
-    setShowSaveModal(false);
+    const saved = await saveDocumentDraft(doc.id, finalHtml, doc.variables || {}, changeNoteInput, pageSetup);
+    if (saved) setShowSaveModal(false);
+    return saved;
   };
 
   const handleAddComment = () => {
@@ -1470,9 +1471,10 @@ export const LegalDocumentEditor: React.FC = () => {
                     onClick={async () => {
                       setIsResubmitting(true);
                       try {
-                        await handleConfirmSave();
-                        await submitDocumentForReview(doc.id);
-                        setIsEditingUnderReview(false);
+                        const saved = await handleConfirmSave();
+                        if (!saved) return;
+                        const submitted = await submitDocumentForReview(doc.id);
+                        if (submitted) setIsEditingUnderReview(false);
                       } catch (err: any) {
                         showToast(err.message || 'Resubmission failed.', 'error');
                       } finally {
@@ -1493,7 +1495,7 @@ export const LegalDocumentEditor: React.FC = () => {
                 className="btn-filled py-1.5 px-4 rounded-full text-[11px] flex items-center space-x-1.5 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{doc.currentVersion > 1 ? 'Resubmit for Review' : 'Submit Review'}</span>
+                <span>{doc.currentVersion > 1 ? 'Resubmit to Partner' : 'Submit to Partner'}</span>
               </button>
             )
           ) : (
