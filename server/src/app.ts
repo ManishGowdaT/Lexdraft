@@ -116,6 +116,10 @@ app.use('/api/auth', authRoutes);
 // registered at /api, which has a staff authentication middleware.
 app.use('/api', clientRequestRoutes);
 app.use('/api', clientPortalRoutes);
+// Public, one-time-token signer pages must run before the broad staff router.
+// The signature router protects its internal endpoints individually; mounting
+// it here keeps only its token-based signer endpoints available without JWT.
+app.use('/api/signatures', signatureRoutes);
 // Token-authenticated guest Client review routes must run before the broad
 // Clients/Matters router, whose router-level middleware is staff-only and
 // otherwise rejects unmatched /api/client-actions paths with 401.
@@ -128,7 +132,6 @@ app.use('/api/documents', documentsRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/activity-logs', activityRoutes);
 app.use('/api/analytics', analyticsRoutes);
-app.use('/api/signatures', signatureRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/invitations', invitationRoutes);
 app.use('/api/translation', translationRoutes);
