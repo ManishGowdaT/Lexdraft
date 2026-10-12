@@ -129,6 +129,17 @@ export function getSafeReturnTo(candidate: string | null | undefined): string | 
   }
 }
 
+/** Keep valid return destinations within the authenticated role's workspace. */
+export function getRoleSafeReturnTo(candidate: string | null | undefined, role: 'boss' | 'employee' | 'client'): string | null {
+  const destination = getSafeReturnTo(candidate);
+  if (!destination) return null;
+  const pathname = destination.split('?')[0];
+  if (role === 'client') return pathname === '/services' || pathname.startsWith('/client') ? destination : null;
+  if (pathname.startsWith('/client')) return null;
+  if (role === 'employee' && ['/partner-dashboard', '/partner/client-requests', '/lawyer-workbench', '/template-studio/review', '/firm-analytics', '/settings'].some(path => pathname === path || pathname.startsWith(`${path}/`))) return null;
+  return destination;
+}
+
 export function getWizardPathWithTaskId(pathname: string, taskId: string | null): string {
   const tab = getNavTabFromPath(pathname);
   if (!tab || !WIZARD_PATHS[pathname]) return pathname;

@@ -23,13 +23,13 @@ async function mockApi(page: Page, role: 'BOSS' | 'EMPLOYEE', initialSession = f
       return;
     }
     if (pathname.endsWith('/auth/login')) {
-      const requestBody = route.request().postDataJSON() as { expectedRole?: string };
-      if (requestBody.expectedRole && requestBody.expectedRole !== role) {
-        await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'Invalid email or password.' }) });
-        return;
-      }
       authenticated = true;
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { accessToken: 'test-access-token', user } }) });
+      return;
+    }
+    if (pathname.endsWith('/auth/logout')) {
+      authenticated = false;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'success' }) });
       return;
     }
     if (pathname.endsWith('/auth/me')) {
@@ -47,6 +47,15 @@ async function mockApi(page: Page, role: 'BOSS' | 'EMPLOYEE', initialSession = f
   });
 }
 
+test('landing Enter workspace actions go directly to unified sign-in', async ({ page }) => {
+  await mockApi(page, 'BOSS');
+  await page.goto('/');
+  await page.getByRole('button', { name: /Enter workspace/ }).first().click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Sign in to LexDraft' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('login return path, nested wizard URL, browser history, refresh, and workspace routes stay in sync', async ({ page }) => {
   const partner = makeUser('BOSS');
   await mockApi(page, 'BOSS');
@@ -58,15 +67,12 @@ test('login return path, nested wizard URL, browser history, refresh, and worksp
 
   await page.goto('/document-generator/house-rental-wizard?taskId=task_201');
   await expect(page).toHaveURL(/\/login\?returnTo=%2Fdocument-generator%2Fhouse-rental-wizard%3FtaskId%3Dtask_201$/);
-  await expect(page.getByRole('heading', { name: 'Workspace sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to LexDraft' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('lexdraft_remembered_credentials'))).toBeNull();
 
-  await page.getByRole('link', { name: /Continue as Partner/ }).click();
-  await expect(page).toHaveURL(/\/login\/partner\?returnTo=%2Fdocument-generator%2Fhouse-rental-wizard%3FtaskId%3Dtask_201$/);
-  await expect(page.getByRole('heading', { name: 'Partner sign in' })).toBeVisible();
   await page.fill('#login-email', partner.email);
   await page.fill('#login-password', 'test-password');
-  await page.getByRole('button', { name: 'Sign in to LexDraft' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/document-generator\/house-rental-wizard\?taskId=task_201$/);
 
   await page.getByRole('button', { name: 'Document Generator' }).click();
@@ -101,15 +107,25 @@ test('login return path, nested wizard URL, browser history, refresh, and worksp
   await expect(page).toHaveURL(/\/document-generator\/house-rental-wizard\?taskId=task_201$/);
 });
 
-test('role-specific login rejects credentials for the other role without authenticating', async ({ page }) => {
+test('legacy role-specific login URLs use the unified form and route by the account role', async ({ page }) => {
   await mockApi(page, 'EMPLOYEE');
   await page.goto('/login/partner');
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Sign in to LexDraft' })).toBeVisible();
   await page.fill('#login-email', 'associate@example.test');
   await page.fill('#login-password', 'test-password');
-  await page.getByRole('button', { name: 'Sign in to LexDraft' }).click();
-  await expect(page).toHaveURL(/\/login\/partner$/);
-  await expect(page.getByRole('heading', { name: 'Partner sign in' })).toBeVisible();
-  await expect(page.getByText('Invalid email or password.')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/my-workbench$/);
+});
+
+test('Partner logout clears the workspace and returns to the unified sign-in page', async ({ page }) => {
+  await mockApi(page, 'BOSS', true);
+  await page.goto('/partner-dashboard');
+  await expect(page.getByRole('button', { name: 'User Account Menu' })).toBeVisible();
+  await page.getByRole('button', { name: 'User Account Menu' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Sign in to LexDraft' })).toBeVisible();
 });
 
 test('authenticated employees cannot open partner-only routes', async ({ page }) => {

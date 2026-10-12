@@ -124,14 +124,61 @@ export const PaymentsDeliveryPage: React.FC = () => {
     { label: 'Pickup requested', value: countByStatus('PICKUP_REQUESTED') + countByStatus('READY_FOR_PICKUP'), icon: MapPin },
   ];
 
+  if (currentUser.role !== 'boss') {
+    return (
+      <main className="flex min-h-full items-center justify-center px-5 py-10 md:px-8" aria-labelledby="partner-only-title">
+        <style>{`
+          @keyframes delivery-character-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+          @keyframes delivery-character-sparkle { 0%, 100% { opacity: .45; transform: scale(.88) rotate(-8deg); } 50% { opacity: 1; transform: scale(1.08) rotate(8deg); } }
+          .delivery-character-float { transform-origin: center; animation: delivery-character-float 3.4s ease-in-out infinite; }
+          .delivery-character-sparkle { transform-box: fill-box; transform-origin: center; animation: delivery-character-sparkle 2.2s ease-in-out infinite; }
+          @media (prefers-reduced-motion: reduce) { .delivery-character-float, .delivery-character-sparkle { animation: none; } }
+        `}</style>
+        <section className="w-full max-w-4xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60 dark:border-slate-800 dark:bg-slate-950 dark:shadow-black/20">
+          <div className="grid items-center gap-2 bg-gradient-to-br from-sky-50 via-white to-indigo-50 px-6 py-8 dark:from-slate-900 dark:via-slate-950 dark:to-indigo-950/30 sm:px-10 md:grid-cols-[1fr_280px] md:px-12 md:py-12">
+            <div className="order-2 max-w-xl md:order-1">
+              <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/80 px-3 py-1.5 text-xs font-semibold text-blue-800 shadow-sm dark:border-blue-900 dark:bg-slate-900 dark:text-blue-200">
+                <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none"><path d="M8 1.5 13 3.4v4.1c0 3.2-2.1 5.6-5 7-2.9-1.4-5-3.8-5-7V3.4l5-1.9Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/><path d="m5.8 7.8 1.5 1.5 3-3.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                Partner access only
+              </span>
+              <h1 id="partner-only-title" className="mt-5 text-3xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-4xl">Your Partner manages payments and delivery</h1>
+              <p className="mt-4 max-w-lg text-base leading-7 text-slate-600 dark:text-slate-300">Payment and fulfillment records are available to Partners. Contact your Partner if you need an update or help with a delivery.</p>
+              <p className="mt-5 text-sm font-medium text-slate-500 dark:text-slate-400">Only Partners can access this page.</p>
+            </div>
+            <div className="order-1 mx-auto w-full max-w-[260px] md:order-2 md:max-w-none">
+              <svg role="img" aria-label="Animated friendly document character protected by a lock" viewBox="0 0 280 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="mx-auto w-full drop-shadow-sm">
+                <ellipse cx="140" cy="208" rx="81" ry="13" fill="#CBD5E1" fillOpacity=".45"/>
+                <g className="delivery-character-sparkle"><path d="m46 72 3.5 8.5L58 84l-8.5 3.5L46 96l-3.5-8.5L34 84l8.5-3.5L46 72Z" fill="#FBBF24"/><path d="m220 52 2.4 5.6L228 60l-5.6 2.4L220 68l-2.4-5.6L212 60l5.6-2.4L220 52Z" fill="#60A5FA"/></g>
+                <g className="delivery-character-float">
+                  <path d="M83 45a13 13 0 0 1 13-13h70l34 34v104a13 13 0 0 1-13 13H96a13 13 0 0 1-13-13V45Z" fill="#fff" stroke="#BFDBFE" strokeWidth="3"/>
+                  <path d="M166 33v25a9 9 0 0 0 9 9h25" fill="#DBEAFE" stroke="#BFDBFE" strokeWidth="3" strokeLinejoin="round"/>
+                  <path d="M105 90h59M105 105h47" stroke="#CBD5E1" strokeWidth="7" strokeLinecap="round"/>
+                  <path d="M105 123h46" stroke="#CBD5E1" strokeWidth="7" strokeLinecap="round"/>
+                  <path d="M114 151c0-4.4 3.6-8 8-8h39c4.4 0 8 3.6 8 8v12h-55v-12Z" fill="#DBEAFE"/>
+                  <circle cx="130" cy="151" r="2.5" fill="#2563EB"/><circle cx="152" cy="151" r="2.5" fill="#2563EB"/>
+                  <path d="M134 159c4 4 10 4 14 0" stroke="#2563EB" strokeWidth="2.5" strokeLinecap="round"/>
+                  <g transform="rotate(-8 192 162)"><rect x="177" y="145" width="48" height="45" rx="12" fill="#2563EB"/><path d="M188 145v-7a13 13 0 1 1 26 0v7" stroke="#1D4ED8" strokeWidth="6" strokeLinecap="round"/><rect x="196" y="162" width="10" height="12" rx="5" fill="#DBEAFE"/><path d="M201 171v5" stroke="#DBEAFE" strokeWidth="2.5" strokeLinecap="round"/></g>
+                </g>
+                <circle cx="70" cy="159" r="5" fill="#A5B4FC"/><circle cx="232" cy="112" r="4" fill="#93C5FD"/>
+              </svg>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-950 sm:px-10">
+            <span className="text-sm text-slate-500 dark:text-slate-400">Your assigned matters and drafting tasks remain available in My Workbench.</span>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <div className="min-h-full px-5 py-6 md:px-8 lg:px-10">
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-blue-600">Mock operations center</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">Payments &amp; Delivery</h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Track demo payment and delivery updates for every document source.</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-blue-600">{currentUser.role === 'boss' ? 'Mock operations center' : 'YOUR WORKSPACE'}</p>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{currentUser.role === 'boss' ? 'Payments & Delivery' : 'Payment & Fulfillment Tracking'}</h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{currentUser.role === 'boss' ? 'Track demo payment and delivery updates for every document source.' : 'Review payment and delivery status for documents in your workspace.'}</p>
           </div>
           <div className="inline-flex w-fit items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
             <Truck className="h-4 w-4" /> DEMO / MOCK workflow

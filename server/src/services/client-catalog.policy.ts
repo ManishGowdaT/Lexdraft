@@ -1,5 +1,11 @@
 export const CLIENT_INTAKE_TYPES = new Set(['text', 'date', 'number', 'currency', 'phone', 'email', 'address', 'select', 'boolean']);
 
+/** Public catalogue documents may intentionally require only contact details.
+ * Treat the nullable Prisma field as an empty intake definition for that flow. */
+export function normalizeCatalogIntakeFields(value: unknown) {
+  return value === null || value === undefined ? [] : value;
+}
+
 export function isSafeClientIntake(value: unknown, allowEmpty = false) {
   return Array.isArray(value)
     && value.length <= 12

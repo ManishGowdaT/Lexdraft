@@ -1,8 +1,6 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useNavigate } from 'react-router';
-import { ArrowRight, X } from 'lucide-react';
-import { UserRole } from '../../types';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    Global styles injected once — matching the user's landing page specification
@@ -320,34 +318,6 @@ const GLOBAL_CSS = `
     border-color: var(--blue);
   }
 
-  /* Workspace selection overlay */
-  .ws-overlay-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 150;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    background-color: rgba(11,18,32,0.65);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    animation: lex-backdrop-in 200ms ease both;
-  }
-  .ws-overlay-panel {
-    width: 100%;
-    max-width: 860px;
-    background-color: var(--paper);
-    border: 1px dashed var(--rule);
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 24px 64px rgba(20,33,61,0.22);
-  }
-
-  @keyframes lex-backdrop-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
 `;
 
 export const LandingPage: React.FC = () => {
@@ -355,26 +325,10 @@ export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const isDark = theme === 'dark';
 
-  /* ── State ── */
-  const [showWorkspaceOverlay, setShowWorkspaceOverlay]       = useState(false);
-  const [overlayHoveredRow, setOverlayHoveredRow]             = useState<UserRole | null>(null);
-
-  /* ── Refs ── */
-  const overlayPanelRef       = useRef<HTMLDivElement>(null);
-
   /* ── Handlers ── */
-  const openAuthModal = (role: UserRole) => {
-    navigate(role === 'boss' ? '/login/partner' : '/login/lawyer');
-  };
-
-  const closeWorkspaceOverlay = useCallback(() => {
-    setShowWorkspaceOverlay(false);
-    setOverlayHoveredRow(null);
-  }, []);
-
-  const openWorkspaceOverlay = (e: React.MouseEvent) => {
+  const goToLogin = (e: React.MouseEvent) => {
     e.preventDefault();
-    setShowWorkspaceOverlay(true);
+    navigate('/login');
   };
 
   const scrollToSection = (id: string) => (e: React.MouseEvent) => {
@@ -403,22 +357,6 @@ export const LandingPage: React.FC = () => {
     return () => io.disconnect();
   }, []);
 
-  /* ── Body scroll lock when overlay is open ── */
-  useEffect(() => {
-    document.body.style.overflow = showWorkspaceOverlay ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
-  }, [showWorkspaceOverlay]);
-
-  /* ── Escape key listener ── */
-  useEffect(() => {
-    if (!showWorkspaceOverlay) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { closeWorkspaceOverlay(); }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [showWorkspaceOverlay, closeWorkspaceOverlay]);
-
   return (
     <>
       <style>{GLOBAL_CSS}</style>
@@ -445,7 +383,7 @@ export const LandingPage: React.FC = () => {
               >
                 {isDark ? 'Light theme' : 'Dark theme'}
               </button>
-              <button className="button button-primary nav-cta" onClick={openWorkspaceOverlay}>
+              <button className="button button-primary nav-cta" onClick={goToLogin}>
                 Enter workspace <span aria-hidden="true">→</span>
               </button>
             </div>
@@ -458,7 +396,7 @@ export const LandingPage: React.FC = () => {
                 <a href="#roles" onClick={scrollToSection('roles')}>Roles</a>
                 <a href="#platform" onClick={scrollToSection('platform')}>Platform</a>
                 <a href="#governance" onClick={scrollToSection('governance')}>Governance</a>
-                <a href="#cta" onClick={openWorkspaceOverlay}>Enter workspace →</a>
+                <a href="/login" onClick={goToLogin}>Enter workspace →</a>
               </nav>
             </details>
           </div>
@@ -475,7 +413,7 @@ export const LandingPage: React.FC = () => {
                 <h1 id="hero-title">Draft. Review.<br /><em>Approve.</em> Deliver.</h1>
                 <p className="lede">LexDraft turns your firm’s master templates into a controlled production line. Generate documents from tracked variables, review them in context, and keep a permanent record of how every client-ready PDF came to be.</p>
                 <div className="actions">
-                  <button className="button button-primary" onClick={openWorkspaceOverlay}>
+                  <button className="button button-primary" onClick={goToLogin}>
                     Enter workspace <span aria-hidden="true">→</span>
                   </button>
                   <a className="button button-secondary" href="#workflow" onClick={scrollToSection('workflow')}>See the workflow</a>
@@ -628,7 +566,7 @@ export const LandingPage: React.FC = () => {
               <h2 className="section-heading" id="roles-title">Every action is role-gated, and every outcome is recorded.</h2>
               <p className="section-copy">LexDraft’s workflow separates the work of drafting from the authority to approve it.</p>
               <div className="role-grid">
-                <article className="role-card" onClick={() => openAuthModal('boss')}>
+                <article className="role-card">
                   <div className="role-type">Role · oversight</div>
                   <h3>Senior Managing Partner</h3>
                   <p>Assigns work, governs the firm’s master template library, and is the only role that can approve and seal a document.</p>
@@ -640,7 +578,7 @@ export const LandingPage: React.FC = () => {
                     <li>View firm-wide activity and audit history</li>
                   </ul>
                 </article>
-                <article className="role-card" onClick={() => openAuthModal('employee')}>
+                <article className="role-card">
                   <div className="role-type">Role · drafting</div>
                   <h3>Associate Lawyer</h3>
                   <p>Generates documents, keeps versions, and submits work for review without being able to approve their own documents.</p>
@@ -759,7 +697,7 @@ export const LandingPage: React.FC = () => {
                 <h2 id="cta-title">Bring your firm’s drafting process into one governed workspace.</h2>
                 <p>From the first variable to the final PDF, keep the template, workflow, review, approval, and document record connected.</p>
                 <div className="actions">
-                  <button className="button button-primary" onClick={openWorkspaceOverlay}>
+                  <button className="button button-primary" onClick={goToLogin}>
                     Enter workspace <span aria-hidden="true">→</span>
                   </button>
                   <a className="button button-secondary" href="#workflow" onClick={scrollToSection('workflow')}>Explore the workflow</a>
@@ -799,115 +737,6 @@ export const LandingPage: React.FC = () => {
             <p className="copyright">© 2026 LexDraft. All rights reserved.</p>
           </div>
         </footer>
-
-        {/* ═══════════════════════════════════════════════════
-            WORKSPACE SELECTION OVERLAY
-        ═══════════════════════════════════════════════════ */}
-        {showWorkspaceOverlay && (
-          <div
-            aria-hidden="false"
-            onClick={closeWorkspaceOverlay}
-            className="ws-overlay-backdrop"
-          >
-            <div
-              ref={overlayPanelRef}
-              role="dialog" aria-modal="true" aria-labelledby="ws-overlay-heading"
-              onClick={e => e.stopPropagation()}
-              className="ws-overlay-panel"
-            >
-              {/* Panel header */}
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '28px 32px 20px', borderBottom: `1px dashed var(--rule)` }}>
-                <div>
-                  <p style={{ fontSize: '10px', fontFamily: "var(--mono)", letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 10px 0' }}>
-                    02 · Enter Workspace
-                  </p>
-                  <h2 id="ws-overlay-heading" style={{ fontFamily: "var(--sans)", fontWeight: 600, fontSize: 'clamp(28px,3vw,38px)', lineHeight: 1.08, letterSpacing: '-0.033em', color: 'var(--ink)', margin: '0 0 8px 0' }}>
-                    Choose your role.
-                  </h2>
-                  <p style={{ fontSize: '15px', color: 'var(--muted)', fontFamily: "'Inter',sans-serif", margin: 0, lineHeight: 1.5 }}>
-                    Select the workspace aligned to your responsibilities.
-                  </p>
-                </div>
-                <button
-                  type="button" onClick={closeWorkspaceOverlay} aria-label="Close workspace selection"
-                  style={{ flexShrink: 0, marginLeft: '16px', width: '32px', height: '32px', borderRadius: '4px', border: `1px solid var(--rule)`, backgroundColor: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--muted)', outline: 'none' }}
-                >
-                  <X style={{ width: '14px', height: '14px' }} />
-                </button>
-              </div>
-
-              {/* Role rows */}
-              <div>
-                {/* Partner */}
-                <div
-                  role="button" tabIndex={0}
-                  className="role-card partner"
-                  onClick={() => { closeWorkspaceOverlay(); setTimeout(() => openAuthModal('boss'), 20); }}
-                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWorkspaceOverlay(); setTimeout(() => openAuthModal('boss'), 20); } }}
-                  onMouseEnter={() => setOverlayHoveredRow('boss')}
-                  onMouseLeave={() => setOverlayHoveredRow(null)}
-                  aria-label="Enter Partner Workspace"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '24px 32px', backgroundColor: overlayHoveredRow === 'boss' ? 'var(--paper-deep)' : 'transparent', borderBottom: `1px dashed var(--rule)`, cursor: 'pointer', transition: 'background-color 0.12s ease', outline: 'none' }}
-                >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontSize: '10px', fontFamily: "var(--mono)", letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 6px 0' }}>Partner Workspace</p>
-                    <p style={{ fontSize: '15px', lineHeight: 1.5, color: 'var(--muted)', margin: 0, fontFamily: "'Inter',sans-serif" }}>Oversee templates, approvals, firm operations, analytics, and team workflows.</p>
-                  </div>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontFamily: "'Inter',sans-serif", fontWeight: 500, color: 'var(--ink)', padding: '7px 14px', borderRadius: '9999px', border: `1px solid var(--rule)`, transition: 'all 0.12s ease', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                    Continue as Partner <ArrowRight style={{ width: '12px', height: '12px', transform: overlayHoveredRow === 'boss' ? 'translateX(3px)' : 'translateX(0)', transition: 'transform 0.12s ease' }} />
-                  </span>
-                </div>
-
-                {/* Client */}
-                <div
-                  role="link" tabIndex={0}
-                  className="role-card client"
-                  onClick={() => { closeWorkspaceOverlay(); navigate('/client/login'); }}
-                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWorkspaceOverlay(); navigate('/client/login'); } }}
-                  onMouseEnter={() => setOverlayHoveredRow('client')}
-                  onMouseLeave={() => setOverlayHoveredRow(null)}
-                  aria-label="Continue to Client sign in"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '24px 32px', backgroundColor: overlayHoveredRow === 'client' ? 'var(--paper-deep)' : 'transparent', borderBottom: `1px dashed var(--rule)`, cursor: 'pointer', transition: 'background-color 0.12s ease', outline: 'none' }}
-                >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontSize: '10px', fontFamily: "var(--mono)", letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 6px 0' }}>Client Workspace</p>
-                    <p style={{ fontSize: '15px', lineHeight: 1.5, color: 'var(--muted)', margin: 0, fontFamily: "'Inter',sans-serif" }}>Access your requests, matters, and documents shared by your legal team.</p>
-                  </div>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontFamily: "'Inter',sans-serif", fontWeight: 500, color: 'var(--ink)', padding: '7px 14px', borderRadius: '9999px', border: `1px solid var(--rule)`, transition: 'all 0.12s ease', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                    Client sign in <ArrowRight style={{ width: '12px', height: '12px', transform: overlayHoveredRow === 'client' ? 'translateX(3px)' : 'translateX(0)', transition: 'transform 0.12s ease' }} />
-                  </span>
-                </div>
-
-                {/* Lawyer */}
-                <div
-                  role="button" tabIndex={0}
-                  className="role-card lawyer"
-                  onClick={() => { closeWorkspaceOverlay(); setTimeout(() => openAuthModal('employee'), 20); }}
-                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWorkspaceOverlay(); setTimeout(() => openAuthModal('employee'), 20); } }}
-                  onMouseEnter={() => setOverlayHoveredRow('employee')}
-                  onMouseLeave={() => setOverlayHoveredRow(null)}
-                  aria-label="Enter Lawyer Workbench"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '24px 32px', backgroundColor: overlayHoveredRow === 'employee' ? 'var(--paper-deep)' : 'transparent', cursor: 'pointer', transition: 'background-color 0.12s ease', outline: 'none' }}
-                >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontSize: '10px', fontFamily: "var(--mono)", letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--muted)', margin: '0 0 6px 0' }}>Lawyer Workspace</p>
-                    <p style={{ fontSize: '15px', lineHeight: 1.5, color: 'var(--muted)', margin: 0, fontFamily: "'Inter',sans-serif" }}>Manage assigned matters, draft documents, and submit work for review.</p>
-                  </div>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontFamily: "'Inter',sans-serif", fontWeight: 500, color: 'var(--ink)', padding: '7px 14px', borderRadius: '9999px', border: `1px solid var(--rule)`, transition: 'all 0.12s ease', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                    Continue as Lawyer <ArrowRight style={{ width: '12px', height: '12px', transform: overlayHoveredRow === 'employee' ? 'translateX(3px)' : 'translateX(0)', transition: 'transform 0.12s ease' }} />
-                  </span>
-                </div>
-              </div>
-
-              {/* Trust note */}
-              <div style={{ padding: '16px 32px', borderTop: `1px dashed var(--rule)` }}>
-                <p style={{ fontSize: '11px', fontFamily: "var(--mono)", color: 'var(--muted)', letterSpacing: '0.05em', margin: 0 }}>
-                  Role-based access · Version history · Controlled workflows
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
 
       </div>
     </>

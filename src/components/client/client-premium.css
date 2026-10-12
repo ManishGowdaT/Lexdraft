@@ -1,0 +1,505 @@
+/* Client-only design contract. Staff and public authentication keep their current styles until their phase. */
+.client-ui {
+ --canvas:#fafaf9; --surface:#ffffff; --surface-subtle:#f5f5f4; --border:#e7e5e4; --border-strong:#d6d3d1;
+ --ink:#0c0a09; --text:#292524; --text-muted:#57534e; --text-subtle:#78716c; --accent:#1e3a5f; --accent-soft:#eef2f7;
+ --success-text:#166534; --success-bg:#f0fdf4; --success-border:#bbf7d0;
+ --warning-text:#92400e; --warning-bg:#fffbeb; --warning-border:#fde68a;
+ --danger-text:#b91c1c; --danger-bg:#fef2f2; --danger-border:#fecaca;
+ --neutral-text:#44403c; --neutral-bg:#f5f5f4; --neutral-border:#e7e5e4;
+ --primary-bg:var(--ink); --primary-text:#ffffff;
+ --color-stone-canvas:var(--canvas); --color-pure-white:var(--surface); --color-paper-mist:var(--surface-subtle);
+ --color-stone-border:var(--border); --color-stone-muted:var(--border-strong); --color-ink-black:var(--ink);
+ --color-warm-gray:var(--text-muted); --color-ash-gray:var(--text-subtle); --color-soot:var(--canvas);
+ --color-cyan-edge:var(--accent); --color-cyan-signal:var(--accent); --color-deep-sapphire:var(--accent);
+ --color-sky-wash:var(--accent-soft); --client-action-label:var(--primary-text); --radius-buttons:8px;
+ color:var(--text); font-family:Inter,var(--font-inter),sans-serif; font-size:14px;
+}
+.client-ui.dark, .client-ui.dark .client-ui {
+ --canvas:#0c0a09; --surface:#171412; --surface-subtle:#211d1a; --border:#292524; --border-strong:#44403c;
+ --ink:#fafaf9; --text:#fafaf9; --text-muted:#a8a29e; --text-subtle:#a8a29e; --accent:#9db4d3; --accent-soft:#202630;
+ --primary-bg:#fafaf9; --primary-text:#0c0a09;
+ --success-text:#a3c9ac; --success-bg:#18251d; --success-border:#304637;
+ --warning-text:#d4bd94; --warning-bg:#292319; --warning-border:#4a3e29;
+ --danger-text:#dfaaaa; --danger-bg:#2b1c1c; --danger-border:#523333;
+ --neutral-text:#d6d3d1; --neutral-bg:#211d1a; --neutral-border:#292524;
+}
+.client-ui .client-app-header { height:64px; flex-basis:64px; background:var(--surface); padding-inline:24px; }
+.client-ui .client-app-brand { font-size:16px; }
+.client-ui .client-app-brand-mark { width:28px; height:28px; background:var(--primary-bg); color:var(--primary-text); }
+.client-ui .client-app-sidebar { width:232px; flex-basis:232px; padding:24px 16px; background:var(--surface); }
+.client-ui .client-app-nav-caption { font-size:11px; color:var(--text-subtle); }
+.client-ui .client-app-nav-link { min-height:40px; font-size:13px; color:var(--text-muted); }
+.client-ui .client-app-nav-link svg { color:var(--text-subtle); }
+.client-ui .client-app-nav-link.is-active { background:var(--surface-subtle); border-left-color:var(--accent); color:var(--ink); }
+.client-ui .client-app-nav-link.is-active svg { color:var(--ink); }
+.client-sidebar-help { display:flex; align-items:center; gap:8px; margin-top:auto; padding:24px 10px 0; color:var(--text-muted); font-size:12px; }
+.client-ui .client-workspace-main { padding:32px; padding-bottom:max(24px,env(safe-area-inset-bottom)); }
+.client-ui.client-workspace-shell #client-main .client-route-content > :is(div,section),
+.client-ui .client-app-footer { width:100%; max-width:none; }
+.client-ui.client-workspace-shell #client-main h1:not(.prose *) { font-size:30px; font-weight:600; letter-spacing:-.035em; line-height:1.25; }
+.client-ui #client-main :is(.client-action-primary,.client-button-primary), .client-ui #client-main :is(.client-action-primary,.client-button-primary):not(:disabled):hover { color:var(--primary-text); background:var(--primary-bg); border-color:var(--primary-bg); }
+.client-ui #client-main :is(.client-action-primary,.client-button-primary):not(:disabled):hover { opacity:.88; }
+.client-ui :is(a,button,input):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.client-button, .client-ui #client-main .client-button { display:inline-flex; min-height:40px; align-items:center; justify-content:center; gap:8px; padding:8px 14px; border:1px solid var(--border-strong); border-radius:8px; background:var(--surface); color:var(--text); font-size:13px; font-weight:500; cursor:pointer; transition:background-color 150ms,color 150ms,border-color 150ms; }
+.client-button-primary { background:var(--primary-bg); color:var(--primary-text); border-color:var(--primary-bg); }
+.client-button-ghost, .client-ui #client-main .client-button-ghost { border-color:transparent; background:transparent; }
+.client-button-danger { color:var(--danger-text); }
+.client-button:hover { background:var(--surface-subtle); }
+.client-button:disabled { opacity:.55; cursor:not-allowed; }
+.client-card { border:1px solid var(--border); border-radius:12px; padding:24px; background:var(--surface); }
+.client-status-chip { display:inline-flex; align-items:center; gap:6px; padding:4px 9px; border:1px solid var(--neutral-border); border-radius:999px; background:var(--neutral-bg); color:var(--neutral-text); font-size:11px; line-height:1.4; font-weight:500; }
+.client-status-dot { width:5px; height:5px; border-radius:50%; background:currentColor; flex-shrink:0; }
+.client-status-success { color:var(--success-text); background:var(--success-bg); border-color:var(--success-border); }
+.client-status-warning { color:var(--warning-text); background:var(--warning-bg); border-color:var(--warning-border); }
+.client-status-danger { color:var(--danger-text); background:var(--danger-bg); border-color:var(--danger-border); }
+.client-field { display:grid; gap:8px; font-size:14px; }
+.client-field input { min-height:40px; border:1px solid var(--border-strong); border-radius:8px; padding:8px 12px; background:var(--surface); color:var(--text); }
+.client-field-helper { color:var(--text-muted); font-size:12px; }
+.client-premium-page-header { display:flex; align-items:center; justify-content:space-between; gap:24px; padding-bottom:24px; border-bottom:1px solid var(--border); }
+.client-page-eyebrow { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--text-subtle); margin-bottom:8px; }
+.client-premium-page-header h1 + p { margin-top:8px; color:var(--text-muted); font-size:14px; }
+.client-page-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.client-refresh-context { display:flex; align-items:center; gap:4px; color:var(--text-subtle); font-size:11px; }
+.client-ui #client-main .client-next-steps { border:1px solid var(--border); border-top:3px solid var(--accent); box-shadow:none; }
+.client-ui .client-next-steps .client-kicker, .client-ui .client-panel-heading .client-kicker, .client-ui .client-help-panel .client-kicker { display:none; }
+.client-ui .client-step-icon, .client-ui .client-overview-metric-icon, .client-ui .client-service-icon, .client-ui .client-app-avatar { color:var(--ink); background:var(--surface-subtle); border-color:var(--border); }
+.client-ui .client-count { background:var(--surface-subtle); color:var(--text-muted); }
+.client-ui .client-step-action { background:var(--primary-bg); color:var(--primary-text); border-color:var(--primary-bg); }
+.client-ui .client-step-action:hover { background:var(--primary-bg); color:var(--primary-text); opacity:.88; }
+.client-ui .client-step-slim { display:flex; align-items:center; gap:8px; color:var(--text-muted); padding:8px 0; font-size:13px; }
+.client-step-slim svg { color:var(--success-text); flex-shrink:0; }
+.client-step-slim a { margin-left:auto; color:var(--accent); text-decoration:underline; }
+.client-ui .client-overview-metric { min-height:96px; border-color:var(--border); box-shadow:none; }
+.client-ui .client-overview-metric-value { font-variant-numeric:tabular-nums; font-size:26px; }
+.client-ui .client-overview-metric-action { color:var(--text-subtle); font-size:11px; margin-top:6px; }
+.client-ui .client-overview-metric-attention { background:var(--danger-bg); border-color:var(--danger-border); }
+.client-ui .client-overview-metric-attention .client-overview-metric-value { color:var(--danger-text); }
+.client-ui .client-dashboard-grid { grid-template-columns:minmax(0,1fr) 280px; gap:24px; }
+.client-ui .client-work-panel, .client-ui .client-help-panel { background:var(--surface); border-color:var(--border); box-shadow:none; }
+.client-ui .client-help-panel { background:var(--surface-subtle); }
+.client-ui .client-matter-card { padding:24px; border-color:var(--border); background:var(--surface); box-shadow:none; }
+.client-ui .client-matter-card:hover { background:var(--surface); border-color:var(--border-strong); }
+.client-matter-code { color:var(--text-subtle); font:11px var(--font-geist-mono),monospace; }
+.client-lawyer { display:flex; align-items:center; gap:8px; margin:14px 0; font-size:12px; color:var(--text-muted); }
+.client-lawyer-avatar { display:grid; width:28px; height:28px; place-items:center; flex:0 0 28px; border:1px solid var(--border); border-radius:50%; background:var(--surface-subtle); color:var(--ink); font-size:10px; }
+.client-stage-guide ol { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; padding:0; list-style:none; }
+.client-stage-guide li { display:flex; flex-direction:column; gap:6px; color:var(--text-subtle); font-size:9px; line-height:1.4; }
+.client-stage-guide li > span:first-child { height:3px; border-radius:2px; background:var(--border-strong); }
+.client-stage-guide li[aria-current] { color:var(--accent); font-weight:600; }
+.client-stage-guide li[aria-current] > span:first-child { background:var(--accent); }
+.client-stage-next { margin:14px 0 12px; color:var(--text-muted); font-size:12px; line-height:1.6; }
+.client-stage-disclosure { color:var(--text-subtle); font-size:10px; margin-top:10px; line-height:1.5; }
+.client-team-list { padding:0 20px 16px; }
+.client-team-list .client-lawyer { margin:16px 0 0; }
+.client-empty-state { padding:24px; }
+.client-empty-state h3 { font-size:15px; font-weight:600; }
+.client-empty-state p { color:var(--text-muted); margin:8px 0 16px; font-size:13px; line-height:1.6; }
+.client-nav-badge { margin-left:auto; border-radius:999px; padding:2px 6px; background:var(--danger-bg); color:var(--danger-text); font-variant-numeric:tabular-nums; font-size:10px; }
+.client-header-search { display:flex; gap:10px; align-items:center; min-height:36px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; color:var(--text-muted); background:var(--surface-subtle); font-size:12px; }
+.client-header-search kbd { margin-left:24px; font-size:10px; color:var(--text-subtle); }
+.client-bell { position:relative; }
+.client-avatar-trigger { display:flex; align-items:center; gap:8px; min-height:40px; padding:4px; border-radius:8px; background:transparent; color:var(--ink); font-size:12px; }
+.client-chrome-backdrop { position:fixed; inset:0; z-index:120; background:rgb(0 0 0 / 28%); display:flex; align-items:flex-start; justify-content:center; padding:100px 16px 24px; }
+.client-chrome-dialog { width:min(560px,100%); max-height:75vh; overflow:auto; padding:20px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); box-shadow:0 16px 48px rgb(0 0 0 / 12%); }
+.client-chrome-account, .client-chrome-updates { justify-content:flex-end; padding:72px 24px 24px; }
+.client-chrome-account .client-chrome-dialog { width:300px; }
+.client-chrome-updates .client-chrome-dialog { width:380px; }
+.client-chrome-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:12px; }
+.client-chrome-heading h2 { font-size:16px; font-weight:600; }
+.client-chrome-search { display:flex; align-items:center; gap:12px; padding:0 12px; border:1px solid var(--border-strong); border-radius:8px; }
+.client-chrome-search input { width:100%; min-height:44px; background:transparent; border:0; outline-offset:0; color:var(--text); font-size:13px; }
+.client-chrome-results > a { display:flex; flex-direction:column; gap:4px; padding:14px 8px; border-bottom:1px solid var(--border); color:var(--text); font-size:13px; }
+.client-chrome-results > a:hover { background:var(--surface-subtle); }
+.client-chrome-results small, .client-chrome-note, .client-menu-identity p { color:var(--text-muted); font-size:11px; }
+.client-chrome-results > p { padding:12px 4px; font-size:12px; }
+.client-menu-identity { padding:12px 0 20px; overflow-wrap:anywhere; font-size:14px; }
+.client-chrome-account .client-chrome-dialog > a, .client-chrome-account .client-chrome-dialog > button { display:flex; align-items:center; gap:12px; width:100%; min-height:44px; padding:12px; border-radius:8px; font-size:13px; }
+.client-chrome-account .client-chrome-dialog > a:hover { background:var(--surface-subtle); }
+.client-chrome-loading { display:grid; gap:12px; padding:20px 0; font-size:13px; }
+.client-skeleton { min-height:36px; border-radius:8px; background:var(--surface-subtle); }
+.client-ui .client-service-card::before { content:none; }
+.client-ui :is(.client-app-icon-button,.client-app-nav-link) { transition-duration:150ms; }
+@media(max-width:1100px) { .client-ui .client-dashboard-grid { grid-template-columns:1fr; } .client-header-search kbd { display:none; } }
+@media(max-width:767px) {
+ .client-ui .client-app-header { padding-inline:12px; gap:8px; }
+ .client-ui .client-app-sidebar { display:none; }
+ .client-ui .client-workspace-main { padding:24px 16px; padding-bottom:max(24px,env(safe-area-inset-bottom)); }
+ .client-header-search span,.client-avatar-name,.client-avatar-trigger > svg { display:none; }
+ .client-header-search { border:0; padding:8px; background:transparent; }
+ .client-ui .client-app-header-actions { gap:4px; }
+ .client-ui .client-app-brand-context { display:none; }
+ .client-premium-page-header { align-items:start; flex-direction:column; gap:16px; }
+ .client-ui.client-workspace-shell #client-main h1:not(.prose *) { font-size:28px; }
+ .client-chrome-account,.client-chrome-updates { padding:72px 12px 24px; }
+ .client-ui .client-dashboard-grid > aside { display:block; }
+ .client-stage-guide li { font-size:9px; }
+}
+@media(prefers-reduced-motion:reduce) { .client-ui *, .client-ui *::before, .client-ui *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
+.client-overview-skeleton { display:grid; gap:24px; }
+.client-overview-skeleton .client-skeleton { min-height:96px; }
+.client-overview-skeleton .client-skeleton-wide { min-height:160px; }
+.client-ui .client-overview .client-activity-row-heading h3 { font-weight:600; }
+.client-ui .client-overview .client-activity-row-heading > div > span::before { content:''; display:inline-block; width:5px; height:5px; margin-right:6px; border-radius:50%; background:currentColor; }
+.client-ui .client-overview .client-overview-metric { gap:10px; padding:16px; }
+.client-ui .client-overview .client-overview-metric-icon { width:28px; height:28px; flex-basis:28px; }
+.client-ui .client-step-slim { flex-wrap:wrap; }
+/* Final specificity follows the Client controls, including the shared-shell compatibility rules. */
+.client-ui #client-main .client-button.client-action-primary { background:var(--primary-bg); border-color:var(--primary-bg); color:var(--primary-text); }
+.client-ui.dark .client-overview-metric-attention { background:var(--danger-bg); border-color:var(--danger-border); }
+.client-ui.dark :is(.client-overview-metric-icon,.client-step-icon,.client-service-icon,.client-app-avatar) { background:var(--surface-subtle); color:var(--ink); border-color:var(--border); }
+.client-ui #client-main .client-panel-heading h2 { font-size:18px; font-weight:600; }
+@media(max-width:767px) { .client-stage-guide ol { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 8px; } .client-stage-guide li { font-size:11px; } }
+
+/* Phase 3: service discovery, request intake, and request follow-up. */
+.client-ui #client-main .client-services-catalog .client-list-tools {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:4px 0 18px;
+}
+.client-ui #client-main .client-services-catalog .client-search,
+.client-ui #client-main .client-services-catalog .client-filter {
+  min-height:42px; border:1px solid var(--border); border-radius:9px; background:var(--surface);
+  color:var(--text-muted); transition:border-color 150ms ease,box-shadow 150ms ease;
+}
+.client-ui #client-main .client-services-catalog .client-search { display:flex; align-items:center; gap:9px; width:min(100%,360px); padding:0 12px; }
+.client-ui #client-main .client-services-catalog .client-search:focus-within,
+.client-ui #client-main .client-services-catalog .client-filter:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent); }
+.client-ui #client-main .client-services-catalog .client-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--text); font-size:13px; }
+.client-ui #client-main .client-services-catalog .client-search input::placeholder { color:var(--text-subtle); }
+.client-ui #client-main .client-services-catalog .client-filter select { min-height:40px; max-width:100%; border:0; border-radius:9px; padding:0 34px 0 12px; background:transparent; color:var(--text); font-size:13px; }
+.client-ui #client-main .client-services-catalog .client-result-count { margin-left:auto; color:var(--text-subtle); font-size:12px; }
+.client-ui #client-main .client-services-catalog .client-service-card { position:relative; min-height:238px; border-color:var(--border); background:var(--surface); box-shadow:0 2px 7px rgb(20 30 43 / 3%); }
+.client-ui #client-main .client-services-catalog .client-service-card:hover { border-color:var(--border-strong); background:var(--surface); box-shadow:0 10px 26px rgb(20 30 43 / 7%); }
+.client-ui #client-main .client-services-catalog .client-service-card h2 { color:var(--ink); }
+.client-ui #client-main .client-services-catalog .client-service-card .client-action-primary { min-height:42px; }
+.client-ui #client-main .client-service-intake.client-request-form,
+.client-ui #client-main .client-request-success { border-color:var(--border); border-radius:12px; background:var(--surface); color:var(--text); box-shadow:0 5px 18px rgb(20 30 43 / 4%); }
+.client-ui #client-main .client-request-form > div:first-of-type { border-color:var(--border); }
+.client-ui #client-main .client-request-form input:not([type=checkbox]),
+.client-ui #client-main .client-response-form input:not([type=checkbox]),
+.client-ui #client-main .client-request-form select,
+.client-ui #client-main .client-response-form select { border-color:var(--border-strong); background:var(--surface); color:var(--text); }
+.client-ui #client-main .client-request-form :is(input,select,button):focus-visible,
+.client-ui #client-main .client-response-form :is(input,select,button):focus-visible,
+.client-ui #client-main .client-services-catalog :is(button,a):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.client-ui #client-main .client-request-form p { color:var(--text-muted); }
+.client-ui #client-main .client-request-success { border-left:3px solid var(--success-text); }
+.client-ui #client-main .client-request-success h2 { color:var(--ink); }
+.client-ui #client-main .client-request-success > :is(p,div,button) { color:var(--text-muted); }
+.client-ui #client-main .client-requests-page .client-list-tools { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.client-ui #client-main .client-requests-page .client-search,
+.client-ui #client-main .client-requests-page .client-filter { min-height:42px; border-color:var(--border); border-radius:9px; background:var(--surface); color:var(--text-muted); }
+.client-ui #client-main .client-requests-page .client-search { display:flex; align-items:center; gap:9px; width:min(100%,360px); padding:0 12px; }
+.client-ui #client-main .client-requests-page .client-search input { width:100%; min-height:40px; border:0; outline:0; background:transparent; color:var(--text); font-size:13px; }
+.client-ui #client-main .client-requests-page .client-search:focus-within,
+.client-ui #client-main .client-requests-page .client-filter:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent); }
+.client-ui #client-main .client-requests-page .client-filter select { min-height:40px; border:0; background:transparent; color:var(--text); }
+.client-ui #client-main .client-requests-page .client-result-count { margin-left:auto; color:var(--text-subtle); font-size:12px; }
+.client-ui #client-main .client-request-list { border-color:var(--border); border-radius:12px; background:var(--surface); box-shadow:0 2px 8px rgb(20 30 43 / 3%); }
+.client-ui #client-main .client-request-list-row { padding:22px 24px; transition:background-color 150ms ease; }
+.client-ui #client-main .client-request-list-row + .client-request-list-row { border-top:1px solid var(--border); }
+.client-ui #client-main .client-request-list-row:hover { background:var(--surface-subtle); }
+.client-ui #client-main .client-request-list-row h2 { color:var(--ink); }
+.client-ui #client-main .client-request-list-row > div:last-child { border-color:var(--border); }
+.client-ui #client-main .client-request-status > span { min-height:28px; gap:7px; border-color:var(--border); font-size:11px; }
+.client-ui #client-main .client-request-status > span::before { width:6px; height:6px; border-radius:50%; background:currentColor; content:""; }
+.client-ui #client-main .client-request-status-needs-information > span { border-color:var(--warning-border,var(--border)); background:var(--warning-bg,var(--surface-subtle)); color:var(--warning-text,var(--text)); }
+.client-ui #client-main .client-request-status-accepted > span,
+.client-ui #client-main .client-request-status-converted > span { border-color:var(--success-border); background:var(--success-bg); color:var(--success-text); }
+.client-ui #client-main .client-request-status-rejected > span { border-color:var(--danger-border); background:var(--danger-bg); color:var(--danger-text); }
+.client-ui #client-main .client-response-form { border-color:var(--border); border-radius:12px; background:var(--surface); box-shadow:0 5px 18px rgb(20 30 43 / 4%); }
+.client-ui #client-main .client-response-form > div:first-child,
+.client-ui #client-main .client-response-form > div:last-child { border-color:var(--border); }
+.client-ui #client-main .client-response-form label { color:var(--text); }
+.client-ui #client-main .client-request-list-row a,
+.client-ui #client-main .client-request-list-row button { transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease; }
+.client-ui.dark #client-main .client-request-status-needs-information > span { border-color:var(--warning-border); background:var(--warning-bg); color:var(--warning-text); }
+@media(max-width:767px) {
+  .client-ui #client-main .client-services-catalog .client-list-tools,
+  .client-ui #client-main .client-requests-page .client-list-tools { align-items:stretch; }
+  .client-ui #client-main .client-services-catalog .client-search,
+  .client-ui #client-main .client-requests-page .client-search { width:100%; }
+  .client-ui #client-main .client-services-catalog .client-filter,
+  .client-ui #client-main .client-requests-page .client-filter { flex:1; }
+  .client-ui #client-main .client-services-catalog .client-filter select,
+  .client-ui #client-main .client-requests-page .client-filter select { width:100%; }
+  .client-ui #client-main .client-services-catalog .client-result-count,
+  .client-ui #client-main .client-requests-page .client-result-count { margin-left:0; }
+  .client-ui #client-main .client-request-list-row { padding:18px 16px; }
+}
+
+/* Phase 4: shared matters, released documents, and version review. */
+.client-ui #client-main :is(.client-matters-page,.client-documents-page,.client-matter-detail) > .client-premium-page-header { border-bottom:1px solid var(--border); padding-bottom:20px; }
+.client-ui #client-main :is(.client-matters-page,.client-documents-page,.client-matter-detail) > .client-premium-page-header h1 { color:var(--ink); font-size:clamp(27px,2.7vw,36px); line-height:1.15; letter-spacing:-.035em; }
+.client-ui #client-main :is(.client-matters-page,.client-documents-page,.client-matter-detail) > .client-premium-page-header h1 + p { max-width:680px; margin-top:8px; color:var(--text-muted); font-size:14px; line-height:1.65; }
+.client-ui #client-main .client-matters-page .client-list-tools,
+.client-ui #client-main .client-documents-page .client-list-tools { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-search,
+.client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-filter { min-height:42px; border:1px solid var(--border); border-radius:9px; background:var(--surface); color:var(--text-muted); }
+.client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-search { display:flex; align-items:center; gap:9px; width:min(100%,360px); padding:0 12px; }
+.client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-search input { width:100%; min-height:40px; border:0; outline:0; background:transparent; color:var(--text); font-size:13px; }
+.client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-search:focus-within,
+.client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-filter:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent); }
+.client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-filter select { min-height:40px; border:0; background:transparent; color:var(--text); }
+.client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-result-count { margin-left:auto; color:var(--text-subtle); font-size:12px; }
+.client-ui #client-main .client-matter-list-card { min-height:218px; border-color:var(--border); border-radius:12px; background:var(--surface); box-shadow:0 2px 8px rgb(20 30 43 / 3%); transition:transform 160ms ease,border-color 160ms ease,box-shadow 160ms ease; }
+.client-ui #client-main .client-matter-list-card:hover { transform:translateY(-2px); border-color:var(--border-strong); box-shadow:0 10px 25px rgb(20 30 43 / 7%); }
+.client-ui #client-main .client-matter-list-card > div:last-of-type,
+.client-ui #client-main .client-matter-list-card > span:last-child { border-color:var(--border); }
+.client-ui #client-main .client-matter-list-card h2,
+.client-ui #client-main .client-document-list-row > span:first-child > span:first-child { color:var(--ink); }
+.client-ui #client-main .client-documents-page .client-document-list-row,
+.client-ui #client-main .client-matter-releases .client-document-list-row { min-height:82px; align-items:center; border-color:var(--border); border-radius:11px; background:var(--surface); box-shadow:0 2px 8px rgb(20 30 43 / 3%); transition:transform 150ms ease,border-color 150ms ease,box-shadow 150ms ease; }
+.client-ui #client-main :is(.client-documents-page,.client-matter-detail) .client-document-list-row:hover { transform:translateY(-1px); border-color:var(--border-strong); box-shadow:0 7px 18px rgb(20 30 43 / 6%); }
+.client-ui #client-main .client-document-list-row > span:first-child > span:first-child { font-size:15px; }
+.client-ui #client-main .client-document-list-row > span:first-child > span:nth-child(2) { color:var(--text-muted); }
+.client-ui #client-main .client-matter-detail > a:first-child,
+.client-ui #client-main .client-review-page > a:first-child { min-height:36px; border-radius:7px; transition:background-color 150ms ease; }
+.client-ui #client-main .client-matter-detail > a:first-child:hover,
+.client-ui #client-main .client-review-page > a:first-child:hover { background:var(--surface-subtle); }
+.client-ui #client-main .client-matter-detail > section[aria-labelledby="matter-documents-heading"] > h2 { font-size:18px; }
+.client-ui #client-main .client-matter-detail > section[aria-labelledby="matter-documents-heading"] > div:not(.client-matter-releases) { border:1px dashed var(--border-strong); border-radius:10px; background:var(--surface-subtle); padding:20px; color:var(--text-muted); }
+.client-ui #client-main .client-review-page > header { border-color:var(--border); padding-bottom:20px; }
+.client-ui #client-main .client-review-page > header h1 { color:var(--ink); font-size:clamp(28px,3vw,38px); line-height:1.15; letter-spacing:-.035em; }
+.client-ui #client-main .client-review-page > header > div:first-child > span { border-color:var(--success-border); background:var(--success-bg); color:var(--success-text); }
+.client-ui #client-main .client-review-layout { gap:18px; }
+.client-ui #client-main .client-review-preview,
+.client-ui #client-main .client-review-actions { border-color:var(--border); border-radius:12px; background:var(--surface); box-shadow:0 3px 12px rgb(20 30 43 / 4%); }
+.client-ui #client-main .client-review-preview > div:first-child { border-color:var(--border); }
+.client-ui #client-main .client-review-preview iframe { border-color:var(--border); background:#fff; }
+.client-ui #client-main .client-review-preview article { color:var(--text); }
+.client-ui #client-main .client-review-preview article :is(h1,h2,h3,h4) { color:var(--ink); }
+.client-ui #client-main .client-review-actions { border-top:3px solid var(--accent); padding:22px; }
+.client-ui #client-main .client-review-actions > div > span { min-height:28px; }
+.client-ui #client-main .client-review-actions > div > span::before { width:6px; height:6px; border-radius:50%; background:currentColor; content:""; }
+.client-ui #client-main .client-review-actions > div > span:has(svg) { border-color:var(--success-border); background:var(--success-bg); color:var(--success-text); }
+.client-ui #client-main .client-review-actions > div > span:has(svg)::before { display:none; }
+.client-ui #client-main .client-review-actions > div + p,
+.client-ui #client-main .client-review-actions > p { color:var(--text-muted); }
+.client-ui #client-main .client-review-actions > div:has(+ p) { margin-top:14px; }
+.client-ui #client-main .client-review-actions button { min-height:44px; border-radius:8px; transition:filter 150ms ease,background-color 150ms ease; }
+.client-ui #client-main .client-review-actions button:disabled { cursor:not-allowed; opacity:.55; }
+.client-ui #client-main .client-review-page .client-fulfillment-panel { border-color:var(--border); border-radius:12px; background:var(--surface); }
+.client-ui #client-main .client-review-page [role="alert"] { border-color:var(--danger-border); background:var(--danger-bg); color:var(--danger-text); }
+.client-ui #client-main .client-review-page [role="dialog"] { border-color:var(--border-strong); border-radius:13px; background:var(--surface); color:var(--text); }
+.client-ui #client-main .client-review-page [role="dialog"] textarea { border-color:var(--border-strong); background:var(--surface); color:var(--text); }
+.client-ui #client-main :is(.client-matters-page,.client-documents-page,.client-matter-detail,.client-review-page) :is(a,button,input,select,textarea):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+@media(max-width:767px) {
+  .client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-search { width:100%; }
+  .client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-filter { flex:1; }
+  .client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-filter select { width:100%; }
+  .client-ui #client-main :is(.client-matters-page,.client-documents-page) .client-result-count { margin-left:0; }
+  .client-ui #client-main .client-matter-list-card { min-height:0; padding:18px; }
+  .client-ui #client-main .client-review-actions { position:static; }
+  .client-ui #client-main .client-review-preview iframe { min-height:420px; height:68vh; }
+}
+
+/* Phase 5: secure signing and server-backed fulfillment. */
+.client-ui #client-main .client-signing-page > .client-premium-page-header,
+.client-ui #client-main .client-case-page > .client-premium-page-header { border-bottom:1px solid var(--border); padding-bottom:20px; }
+.client-ui #client-main :is(.client-signing-page,.client-case-page) > .client-premium-page-header h1 { color:var(--ink); font-size:clamp(27px,2.8vw,36px); line-height:1.16; letter-spacing:-.035em; }
+.client-ui #client-main :is(.client-signing-page,.client-case-page) > .client-premium-page-header h1 + p { max-width:680px; margin-top:8px; color:var(--text-muted); font-size:14px; line-height:1.65; }
+.client-ui #client-main .client-signing-page > section[role="status"],
+.client-ui #client-main .client-signing-page > section[role="alert"] { border-color:var(--success-border); background:var(--success-bg); color:var(--success-text); }
+.client-ui #client-main .client-signing-page > section[role="alert"] { border-color:var(--danger-border); background:var(--danger-bg); color:var(--danger-text); }
+.client-ui #client-main .client-signing-document,
+.client-ui #client-main .client-signing-actions,
+.client-ui #client-main .client-case-section { border-color:var(--border); border-radius:12px; background:var(--surface); color:var(--text); box-shadow:0 3px 12px rgb(20 30 43 / 4%); }
+.client-ui #client-main .client-signing-document > div:first-child,
+.client-ui #client-main .client-case-section > div:first-child { border-color:var(--border); }
+.client-ui #client-main .client-signing-document article { color:var(--text); line-height:1.8; }
+.client-ui #client-main .client-signing-document article :is(h1,h2,h3,h4) { color:var(--ink); }
+.client-ui #client-main .client-signing-actions { border-top:3px solid var(--accent); }
+.client-ui #client-main .client-signing-actions > div:first-child { max-width:720px; }
+.client-ui #client-main .client-signing-actions > div:first-child > p:last-child,
+.client-ui #client-main .client-signing-actions > p { color:var(--text-muted); }
+.client-ui #client-main .client-signature-pad { border-color:var(--border); background:var(--surface-subtle); }
+.client-ui #client-main .client-signing-actions > label { border-color:var(--border); background:var(--surface-subtle); color:var(--text); }
+.client-ui #client-main .client-signing-actions textarea,
+.client-ui #client-main .client-fulfillment-form :is(input,select) { border-color:var(--border-strong); background:var(--surface); color:var(--text); }
+.client-ui #client-main .client-signing-actions > div:last-child { border-color:var(--border); }
+.client-ui #client-main .client-signing-actions button,
+.client-ui #client-main .client-fulfillment-panel button { min-height:44px; border-radius:8px; transition:filter 150ms ease,border-color 150ms ease,background-color 150ms ease; }
+.client-ui #client-main .client-signing-actions button:disabled,
+.client-ui #client-main .client-fulfillment-panel button:disabled { cursor:not-allowed; opacity:.55; }
+.client-ui #client-main .client-fulfillment-panel { border:1px solid var(--border); border-top:3px solid var(--accent); border-radius:12px; background:var(--surface); color:var(--text); box-shadow:0 3px 12px rgb(20 30 43 / 4%); }
+.client-ui #client-main .client-fulfillment-panel > header { max-width:700px; }
+.client-ui #client-main .client-fulfillment-panel > header > p:last-child { color:var(--text-muted); }
+.client-ui #client-main .client-test-service-note { border-color:var(--warning-border); border-radius:9px; background:var(--warning-bg); color:var(--warning-text); }
+.client-ui #client-main .client-fulfillment-form label { color:var(--text); }
+.client-ui #client-main .client-fulfillment-form label > span { color:var(--text-muted); }
+.client-ui #client-main .client-fulfillment-quote { border-color:var(--border); border-radius:10px; background:var(--surface-subtle); color:var(--text); }
+.client-ui #client-main .client-fulfillment-quote > div:first-child > div:first-child > p:last-child { color:var(--ink); font-variant-numeric:tabular-nums; }
+.client-ui #client-main .client-fulfillment-quote > p { border-color:var(--warning-border); color:var(--warning-text); }
+.client-ui #client-main .client-fulfillment-feedback { border-radius:9px; }
+.client-ui #client-main .client-feedback-success { border-color:var(--success-border); background:var(--success-bg); color:var(--success-text); }
+.client-ui #client-main .client-feedback-error { border-color:var(--danger-border); background:var(--danger-bg); color:var(--danger-text); }
+.client-ui #client-main .client-feedback-info { border-color:var(--border); background:var(--surface-subtle); color:var(--text-muted); }
+.client-ui #client-main .client-case-section h2 { color:var(--ink); font-size:18px; }
+.client-ui #client-main .client-case-section > p { color:var(--text-muted); }
+.client-ui #client-main .client-case-section :is(li, time) { color:var(--text-muted); }
+.client-ui #client-main .client-case-section :is(a,button):focus-visible,
+.client-ui #client-main .client-signing-page :is(button,input,textarea):focus-visible,
+.client-ui #client-main .client-fulfillment-panel :is(button,input,select):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.client-ui #client-main .client-stage-current-task { margin-top:8px; color:var(--text-muted); font-size:11px; line-height:1.5; }
+.client-ui #client-main .client-stage-current-task strong { color:var(--text); font-weight:600; }
+.client-ui #client-main .client-fulfillment-form .client-required-mark { color:var(--danger-text); font-weight:700; }
+.client-ui.dark #client-main .client-test-service-note { border-color:var(--warning-border); background:var(--warning-bg); color:var(--warning-text); }
+@media(max-width:767px) {
+  .client-ui #client-main .client-signing-document,
+  .client-ui #client-main .client-signing-actions,
+  .client-ui #client-main .client-case-section,
+  .client-ui #client-main .client-fulfillment-panel { padding:18px; }
+  .client-ui #client-main .client-case-section .divide-y > a { align-items:flex-start; }
+  .client-ui #client-main .client-signing-actions > button { width:100%; }
+}
+
+/* Phase 6: account, contextual help, claim, and client entry states. */
+.client-ui #client-main .client-account-page > .client-premium-page-header,
+.client-ui #client-main .client-help-page > .client-premium-page-header { border-bottom:1px solid var(--border); padding-bottom:20px; }
+.client-ui #client-main :is(.client-account-page,.client-help-page) > .client-premium-page-header h1 { color:var(--ink); font-size:clamp(27px,2.8vw,36px); line-height:1.16; letter-spacing:-.035em; }
+.client-ui #client-main :is(.client-account-page,.client-help-page) > .client-premium-page-header h1 + p { margin-top:8px; color:var(--text-muted); font-size:14px; line-height:1.65; }
+.client-ui #client-main .client-account-profile,
+.client-ui #client-main .client-account-security { border-color:var(--border); border-radius:12px; background:var(--surface); color:var(--text); box-shadow:0 3px 12px rgb(20 30 43 / 4%); }
+.client-ui #client-main .client-account-profile > div:first-child { border-color:var(--border); }
+.client-ui #client-main .client-account-profile dl > div + div { border-color:var(--border); }
+.client-ui #client-main .client-account-profile dl dt,
+.client-ui #client-main .client-account-profile > p,
+.client-ui #client-main .client-account-security > p { color:var(--text-muted); }
+.client-ui #client-main .client-account-profile > p { border-color:var(--border); background:var(--surface-subtle); }
+.client-ui #client-main .client-account-security { border-top:3px solid var(--accent); }
+.client-ui #client-main .client-account-security [role="status"] { border-color:var(--success-border); background:var(--success-bg); color:var(--success-text); }
+.client-ui #client-main .client-account-security [role="alert"] { border-color:var(--danger-border); background:var(--danger-bg); color:var(--danger-text); }
+.client-ui #client-main .client-help-search { display:flex; align-items:center; gap:10px; width:min(100%,480px); min-height:44px; border:1px solid var(--border); border-radius:9px; background:var(--surface); padding:0 13px; color:var(--text-muted); }
+.client-ui #client-main .client-help-search:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent); }
+.client-ui #client-main .client-help-search input { width:100%; min-width:0; min-height:42px; border:0; outline:0; background:transparent; color:var(--text); font-size:13px; }
+.client-ui #client-main .client-help-search input::placeholder { color:var(--text-subtle); }
+.client-ui #client-main .client-help-page > section[aria-label="Help topics"] { border-color:var(--border); border-radius:12px; background:var(--surface); box-shadow:0 3px 12px rgb(20 30 43 / 4%); }
+.client-ui #client-main .client-help-topic + .client-help-topic { border-color:var(--border); }
+.client-ui #client-main .client-help-disclosure { width:100%; }
+.client-ui #client-main .client-help-disclosure summary { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:40px; cursor:pointer; color:var(--ink); font-size:15px; font-weight:600; list-style:none; }
+.client-ui #client-main .client-help-disclosure summary::-webkit-details-marker { display:none; }
+.client-ui #client-main .client-help-disclosure summary svg { flex:0 0 auto; color:var(--text-subtle); transition:transform 150ms ease; }
+.client-ui #client-main .client-help-disclosure[open] summary svg { transform:rotate(180deg); }
+.client-ui #client-main .client-help-disclosure p { max-width:760px; color:var(--text-muted); }
+.client-ui #client-main .client-help-privacy-note { border-color:var(--border); border-left:3px solid var(--accent); border-radius:10px; background:var(--surface-subtle); }
+.client-ui #client-main .client-help-privacy-note p { color:var(--text-muted); }
+.client-ui #client-main .client-help-no-results { padding:30px 20px; text-align:center; }
+.client-ui #client-main .client-help-no-results h2 { color:var(--ink); font-size:16px; font-weight:600; }
+.client-ui #client-main .client-help-no-results p { margin-top:6px; color:var(--text-muted); font-size:13px; }
+.client-ui #client-main .client-claim-page { border-color:var(--border); border-left:3px solid var(--accent); border-radius:12px; background:var(--surface); color:var(--text); box-shadow:0 7px 24px rgb(20 30 43 / 5%); }
+.client-ui #client-main .client-claim-page > p { color:var(--text-muted); }
+.client-ui #client-main .client-claim-page [role="alert"] { border:1px solid var(--danger-border); background:var(--danger-bg); color:var(--danger-text); }
+.client-ui #client-main .client-claim-page button { min-height:44px; border-radius:8px; }
+.client-ui #client-main :is(.client-account-page,.client-help-page,.client-claim-page) :is(a,button,input,summary):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.client-auth { position:relative; isolation:isolate; background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--color-cyan-signal) 8%,transparent),transparent 46%),var(--color-stone-canvas); }
+.client-auth-card { position:relative; border-color:var(--color-stone-border); border-top:3px solid var(--color-cyan-edge); border-radius:14px; box-shadow:0 18px 50px rgb(25 35 44 / 9%); }
+.client-auth-card > a:first-child { color:var(--color-ink-black); }
+.client-auth-card :is(h1,h2) { letter-spacing:-.035em; }
+.client-auth-card form > label { line-height:1.5; }
+.client-auth-card [role="status"] { border:1px solid var(--color-stone-border); border-radius:9px; background:var(--color-paper-mist); padding:12px; }
+.client-auth-card [role="alert"] { border:1px solid #fecaca; border-radius:9px; background:#fef2f2; padding:12px; color:#991b1b; }
+.client-auth-card > a[class*="bg-sky-700"],
+.client-auth-card form button[class*="bg-sky-700"] { min-height:46px; border-radius:9px; }
+.client-auth-card :is(input,button,a):focus-visible { outline-offset:3px; }
+.client-auth-card .client-verification-loading { margin-top:20px; }
+@media(max-width:767px) {
+  .client-ui #client-main .client-help-search { width:100%; }
+  .client-ui #client-main .client-help-topic { padding:17px 15px; gap:12px; }
+  .client-ui #client-main .client-help-topic > span { width:34px; height:34px; }
+  .client-auth { align-items:flex-start; padding-top:max(24px,env(safe-area-inset-top)); }
+  .client-auth-card { padding:24px; }
+}
+
+/* Phase 1 representative page compositions: overview, service catalogue, document review. */
+.client-ui .client-overview-banner {
+  --ink:#fff; --text:#f3f5f8; --text-muted:#d1d8e1; --text-subtle:#d1d8e1;
+  --border:rgb(255 255 255 / 19%); --border-strong:rgb(255 255 255 / 32%);
+  --surface:#1e3a5f; --surface-subtle:rgb(255 255 255 / 9%);
+  --primary-bg:#fff; --primary-text:#172b43; --accent:#d3e2f3;
+  position:relative; display:flex; min-height:204px; align-items:center; justify-content:space-between; gap:32px;
+  overflow:hidden; border:1px solid #294768; border-radius:14px; background:#1e3a5f; padding:30px 34px;
+  color:#fff; box-shadow:0 12px 30px rgb(21 41 65 / 10%);
+}
+.client-ui .client-overview-banner::after { position:absolute; right:23%; bottom:-118px; width:280px; height:280px; border:1px solid rgb(255 255 255 / 10%); border-radius:50%; content:""; pointer-events:none; }
+.client-ui .client-overview-banner-copy { position:relative; z-index:1; min-width:0; flex:1; }
+.client-ui .client-overview-banner-kicker { margin:0 0 10px; color:#d3e2f3; font-size:11px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; }
+.client-ui .client-overview-banner .client-premium-page-header { align-items:flex-end; gap:24px; border:0; padding:0; }
+.client-ui .client-overview-banner .client-page-eyebrow { display:none; }
+.client-ui .client-overview-banner .client-premium-page-header h1 { color:#fff!important; font-size:clamp(27px,3vw,36px)!important; font-weight:600; letter-spacing:-.035em; }
+.client-ui .client-overview-banner .client-premium-page-header h1 + p { max-width:520px; margin-top:8px; color:#d1d8e1!important; font-size:14px; }
+.client-ui .client-overview-banner .client-refresh-context { color:#d1d8e1; }
+.client-ui .client-overview-banner .client-button-ghost,
+.client-ui .client-overview-banner .client-button-ghost:hover { color:#fff; }
+.client-ui .client-overview-banner .client-button.client-action-primary { background:#fff; border-color:#fff; color:#172b43; }
+.client-ui .client-overview-banner .client-button.client-action-primary:hover { background:#edf2f8; color:#172b43; }
+.client-ui .client-overview-banner-note { position:relative; z-index:1; display:flex; align-items:center; gap:14px; max-width:245px; border-left:1px solid rgb(255 255 255 / 22%); padding:8px 0 8px 22px; color:#d1d8e1; font-size:11px; line-height:1.7; }
+.client-ui .client-overview-banner-note p { margin:0; }
+.client-ui .client-overview-banner-note strong { color:#fff; font-size:12px; font-weight:500; }
+.client-ui .client-overview-banner-mark { display:grid; width:40px; height:40px; flex:0 0 40px; place-items:center; border:1px solid rgb(255 255 255 / 32%); border-radius:10px; color:#fff; font-size:12px; font-weight:600; letter-spacing:-.04em; }
+.client-ui .client-overview > section[aria-label="Workspace summary"] { gap:12px; }
+.client-ui .client-overview .client-overview-metric { min-height:106px; border-radius:10px; padding:17px 18px; transition:border-color 160ms ease,box-shadow 160ms ease,transform 160ms ease; }
+.client-ui .client-overview .client-overview-metric:hover { transform:translateY(-2px); border-color:var(--border-strong); box-shadow:0 6px 16px rgb(12 10 9 / 5%); }
+
+.client-ui .client-services-catalog .client-service-grid { align-items:stretch; }
+.client-ui .client-services-catalog .client-service-card { min-height:224px; border-radius:12px; padding:20px 22px; transition:border-color 160ms ease,box-shadow 160ms ease,transform 160ms ease; }
+.client-ui .client-services-catalog .client-service-card:hover { transform:translateY(-2px); border-color:var(--border-strong); box-shadow:0 8px 22px rgb(12 10 9 / 6%); }
+.client-ui .client-services-catalog .client-service-card-top { display:flex; align-items:center; justify-content:space-between; margin:0 0 18px; }
+.client-ui .client-services-catalog .client-service-icon { width:38px; height:38px; border:1px solid var(--border); border-radius:9px; }
+.client-ui .client-services-catalog .client-service-card > p:first-of-type { color:var(--accent); font-size:10px; letter-spacing:.11em; }
+.client-ui .client-services-catalog .client-service-card h2 { min-height:2.7em; font-size:17px; line-height:1.35; }
+.client-ui .client-services-catalog .client-service-card > p:nth-of-type(2) { font-size:13px; line-height:1.65; }
+.client-ui .client-services-catalog .client-service-card .client-action-primary { border-radius:8px; }
+
+.client-ui .client-review-page > header { border-color:var(--border); padding-bottom:20px; }
+.client-ui .client-review-page > header h1 { font-size:clamp(26px,2.6vw,34px)!important; line-height:1.2; }
+.client-ui .client-review-page .client-review-layout { gap:18px; }
+.client-ui .client-review-preview,
+.client-ui .client-review-actions { border-radius:12px; box-shadow:0 2px 8px rgb(12 10 9 / 3%); }
+.client-ui .client-review-preview { padding:14px; }
+.client-ui .client-review-preview iframe { border-radius:8px; }
+.client-ui .client-review-actions { border-top:3px solid var(--accent); padding:22px; }
+.client-ui .client-review-actions button { min-height:44px; border-radius:8px; }
+.client-ui .client-review-page [role="dialog"] { border-radius:12px; }
+.client-ui.dark .client-overview-banner { --primary-bg:#fafaf9; --primary-text:#0c0a09; border-color:#343b45; background:#202630; }
+.client-ui.dark .client-overview-banner .client-button.client-action-primary { background:#fafaf9; border-color:#fafaf9; color:#0c0a09; }
+.client-ui.dark .client-overview-banner .client-button.client-action-primary:hover { background:#e7e5e4; }
+.client-ui .client-overview-metric-attention { background:var(--accent-soft); border-color:color-mix(in srgb,var(--accent) 35%,var(--border)); }
+.client-ui .client-overview-metric-attention .client-overview-metric-title,
+.client-ui .client-overview-metric-attention .client-overview-metric-value { color:var(--accent); }
+.client-ui.dark .client-overview-metric-attention { background:var(--accent-soft); border-color:color-mix(in srgb,var(--accent) 45%,var(--border)); }
+.client-ui #client-main .client-next-steps .client-panel-heading { padding-block:15px; background:var(--surface-subtle); }
+.client-ui #client-main .client-step-row { min-height:96px; gap:14px; padding:16px 20px; }
+.client-ui #client-main .client-step-row + .client-step-row { border-top-color:var(--border); }
+.client-ui #client-main .client-step-row .client-step-icon { width:38px; height:38px; flex:0 0 38px; border:1px solid var(--border); border-radius:10px; }
+.client-ui #client-main .client-step-copy { min-width:0; }
+.client-ui #client-main .client-step-copy h3 { font-size:14px; font-weight:600; }
+.client-ui #client-main .client-step-copy > p { font-size:12px; line-height:1.55; }
+.client-ui #client-main .client-step-copy .client-step-deadline { margin-top:5px; font-size:11px; }
+.client-ui #client-main .client-step-due-soon .client-step-icon { border-color:var(--warning-border); background:var(--warning-bg); color:var(--warning-text); }
+.client-ui #client-main .client-step-urgency { flex:0 0 auto; border:1px solid var(--warning-border); border-radius:999px; background:var(--warning-bg); padding:4px 8px; color:var(--warning-text); font-size:10px; font-weight:600; }
+.client-ui #client-main .client-step-action { min-height:40px; flex:0 0 auto; border-radius:8px; padding:9px 12px; font-size:12px; }
+.client-ui .client-dashboard-grid > div > section > .client-panel-heading-plain { margin-bottom:0; }
+.client-ui .client-dashboard-grid > div > section > .client-panel-heading-plain h2 { font-size:19px; }
+.client-ui .client-dashboard-grid > aside .client-help-panel { border-left:3px solid var(--accent); }
+@media(max-width:900px) {
+  .client-ui .client-overview-banner { align-items:flex-start; }
+  .client-ui .client-overview-banner-note { display:none; }
+}
+@media(max-width:767px) {
+  .client-ui .client-overview-banner { min-height:0; padding:22px 20px; }
+  .client-ui .client-overview-banner .client-premium-page-header { align-items:flex-start; }
+  .client-ui .client-overview-banner .client-page-actions { width:100%; justify-content:space-between; gap:8px; }
+  .client-ui .client-overview-banner .client-refresh-context { font-size:10px; }
+  .client-ui .client-overview-banner .client-button.client-action-primary { min-height:42px; padding-inline:12px; font-size:12px; }
+  .client-ui .client-services-catalog .client-service-card { min-height:0; padding:18px; }
+  .client-ui .client-services-catalog .client-service-card h2 { min-height:0; }
+  .client-ui .client-review-actions { position:static; }
+  .client-ui .client-review-preview iframe { min-height:55vh; }
+  .client-ui #client-main .client-step-row { gap:10px; padding:15px 14px; }
+  .client-ui #client-main .client-step-copy { flex:1 1 calc(100% - 52px); }
+  .client-ui #client-main .client-step-urgency { margin-left:48px; }
+  .client-ui #client-main .client-step-action { margin-left:auto; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .client-ui .client-overview .client-overview-metric:hover,
+  .client-ui .client-services-catalog .client-service-card:hover { transform:none; }
+}

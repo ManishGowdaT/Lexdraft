@@ -8,7 +8,7 @@ import '../components/client/client-auth.css';
 export const ClientRegistrationPage: React.FC = () => {
   const [search] = useSearchParams();
   const returnTo = getSafeReturnTo(search.get('returnTo'));
-  const loginLink = '/client/login' + (returnTo ? '?returnTo=' + encodeURIComponent(returnTo) : '');
+  const loginLink = '/login' + (returnTo ? '?returnTo=' + encodeURIComponent(returnTo) : '');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,8 +25,8 @@ export const ClientRegistrationPage: React.FC = () => {
     finally { setSubmitting(false); }
   };
 
-  return <main className="client-auth flex min-h-screen items-center justify-center px-4 py-10">
-    <section className="w-full max-w-md rounded-xl border border-[#d9d8d1] bg-white p-7 shadow-xl sm:p-9" aria-labelledby="client-register-heading">
+  return <main className="client-auth client-registration-page flex min-h-screen items-center justify-center px-4 py-10">
+    <section className="client-auth-card w-full max-w-md rounded-xl border border-[#d9d8d1] bg-white p-7 shadow-xl sm:p-9" aria-labelledby="client-register-heading">
       <Link to="/" className="mb-7 flex items-center justify-center gap-2 text-sm font-semibold"><Scale size={20} aria-hidden="true"/>LexDraft</Link>
       {submitted ? <div role="status" className="text-center">
         <h1 id="client-register-heading" className="text-2xl font-semibold">Check your email</h1>

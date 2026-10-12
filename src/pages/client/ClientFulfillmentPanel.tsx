@@ -122,28 +122,28 @@ export function ClientFulfillmentPanel({ releaseId, matterId }: { releaseId: str
   if (state.error) return <p role="alert" className={card}>{state.error}</p>;
   if (!state.data?.permissions.canPay) return null;
 
-  return <section className={`${card} mt-6 space-y-6 p-5 sm:p-7`} aria-labelledby="fulfillment-heading" aria-busy={busy}>
+  return <section className={`${card} client-fulfillment-panel mt-6 space-y-6 p-5 sm:p-7`} aria-labelledby="fulfillment-heading" aria-busy={busy}>
     <header>
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-cyan-edge)]">Optional service</p>
       <h2 id="fulfillment-heading" className="mt-2 text-xl font-semibold">Arrange payment and fulfillment</h2>
       <p className="mt-2 text-sm leading-6 text-[var(--color-warm-gray)]">Choose delivery or pickup and review the server-prepared total before checkout.</p>
     </header>
 
-    <div className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950" role="note">
+    <div className="client-test-service-note flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950" role="note">
       <Info size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
       <p className="text-sm leading-6"><strong>TEST service:</strong> The existing provider uses Razorpay TEST payments and simulated delivery. This does not collect a live production payment.</p>
     </div>
 
-    <form onSubmit={arrange} className="grid gap-4 sm:grid-cols-2">
+    <form onSubmit={arrange} className="client-fulfillment-form grid gap-4 sm:grid-cols-2">
       <label className="text-sm font-medium">Delivery option
         <select value={option} onChange={event => { setOption(event.target.value); setQuote(null); }} className={inputClass}>
           {['STANDARD', 'NEXT_DAY', 'SAME_DAY', 'SELF_PICKUP'].map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
         </select>
       </label>
-      <label className="text-sm font-medium">Recipient name
+      <label className="text-sm font-medium">Recipient name <span aria-hidden="true" className="client-required-mark">*</span><span className="sr-only">(required)</span>
         <input maxLength={120} required autoComplete="name" value={name} onChange={event => { setName(event.target.value); setQuote(null); }} className={inputClass} />
       </label>
-      <label className="text-sm font-medium">Phone
+      <label className="text-sm font-medium">Phone <span aria-hidden="true" className="client-required-mark">*</span><span className="sr-only">(required)</span>
         <input type="tel" maxLength={24} required autoComplete="tel" value={phone} onChange={event => { setPhone(event.target.value); setQuote(null); }} className={inputClass} />
       </label>
       <label className="text-sm font-medium">Delivery address{option !== 'SELF_PICKUP' && <span aria-hidden="true"> *</span>}
@@ -157,7 +157,7 @@ export function ClientFulfillmentPanel({ releaseId, matterId }: { releaseId: str
       </div>
     </form>
 
-    {quote && <section className="rounded-lg border border-[var(--color-stone-border)] bg-[var(--color-paper-mist)] p-4 sm:p-5" aria-label="Server quote">
+    {quote && <section className="client-fulfillment-quote rounded-lg border border-[var(--color-stone-border)] bg-[var(--color-paper-mist)] p-4 sm:p-5" aria-label="Server quote">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Server-prepared total</p>
@@ -170,7 +170,7 @@ export function ClientFulfillmentPanel({ releaseId, matterId }: { releaseId: str
       {quote.totalPaise > 0 && <p className="mt-4 border-t border-[var(--color-stone-border)] pt-3 text-xs leading-5 text-amber-900"><strong>TEST checkout only.</strong> Payment is not collected as a live production transaction; delivery remains simulated.</p>}
     </section>}
 
-    {message && <p role={feedbackKind === 'error' ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-lg border p-3 text-sm leading-6 ${feedbackKind === 'success'
+    {message && <p role={feedbackKind === 'error' ? 'alert' : 'status'} className={`client-fulfillment-feedback client-feedback-${feedbackKind} flex items-start gap-2 rounded-lg border p-3 text-sm leading-6 ${feedbackKind === 'success'
       ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
       : feedbackKind === 'error'
         ? 'border-rose-200 bg-rose-50 text-rose-900'

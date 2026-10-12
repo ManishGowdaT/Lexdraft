@@ -20,9 +20,9 @@ import {
 import { initialUsers, initialOrganization } from '../data/initialData';
 import { checkPermission, canUpdateTask } from '../utils/permissions';
 import { dataRepository } from '../services/dataRepository';
-import { api, setAccessToken } from '../services/api';
+import { api, getAuthEpoch, invalidateAuthSession, setAccessToken } from '../services/api';
 import { initializeSessionOnce } from '../services/sessionInitialization';
-import { getNavTabFromPath, getPathForTab, getWizardPathWithTaskId } from '../routing';
+import { getNavTabFromPath, getPathForTab, getSafeReturnTo, getWizardPathWithTaskId } from '../routing';
 import { migrateLegacyRememberedCredentials } from '../utils/rememberedCredentials';
 import { createSessionScopedSetter } from '../utils/sessionScopedState';
 import { parseUserRole } from '../utils/roles';
@@ -62,6 +62,7 @@ interface AppContextType {
   // Auth
   isAuthenticated: boolean;
   isAuthChecking: boolean;
+  isLoggingOut: boolean;
   currentUser: User;
   users: User[];
   updateUserActionPermissions: (userId: string, permissions: { canInviteClients: boolean; canDownloadDocuments: boolean }) => Promise<User | null>;
@@ -74,9 +75,8 @@ interface AppContextType {
   setIsCommandPaletteOpen: (open: boolean) => void;
   toast: { message: string; type: 'success' | 'info' | 'warning' | 'error' } | null;
   showToast: (message: string, type?: 'success' | 'info' | 'warning' | 'error') => void;
-  login: (email: string, password?: string, expectedRole?: UserRole) => Promise<UserRole | null>;
+  login: (email: string, password: string) => Promise<UserRole | null>;
   logout: () => Promise<void>;
-  switchUser: (email: string, password?: string) => Promise<boolean>;
 
   // Domain State
   clients: Client[];
@@ -150,6 +150,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const navigate = useNavigate();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
+  const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
   const authSessionGenerationRef = useRef(0);
   const renderSessionGeneration = authSessionGenerationRef.current;
   const [users, setUsersState] = useState<User[]>([]);
@@ -324,9 +325,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // development; callers share the in-flight refresh/profile request sequence.
   useEffect(() => {
     let isCurrentEffect = true;
+    const sessionEpoch = getAuthEpoch();
 
     void initializeSessionOnce().then((user) => {
-      if (!isCurrentEffect) return;
+      if (!isCurrentEffect || sessionEpoch !== getAuthEpoch()) return;
       if (user) {
         setCurrentUser(user);
         setIsAuthenticated(true);
@@ -483,28 +485,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!isAuthenticated) return;
 
     const handleSessionExpired = () => {
-      const isClientRoute = window.location.pathname === '/client' || window.location.pathname.startsWith('/client/');
+      invalidateAuthSession(true);
       clearAuthenticatedWorkspaceState();
-      const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      navigateTo(`${isClientRoute ? '/client/login' : '/login'}?returnTo=${encodeURIComponent(returnTo)}`, { replace: true });
+      const returnTo = getSafeReturnTo(`${window.location.pathname}${window.location.search}`);
+      navigateTo(`/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`, { replace: true });
       showToast('Your session has expired. Please sign in again.', 'warning');
     };
 
     window.addEventListener('lexdraft:session-expired', handleSessionExpired);
-    return () => window.removeEventListener('lexdraft:session-expired', handleSessionExpired);
+    const handleRemoteInvalidation = () => {
+      clearAuthenticatedWorkspaceState();
+      const returnTo = getSafeReturnTo(`${window.location.pathname}${window.location.search}`);
+      navigateTo(`/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`, { replace: true });
+      showToast('Your session changed in another tab. Please sign in again.', 'warning');
+    };
+    window.addEventListener('lexdraft:session-invalidated', handleRemoteInvalidation);
+    return () => {
+      window.removeEventListener('lexdraft:session-expired', handleSessionExpired);
+      window.removeEventListener('lexdraft:session-invalidated', handleRemoteInvalidation);
+    };
   }, [isAuthenticated, clearAuthenticatedWorkspaceState, navigateTo, showToast]);
 
   // Auth Methods
-  const login = async (email: string, password?: string, expectedRole?: UserRole): Promise<UserRole | null> => {
-    const sessionGeneration = authSessionGenerationRef.current;
+  const login = async (email: string, password: string): Promise<UserRole | null> => {
+    setIsLoggingOut(false);
+    invalidateAuthSession(true);
+    const sessionGeneration = ++authSessionGenerationRef.current;
     try {
-      const res = await api.post('/auth/login', {
+      const res = await api.authPost('/auth/login', {
         email,
-        password: password || 'password123',
-          ...(expectedRole === 'boss' ? { expectedRole: 'BOSS' } : expectedRole === 'employee' ? { expectedRole: 'EMPLOYEE' } : expectedRole === 'client' ? { expectedRole: 'CLIENT' } : {}),
+        password,
       });
       if (sessionGeneration !== authSessionGenerationRef.current) return null;
-      authSessionGenerationRef.current += 1;
       const token = res.data.accessToken;
       setAccessToken(token);
 
@@ -543,66 +555,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = async () => {
     // Start the request while the bearer token is still available, then clear
     // local authorization and workspace data without waiting on the network.
-    const logoutRequest = api.post('/auth/logout').catch((error) => {
-      console.warn('Logout request completed with warnings', error);
-    });
-
+    const logoutRequest = api.authPost('/auth/logout');
+    setIsLoggingOut(true);
+    invalidateAuthSession(true);
     clearAuthenticatedWorkspaceState();
-    navigateTo('/', { replace: true });
-    showToast('Signed out successfully.', 'info');
-    await logoutRequest;
-  };
-  const switchUser = async (email: string, password?: string): Promise<boolean> => {
-    const sessionGeneration = authSessionGenerationRef.current;
+    navigateTo('/login', { replace: true });
     try {
-      const res = await api.post('/auth/login', { email, password: password || 'password123', isSwitch: true });
-      if (sessionGeneration !== authSessionGenerationRef.current) return false;
-      const token = res.data.accessToken;
-      setAccessToken(token);
-
-      const user = res.data.user;
-      const mappedUser: User = {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: parseUserRole(user.role),
-        title: user.title || 'Legal Professional',
-        avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
-        status: 'online',
-        canInviteClients: user.canInviteClients !== false,
-        canDownloadDocuments: user.canDownloadDocuments !== false
-      };
-
-      // Clear selection states to prevent stale selected data rendering
-      setSelectedTemplateId(null);
-      setSelectedDocumentId(null);
-      setSelectedTaskId(null);
-
-      // Force state clean slate
-      setUsers([]);
-      setOrganization(initialOrganization);
-      setClients([]);
-      setMatters([]);
-      setTemplates([]);
-      setDocuments([]);
-      setTasks([]);
-      setActivityLogs([]);
-      setNotifications([]);
-
-      setCurrentUser(mappedUser);
-      if (mappedUser.role === 'client') navigateTo('/client', { replace: true });
-      else setActiveTab(mappedUser.role === 'boss' ? 'boss_dashboard' : 'employee_dashboard');
-      setIsAuthenticated(true);
-      setIsAuthChecking(false);
-      authSessionGenerationRef.current += 1;
-
-      showToast(`Switched account to ${mappedUser.name}!`, 'success');
-      return true;
-    } catch (err: any) {
-      throw new Error(err.message || 'Authentication failed. Please verify credentials.');
+      await logoutRequest;
+      showToast('Signed out successfully.', 'info');
+    } catch (error: any) {
+      showToast(error.message || 'You are signed out on this device, but server session revocation could not be confirmed. Check your connection and sign in again.', 'warning');
     }
   };
-
   // Client & Matter Actions
   const createClient = async (name: string, email: string, phone: string): Promise<Client | null> => {
     if (!name.trim() || !email.trim() || !phone.trim()) {
@@ -1209,6 +1173,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider value={{
       isAuthenticated,
       isAuthChecking,
+      isLoggingOut,
       currentUser,
       users,
       updateUserActionPermissions,
@@ -1223,7 +1188,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast,
       login,
       logout,
-      switchUser,
       clients,
       matters,
       templates,

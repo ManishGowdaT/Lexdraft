@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
+import { PageLoading } from '../components/common/PageLoading';
 import { useApp } from '../context/AppContext';
 import { Scale, Lock, Sparkles, Sun, Moon } from 'lucide-react';
 import '../components/client/client-auth.css';
@@ -49,7 +50,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
       await api.post(`/auth/reset-password/${token}`, { password });
       setSuccess(true);
       showToast('Password reset successfully. All sessions were signed out; please sign in again.', 'success');
-      setTimeout(() => { window.location.href = '/client/login'; }, 3000);
+      setTimeout(() => { window.location.href = '/login'; }, 3000);
     } catch (err: any) {
       showToast(err.message || 'Failed to reset password. Please try again.', 'error');
     } finally {
@@ -89,10 +90,7 @@ export const ResetPasswordPage: React.FC<ResetPasswordPageProps> = ({ token }) =
         <div className="w-full max-w-md card-neutral p-8 space-y-6 relative overflow-hidden">
           
           {loading && (
-            <div role="status" aria-live="polite" className="flex flex-col items-center justify-center py-12 space-y-4">
-              <div className="w-10 h-10 border-4 border-[var(--color-electric-blue)] border-t-transparent rounded-full animate-spin"></div>
-              <p className="text-xs text-[var(--color-fog)] font-light">Validating reset link...</p>
-            </div>
+            <PageLoading message="Validating reset link…" />
           )}
 
           {!loading && error && (

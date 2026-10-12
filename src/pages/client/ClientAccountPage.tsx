@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, KeyRound, Mail, UserRound } from 'lucide-react';
 import { api } from '../../services/api';
 import { useApp } from '../../context/AppContext';
+import { ClientPageHeader } from '../../components/client/ClientPrimitives';
 
 export const ClientAccountPage: React.FC = () => {
   const { currentUser } = useApp();
@@ -23,14 +24,11 @@ export const ClientAccountPage: React.FC = () => {
     }
   };
 
-  return <div className="mx-auto max-w-4xl space-y-8">
-    <header className="max-w-2xl border-b border-[var(--color-stone-border)] pb-6">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-cyan-edge)]">Personal settings</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Account</h1>
-      <p className="mt-3 text-base leading-7 text-[var(--color-warm-gray)]">Review the contact details associated with your sign-in.</p>
-    </header>
+  return <div className="client-account-page mx-auto w-full space-y-6">
+    <ClientPageHeader eyebrow="Your account" title="Account" subtitle="Review the identity and security details linked to your Client sign-in." />
 
-    <section className="overflow-hidden rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)]" aria-labelledby="profile-title">
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+    <section className="client-account-profile overflow-hidden rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)]" aria-labelledby="profile-title">
       <div className="flex items-center gap-3 border-b border-[var(--color-stone-border)] px-5 py-4 sm:px-6">
         <span className="grid size-10 place-items-center rounded-full bg-[var(--color-paper-mist)] text-[var(--color-cyan-edge)]"><UserRound size={18} aria-hidden="true" /></span>
         <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Account details</p><h2 id="profile-title" className="mt-1 text-lg font-semibold">Profile</h2></div>
@@ -52,7 +50,7 @@ export const ClientAccountPage: React.FC = () => {
       <p className="border-t border-[var(--color-stone-border)] bg-[var(--color-paper-mist)] px-5 py-4 text-sm leading-6 text-[var(--color-warm-gray)] sm:px-6">For a name or email correction, contact your legal team. Email changes require verification and are not available from this page.</p>
     </section>
 
-    <section className="rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-6" aria-labelledby="password-title">
+    <section className="client-account-security rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-6" aria-labelledby="password-title">
       <div className="flex items-center gap-3">
         <span className="grid size-10 place-items-center rounded-full bg-[var(--color-paper-mist)] text-[var(--color-cyan-edge)]"><KeyRound size={18} aria-hidden="true" /></span>
         <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Sign-in protection</p><h2 id="password-title" className="mt-1 text-lg font-semibold">Password and security</h2></div>
@@ -64,5 +62,6 @@ export const ClientAccountPage: React.FC = () => {
         <Mail size={16} aria-hidden="true" />{sending ? 'Sending reset link…' : 'Send password reset link'}
       </button>
     </section>
+    </div>
   </div>;
 };

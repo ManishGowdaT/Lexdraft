@@ -2,7 +2,7 @@
 .client-auth {
   --client-action-label: var(--color-ink-black);
   --radius-buttons: 12px;
-  background: var(--color-stone-canvas);
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--color-cyan-signal) 8%, transparent), transparent 46%), var(--color-stone-canvas);
   color: var(--color-ink-black);
   font-family: var(--font-inter);
 }
@@ -59,16 +59,16 @@
 
 .client-auth :is(button, a)[class*="bg-sky-700"],
 .client-auth :is(button, a)[class*="bg-slate-900"] {
-  border-color: var(--color-cyan-signal);
-  background: var(--color-primary-action-fill);
-  color: var(--client-action-label);
+  border-color: var(--color-ink-black);
+  background: var(--color-ink-black);
+  color: #ffffff;
   font-weight: 600;
 }
 
 .client-auth :is(button, a)[class*="bg-sky-700"]:not(:disabled):hover,
 .client-auth :is(button, a)[class*="bg-slate-900"]:not(:disabled):hover {
-  background: var(--color-cyan-edge);
-  color: var(--client-action-label);
+  background: var(--color-graphite);
+  color: #ffffff;
 }
 
 .client-auth button:disabled { cursor: not-allowed; }
@@ -101,11 +101,17 @@
 
 .reset-auth > main > div {
   border: 1px solid var(--color-stone-border);
-  border-radius: var(--radius-largecards);
+  border-top: 3px solid var(--color-cyan-edge);
+  border-radius: 14px;
   background: var(--color-pure-white);
   box-shadow: var(--shadow-card);
   color: var(--color-ink-black);
 }
+
+.reset-auth:not(.dark) { background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--color-cyan-signal) 8%, transparent), transparent 46%), var(--color-stone-canvas); }
+.reset-auth > main > div { box-shadow: 0 18px 50px rgb(25 35 44 / 9%); }
+.reset-auth > header { border-color: var(--color-stone-border); box-shadow: 0 1px 4px rgb(25 35 44 / 3%); }
+.reset-auth > main > div :is(input, button, a):focus-visible { outline: 2px solid var(--color-cyan-edge); outline-offset: 3px; }
 
 .reset-auth :is(h2, p, label) {
   color: var(--color-ink-black);

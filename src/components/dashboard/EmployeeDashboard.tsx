@@ -196,11 +196,11 @@ export const EmployeeDashboard: React.FC = () => {
       {/* Page header */}
       <PageHeader
         eyebrow={isBoss ? 'PARTNER WORKBENCH' : 'LAWYER WORKBENCH'}
-        title={currentUser.name}
+        title={isBoss ? currentUser.name : 'My Workbench'}
         subtitle={
           isBoss
             ? `${myTasks.length} active cases firm-wide under oversight.`
-            : `Working on ${myTasks.filter(t => t.status !== 'completed').length} active cases. Use templates to draft agreements.`
+            : `${myTasks.filter(t => t.status !== 'completed').length} active assignments are ready for your attention.`
         }
       />
 
@@ -237,7 +237,7 @@ export const EmployeeDashboard: React.FC = () => {
         <StatCard
           title="Active Drafts"
           value={myDraftDocs.length}
-          subtitle={isBoss ? 'All drafts in progress' : 'Auto-saved versions'}
+          subtitle={isBoss ? 'All drafts in progress' : 'Draft documents in your workspace'}
           icon={FileText}
           onClick={() => setActiveTab('documents')}
         />
@@ -269,11 +269,11 @@ export const EmployeeDashboard: React.FC = () => {
               <h2 className="text-xl serif-heading font-normal text-ink-black dark:text-paper-white flex items-center space-x-2">
                 <Briefcase className="w-4 h-4 text-slate-400" />
                 <span>
-                  {isBoss ? `Firm-wide Assigned Cases (${myTasks.length})` : `Assigned Cases & Instructions (${myTasks.length})`}
+                  {isBoss ? `Firm-wide Assigned Cases (${myTasks.length})` : `My Assigned Work (${myTasks.length})`}
                 </span>
               </h2>
               <p className="text-xs text-slate-400 mt-1 font-light">
-                {isBoss ? 'Active case files allocated to legal associates' : 'Agreements assigned to you for drafting by Rajesh Varma'}
+                {isBoss ? 'Active case files allocated to legal associates' : 'Tasks and instructions from your Partner appear here.'}
               </p>
             </div>
             <button
@@ -294,12 +294,12 @@ export const EmployeeDashboard: React.FC = () => {
                 <div key={t.id} className="p-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-mist-gray/30 dark:bg-slate-900/30 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-ink-black dark:text-paper-white">{t.title}</span>
-                    {getUrgencyBadge(t.priority)}
+                    <span className="flex shrink-0 items-center gap-2">{getUrgencyBadge(t.priority)}<span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">{getTaskStatusLabel(t.status)}</span></span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-xs text-slate-450 dark:text-slate-400">
                     <div>Client: <strong className="font-medium text-slate-600 dark:text-slate-300">{clients.find(c => c.id === t.clientId)?.name || 'Unknown'}</strong></div>
-                    <div>Target Due Date: <span className="font-mono">{formatDate(t.dueDate)}</span></div>
+                    <div>Due: <time dateTime={t.dueDate} className={`font-mono ${new Date(t.dueDate).getTime() < Date.now() && t.status !== 'completed' ? 'font-semibold text-rose-700 dark:text-rose-300' : ''}`}>{formatDate(t.dueDate) || 'Not set'}{new Date(t.dueDate).getTime() < Date.now() && t.status !== 'completed' ? ' · Overdue' : ''}</time></div>
                     {isBoss && (
                       <div className="col-span-2">Assignee: <span className="font-medium text-slate-600 dark:text-slate-300">{t.assigneeName}</span></div>
                     )}
@@ -328,8 +328,8 @@ export const EmployeeDashboard: React.FC = () => {
 
           {!isBoss && <section className="space-y-4 border-t border-slate-100 pt-5 dark:border-slate-800" aria-labelledby="document-live-tracker-title">
             <div>
-              <h3 id="document-live-tracker-title" className="text-base font-semibold text-ink-black dark:text-paper-white">Document Live Tracker ({myAssignedTasks.length})</h3>
-              <p className="mt-1 text-xs text-slate-400">Document and workflow status sync automatically.</p>
+              <h3 id="document-live-tracker-title" className="text-base font-semibold text-ink-black dark:text-paper-white">Work and document status ({myAssignedTasks.length})</h3>
+              <p className="mt-1 text-xs text-slate-400">Current task and document status in your workspace.</p>
             </div>
             {myAssignedTasks.length === 0 ? (
               <div className="rounded-xl bg-mist-gray p-6 text-center text-xs text-slate-500 dark:bg-slate-900/30 dark:text-slate-400">

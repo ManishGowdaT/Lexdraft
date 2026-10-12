@@ -1,9 +1,13 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api, ApiError } from '../../services/api';
+import { PageLoading } from '../../components/common/PageLoading';
+import { PageHeader } from '../../components/common/PageHeader';
 import { useApp } from '../../context/AppContext';
 import { ArrowUpRight, FileText } from 'lucide-react';
 import '../../components/client/client-ui.css';
+import { ClientListTools, ClientNoMatches } from '../../components/client/ClientListTools';
+import { ClientPageHeader } from '../../components/client/ClientPrimitives';
 
 type ServiceItem = {
   id: string;
@@ -17,6 +21,10 @@ const inputClass = 'mt-2 block min-h-11 w-full rounded-lg border border-[var(--c
 
 export const ClientServicesPage: React.FC = () => {
   const [items, setItems] = React.useState<ServiceItem[]>([]);
+  const [query, setQuery] = React.useState('');
+  const [category, setCategory] = React.useState('');
+  const categories = [...new Set(items.map(item => item.category).filter(Boolean))].sort();
+  const visibleItems = items.filter(item => (!category || item.category === category) && `${item.title} ${item.description} ${item.category}`.toLowerCase().includes(query.trim().toLowerCase()));
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
   const [selected, setSelected] = React.useState<ServiceItem | null>(null);
@@ -27,6 +35,14 @@ export const ClientServicesPage: React.FC = () => {
   const [reference, setReference] = React.useState('');
   const [requestId, setRequestId] = React.useState('');
   const [saving, setSaving] = React.useState(false);
+  const submittingRef = React.useRef(false);
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const errorRef = React.useRef<HTMLDivElement>(null);
+  const confirmationRef = React.useRef<HTMLElement>(null);
+  const phoneRef = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
+  React.useEffect(() => { if (reference) confirmationRef.current?.focus(); }, [reference]);
+  React.useEffect(() => { if (selected) phoneRef.current?.focus(); }, [selected]);
   const { currentUser, isAuthenticated, isAuthChecking } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
@@ -64,7 +80,14 @@ export const ClientServicesPage: React.FC = () => {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selected || !submissionKey) return;
+    if (!selected || !submissionKey || submittingRef.current) return;
+    const normalizedPhone = contactPhone.trim().replace(/[\s\-()]/g, '');
+    if (!/^\+?[0-9]{7,15}$/.test(normalizedPhone)) {
+      phoneRef.current?.setCustomValidity('Enter a valid phone number with 7 to 15 digits, including your country code if needed.');
+      phoneRef.current?.reportValidity();
+      return;
+    }
+    submittingRef.current = true;
     setSaving(true);
     setError('');
     try {
@@ -77,6 +100,7 @@ export const ClientServicesPage: React.FC = () => {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Your request could not be submitted. Please try again.');
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };
@@ -93,62 +117,64 @@ export const ClientServicesPage: React.FC = () => {
   };
 
   const scopeClass = isPortalClient ? 'client-ui' : 'client-public-services';
-  if (isPublicServicesRoute && isAuthChecking) return <p role="status" className={`${scopeClass} p-8 text-sm text-[var(--color-warm-gray)]`}>Checking your account…</p>;
-  if (isPublicServicesRoute && isPortalClient) return <p role="status" className={`${scopeClass} p-8 text-sm text-[var(--color-warm-gray)]`}>Opening your Client workspace…</p>;
+  if (isPublicServicesRoute && isAuthChecking) return <PageLoading message="Checking your account…" fullScreen />;
+  if (isPublicServicesRoute && isPortalClient) return <PageLoading message="Opening your Client workspace…" fullScreen />;
 
-  return <div className={`${scopeClass} client-services-page mx-auto max-w-5xl space-y-8 px-4 py-7 sm:px-6 lg:py-10`} aria-busy={loading || saving}>
-    <header className="max-w-2xl border-b border-[var(--color-stone-border)] pb-6">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-cyan-edge)]">Legal services</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Available documents</h1>
-      <p className="mt-3 text-base leading-7 text-[var(--color-warm-gray)]">Choose the agreement you need. Share your contact details and a Partner will review your request.</p>
-    </header>
+  return <div className={`${scopeClass} client-services-page ${isPortalClient ? 'client-services-catalog w-full space-y-6' : 'mx-auto max-w-5xl space-y-8 px-4 py-7 sm:px-6 lg:py-10'}`} aria-busy={loading || saving}>
+    {isPortalClient
+      ? <ClientPageHeader eyebrow="Legal services" title="Available documents" subtitle="Choose an agreement and send a request to your legal team." />
+      : <PageHeader eyebrow="LEGAL SERVICES" title="Available documents" subtitle="Choose the agreement you need. Share your contact details and a Partner will review your request." />}
 
-    {loading && <p role="status" className="rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 text-sm text-[var(--color-warm-gray)]">Loading available documents…</p>}
-    {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900">{error}<button type="button" onClick={() => void loadServices()} className="client-action-quiet ml-3 font-semibold underline underline-offset-2">Try again</button></div>}
+    {loading && <PageLoading message="Loading available documents…" />}
+    {error && <div ref={errorRef} tabIndex={-1} role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900">{error}<button type="button" disabled={saving} onClick={() => selected ? formRef.current?.requestSubmit() : void loadServices()} className="client-action-quiet ml-3 font-semibold underline underline-offset-2">Try again</button></div>}
 
-    {!loading && !error && reference && <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 sm:p-8" role="status">
+    {!loading && !error && reference && <section ref={confirmationRef} tabIndex={-1} className={`client-service-confirmation rounded-xl border border-emerald-200 bg-emerald-50 p-6 sm:p-8 ${isPortalClient ? 'client-request-success' : ''}`} role="status">
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-800">Request confirmation</p>
       <h2 className="mt-2 text-2xl font-semibold text-emerald-950">Your request was sent</h2>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-900">A Partner will review your selected document and contact you using the details you provided.</p>
       <p className="mt-4 text-sm text-emerald-900">Reference: <span className="font-mono font-semibold">{reference}</span></p>
       <div className="mt-6 flex flex-wrap gap-3">
         {isPortalClient && <Link to="/client/requests" state={{ submitted: true, requestId }} className="inline-flex min-h-11 items-center border border-emerald-800 px-5 text-sm font-semibold text-emerald-950 hover:bg-emerald-100">View my request</Link>}
-        <button type="button" onClick={startAnotherRequest} className="min-h-11 client-action-primary px-5 text-sm font-semibold text-white">Browse documents</button>
+        <button type="button" onClick={startAnotherRequest} className="min-h-11 client-action-primary px-5 text-sm font-semibold">Browse documents</button>
       </div>
     </section>}
 
-    {!loading && !error && !reference && !selected && (items.length ? <section aria-label="Available legal documents" className="grid gap-4 sm:grid-cols-2">
-      {items.map((item, index) => <article key={item.id} className="flex min-h-56 flex-col rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-6">
-        {isPortalClient && <div className="client-service-card-top" aria-hidden="true"><span className="client-service-icon"><FileText size={30} strokeWidth={1.3} /></span><span className="client-service-number">{String(index + 1).padStart(2, '0')}</span></div>}
+    {isPortalClient && !loading && !error && !reference && !selected && items.length > 0 && <ClientListTools query={query} onQuery={setQuery} filter={category} onFilter={setCategory} label="services" count={visibleItems.length} total={items.length} options={[{ value: '', label: 'All categories' }, ...categories.map(value => ({ value, label: value }))]} />}
+    {!loading && !error && !reference && !selected && (items.length ? <>
+    {isPortalClient && !visibleItems.length && <ClientNoMatches />}
+    <section aria-label="Available legal documents" className={`grid gap-4 ${isPortalClient ? 'client-service-grid sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'}`}>
+      {(isPortalClient ? visibleItems : items).map(item => <article key={item.id} className={`client-service-card flex ${isPortalClient ? 'min-h-0' : 'min-h-56'} flex-col rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-6`}>
+        {isPortalClient && <div className="client-service-card-top" aria-hidden="true"><span className="client-service-icon"><FileText size={30} strokeWidth={1.3} /></span></div>}
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-cyan-edge)]">{item.category}</p>
         <h2 className="mt-3 text-xl font-semibold tracking-tight">{item.title}</h2>
         <p className="mt-2 flex-1 text-sm leading-6 text-[var(--color-warm-gray)]">{item.description}</p>
         <button type="button" onClick={() => chooseService(item)} className="mt-5 inline-flex min-h-11 items-center gap-3 self-start client-action-primary px-5 text-sm font-semibold"><span>Request this document</span><ArrowUpRight size={17} aria-hidden="true" /></button>
       </article>)}
-    </section> : <div className="rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-8 text-center">
+    </section></> : <div className="rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-8 text-center">
       <h2 className="text-lg font-semibold">No documents are available yet</h2>
       <p className="mt-2 text-sm leading-6 text-[var(--color-warm-gray)]">Please check again later or contact support.</p>
     </div>)}
 
-    {!loading && !error && !reference && selected && <form onSubmit={event => void submit(event)} className="space-y-6 rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-7">
-      <button type="button" onClick={() => { setSelected(null); setError(''); }} className="client-action-quiet min-h-0 border-0 bg-transparent px-0 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline">← All documents</button>
+    {!loading && !reference && selected && <form ref={formRef} onSubmit={event => void submit(event)} aria-busy={saving} className={`client-service-intake space-y-6 rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-7 ${isPortalClient ? 'client-request-form' : ''}`}>
+      <button type="button" disabled={saving} onClick={() => { setSelected(null); setError(''); }} className="client-action-quiet min-h-0 border-0 bg-transparent px-0 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline">← All documents</button>
       <div className="border-b border-[var(--color-stone-border)] pb-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-cyan-edge)]">Selected document</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-cyan-edge)]">Request a legal service</p>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight">{selected.title}</h2>
         <p className="mt-2 text-sm leading-6 text-[var(--color-warm-gray)]">{selected.description}</p>
+          {isPortalClient && <p className="mt-3 text-xs leading-5 text-[var(--color-warm-gray)]">A Partner will review your request and follow up. Sending this request does not create a legal document.</p>}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {isPortalClient ? <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
           <p className="text-sm font-medium">Full name<span className="mt-2 block min-h-11 break-words rounded-md border border-[var(--color-stone-border)] bg-[var(--color-paper-mist)] px-3 py-3 font-normal">{currentUser.name}</span></p>
           <p className="text-sm font-medium">Verified email<span className="mt-2 block min-h-11 break-all rounded-md border border-[var(--color-stone-border)] bg-[var(--color-paper-mist)] px-3 py-3 font-normal">{currentUser.email}</span></p>
         </div> : <>
-          <label className="text-sm font-medium sm:col-span-2">Full name *<input required autoComplete="name" maxLength={100} value={contactName} onChange={event => setContactName(event.target.value)} className={inputClass} /></label>
-          <label className="text-sm font-medium">Email address *<input required type="email" autoComplete="email" maxLength={254} value={contactEmail} onChange={event => setContactEmail(event.target.value)} className={inputClass} /></label>
+          <label className="text-sm font-medium sm:col-span-2">Full name *<input disabled={saving} required autoComplete="name" maxLength={100} value={contactName} onChange={event => setContactName(event.target.value)} className={inputClass} /></label>
+          <label className="text-sm font-medium">Email address *<input disabled={saving} required type="email" autoComplete="email" maxLength={254} value={contactEmail} onChange={event => setContactEmail(event.target.value)} className={inputClass} /></label>
         </>}
-        <label className="text-sm font-medium">Phone number *<input required type="tel" autoComplete="tel" maxLength={24} value={contactPhone} onChange={event => setContactPhone(event.target.value)} className={inputClass} /></label>
+        <label className="text-sm font-medium">Phone number *<input ref={phoneRef} disabled={saving} required type="tel" autoComplete="tel" maxLength={24} value={contactPhone} onChange={event => { event.target.setCustomValidity(''); setContactPhone(event.target.value); }} className={inputClass} /></label>
       </div>
-      <p className="max-w-3xl border-l-2 border-[var(--color-stone-muted)] pl-4 text-sm leading-6 text-[var(--color-warm-gray)]">Your contact details and selected document will be sent to the firm so a Partner can review and contact you. This request does not create a legal document.</p>
-      <button disabled={saving} className="min-h-11 client-action-primary px-5 text-sm font-semibold text-white disabled:opacity-60">{saving ? 'Sending request…' : 'Send request'}</button>
+      {!isPortalClient && <p className="max-w-3xl border-l-2 border-[var(--color-stone-muted)] pl-4 text-sm leading-6 text-[var(--color-warm-gray)]">Your contact details and selected service will be sent to the firm so a Partner can review and contact you.</p>}
+      <button disabled={saving} className="min-h-11 client-action-primary px-5 text-sm font-semibold disabled:opacity-60">{saving ? 'Sending request…' : 'Send request'}</button>
     </form>}
   </div>;
 };

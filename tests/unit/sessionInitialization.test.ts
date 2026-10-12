@@ -59,12 +59,13 @@ describe('initializeSessionOnce', () => {
   it('releases a failed initialization so a later app mount can check the session again', async () => {
     const fetchMock = vi.fn()
       .mockRejectedValueOnce(new Error('network unavailable'))
+      .mockRejectedValueOnce(new Error('network unavailable'))
       .mockResolvedValueOnce(jsonResponse({ status: 'success', data: { accessToken: 'recovered-token' } }))
       .mockResolvedValueOnce(jsonResponse({ status: 'success', data: { user: profile } }));
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(initializeSessionOnce()).resolves.toBeNull();
     await expect(initializeSessionOnce()).resolves.toMatchObject({ id: profile.id, role: 'boss' });
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });

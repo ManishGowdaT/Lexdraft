@@ -83,8 +83,8 @@ export const DocumentsList: React.FC = () => {
             <span>Document Vault</span>
           </button>
 
-          <span className="text-xs" style={{ color: 'var(--color-ash-gray)' }}>
-            Rich Legal Editor · Version Snapshot Control
+        <span className="text-xs" style={{ color: 'var(--color-ash-gray)' }}>
+            {currentUser.role === 'employee' ? 'Review and update your assigned draft' : 'Rich Legal Editor · Version Snapshot Control'}
           </span>
         </div>
 
@@ -96,9 +96,9 @@ export const DocumentsList: React.FC = () => {
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
       <PageHeader
-        eyebrow="FIRM ARCHIVES · SECURE VAULT"
-        title="Document Vault"
-        subtitle="Version history, line diff comparisons, and partner approval sign-off."
+        eyebrow={currentUser.role === 'employee' ? 'YOUR WORKSPACE' : 'FIRM ARCHIVES · SECURE VAULT'}
+        title={currentUser.role === 'employee' ? 'My Documents' : 'Document Vault'}
+        subtitle={currentUser.role === 'employee' ? 'Find and continue drafts you have prepared, including documents awaiting Partner review.' : 'Version history, line diff comparisons, and partner approval sign-off.'}
       />
 
       {/* Filters Toolbar */}
@@ -110,13 +110,17 @@ export const DocumentsList: React.FC = () => {
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
+                aria-pressed={statusFilter === st}
+                type="button"
                 className={`text-sm tracking-wider transition-colors cursor-pointer font-sohne uppercase ${
                   statusFilter === st
                     ? 'text-ink-black dark:text-white font-semibold underline underline-offset-4'
                     : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                 }`}
               >
-                {st === 'All' ? 'All Status' : st.replace('_', ' ')}
+                {currentUser.role === 'employee'
+                  ? ({ All: 'All documents', draft: 'Drafts', under_review: 'In review', approved: 'Approved', rejected: 'Changes requested' } as Record<string, string>)[st]
+                  : st === 'All' ? 'All Status' : st.replace('_', ' ')}
               </button>
             ))}
           </div>
@@ -126,6 +130,7 @@ export const DocumentsList: React.FC = () => {
           {/* Client Filter Selector */}
           <select
             value={selectedClientId}
+            aria-label="Filter documents by client"
             onChange={(e) => {
               setSelectedClientId(e.target.value);
               setSelectedMatterId('All');
@@ -141,6 +146,7 @@ export const DocumentsList: React.FC = () => {
           {/* Matter Filter Selector */}
           <select
             value={selectedMatterId}
+            aria-label="Filter documents by matter"
             onChange={(e) => setSelectedMatterId(e.target.value)}
             className="input-composer text-sm py-1.5 px-3"
           >
@@ -155,6 +161,7 @@ export const DocumentsList: React.FC = () => {
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-3" />
           <input
             type="text"
+            aria-label="Search documents by title or client"
             placeholder="Search documents..."
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
@@ -168,7 +175,7 @@ export const DocumentsList: React.FC = () => {
         {filteredDocs.length === 0 ? (
           <div className="p-12 text-center text-sm" style={{ color: 'var(--color-ash-gray)' }}>No documents found matching your filters.</div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Document list. Scroll horizontally to view all columns." tabIndex={0}>
             <table className="w-full text-left text-sm border-collapse">
           <thead
               className="text-xs font-semibold border-b uppercase tracking-wider"
@@ -178,7 +185,7 @@ export const DocumentsList: React.FC = () => {
                   <th className="p-4 pl-6">Document Title & Client</th>
                   <th className="p-4">Category</th>
                   <th className="p-4">Version</th>
-                  <th className="p-4">Lawyer</th>
+                  {currentUser.role === 'boss' && <th className="p-4">Lawyer</th>}
                   <th className="p-4">Status</th>
                   <th className="p-4">Delivery</th>
                   <th className="p-4">Last Updated</th>
@@ -191,12 +198,11 @@ export const DocumentsList: React.FC = () => {
                     <td className="p-4 pl-6">
                       <div className="space-y-0.5">
                         <p 
-                          className={`font-semibold text-sm cursor-pointer ${
+                          className={`font-semibold text-sm ${
                             isDark ? 'text-slate-200 hover:text-white' : 'text-ink-black hover:text-slate-700'
                           }`} 
-                          onClick={() => setSelectedDocumentId(doc.id)}
                         >
-                          {doc.title}
+                          <button type="button" onClick={() => setSelectedDocumentId(doc.id)} className="text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">{doc.title}</button>
                         </p>
                         <p className="text-xs text-slate-400 font-light">
                           Client: <span className="text-slate-500 font-normal">{clients.find(c => c.id === doc.clientId)?.name || 'Unknown'}</span>
@@ -205,7 +211,7 @@ export const DocumentsList: React.FC = () => {
                     </td>
                     <td className="p-4 text-sm text-slate-400">{doc.category}</td>
                     <td className="p-4 font-mono font-medium text-sm text-slate-550">v{doc.currentVersion}</td>
-                    <td className="p-4 text-sm text-slate-500 font-medium">{doc.authorName}</td>
+                    {currentUser.role === 'boss' && <td className="p-4 text-sm text-slate-500 font-medium">{doc.authorName}</td>}
                     <td className="p-4">{getStatusBadge(doc.status)}</td>
                     <td className="p-4">{getDeliveryBadge(doc.delivery?.status)}</td>
                     <td className="p-4 text-slate-400 font-mono text-xs">
@@ -217,7 +223,7 @@ export const DocumentsList: React.FC = () => {
                         className="px-3.5 py-1 bg-ink-black hover:opacity-90 dark:bg-paper-white text-paper-white dark:text-ink-black rounded-full text-xs font-semibold transition-transform active:scale-95 inline-flex items-center space-x-1 cursor-pointer"
                       >
                         <Edit3 className="w-3 h-3" />
-                        <span>{doc.status === 'under_review' ? 'Review' : 'Edit'}</span>
+                        <span>{doc.status === 'under_review' ? 'Review' : doc.status === 'approved' && currentUser.role === 'employee' ? 'View' : doc.status === 'rejected' ? 'Revise' : 'Continue draft'}</span>
                       </button>
 
                       {doc.status === 'approved' && currentUser.role === 'boss' && (
@@ -231,13 +237,13 @@ export const DocumentsList: React.FC = () => {
                         </button>
                       )}
 
-                      <button
+                      {currentUser.role === 'boss' && <button
                         onClick={() => deleteDocument(doc.id)}
                         className="p-1.5 rounded-full hover:bg-rose-500/10 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer inline-flex"
                         title="Delete Document"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      </button>}
                     </td>
                   </tr>
                 ))}

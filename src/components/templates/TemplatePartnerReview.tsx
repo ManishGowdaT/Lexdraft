@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, CheckCircle2, ChevronLeft, ChevronRight, Edit3, FileText, GitBranch, GitMerge, Loader2, ShieldAlert, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { PageLoading } from '../common/PageLoading';
 import { API_BASE_URL, api, getAccessToken } from '../../services/api';
 import { VariableType } from '../../types';
 
@@ -346,7 +347,7 @@ export const TemplatePartnerReview: React.FC = () => {
   };
 
   if (!selectedTemplateId) return <div className="p-8">Select a PDF template to review.</div>;
-  if (loading || !template) return <div className="h-full flex items-center justify-center gap-3"><Loader2 className="animate-spin" /> Loading Partner Review…</div>;
+  if (loading || !template) return <PageLoading message="Loading Partner review…" className="h-full" />;
   if (template.processingStatus === 'pending' || template.processingStatus === 'processing') {
     return <div className={`h-full flex items-center justify-center p-8 ${theme === 'dark' ? 'bg-slate-950' : 'bg-[#F4F6F8]'}`}>
       <div className="w-full max-w-xl rounded-2xl border border-blue-200 dark:border-blue-900/50 bg-white dark:bg-slate-900 shadow-xl p-8 text-center">

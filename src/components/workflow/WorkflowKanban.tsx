@@ -45,6 +45,7 @@ export const WorkflowKanban: React.FC = () => {
 
   const isBoss = currentUser.role === 'boss';
   const isDark = theme === 'dark';
+  const visibleTasks = isBoss ? tasks : tasks.filter(task => task.assigneeId === currentUser.id);
   const [showAssignModal, setShowAssignModal] = useState(false);
 
   const formatDate = (dateStr: string) => {
@@ -276,9 +277,9 @@ export const WorkflowKanban: React.FC = () => {
     <div className="p-6 space-y-6 w-full animate-page-fade">
       {/* Page header */}
       <PageHeader
-        eyebrow="FIRM WORKFLOW · STATUS COLUMNS"
-        title="Workflow Kanban"
-        subtitle="Track document status transitions from assignment, drafting, to partner review and client delivery."
+        eyebrow={isBoss ? 'FIRM WORKFLOW · STATUS COLUMNS' : 'MY ASSIGNED WORK'}
+        title={isBoss ? 'Workflow Kanban' : 'My Workflow'}
+        subtitle={isBoss ? 'Track document status transitions from assignment, drafting, to partner review and client delivery.' : 'Follow your assigned matters from drafting through Partner review.'}
         actions={
           isBoss ? (
             <button
@@ -291,16 +292,17 @@ export const WorkflowKanban: React.FC = () => {
           ) : (
             <div className="px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-2 bg-[#f5f5f5] text-[#525252] dark:bg-slate-800 dark:text-slate-300 border border-[#e5e5e5] dark:border-slate-700">
               <Lock className="w-3.5 h-3.5" />
-              <span>Task creation restricted to Partners</span>
+              <span>Tasks are assigned by your Partner. Update the status as you progress through drafting.</span>
             </div>
           )
         }
       />
 
       {/* Kanban Grid */}
-      <div className="flex gap-4 overflow-x-auto pb-6 items-start min-w-full">
+      {!isBoss && <p className="text-xs text-slate-500 sm:hidden">Swipe across to view each stage of your assigned work.</p>}
+      <div role="region" aria-label={isBoss ? 'Workflow stages' : 'Your assigned tasks by workflow stage'} tabIndex={0} className="flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-6 items-start min-w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
         {columns.map((col) => {
-          const columnTasks = tasks.filter(t => {
+          const columnTasks = visibleTasks.filter(t => {
             const clientRejected = t.latestClientApproval?.status === 'REJECTED';
             return col.id === 'rejected'
               ? clientRejected
@@ -309,7 +311,7 @@ export const WorkflowKanban: React.FC = () => {
           return (
             <div
               key={col.id}
-              className="w-[280px] min-w-[280px] shrink-0 rounded-xl border p-3 min-h-[480px] flex flex-col space-y-3"
+              className="w-[280px] min-w-[280px] shrink-0 snap-start rounded-xl border p-3 min-h-[480px] flex flex-col space-y-3"
               style={{
                 backgroundColor: 'var(--color-stone-canvas)',
                 borderColor: 'var(--color-stone-border)',
