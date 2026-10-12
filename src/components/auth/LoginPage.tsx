@@ -59,12 +59,12 @@ export const LoginPage: React.FC = () => {
 
   return (
     <>
-      <main className="client-auth min-h-screen px-5 py-12">
+      <main className="client-auth client-login-page min-h-screen px-5 py-12">
         <div className="mx-auto flex min-h-[calc(100vh-6rem)] w-full max-w-md flex-col justify-center">
           <Link to="/" className="mb-8 inline-flex items-center gap-2 self-center text-sm font-semibold text-[#151718]">
             <Scale size={20} aria-hidden="true" /> LexDraft
           </Link>
-          <section className="rounded-xl border border-[#d9d8d1] bg-white p-7 shadow-xl sm:p-9" aria-labelledby="login-heading">
+          <section className="client-auth-card rounded-xl border border-[#d9d8d1] bg-white p-7 shadow-xl sm:p-9" aria-labelledby="login-heading">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-cyan-edge)]">Secure account access</p>
             <h1 id="login-heading" className="mt-2 text-2xl font-semibold">Sign in to LexDraft</h1>
             <p className="mt-2 text-sm leading-6 text-slate-600">Use your account email and password. We’ll open the workspace assigned to your account.</p>

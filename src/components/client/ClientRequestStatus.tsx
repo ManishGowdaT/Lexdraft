@@ -9,7 +9,7 @@ const statusCopy: Record<string, { label: string; detail: string; tone: string }
   UNDER_REVIEW: {
     label: 'Under review',
     detail: 'A Partner is reviewing your request.',
-    tone: 'border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100'
+    tone: 'border-[var(--color-stone-border)] bg-[color-mix(in_srgb,var(--color-cyan-signal)_10%,var(--color-pure-white))] text-[var(--color-cyan-edge)] dark:text-[var(--color-cyan-signal)]'
   },
   NEEDS_INFORMATION: {
     label: 'Your response needed',
@@ -40,12 +40,13 @@ const statusCopy: Record<string, { label: string; detail: string; tone: string }
 
 export const ClientRequestStatus: React.FC<{ status: string; compact?: boolean }> = ({ status, compact = false }) => {
   const copy = statusCopy[status] ?? {
-    label: status.toLowerCase().replaceAll('_', ' '),
+    label: status.toLowerCase().replaceAll('_', ' ').replace(/\b\w/g, character => character.toUpperCase()),
     detail: 'Check this request for the latest information.',
     tone: 'border-[var(--color-stone-border)] bg-[var(--color-paper-mist)] text-[var(--color-ink-black)]'
   };
 
-  return <div className="min-w-0">
+  const statusClass = status.toLowerCase().replaceAll('_', '-');
+  return <div className={`client-request-status client-request-status-${statusClass} min-w-0`}>
     <span className={`inline-flex w-fit items-center rounded-full border px-3 py-1.5 text-xs font-semibold ${copy.tone}`}>{copy.label}</span>
     {!compact && <p className="mt-2 text-sm leading-5 text-[var(--color-warm-gray)]">{copy.detail}</p>}
   </div>;

@@ -3,6 +3,10 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { BookOpenText, CircleHelp, ClipboardList, FilePlus2, FileText, FolderOpen, LogOut, Menu, Moon, Scale, Sun, UserRound, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import './client-ui.css';
+import './client-premium.css';
+import { ClientHeaderTools } from './ClientHeaderTools';
+import { ClientChromeContext } from './ClientChromeContext';
+import { clientNextSteps } from './clientActionEligibility';
 
 const workspaceLinks = [
   { to: '/client', label: 'Overview', icon: BookOpenText, end: true },
@@ -18,6 +22,9 @@ export const ClientLayout: React.FC = () => {
   const { currentUser, logout, theme, toggleTheme } = useApp();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [overviewSnapshot, setOverviewSnapshot] = useState<any>(null);
+  const needed = overviewSnapshot ? clientNextSteps(overviewSnapshot.requests, overviewSnapshot.cases) : [];
+  const badgeFor = (to: string) => to === '/client/requests' ? needed.filter(step => step.kind === 'information').length : to === '/client/documents' ? needed.filter(step => step.kind === 'review').length : 0;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -61,7 +68,7 @@ export const ClientLayout: React.FC = () => {
     };
   }, [mobileOpen]);
 
-  return <div className={`client-ui client-workspace-shell ${theme === 'dark' ? 'dark' : ''}`}>
+  return <ClientChromeContext.Provider value={{ data: overviewSnapshot, publish: setOverviewSnapshot }}><div className={`client-ui client-workspace-shell ${theme === 'dark' ? 'dark' : ''}`}>
     <a href="#client-main" className="client-skip-link">Skip to content</a>
     <header className="client-app-header">
       <div className="client-app-header-brand">
@@ -78,13 +85,7 @@ export const ClientLayout: React.FC = () => {
         <button type="button" className="client-app-icon-button" aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>
           {theme === 'dark' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
         </button>
-        <div className="client-app-identity" title={currentUser.email}>
-          <span className="client-app-avatar" aria-hidden="true">{currentUser.name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</span>
-          <span className="client-app-identity-copy"><strong>{currentUser.name}</strong><small>Client account</small></span>
-        </div>
-        <button type="button" className="client-app-icon-button client-app-signout" aria-label="Sign out" onClick={signOut}>
-          <LogOut size={16} aria-hidden="true" /><span>Sign out</span>
-        </button>
+        <ClientHeaderTools data={overviewSnapshot} publish={setOverviewSnapshot} name={currentUser.name} email={currentUser.email} signOut={signOut} />
       </div>
     </header>
 
@@ -93,7 +94,7 @@ export const ClientLayout: React.FC = () => {
         <p className="client-app-nav-caption">Workspace</p>
         <nav aria-label="Client navigation">
           {workspaceLinks.slice(0, 5).map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `client-app-nav-link${isActive ? ' is-active' : ''}`}>
-            <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
+            <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>{badgeFor(to) > 0 && <span className="client-nav-badge" aria-label={`${badgeFor(to)} need your attention`}>{badgeFor(to)}</span>}
           </NavLink>)}
         </nav>
         <p className="client-app-nav-caption client-app-nav-caption-secondary">Your account</p>
@@ -102,10 +103,7 @@ export const ClientLayout: React.FC = () => {
             <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
           </NavLink>)}
         </nav>
-        <div className="client-app-sidebar-note">
-          <Scale size={17} aria-hidden="true" />
-          <p>Your workspace shows legal work and documents shared with your account.</p>
-        </div>
+        <Link to="/client/help" className="client-sidebar-help"><CircleHelp size={16} aria-hidden="true" />Sharing and privacy</Link>
       </aside>
 
       <main id="client-main" tabIndex={-1} className="client-workspace-main">
@@ -132,5 +130,5 @@ export const ClientLayout: React.FC = () => {
         </div>
       </div>
     </div>}
-  </div>;
+  </div></ClientChromeContext.Provider>;
 };
