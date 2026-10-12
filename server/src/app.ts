@@ -22,6 +22,7 @@ import invitationRoutes from './routes/invitation.routes';
 import translationRoutes from './routes/translation.routes';
 import clientRequestRoutes from './routes/client-requests.routes';
 import clientPortalRoutes from './routes/client-portal.routes';
+import { AUTH_SESSION_BOUNDARY_HEADER } from '../../shared/authSessionBoundary';
 
 const app = express();
 
@@ -65,7 +66,7 @@ app.use(
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept']
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', AUTH_SESSION_BOUNDARY_HEADER]
   })
 );
 

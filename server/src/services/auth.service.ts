@@ -20,6 +20,7 @@ import {
   hashToken,
   AccessTokenPayload
 } from '../utils/tokens';
+import { getAuthSessionBoundary, type AuthSessionBoundary } from '../../../shared/authSessionBoundary';
 
 const REFRESH_TOKEN_EXPIRY_DAYS = 7;
 
@@ -97,18 +98,47 @@ export const loginUser = async (
   };
 };
 
+/** Returns the server-recorded role boundary and session ID for cookie policy decisions. */
+export const getRefreshTokenSessionInfo = async (
+  rawRefreshToken: string,
+): Promise<{ boundary: AuthSessionBoundary | null; sessionId: string | null } | null> => {
+  const record = await findRefreshToken(rawRefreshToken);
+  if (!record) return null;
+  return {
+    boundary: getAuthSessionBoundary(record.user.role),
+    sessionId: record.sessionId,
+  };
+};
+
+/** True only when two persisted refresh tokens belong to the same server session. */
+export const refreshTokensShareSession = async (firstToken: string, secondToken: string): Promise<boolean> => {
+  if (firstToken === secondToken) return true;
+  const [first, second] = await Promise.all([
+    getRefreshTokenSessionInfo(firstToken),
+    getRefreshTokenSessionInfo(secondToken),
+  ]);
+  return Boolean(first?.sessionId && second?.sessionId && first.sessionId === second.sessionId);
+};
+
 /**
  * Validates a raw refresh token from the httpOnly cookie.
  * Rotates the token (deletes old, creates new) and returns a new access token.
  * Throws 401 if the token is missing, not found in DB, or expired.
  */
 export const refreshUserSession = async (
-  rawRefreshToken: string
+  rawRefreshToken: string,
+  expectedBoundary?: AuthSessionBoundary,
 ): Promise<{ accessToken: string; newRefreshToken: string }> => {
   const record = await findRefreshToken(rawRefreshToken);
 
   if (!record) {
     throw new AppError('Invalid or expired refresh token. Please log in again.', 401);
+  }
+
+  // Check the requested cookie partition against the database role before any
+  // replay-detection cleanup can revoke a session from another workspace.
+  if (expectedBoundary && getAuthSessionBoundary(record.user.role) !== expectedBoundary) {
+    throw new AppError('This session belongs to a different workspace. Please sign in there first.', 403);
   }
 
   if (record.usedAt) {

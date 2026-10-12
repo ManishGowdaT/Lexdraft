@@ -3,6 +3,8 @@ import {
   loginUser,
   refreshUserSession,
   logoutUser,
+  getRefreshTokenSessionInfo,
+  refreshTokensShareSession,
   getCurrentUser,
   listOrganizationUsers,
   updateUserActionPermissions,
@@ -12,8 +14,14 @@ import {
 import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
-
-const COOKIE_NAME = 'lexdraft_refresh_token';
+import { AUTH_SESSION_BOUNDARY_HEADER, getAuthSessionBoundary } from '../../../shared/authSessionBoundary';
+import {
+  LEGACY_REFRESH_COOKIE_NAME,
+  REFRESH_COOKIE_NAMES,
+  parseAuthSessionBoundaryRequest,
+  selectRefreshCookie,
+  type RefreshCookieSelection,
+} from '../auth/refreshCookiePolicy';
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
@@ -22,7 +30,56 @@ const COOKIE_OPTIONS = {
   // subdomains (lexdraft-frontend.onrender.com vs lexdraft-qgb1.onrender.com).
   // 'strict' blocks cross-origin cookies entirely, causing all API calls to fail with 401.
   sameSite: (env.NODE_ENV === 'production' ? 'none' : 'strict') as 'none' | 'strict',
+  path: '/',
   maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days in ms
+};
+
+const CLEAR_COOKIE_OPTIONS = {
+  httpOnly: COOKIE_OPTIONS.httpOnly,
+  secure: COOKIE_OPTIONS.secure,
+  sameSite: COOKIE_OPTIONS.sameSite,
+  path: COOKIE_OPTIONS.path,
+};
+
+const clearRefreshCookie = (res: Response, cookieName: string): void => {
+  res.clearCookie(cookieName, CLEAR_COOKIE_OPTIONS);
+};
+
+const getBoundaryRequest = (req: Request) => {
+  const parsed = parseAuthSessionBoundaryRequest(req.get(AUTH_SESSION_BOUNDARY_HEADER));
+  if (parsed === 'invalid') throw new AppError('Invalid workspace session selector.', 400);
+  return parsed;
+};
+
+const getRefreshCookieSelection = async (
+  req: Request,
+  boundaryRequest: ReturnType<typeof getBoundaryRequest>,
+  includeLegacyInfo = false,
+) => {
+  const legacyToken = req.cookies[LEGACY_REFRESH_COOKIE_NAME] as string | undefined;
+  const hasClientCookie = Boolean(req.cookies[REFRESH_COOKIE_NAMES.client]);
+  const hasStaffCookie = Boolean(req.cookies[REFRESH_COOKIE_NAMES.staff]);
+  const needsLegacyRole = includeLegacyInfo || boundaryRequest === null ||
+    (boundaryRequest === 'auto' && !hasClientCookie && !hasStaffCookie) ||
+    (boundaryRequest !== null && boundaryRequest !== 'auto' && !req.cookies[REFRESH_COOKIE_NAMES[boundaryRequest]]);
+  const legacyInfo = legacyToken && needsLegacyRole ? await getRefreshTokenSessionInfo(legacyToken) : null;
+  return {
+    legacyToken,
+    legacyInfo,
+    selection: selectRefreshCookie(req.cookies, boundaryRequest, legacyInfo?.boundary ?? null),
+  };
+};
+
+const throwForCookieSelection = (kind: string): never => {
+  if (kind === 'ambiguous') throw new AppError('Choose a workspace before restoring your session.', 409);
+  if (kind === 'boundary-mismatch') throw new AppError('This session belongs to a different workspace. Please sign in there first.', 403);
+  if (kind === 'unrecognized-legacy') throw new AppError('The saved session is no longer valid. Please sign in again.', 401);
+  throw new AppError('No refresh token found. Please log in.', 401);
+};
+
+const requireSelectedRefreshCookie = (selection: RefreshCookieSelection) => {
+  if (selection.kind === 'selected') return selection;
+  return throwForCookieSelection(selection.kind);
 };
 
 /**
@@ -36,9 +93,30 @@ export const login = async (
 ): Promise<void> => {
   try {
     const { email, password, expectedRole } = req.body;
+    const boundaryRequest = getBoundaryRequest(req);
+    const legacyToken = req.cookies[LEGACY_REFRESH_COOKIE_NAME] as string | undefined;
+    // Use the database record's current role, not the role claim embedded in
+    // an older signed token, to decide whether this login may retire the cookie.
+    const legacySessionInfo = boundaryRequest !== null && legacyToken
+      ? await getRefreshTokenSessionInfo(legacyToken)
+      : null;
+    const legacyBoundary = legacySessionInfo?.boundary ?? null;
     const { accessToken, refreshToken, user } = await loginUser(email, password, expectedRole);
+    const boundary = getAuthSessionBoundary(user.role);
+    if (!boundary) throw new AppError('The account role is not supported.', 403);
 
-    res.cookie(COOKIE_NAME, refreshToken, COOKIE_OPTIONS);
+    if (boundaryRequest === null) {
+      // Older frontend bundles do not send the selector header. Preserve their
+      // single-session flow until they refresh onto the boundary-aware client.
+      res.cookie(LEGACY_REFRESH_COOKIE_NAME, refreshToken, COOKIE_OPTIONS);
+    } else {
+      // Retire only a legacy cookie in the same workspace. A legacy Client
+      // cookie must remain migratable when a staff member signs in (and vice versa).
+      if (legacyToken && (!legacyBoundary || legacyBoundary === boundary)) {
+        clearRefreshCookie(res, LEGACY_REFRESH_COOKIE_NAME);
+      }
+      res.cookie(REFRESH_COOKIE_NAMES[boundary], refreshToken, COOKIE_OPTIONS);
+    }
 
     res.status(200).json({
       status: 'success',
@@ -60,20 +138,28 @@ export const refresh = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const rawRefreshToken: string | undefined = req.cookies[COOKIE_NAME];
+    const boundaryRequest = getBoundaryRequest(req);
+    const { legacyToken, selection } = await getRefreshCookieSelection(req, boundaryRequest);
+    const selected = requireSelectedRefreshCookie(selection);
+    const legacySharesSession = legacyToken
+      ? await refreshTokensShareSession(selected.token, legacyToken)
+      : false;
 
-    if (!rawRefreshToken) {
-      res.status(401).json({
-        status: 'error',
-        message: 'No refresh token found. Please log in.'
-      });
-      return;
+    const { accessToken, newRefreshToken } = await refreshUserSession(selected.token, selected.boundary);
+
+    // Rotate only the selected workspace cookie. During a rolling migration,
+    // keep a legacy cookie in sync only when it belongs to this same session.
+    res.cookie(selected.cookieName, newRefreshToken, COOKIE_OPTIONS);
+    if (selected.source === 'legacy') {
+      if (selected.cookieName !== LEGACY_REFRESH_COOKIE_NAME) {
+        res.cookie(LEGACY_REFRESH_COOKIE_NAME, newRefreshToken, COOKIE_OPTIONS);
+      }
+      if (selected.cookieName === LEGACY_REFRESH_COOKIE_NAME) {
+        res.cookie(REFRESH_COOKIE_NAMES[selected.boundary], newRefreshToken, COOKIE_OPTIONS);
+      }
+    } else if (legacySharesSession) {
+      res.cookie(LEGACY_REFRESH_COOKIE_NAME, newRefreshToken, COOKIE_OPTIONS);
     }
-
-    const { accessToken, newRefreshToken } = await refreshUserSession(rawRefreshToken);
-
-    // Rotate the cookie with the new refresh token
-    res.cookie(COOKIE_NAME, newRefreshToken, COOKIE_OPTIONS);
 
     res.status(200).json({
       status: 'success',
@@ -94,17 +180,42 @@ export const logout = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const rawRefreshToken: string | undefined = req.cookies[COOKIE_NAME];
+    const boundaryRequest = getBoundaryRequest(req);
+    const { legacyToken, selection } = await getRefreshCookieSelection(req, boundaryRequest, true);
+    if (selection.kind === 'ambiguous' || selection.kind === 'boundary-mismatch') throwForCookieSelection(selection.kind);
 
-    if (rawRefreshToken) {
-      await logoutUser(rawRefreshToken);
+    if (selection.kind === 'selected') {
+      const legacyInfo = legacyToken ? await getRefreshTokenSessionInfo(legacyToken) : null;
+      const legacyMatchesBoundary = legacyInfo?.boundary === selection.boundary;
+      const [legacySharesSession, boundaryCookieSharesSession] = await Promise.all([
+        legacyToken && selection.cookieName !== LEGACY_REFRESH_COOKIE_NAME
+          ? refreshTokensShareSession(selection.token, legacyToken)
+          : Promise.resolve(selection.source === 'legacy'),
+        selection.source === 'legacy'
+          ? refreshTokensShareSession(selection.token, req.cookies[REFRESH_COOKIE_NAMES[selection.boundary]] || '')
+          : Promise.resolve(false),
+      ]);
+      const selectedInfo = await getRefreshTokenSessionInfo(selection.token);
+      if (selectedInfo && selectedInfo.boundary !== selection.boundary) {
+        throw new AppError('This session belongs to a different workspace. Please sign in there first.', 403);
+      }
+      // Clear browser credentials even if server revocation later fails. The
+      // client reports that failure, and a reload cannot silently restore it.
+      clearRefreshCookie(res, selection.cookieName);
+      if (legacyMatchesBoundary || legacySharesSession || selection.source === 'legacy') {
+        clearRefreshCookie(res, LEGACY_REFRESH_COOKIE_NAME);
+      }
+      if (boundaryCookieSharesSession) clearRefreshCookie(res, REFRESH_COOKIE_NAMES[selection.boundary]);
+      await logoutUser(selection.token);
+      if (legacyMatchesBoundary && legacyToken && legacyToken !== selection.token) {
+        await logoutUser(legacyToken);
+      }
+    } else {
+      // Idempotent sign-out: clear only the requested partition. Keep a legacy
+      // token for another role untouched when its persisted role says it belongs there.
+      if (boundaryRequest && boundaryRequest !== 'auto') clearRefreshCookie(res, REFRESH_COOKIE_NAMES[boundaryRequest]);
+      else if (boundaryRequest === null || selection.kind === 'unrecognized-legacy') clearRefreshCookie(res, LEGACY_REFRESH_COOKIE_NAME);
     }
-
-    res.clearCookie(COOKIE_NAME, {
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
-      sameSite: (env.NODE_ENV === 'production' ? 'none' : 'strict') as 'none' | 'strict'
-    });
 
     res.status(200).json({
       status: 'success',
