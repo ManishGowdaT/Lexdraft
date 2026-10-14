@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getReviewWord } from '../controllers/client-approval.controller';
 import rateLimit from 'express-rate-limit';
 import { getReviewPage, getReviewPdf, getDeliveryStatus, postClientAction, postReviewSecurityVerification, postDeliveryQuote, postPaymentOrder, postPaymentVerification } from '../controllers/client-approval.controller';
 
@@ -20,6 +21,7 @@ const publicDeliveryRateLimiter = rateLimit({
  */
 router.get('/review/:token', getReviewPage);
 router.get('/review/:token/pdf', getReviewPdf);
+router.get('/review/:token/docx', publicDeliveryRateLimiter, getReviewWord);
 router.post('/verify', postReviewSecurityVerification);
 router.use('/delivery', publicDeliveryRateLimiter);
 router.post('/delivery/quote', postDeliveryQuote);

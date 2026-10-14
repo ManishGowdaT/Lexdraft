@@ -17,6 +17,7 @@ import { storageKeys } from './storageKeys.service';
 import { env } from '../config/env';
 import { normalizePhone } from '../utils/validation';
 import { generatePdfFromHtml } from './pdf.service';
+import { boundedWordExport, wordFromPdf } from './wordExport.service';
 
 const APP_BASE_URL = (process.env.APP_BASE_URL || 'http://localhost:5000').replace(/\/+$/, '');
 const TOKEN_EXPIRY_DAYS = parseInt(process.env.CLIENT_APPROVAL_TOKEN_EXPIRY_DAYS || '7', 10);
@@ -81,7 +82,7 @@ export async function verifyReviewSecurityCode(rawToken: string, securityCode: s
   return { valid, verification: valid ? createReviewVerification(rawToken) : undefined };
 }
 
-export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
+export async function getVerifiedReviewPdf(rawToken: string, format: 'pdf' | 'docx' = 'pdf'): Promise<Buffer> {
   const tokenHash = await resolveClientActionTokenHash(rawToken, 'REVIEW');
   const approval = await prisma.clientAgreementApproval.findUnique({
     where: { tokenHash },
@@ -113,15 +114,16 @@ export async function getVerifiedReviewPdf(rawToken: string): Promise<Buffer> {
     where: { documentId_filename: { documentId: approval.documentId, filename } },
     select: { documentId: true, filename: true, data: true, storageKey: true }
   });
-  if (asset) return readDocumentAsset(asset);
+  if (asset) { const pdf = await readDocumentAsset(asset); return format === 'docx' ? boundedWordExport(() => wordFromPdf(pdf)) : pdf; }
   if (approval.document.template.documentType === 'manual_docx') {
-    try { return await storage.getFile(storageKeys.documentGenerated(approval.documentId, version.versionNumber)); }
+    try { const pdf = await storage.getFile(storageKeys.documentGenerated(approval.documentId, version.versionNumber)); return format === 'docx' ? boundedWordExport(() => wordFromPdf(pdf)) : pdf; }
     catch { throw new AppError('The review document is unavailable.', 404); }
   }
   if (!version.content) throw new AppError('The review document is unavailable.', 404);
   // Never fall back to the current document row or latest version: this link
   // authorizes precisely the immutable snapshot recorded on the approval.
-  return generatePdfFromHtml(version.content, approval.document.language || undefined, version.pageSetup as any);
+  const pdf = await generatePdfFromHtml(version.content, approval.document.language || undefined, version.pageSetup as any);
+  return format === 'docx' ? boundedWordExport(() => wordFromPdf(pdf)) : pdf;
 }
 
 const DELIVERY_PRICES_PAISE: Record<string, number> = {

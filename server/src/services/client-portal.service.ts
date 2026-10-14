@@ -7,6 +7,7 @@ import { readDocumentAsset } from './binaryAssets.service';
 import { storage } from './storage.service';
 import { storageKeys } from './storageKeys.service';
 import { sendClientApprovalNotification, sendClientRejectionNotification } from './email.service';
+import { boundedWordExport, wordFromPdf } from './wordExport.service';
 
 function releaseQuery(id: string, userId: string, organizationId: string) {
   return {
@@ -68,9 +69,13 @@ export async function getClientRelease(id: string, userId: string, organizationI
   };
 }
 
-export async function getClientReleasePdf(id: string, userId: string, organizationId: string) {
+export async function getClientReleaseWord(id: string, userId: string, organizationId: string) {
   const release = await getAuthorizedRelease(id, userId, organizationId);
-  const latestSigning = await prisma.signatureRequest.findFirst({ where: { documentId: release.documentId, document: { organizationId } }, orderBy: { createdAt: 'desc' }, select: { status: true, documentVersionId: true } });
+  return boundedWordExport(async () => wordFromPdf(await getClientReleasePdfForRelease(release)));
+}
+
+async function getClientReleasePdfForRelease(release: Awaited<ReturnType<typeof getAuthorizedRelease>>) {
+  const latestSigning = await prisma.signatureRequest.findFirst({ where: { documentId: release.documentId, document: { organizationId: release.organizationId } }, orderBy: { createdAt: 'desc' }, select: { status: true, documentVersionId: true } });
   if (latestSigning?.status === 'COMPLETED' && latestSigning.documentVersionId === release.documentVersionId) {
     try { return await storage.getFile(storageKeys.documentSealed(release.documentId)); }
     catch { throw new AppError('The completed signed PDF is unavailable. Contact your legal team.', 404); }
@@ -83,6 +88,10 @@ export async function getClientReleasePdf(id: string, userId: string, organizati
     catch { throw new AppError('The released PDF is not available. Contact your legal team.', 404); }
   }
   return generatePdfFromHtml(release.documentVersion.content, release.document.language || undefined, release.documentVersion.pageSetup as any);
+}
+
+export async function getClientReleasePdf(id: string, userId: string, organizationId: string) {
+  return getClientReleasePdfForRelease(await getAuthorizedRelease(id, userId, organizationId));
 }
 
 export async function decideClientRelease(params: { id: string; userId: string; organizationId: string; action: 'approve' | 'reject'; rejectionReason?: string }) {

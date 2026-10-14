@@ -1,3 +1,4 @@
+import { DOCX_MIME, boundedWordExport } from '../services/wordExport.service';
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import path from 'path';
@@ -21,7 +22,7 @@ import { storageKeys } from '../services/storageKeys.service';
 import { readTemplateAsset, saveTemplateAsset } from '../services/binaryAssets.service';
 import { enqueueTemplateProcessing } from '../services/templateProcessing.queue';
 import { AppError } from '../middlewares/errorHandler';
-import { generateManualDocxPdf, ManualDocxGenerationError } from '../services/manualDocxGeneration.service';
+import { generateManualDocxPdf, generateManualDocxBuffer, ManualDocxGenerationError } from '../services/manualDocxGeneration.service';
 import { normalizeManualDocxModel } from '../services/manualDocxPersistence.service';
 import { pageSetupFromPreviewConfig } from '../../../shared/pageSetup';
 import { ensureGiftDeedTemplate, ensureLeaseAgreementTemplate, ensureTrustDeedTemplate, ensureWillTemplate } from '../services/documents.service';
@@ -321,8 +322,10 @@ export const generateManualDocx = async (
     }
     if (!Array.isArray(fields) || !values || typeof values !== 'object') throw new AppError('Manual DOCX field data is invalid.', 400);
     const previewConfig = req.body.previewConfig ? JSON.parse(String(req.body.previewConfig)) : undefined;
-    const pdf = await generateManualDocxPdf(req.file.buffer, fields as any[], values as Record<string, unknown>, pageSetupFromPreviewConfig(previewConfig));
-    res.status(200).type('application/pdf').set('Content-Disposition', 'attachment; filename="generated-document.pdf"').send(pdf);
+    const word = req.query.format === 'docx';
+    if (req.query.format && !['pdf', 'docx'].includes(String(req.query.format))) throw new AppError('Unsupported download format.', 400);
+    const pdf = word ? await boundedWordExport(() => generateManualDocxBuffer(req.file!.buffer, fields as any[], values as Record<string, unknown>, pageSetupFromPreviewConfig(previewConfig))) : await generateManualDocxPdf(req.file.buffer, fields as any[], values as Record<string, unknown>, pageSetupFromPreviewConfig(previewConfig));
+    res.status(200).type(word ? DOCX_MIME : 'application/pdf').set('Content-Disposition', `attachment; filename="generated-document.${word ? 'docx' : 'pdf'}"`).send(pdf);
   } catch (error) {
     if (error instanceof ManualDocxGenerationError) {
       const status = error.code === 'INVALID_DOCX' ? 400 : 422;
@@ -409,8 +412,11 @@ export const generateSavedManualDocx = async (req: Request, res: Response, next:
     try { values = req.body?.values; } catch { values = undefined; }
     if (!values || typeof values !== 'object' || Array.isArray(values)) throw new AppError('Manual DOCX values are invalid.', 400);
     const model = normalizeManualDocxModel(documentModel.fields, documentModel.blocks, documentModel.previewConfig);
-    const pdf = await generateManualDocxPdf(await readTemplateAsset(asset), model.fields as any[], values as Record<string, unknown>, pageSetupFromPreviewConfig(model.previewConfig));
-    res.status(200).type('application/pdf').set('Content-Disposition', 'attachment; filename="generated-document.pdf"').send(pdf);
+    const word = req.query.format === 'docx';
+    if (req.query.format && !['pdf', 'docx'].includes(String(req.query.format))) throw new AppError('Unsupported download format.', 400);
+    const source = await readTemplateAsset(asset);
+    const pdf = word ? await boundedWordExport(() => generateManualDocxBuffer(source, model.fields as any[], values as Record<string, unknown>, pageSetupFromPreviewConfig(model.previewConfig))) : await generateManualDocxPdf(source, model.fields as any[], values as Record<string, unknown>, pageSetupFromPreviewConfig(model.previewConfig));
+    res.status(200).type(word ? DOCX_MIME : 'application/pdf').set('Content-Disposition', `attachment; filename="generated-document.${word ? 'docx' : 'pdf'}"`).send(pdf);
   } catch (error) {
     if (error instanceof ManualDocxGenerationError) {
       const status = error.code === 'INVALID_DOCX' ? 400 : 422;

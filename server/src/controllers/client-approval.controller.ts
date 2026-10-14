@@ -13,6 +13,7 @@ import {
 } from '../services/client-approval.service';
 import { createRazorpayTestOrder, verifyRazorpayTestPayment } from '../services/delivery-payment.service';
 import { env } from '../config/env';
+import { DOCX_MIME } from '../services/wordExport.service';
 
 const REVIEW_VERIFICATION_COOKIE = 'lexdraft_review_verified';
 
@@ -204,6 +205,7 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
 
     <div class="review-grid">
     <main class="agreement-column" aria-label="Agreement document">
+      <div style="padding:12px"><a class="document-link" href="/api/client-actions/review/${encodeURIComponent(token)}/pdf" target="_blank" rel="noopener">PDF (.pdf)</a> · <a class="document-link" href="/api/client-actions/review/${encodeURIComponent(token)}/docx">Word (.docx)</a><p style="font-size:12px">PDF-based agreements download as Word visual copies with non-editable pages.</p></div>
     <div class="document-viewer" id="agreement-viewer" data-pdf-url="/api/client-actions/review/${encodeURIComponent(token)}/pdf">
       <div class="document-loader" id="document-loader" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span>Loading your secure agreement…</span></div>
       <div class="desktop-document" id="desktop-document"></div>
@@ -442,6 +444,16 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
 }
 
 /** Streams the review PDF only after the token's security cookie is verified. */
+export async function getReviewWord(req: Request, res: Response, next: NextFunction) {
+  try {
+    const token = req.params.token;
+    if (!isReviewVerificationValid(token, readCookie(req, REVIEW_VERIFICATION_COOKIE))) return res.status(401).send('Security verification required.');
+    const bytes = await getVerifiedReviewPdf(token, 'docx');
+    res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store, private');
+    return res.type(DOCX_MIME).attachment('LexDraft-agreement.docx').send(bytes);
+  } catch (error) { next(error); }
+}
+
 export async function getReviewPdf(req: Request, res: Response, next: NextFunction) {
   try {
     const token = req.params.token;

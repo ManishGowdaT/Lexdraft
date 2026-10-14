@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
+import { PDFDocument } from '../../server/node_modules/pdf-lib';
+import { wordFromHtml, wordFromPdf, boundedWordExport } from '../../server/src/services/wordExport.service';
+import { generateManualDocxBuffer } from '../../server/src/services/manualDocxGeneration.service';
+
+describe('agreement Word exports', () => {
+  it('creates editable Unicode OOXML with formatting/tables and no executable or external resources', async () => {
+    const bytes = await wordFromHtml('<h1>Agreement</h1><p style="text-align:center"><strong>Client &amp; Partner</strong> ಕನ್ನಡ <em>Terms</em></p><table><tr><td>Amount</td><td>500</td></tr></table><script>alert(1)</script><img src="http://localhost/private"/>');
+    const zip = await JSZip.loadAsync(bytes);
+    const content = await zip.file('word/document.xml')!.async('string');
+    expect(content).toContain('ಕನ್ನಡ'); expect(content).toContain('Client &amp; Partner');
+    expect(content).toContain('<w:b/>'); expect(content).toContain('<w:i/>'); expect(content).toContain('<w:tbl>');
+    expect(content).not.toContain('alert(1)'); expect(content).not.toContain('localhost');
+    expect(zip.file('[Content_Types].xml')).not.toBeNull();
+  });
+  it('preserves source DOCX runs and replaces fields without PDF conversion', async () => {
+    const zip = new JSZip();
+    zip.file('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+    zip.file('_rels/.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+    zip.file('word/document.xml', '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Name</w:t></w:r></w:p></w:body></w:document>');
+    const result = await generateManualDocxBuffer(await zip.generateAsync({ type: 'nodebuffer' }), [{ key: 'name', sourceMappings: [{ sourcePart: 'word/document.xml', paragraphId: 'p-0', runId: 'r-0-0', startOffset: 0, endOffset: 4 }] }], { name: 'Manish' });
+    const resultZip = await JSZip.loadAsync(result); const content = await resultZip.file('word/document.xml')!.async('string');
+    expect(content).toContain('Manish'); expect(content).toContain('<w:b/>');
+  });
+  it('preserves every PDF page at its exact page size without adding content or blank pages', async () => {
+    const pdf = await PDFDocument.create(); pdf.addPage([600, 800]); pdf.addPage([800, 600]);
+    const bytes = Buffer.from(await pdf.save());
+    const result = await boundedWordExport(() => wordFromPdf(bytes));
+    const zip = await JSZip.loadAsync(result);
+    const content = await zip.file('word/document.xml')!.async('string');
+    expect(content).toContain('PDF page 1'); expect(content).toContain('PDF page 2');
+    expect(content).not.toContain('WORD REFERENCE COPY'); expect(content).not.toContain('w:type="page"');
+    expect(content).toContain('<w:pgSz w:w="12000" w:h="16000"/>');
+    expect(content).toContain('<w:pgSz w:w="16000" w:h="12000" w:orient="landscape"/>');
+    expect(content).toContain('<wp:extent cx="7620000" cy="10160000"/>');
+    expect(content).toContain('<wp:extent cx="10160000" cy="7620000"/>');
+    expect((content.match(/<w:drawing>/g) || [])).toHaveLength(2);
+    expect(zip.file('word/media/page1.png')).not.toBeNull(); expect(zip.file('word/media/page2.png')).not.toBeNull();
+  });
+  it('rejects marker content rather than exporting a misleading agreement', async () => {
+    await expect(wordFromHtml('[MANUAL_DOCX_GENERATED_DOCUMENT]')).rejects.toThrow('unavailable');
+  });
+});

@@ -24,6 +24,35 @@ import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY, WILL_HTML_POLICY } 
 import { MORTGAGE_DEED_TEMPLATE_ID } from '../../../shared/agreementTemplateIds';
 import { MORTGAGE_DEED_HTML_POLICY } from '../../../shared/mortgageDeedStyles';
 import { TRUST_DEED_HTML_POLICY } from '../../../shared/trustDeedStyles';
+import { boundedWordExport, DOCX_MIME, wordFromPdf } from '../services/wordExport.service';
+
+/** Word uses the same staff authorization as PDF and never changes the document. */
+export const getDocumentWord = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    await assertActionPermission(req.user!, 'download_documents');
+    const { organizationId, userId, role } = req.user!;
+    const doc = await prisma.legalDocument.findFirst({ where: { id: req.params.id, organizationId }, include: { versions: { orderBy: { versionNumber: 'desc' }, take: 1 }, template: { select: { masterPdfUrl: true, documentType: true } } } });
+    if (!doc) throw new AppError('Document not found.', 404);
+    if (role === 'EMPLOYEE' && doc.authorId !== userId) throw new AppError('Access denied. You can only download documents you authored.', 403);
+    const signed = Boolean(doc.lockedAt) || doc.status === 'approved';
+    const buffer = await boundedWordExport(async () => {
+      // Word downloads never regenerate or overwrite the authoritative sealed PDF.
+      if (signed) {
+        const pdf = await storage.getFile(storageKeys.documentSealed(doc.id)).catch(() => { throw new AppError('The signed PDF is unavailable. Download the PDF or contact your legal team.', 404); });
+        return wordFromPdf(pdf);
+      }
+      // Reuse the existing version-specific generated PDF retrieval.
+      const pdf = await new Promise<Buffer>((resolve, reject) => {
+        const capture: any = { setHeader: () => capture, status: () => capture, send: (value: Buffer) => { resolve(value); return capture; } };
+        const pdfReq = Object.assign(Object.create(req), { query: { download: 'true' } }) as Request;
+        void getDocumentPdf(pdfReq, capture, reject);
+      });
+      return wordFromPdf(pdf);
+    });
+    res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.type(DOCX_MIME).attachment(`${doc.title.replace(/[^a-zA-Z0-9_-]/g, '_')}_v${doc.currentVersion}_${signed ? 'Reference' : 'VisualCopy'}.docx`).send(buffer);
+  } catch (error) { next(error); }
+};
 
 /**
  * GET /api/documents
