@@ -1,3 +1,4 @@
+import { api } from '../../services/api';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -39,8 +40,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   Filter,
-  Plus
-  ,Ruler
+  Plus,
+  Ruler,
+  ChevronDown
 } from 'lucide-react';
 import { canDownloadDocuments } from '../../utils/permissions';
 import { VersionHistoryModal } from './VersionHistoryModal';
@@ -696,6 +698,39 @@ export const LegalDocumentEditor: React.FC = () => {
     setCommentInput('');
     setSelectedText('');
     setShowCommentsDrawer(true);
+  };
+
+  const [wordDownloading, setWordDownloading] = useState(false);
+  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+  const downloadMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!downloadMenuOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (!downloadMenuRef.current?.contains(event.target as Node)) setDownloadMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDownloadMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [downloadMenuOpen]);
+
+  const handleWordDownload = async () => {
+    if (!canDownload || !doc?.id || wordDownloading) return;
+    setWordDownloading(true);
+    try {
+      const blob = await api.getBlob(`/documents/${doc.id}/docx`);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a'); anchor.href = url;
+      anchor.download = `${doc.title.replace(/[^a-zA-Z0-9_-]/g, '_')}.docx`;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error: any) { showToast(error?.message || 'Unable to download Word document.', 'error'); }
+    finally { setWordDownloading(false); }
   };
 
   const handlePrint = async () => {
@@ -1400,15 +1435,44 @@ export const LegalDocumentEditor: React.FC = () => {
             <span>Comments ({doc.comments ? doc.comments.filter(c => !c.resolved).length : 0})</span>
           </button>
 
-          <button
-            onClick={handlePrint}
-            disabled={!canDownload}
-            className="p-1.5 border border-slate-200 dark:border-slate-800 rounded-full hover:bg-slate-100 dark:hover:bg-slate-850 text-slate-600 dark:text-slate-300 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            title={canDownload ? 'Print or Export PDF (Ctrl+P)' : 'Agreement download disabled by Partner'}
-          >
-            <Printer className="w-4 h-4" />
-          </button>
-
+          <div className="relative" ref={downloadMenuRef}>
+            <button
+              type="button"
+              onClick={() => setDownloadMenuOpen(open => !open)}
+              disabled={!canDownload || wordDownloading}
+              aria-haspopup="menu"
+              aria-expanded={downloadMenuOpen}
+              aria-label="Download agreement"
+              className="btn-ghost py-1.5 px-3 rounded-full text-[11px] flex items-center space-x-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              title={canDownload ? 'Download agreement as PDF or Word' : 'Agreement download disabled by Partner'}
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Download</span>
+              <ChevronDown className={`w-3 h-3 transition-transform ${downloadMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {downloadMenuOpen && (
+              <div role="menu" aria-label="Agreement download formats" className="absolute right-0 top-full z-50 mt-2 min-w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { setDownloadMenuOpen(false); void handlePrint(); }}
+                  className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:text-slate-200 dark:hover:bg-slate-800 dark:focus:bg-slate-800"
+                >
+                  PDF (.pdf)
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={wordDownloading}
+                  onClick={() => { setDownloadMenuOpen(false); void handleWordDownload(); }}
+                  className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800 dark:focus:bg-slate-800"
+                  title="Word pages preserve the PDF appearance; agreement text is not editable in this visual copy."
+                >
+                  {wordDownloading ? 'Preparing Word…' : 'Word (.docx)'}
+                </button>
+              </div>
+            )}
+          </div>
           {!isApproved && !isLockedForReview && (
             <button
               onClick={() => setShowSaveModal(true)}

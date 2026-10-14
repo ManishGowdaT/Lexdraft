@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { DOCX_MIME } from '../services/wordExport.service';
+import { getClientReleaseWord } from '../services/client-portal.service';
 import { z } from 'zod';
 import { authenticate } from '../middlewares/authenticate';
 import { authorize } from '../middlewares/authorize';
@@ -69,6 +71,10 @@ router.get('/client/documents/:releaseId', enabled, clientPortalReadRateLimiter,
 
 router.get('/client/documents/:releaseId/pdf', enabled, clientPortalReadRateLimiter, authenticate, authorize('CLIENT'), async (req, res, next) => {
   try { const { userId, organizationId } = userContext(req); const pdf = await getClientReleasePdf(req.params.releaseId, userId, organizationId); res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Content-Type-Options', 'nosniff'); res.type('application/pdf').send(pdf); } catch (error) { next(error); }
+});
+
+router.get('/client/documents/:releaseId/docx', enabled, clientPortalReadRateLimiter, authenticate, authorize('CLIENT'), async (req, res, next) => {
+  try { const { userId, organizationId } = userContext(req); const bytes = await getClientReleaseWord(req.params.releaseId, userId, organizationId); res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Content-Type-Options', 'nosniff'); res.type(DOCX_MIME).attachment('LexDraft-agreement.docx').send(bytes); } catch (error) { next(error); }
 });
 
 router.post('/client/documents/:releaseId/decision', enabled, clientPortalDecisionRateLimiter, authenticate, authorize('CLIENT'), validate(decisionSchema), async (req, res, next) => {

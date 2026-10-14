@@ -261,7 +261,7 @@ async function convertWithLibreOffice(inputPath: string, outputDirectory: string
   });
 }
 
-export async function generateManualDocxPdf(sourceBuffer: Buffer, fields: ManualDocxGenerationField[], values: Record<string, unknown>, pageSetup?: PageSetup): Promise<Buffer> {
+export async function generateManualDocxBuffer(sourceBuffer: Buffer, fields: ManualDocxGenerationField[], values: Record<string, unknown>, pageSetup?: PageSetup): Promise<Buffer> {
   const zip = await JSZip.loadAsync(sourceBuffer, { checkCRC32: true }).catch(() => { throw new ManualDocxGenerationError('INVALID_DOCX', 'The uploaded DOCX package is invalid or corrupted.'); });
   const entries = Object.values(zip.files).filter((entry) => !entry.dir).map((entry) => entry.name);
   let uncompressedSize = 0;
@@ -298,6 +298,11 @@ export async function generateManualDocxPdf(sourceBuffer: Buffer, fields: Manual
     if (documentXml) zip.file('word/document.xml', applyPageSetupToDocumentXml(await documentXml.async('text'), pageSetup));
   }
 
+  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+}
+
+export async function generateManualDocxPdf(sourceBuffer: Buffer, fields: ManualDocxGenerationField[], values: Record<string, unknown>, pageSetup?: PageSetup): Promise<Buffer> {
+  const docx = await generateManualDocxBuffer(sourceBuffer, fields, values, pageSetup);
   const workingDirectory = await fs.mkdtemp(path.join(os.tmpdir(), `lexdraft-docx-${crypto.randomUUID()}-`));
   try {
     const inputPath = path.join(workingDirectory, 'generated.docx');
@@ -305,7 +310,7 @@ export async function generateManualDocxPdf(sourceBuffer: Buffer, fields: Manual
     const profileDirectory = path.join(workingDirectory, 'profile');
     await fs.mkdir(outputDirectory);
     await fs.mkdir(profileDirectory);
-    await fs.writeFile(inputPath, await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
+    await fs.writeFile(inputPath, docx);
     await convertWithLibreOffice(inputPath, outputDirectory, profileDirectory);
     const outputPath = path.join(outputDirectory, 'generated.pdf');
     const stat = await fs.stat(outputPath).catch(() => null);

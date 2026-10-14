@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, ArrowRight, FileText, FolderOpen, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, FileText, FolderOpen, RefreshCw, ShieldCheck } from 'lucide-react';
 import { ClientFulfillmentPanel } from './ClientFulfillmentPanel';
 import { api } from '../../services/api';
 import { PageLoading } from '../../components/common/PageLoading';
@@ -191,6 +191,37 @@ export const ClientDocumentPage: React.FC = () => {
   const { releaseId = '' } = useParams();
   const [doc, setDoc] = React.useState<any>(null);
   const [pdfUrl, setPdfUrl] = React.useState('');
+  const [wordDownloading, setWordDownloading] = React.useState(false);
+  const [downloadMenuOpen, setDownloadMenuOpen] = React.useState(false);
+  const downloadMenuRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!downloadMenuOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (!downloadMenuRef.current?.contains(event.target as Node)) setDownloadMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDownloadMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [downloadMenuOpen]);
+  const downloadWord = async () => {
+    if (!releaseId || wordDownloading) return;
+    setWordDownloading(true);
+    try {
+      const blob = await api.getBlob(`/client/documents/${releaseId}/docx`);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = `${(doc?.title || 'LexDraft-agreement').replace(/[^a-zA-Z0-9_-]/g, '_')}_v${doc?.version || ''}.docx`;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error: any) { setError(error?.message || 'Unable to download Word document.'); }
+    finally { setWordDownloading(false); }
+  };
+
   const pdfUrlRef = React.useRef('');
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
@@ -303,8 +334,17 @@ export const ClientDocumentPage: React.FC = () => {
       <section aria-label="Released document preview" className={`${card} client-review-preview min-w-0 p-3 sm:p-5`}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-stone-border)] px-2 pb-3">
           <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Document preview</p><p className="mt-1 text-sm font-medium">Version {doc.version}</p></div>
-          {pdfUrl && <a href={pdfUrl} download="LexDraft-document.pdf" className="inline-flex min-h-10 items-center rounded-full border border-[var(--color-stone-border)] px-4 text-sm font-semibold text-[var(--color-cyan-edge)] hover:bg-[var(--color-paper-mist)]">Download authorized PDF</a>}
+          {pdfUrl && <div className="relative" ref={downloadMenuRef}>
+            <button type="button" onClick={() => setDownloadMenuOpen(open => !open)} disabled={wordDownloading} aria-haspopup="menu" aria-expanded={downloadMenuOpen} aria-label="Download document" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--color-stone-border)] px-4 text-sm font-semibold text-[var(--color-cyan-edge)] hover:bg-[var(--color-paper-mist)] disabled:opacity-50">
+              {wordDownloading ? 'Preparing Word…' : 'Download'}<ChevronDown size={15} className={`transition-transform ${downloadMenuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+            {downloadMenuOpen && <div role="menu" aria-label="Document download formats" className="absolute right-0 top-full z-50 mt-2 min-w-40 overflow-hidden rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-1.5 shadow-xl">
+              <a role="menuitem" href={pdfUrl} download="LexDraft-document.pdf" onClick={() => setDownloadMenuOpen(false)} className="block rounded-lg px-3 py-2 text-sm hover:bg-[var(--color-paper-mist)]">PDF (.pdf)</a>
+              <button type="button" role="menuitem" onClick={() => { setDownloadMenuOpen(false); void downloadWord(); }} disabled={wordDownloading} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-[var(--color-paper-mist)] disabled:opacity-50">Word (.docx)</button>
+            </div>}
+          </div>}
         </div>
+        {pdfUrl && <p className="mb-4 text-xs text-slate-500">Word (.docx) preserves the PDF page layout; document text is not editable in this visual copy.</p>}
         {pdfUrl
           ? <iframe title={`PDF preview of ${doc.title}`} src={pdfUrl} className="h-[72vh] min-h-[520px] w-full rounded-lg border border-[var(--color-stone-border)] bg-white" />
           : <article className="prose prose-slate max-w-none px-2 py-4 dark:prose-invert" dangerouslySetInnerHTML={{ __html: doc.contentHtml }} />}

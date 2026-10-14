@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getDocuments,
+  getDocumentWord,
   getDocumentById,
   getDocumentDeliveryDetails,
   postDocumentDeliveryStatus,
@@ -75,6 +76,7 @@ router.post('/generate', validate(generateDocumentSchema), postGenerateDocument)
  * Returns cryptographic verification and PDF download metadata for a sealed document.
  */
 router.get('/:id/pdf', getDocumentPdf);
+router.get('/:id/docx', getDocumentWord);
 router.get('/:id/pdf-asset', getDocumentPdfAsset);
 
 /**

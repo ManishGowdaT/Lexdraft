@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
   client: { findFirst: vi.fn() },
   matter: { findFirst: vi.fn() },
   documentAsset: { findUnique: vi.fn() },
-  signatureRequest: { findMany: vi.fn() },
+  generatePdfFromHtml: vi.fn(),
+  signatureRequest: { findMany: vi.fn(), findFirst: vi.fn() },
   clientAgreementApproval: { updateMany: vi.fn() },
   legalDocument: { updateMany: vi.fn() },
   workflowTask: { findFirst: vi.fn(), updateMany: vi.fn() },
@@ -23,8 +24,11 @@ vi.mock('../../server/src/services/email.service', () => ({
   sendClientRejectionNotification: vi.fn(async () => ({ success: true })),
   sendMockDeliveryUpdateEmail: vi.fn(async () => ({ success: true })),
 }));
+vi.mock('../../server/src/services/pdf.service', () => ({ generatePdfFromHtml: mocks.generatePdfFromHtml }));
 
-import { decideClientRelease, getClientRelease, grantClientMatterAccess } from '../../server/src/services/client-portal.service';
+import { decideClientRelease, getClientRelease, getClientReleaseWord, grantClientMatterAccess } from '../../server/src/services/client-portal.service';
+import JSZip from 'jszip';
+import { PDFDocument } from '../../server/node_modules/pdf-lib';
 
 const release = (overrides: Record<string, unknown> = {}) => ({
   id: 'release-1', userId: 'client-user', organizationId: 'org-1', revokedAt: null,
@@ -38,8 +42,28 @@ const release = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('Client portal release authorization', () => {
-  beforeEach(() => {
+  it('denies Word downloads outside the account and revoked release scope', async () => {
+    mocks.clientDocumentRelease.findFirst.mockResolvedValue(null);
+    await expect(getClientReleaseWord('guessed-id', 'client-user', 'org-1')).rejects.toMatchObject({ statusCode: 404 });
+    expect(mocks.clientDocumentRelease.findFirst.mock.calls[0][0].where).toMatchObject({ id: 'guessed-id', userId: 'client-user', organizationId: 'org-1', revokedAt: null });
+  });
+
+  it('exports the released Word version rather than the current document content', async () => {
+    mocks.clientDocumentRelease.findFirst.mockResolvedValue(release());
+    mocks.signatureRequest.findFirst.mockResolvedValue(null);
+    mocks.documentAsset.findUnique.mockResolvedValue(null);
+    const bytes = await getClientReleaseWord('release-1', 'client-user', 'org-1');
+    const zip = await JSZip.loadAsync(bytes);
+    const documentXml = await zip.file('word/document.xml')!.async('text');
+    expect(documentXml).toContain('<w:drawing>');
+    expect(documentXml).not.toContain('Version 3');
+    expect(mocks.generatePdfFromHtml).toHaveBeenCalledWith('<p>Version 3</p>', 'en', null);
+    expect(mocks.legalDocument.updateMany).not.toHaveBeenCalled();
+  });
+  beforeEach(async () => {
     vi.clearAllMocks();
+    const pdf = await PDFDocument.create(); pdf.addPage([600, 800]);
+    mocks.generatePdfFromHtml.mockResolvedValue(Buffer.from(await pdf.save()));
     mocks.$transaction.mockImplementation(async (callback: (tx: typeof mocks) => unknown) => callback(mocks));
     mocks.clientAgreementApproval.updateMany.mockResolvedValue({ count: 1 });
     mocks.legalDocument.updateMany.mockResolvedValue({ count: 1 });
