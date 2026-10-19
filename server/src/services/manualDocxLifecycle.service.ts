@@ -1,12 +1,12 @@
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
-import { generateManualDocxPdf } from './manualDocxGeneration.service';
+import { generateManualDocxPdf, generateManualDocxBuffer } from './manualDocxGeneration.service';
 import { normalizeManualDocxModel } from './manualDocxPersistence.service';
 import { normalizePageSetup } from '../../../shared/pageSetup';
 import { readTemplateAsset } from './binaryAssets.service';
 
-/** Generates a final PDF from the immutable Manual DOCX source and current values. */
-export async function generateManualDocxPdfForDocument(documentId: string, organizationId: string): Promise<Buffer> {
+/** Generates PDF or editable Word from the immutable DOCX source and current values. */
+export async function generateManualDocxPdfForDocument(documentId: string, organizationId: string, format: 'pdf' | 'docx' = 'pdf'): Promise<Buffer> {
   const document = await prisma.legalDocument.findFirst({
     where: { id: documentId, organizationId },
     select: { variables: true, pageSetup: true, templateId: true, template: { select: { documentType: true, wizardSteps: true } } },
@@ -26,5 +26,6 @@ export async function generateManualDocxPdfForDocument(documentId: string, organ
   if (!source) throw new AppError('Manual DOCX source document is unavailable.', 409);
 
   const normalized = normalizeManualDocxModel(model.fields, model.blocks, model.previewConfig, model.originalBlocks, model.currentValues);
-  return generateManualDocxPdf(await readTemplateAsset(source), normalized.fields, (document.variables || {}) as Record<string, unknown>, normalizePageSetup(document.pageSetup));
+  const generate = format === 'docx' ? generateManualDocxBuffer : generateManualDocxPdf;
+  return generate(await readTemplateAsset(source), normalized.fields, (document.variables || {}) as Record<string, unknown>, normalizePageSetup(document.pageSetup));
 }

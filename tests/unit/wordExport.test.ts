@@ -23,20 +23,24 @@ describe('agreement Word exports', () => {
     const resultZip = await JSZip.loadAsync(result); const content = await resultZip.file('word/document.xml')!.async('string');
     expect(content).toContain('Manish'); expect(content).toContain('<w:b/>');
   });
-  it('preserves every PDF page at its exact page size without adding content or blank pages', async () => {
-    const pdf = await PDFDocument.create(); pdf.addPage([600, 800]); pdf.addPage([800, 600]);
-    const bytes = Buffer.from(await pdf.save());
-    const result = await boundedWordExport(() => wordFromPdf(bytes));
+  it('exports PDF text as editable runs instead of page images', async () => {
+    const pdf = await PDFDocument.create();
+    pdf.addPage([600, 800]).drawText('Editable agreement terms');
+    pdf.addPage([800, 600]).drawText('Second page terms');
+    const result = await boundedWordExport(() => wordFromPdf(Buffer.from(await pdf.save())));
     const zip = await JSZip.loadAsync(result);
     const content = await zip.file('word/document.xml')!.async('string');
-    expect(content).toContain('PDF page 1'); expect(content).toContain('PDF page 2');
-    expect(content).not.toContain('WORD REFERENCE COPY'); expect(content).not.toContain('w:type="page"');
+    expect(content).toContain('Editable agreement terms');
+    expect(content).toContain('Second page terms');
+    expect(content).toContain('<w:t xml:space="preserve">');
+    expect(content).not.toContain('<w:drawing>');
+    expect(Object.keys(zip.files).some(name => name.startsWith('word/media/'))).toBe(false);
     expect(content).toContain('<w:pgSz w:w="12000" w:h="16000"/>');
     expect(content).toContain('<w:pgSz w:w="16000" w:h="12000" w:orient="landscape"/>');
-    expect(content).toContain('<wp:extent cx="7620000" cy="10160000"/>');
-    expect(content).toContain('<wp:extent cx="10160000" cy="7620000"/>');
-    expect((content.match(/<w:drawing>/g) || [])).toHaveLength(2);
-    expect(zip.file('word/media/page1.png')).not.toBeNull(); expect(zip.file('word/media/page2.png')).not.toBeNull();
+  });
+  it('rejects scanned PDFs rather than returning uneditable page images', async () => {
+    const pdf = await PDFDocument.create(); pdf.addPage();
+    await expect(wordFromPdf(Buffer.from(await pdf.save()))).rejects.toThrow('without editable text');
   });
   it('rejects marker content rather than exporting a misleading agreement', async () => {
     await expect(wordFromHtml('[MANUAL_DOCX_GENERATED_DOCUMENT]')).rejects.toThrow('unavailable');

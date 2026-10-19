@@ -1,12 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ findFirst: vi.fn(), permission: vi.fn() }));
+const mocks = vi.hoisted(() => ({ findFirst: vi.fn(), permission: vi.fn(), wordFromHtml: vi.fn() }));
+vi.mock('../../server/src/services/wordExport.service', () => ({
+  DOCX_MIME: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  boundedWordExport: (operation: () => Promise<Buffer>) => operation(),
+  wordFromHtml: mocks.wordFromHtml,
+  wordFromPdf: vi.fn(),
+}));
 vi.mock('../../server/src/lib/prisma', () => ({ prisma: { legalDocument: { findFirst: mocks.findFirst } } }));
 vi.mock('../../server/src/services/actionPermissions.service', () => ({ assertActionPermission: mocks.permission }));
 import { getDocumentWord } from '../../server/src/controllers/documents.controller';
 
 describe('staff Word download authorization', () => {
   beforeEach(() => vi.resetAllMocks());
+  it('exports the latest saved version as editable Word content', async () => {
+    const pageSetup = { pageSize: 'A4' };
+    mocks.findFirst.mockResolvedValue({ id: 'doc', title: 'Agreement', currentVersion: 2, content: '<p>Old terms</p>', versions: [{ content: '<p>Current terms</p>', pageSetup }], template: { documentType: 'mortgage_deed' } });
+    const bytes = Buffer.from('editable-docx');
+    mocks.wordFromHtml.mockResolvedValue(bytes);
+    const res = { setHeader: vi.fn(), type: vi.fn(), attachment: vi.fn(), send: vi.fn() };
+    res.type.mockReturnValue(res); res.attachment.mockReturnValue(res);
+    const next = vi.fn();
+    await getDocumentWord({ user: { role: 'BOSS', userId: 'partner', organizationId: 'org' }, params: { id: 'doc' } } as any, res as any, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(mocks.wordFromHtml).toHaveBeenCalledWith('<p>Current terms</p>', pageSetup, false);
+    expect(res.send).toHaveBeenCalledWith(bytes);
+  });
   it('checks download permission before reading any agreement', async () => {
     mocks.permission.mockRejectedValue(Object.assign(new Error('Download disabled'), { statusCode: 403 }));
     const next = vi.fn();

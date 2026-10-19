@@ -6,6 +6,7 @@ import {
   Send,
   History,
   Printer,
+  Loader2,
   Sparkles,
   MessageSquare,
   Bold,
@@ -700,7 +701,8 @@ export const LegalDocumentEditor: React.FC = () => {
     setShowCommentsDrawer(true);
   };
 
-  const [wordDownloading, setWordDownloading] = useState(false);
+  const [downloadFormat, setDownloadFormat] = useState<'PDF' | 'Word' | null>(null);
+  const downloadInProgress = useRef(false);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const downloadMenuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -720,8 +722,9 @@ export const LegalDocumentEditor: React.FC = () => {
   }, [downloadMenuOpen]);
 
   const handleWordDownload = async () => {
-    if (!canDownload || !doc?.id || wordDownloading) return;
-    setWordDownloading(true);
+    if (!canDownload || !doc?.id || downloadInProgress.current) return;
+    downloadInProgress.current = true;
+    setDownloadFormat('Word');
     try {
       const blob = await api.getBlob(`/documents/${doc.id}/docx`);
       const url = URL.createObjectURL(blob);
@@ -730,7 +733,7 @@ export const LegalDocumentEditor: React.FC = () => {
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error: any) { showToast(error?.message || 'Unable to download Word document.', 'error'); }
-    finally { setWordDownloading(false); }
+    finally { downloadInProgress.current = false; setDownloadFormat(null); }
   };
 
   const handlePrint = async () => {
@@ -738,7 +741,9 @@ export const LegalDocumentEditor: React.FC = () => {
       showToast('Agreement download is disabled for your account.', 'warning');
       return;
     }
-    if (!doc?.id) return;
+    if (!doc?.id || downloadInProgress.current) return;
+    downloadInProgress.current = true;
+    setDownloadFormat('PDF');
 
     try {
       const token = getAccessToken();
@@ -765,6 +770,9 @@ export const LegalDocumentEditor: React.FC = () => {
     } catch (error: any) {
       console.error('PDF download error:', error);
       showToast(error?.message || 'Unable to download the PDF.', 'error');
+    } finally {
+      downloadInProgress.current = false;
+      setDownloadFormat(null);
     }
   };
 
@@ -1439,22 +1447,27 @@ export const LegalDocumentEditor: React.FC = () => {
             <button
               type="button"
               onClick={() => setDownloadMenuOpen(open => !open)}
-              disabled={!canDownload || wordDownloading}
+              disabled={!canDownload || downloadFormat !== null}
+              aria-busy={downloadFormat !== null}
               aria-haspopup="menu"
               aria-expanded={downloadMenuOpen}
-              aria-label="Download agreement"
+              aria-label={downloadFormat ? `Preparing ${downloadFormat} download` : 'Download agreement'}
               className="btn-ghost py-1.5 px-3 rounded-full text-[11px] flex items-center space-x-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               title={canDownload ? 'Download agreement as PDF or Word' : 'Agreement download disabled by Partner'}
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Download</span>
-              <ChevronDown className={`w-3 h-3 transition-transform ${downloadMenuOpen ? 'rotate-180' : ''}`} />
+              {downloadFormat ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Printer className="w-3.5 h-3.5" />}
+              <span>{downloadFormat ? `Preparing ${downloadFormat}…` : 'Download'}</span>
+              {!downloadFormat && <ChevronDown className={`w-3 h-3 transition-transform ${downloadMenuOpen ? 'rotate-180' : ''}`} />}
             </button>
+            <span role="status" className="sr-only">
+              {downloadFormat ? `Preparing your ${downloadFormat} download. Please wait.` : ''}
+            </span>
             {downloadMenuOpen && (
               <div role="menu" aria-label="Agreement download formats" className="absolute right-0 top-full z-50 mt-2 min-w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                 <button
                   type="button"
                   role="menuitem"
+                  disabled={downloadFormat !== null}
                   onClick={() => { setDownloadMenuOpen(false); void handlePrint(); }}
                   className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:text-slate-200 dark:hover:bg-slate-800 dark:focus:bg-slate-800"
                 >
@@ -1463,12 +1476,12 @@ export const LegalDocumentEditor: React.FC = () => {
                 <button
                   type="button"
                   role="menuitem"
-                  disabled={wordDownloading}
+                  disabled={downloadFormat !== null}
                   onClick={() => { setDownloadMenuOpen(false); void handleWordDownload(); }}
                   className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800 dark:focus:bg-slate-800"
-                  title="Word pages preserve the PDF appearance; agreement text is not editable in this visual copy."
+                  title="Download an editable Word document."
                 >
-                  {wordDownloading ? 'Preparing Word…' : 'Word (.docx)'}
+                  Word (.docx)
                 </button>
               </div>
             )}
