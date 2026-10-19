@@ -24,7 +24,7 @@ import { isCanonicalWizardHtml, LEASE_AGREEMENT_HTML_POLICY, WILL_HTML_POLICY } 
 import { MORTGAGE_DEED_TEMPLATE_ID } from '../../../shared/agreementTemplateIds';
 import { MORTGAGE_DEED_HTML_POLICY } from '../../../shared/mortgageDeedStyles';
 import { TRUST_DEED_HTML_POLICY } from '../../../shared/trustDeedStyles';
-import { boundedWordExport, DOCX_MIME, wordFromPdf } from '../services/wordExport.service';
+import { boundedWordExport, DOCX_MIME, wordFromPdf, wordFromHtml } from '../services/wordExport.service';
 
 /** Word uses the same staff authorization as PDF and never changes the document. */
 export const getDocumentWord = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -36,7 +36,16 @@ export const getDocumentWord = async (req: Request, res: Response, next: NextFun
     if (role === 'EMPLOYEE' && doc.authorId !== userId) throw new AppError('Access denied. You can only download documents you authored.', 403);
     const signed = Boolean(doc.lockedAt) || doc.status === 'approved';
     const buffer = await boundedWordExport(async () => {
-      // Word downloads never regenerate or overwrite the authoritative sealed PDF.
+      // Export native editable content directly, without rendering it through PDF.
+      if (doc.template.documentType === 'manual_docx') {
+        return generateManualDocxPdfForDocument(doc.id, organizationId, 'docx');
+      }
+      const version = doc.versions[0];
+      const content = version?.content || doc.content;
+      if ((!doc.template.masterPdfUrl || doc.template.documentType === 'special_power_of_attorney') && content) {
+        return wordFromHtml(content, version?.pageSetup || doc.pageSetup, signed);
+      }
+      // PDF-only sources use their text layer; the sealed PDF is never modified.
       if (signed) {
         const pdf = await storage.getFile(storageKeys.documentSealed(doc.id)).catch(() => { throw new AppError('The signed PDF is unavailable. Download the PDF or contact your legal team.', 404); });
         return wordFromPdf(pdf);
@@ -50,7 +59,7 @@ export const getDocumentWord = async (req: Request, res: Response, next: NextFun
       return wordFromPdf(pdf);
     });
     res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.type(DOCX_MIME).attachment(`${doc.title.replace(/[^a-zA-Z0-9_-]/g, '_')}_v${doc.currentVersion}_${signed ? 'Reference' : 'VisualCopy'}.docx`).send(buffer);
+    res.type(DOCX_MIME).attachment(`${doc.title.replace(/[^a-zA-Z0-9_-]/g, '_')}_v${doc.currentVersion}_${signed ? 'Reference' : 'Editable'}.docx`).send(buffer);
   } catch (error) { next(error); }
 };
 

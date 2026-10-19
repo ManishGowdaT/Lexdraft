@@ -205,7 +205,7 @@ export async function getReviewPage(req: Request, res: Response, next: NextFunct
 
     <div class="review-grid">
     <main class="agreement-column" aria-label="Agreement document">
-      <div style="padding:12px"><a class="document-link" href="/api/client-actions/review/${encodeURIComponent(token)}/pdf" target="_blank" rel="noopener">PDF (.pdf)</a> · <a class="document-link" href="/api/client-actions/review/${encodeURIComponent(token)}/docx">Word (.docx)</a><p style="font-size:12px">PDF-based agreements download as Word visual copies with non-editable pages.</p></div>
+      <div style="padding:12px"><a class="document-link" href="/api/client-actions/review/${encodeURIComponent(token)}/pdf" target="_blank" rel="noopener">PDF (.pdf)</a> · <a class="document-link" href="/api/client-actions/review/${encodeURIComponent(token)}/docx">Word (.docx)</a><p style="font-size:12px">Word downloads contain editable text. Page layout may differ from the PDF.</p></div>
     <div class="document-viewer" id="agreement-viewer" data-pdf-url="/api/client-actions/review/${encodeURIComponent(token)}/pdf">
       <div class="document-loader" id="document-loader" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span>Loading your secure agreement…</span></div>
       <div class="desktop-document" id="desktop-document"></div>

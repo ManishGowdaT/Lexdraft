@@ -344,7 +344,7 @@ export const ClientDocumentPage: React.FC = () => {
             </div>}
           </div>}
         </div>
-        {pdfUrl && <p className="mb-4 text-xs text-slate-500">Word (.docx) preserves the PDF page layout; document text is not editable in this visual copy.</p>}
+        {pdfUrl && <p className="mb-4 text-xs text-slate-500">Word (.docx) contains editable text. Page layout may differ from the PDF.</p>}
         {pdfUrl
           ? <iframe title={`PDF preview of ${doc.title}`} src={pdfUrl} className="h-[72vh] min-h-[520px] w-full rounded-lg border border-[var(--color-stone-border)] bg-white" />
           : <article className="prose prose-slate max-w-none px-2 py-4 dark:prose-invert" dangerouslySetInnerHTML={{ __html: doc.contentHtml }} />}

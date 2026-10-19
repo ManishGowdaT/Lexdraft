@@ -1,6 +1,5 @@
 import JSZip from 'jszip';
 import { DOMParser } from '@xmldom/xmldom';
-import { createCanvas } from '@napi-rs/canvas';
 import path from 'path';
 import { normalizePageSetup } from '../../../shared/pageSetup';
 import { sanitizeHtml } from '../utils/sanitize';
@@ -13,7 +12,7 @@ const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const packageRelation = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const paragraph = (text: string) => `<w:p><w:r><w:t xml:space="preserve">${escape(text)}</w:t></w:r></w:p>`;
-const pdfPageSection = (size: { width: number; height: number }, nextPage = false) => `<w:sectPr>${nextPage ? '<w:type w:val="nextPage"/>' : ''}<w:pgSz w:w="${Math.round(size.width * 20)}" w:h="${Math.round(size.height * 20)}"${size.width > size.height ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>`;
+const pdfPageSection = (size: { width: number; height: number }, nextPage = false) => `<w:sectPr>${nextPage ? '<w:type w:val="nextPage"/>' : ''}<w:pgSz w:w="${Math.round(size.width * 20)}" w:h="${Math.round(size.height * 20)}"${size.width > size.height ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>`;
 let activeExports = 0;
 
 /** Bounds expensive Word rendering without changing the existing PDF pipeline. */
@@ -66,42 +65,45 @@ export async function wordFromHtml(html: string, pageSetup?: unknown, reference 
   return packageDocument(notice + blocks(parsed.documentElement), pageSetup).generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 
-/**
- * Embed each rendered PDF page at its original page size. Rebuilding legal
- * layout as editable paragraphs lets Word reflow it; full-page images keep the
- * downloaded agreement visually identical to its PDF counterpart.
- */
+/** Extract native editable text for PDF-only sources, preserving page boundaries. */
 export async function wordFromPdf(pdf: Buffer): Promise<Buffer> {
-  if (pdf.length > 25 * 1024 * 1024) throw new AppError('This PDF is too large for a Word visual copy.', 413);
+  if (pdf.length > 25 * 1024 * 1024) throw new AppError('This PDF is too large for Word export.', 413);
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const standardFontDataUrl = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'standard_fonts').replace(/\\/g, '/') + '/';
   const task = pdfjs.getDocument({ data: new Uint8Array(pdf), standardFontDataUrl });
-  const document = await task.promise;
   try {
-    if (document.numPages > 40) throw new AppError('Word visual copies support up to 40 pages.', 413);
-    const images: Buffer[] = []; const dimensions: { width: number; height: number }[] = [];
-    let totalImageBytes = 0;
+    const document = await task.promise;
+    if (document.numPages > 40) throw new AppError('Word exports support up to 40 pages.', 413);
     let body = '';
+    let finalSection = '';
     for (let i = 1; i <= document.numPages; i++) {
-      const page = await document.getPage(i); const view = page.getViewport({ scale: 2 });
-      if (view.width * view.height > 12_000_000) throw new AppError('PDF page dimensions are too large.', 413);
-      const canvas = createCanvas(Math.ceil(view.width), Math.ceil(view.height));
-      await page.render({ canvasContext: canvas.getContext('2d') as any, viewport: view, canvas: canvas as any }).promise;
-      const image = canvas.toBuffer('image/png');
-      images.push(image);
-      totalImageBytes += image.length;
-      if (totalImageBytes > 40 * 1024 * 1024) throw new AppError('Word visual copy is too large.', 413);
-      dimensions.push({ width: view.width / 2, height: view.height / 2 });
-      const widthEmu = Math.round(dimensions[i - 1].width * 12700);
-      const heightEmu = Math.round(dimensions[i - 1].height * 12700);
-      const sectionBreak = i < document.numPages ? pdfPageSection(dimensions[i - 1], true) : '';
-      body += `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/>${sectionBreak}</w:pPr><w:r><w:drawing><wp:inline><wp:extent cx="${widthEmu}" cy="${heightEmu}"/><wp:docPr id="${i}" name="PDF page ${i}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${i}" name="Page ${i}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId${i}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${widthEmu}" cy="${heightEmu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+      const page = await document.getPage(i);
+      const view = page.getViewport({ scale: 1 });
+      const content = await page.getTextContent();
+      const lines: string[] = [];
+      let line = '';
+      let previousY: number | undefined;
+      for (const item of content.items) {
+        if (!('str' in item)) continue;
+        const y = item.transform[5];
+        if (previousY !== undefined && Math.abs(y - previousY) > 2 && line) {
+          lines.push(line); line = '';
+        }
+        line += (line && !/\s$/.test(line) && !/^\s/.test(item.str) ? ' ' : '') + item.str;
+        previousY = y;
+        if (item.hasEOL) { lines.push(line); line = ''; previousY = undefined; }
+      }
+      if (line) lines.push(line);
+      if (!lines.some(text => text.trim())) {
+        throw new AppError('This PDF contains scanned pages without editable text. Use the original Word source to export an editable document.', 409);
+      }
+      body += lines.map(paragraph).join('');
+      if (body.length > 16 * 1024 * 1024) throw new AppError('Word export contains too much text.', 413);
+      const dimensions = { width: view.width, height: view.height };
+      if (i < document.numPages) body += `<w:p><w:pPr>${pdfPageSection(dimensions, true)}</w:pPr></w:p>`;
+      finalSection = pdfPageSection(dimensions);
       page.cleanup();
     }
-    const finalSection = pdfPageSection(dimensions[dimensions.length - 1]);
-    const zip = packageDocument(body, undefined, finalSection);
-    images.forEach((bytes, index) => zip.file(`word/media/page${index+1}.png`, bytes));
-    zip.file('word/_rels/document.xml.rels', xml(`<Relationships xmlns="${packageRelation}">${images.map((_, index) => `<Relationship Id="rId${index+1}" Type="${R}/image" Target="media/page${index+1}.png"/>`).join('')}</Relationships>`));
-    return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+    return packageDocument(body, undefined, finalSection).generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
   } finally { await task.destroy(); }
 }
