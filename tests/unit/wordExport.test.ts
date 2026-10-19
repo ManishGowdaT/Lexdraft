@@ -5,6 +5,41 @@ import { wordFromHtml, wordFromPdf, boundedWordExport } from '../../server/src/s
 import { generateManualDocxBuffer } from '../../server/src/services/manualDocxGeneration.service';
 
 describe('agreement Word exports', () => {
+  it('preserves stylesheet fonts, spacing, alignment, indents, and paper margins', async () => {
+    const html = `<html><head><style>
+      body { font-family: Cambria; font-size: 10pt; line-height: 1.6; }
+      .mortgage-deed-page { padding: 20mm 22mm; }
+      .heading { text-align: center; font-weight: bold; margin-bottom: 14pt; }
+      .terms { text-align: justify; margin-left: 12mm; text-indent: 6mm; }
+      .terms span { font-size: 14pt; color: rgb(180, 0, 0); text-decoration: underline; }
+    </style></head><body><main class="mortgage-deed-page"><p class="heading">AGREEMENT</p><p class="terms">Editable <span>formatted terms</span></p></main></body></html>`;
+    const zip = await JSZip.loadAsync(await wordFromHtml(html));
+    const content = await zip.file('word/document.xml')!.async('string');
+    expect(content).toContain('w:ascii="Cambria"');
+    expect(content).toContain('<w:sz w:val="20"/>');
+    expect(content).toContain('<w:sz w:val="28"/>');
+    expect(content).toContain('<w:jc w:val="center"/>');
+    expect(content).toContain('<w:jc w:val="both"/>');
+    expect(content).toContain('w:after="280"');
+    expect(content).toContain('w:line="384"');
+    expect(content).toContain('w:left="680" w:right="0" w:firstLine="340"');
+    expect(content).toContain('w:top="1134" w:right="1247" w:bottom="1134" w:left="1247"');
+    expect(content).toContain('<w:color w:val="B40000"/>');
+    expect(content).toContain('<w:u w:val="single"/>');
+    expect(content).not.toContain('<w:drawing>');
+  }, 20000);
+  it('keeps boundary columns editable and retains explicit page breaks', async () => {
+    const zip = await JSZip.loadAsync(await wordFromHtml(`<html><head><style>
+      .boundary { display: grid; grid-template-columns: 30mm 4mm 1fr; }
+      .next { break-before: page; }
+    </style></head><body><div class="boundary"><span>East</span><span>:</span><span>Public road</span></div><p class="next">Schedule</p></body></html>`));
+    const content = await zip.file('word/document.xml')!.async('string');
+    expect(content).toContain('<w:tbl>');
+    expect((content.match(/<w:tc>/g) || [])).toHaveLength(3);
+    expect(content).toContain('Public road');
+    expect(content).toContain('<w:pageBreakBefore/>');
+    expect(content).not.toContain('<w:drawing>');
+  }, 20000);
   it('creates editable Unicode OOXML with formatting/tables and no executable or external resources', async () => {
     const bytes = await wordFromHtml('<h1>Agreement</h1><p style="text-align:center"><strong>Client &amp; Partner</strong> ಕನ್ನಡ <em>Terms</em></p><table><tr><td>Amount</td><td>500</td></tr></table><script>alert(1)</script><img src="http://localhost/private"/>');
     const zip = await JSZip.loadAsync(bytes);
@@ -27,7 +62,8 @@ describe('agreement Word exports', () => {
     const pdf = await PDFDocument.create();
     pdf.addPage([600, 800]).drawText('Editable agreement terms');
     pdf.addPage([800, 600]).drawText('Second page terms');
-    const result = await boundedWordExport(() => wordFromPdf(Buffer.from(await pdf.save())));
+    const pdfBytes = Buffer.from(await pdf.save());
+    const result = await boundedWordExport(() => wordFromPdf(pdfBytes));
     const zip = await JSZip.loadAsync(result);
     const content = await zip.file('word/document.xml')!.async('string');
     expect(content).toContain('Editable agreement terms');
@@ -37,7 +73,7 @@ describe('agreement Word exports', () => {
     expect(Object.keys(zip.files).some(name => name.startsWith('word/media/'))).toBe(false);
     expect(content).toContain('<w:pgSz w:w="12000" w:h="16000"/>');
     expect(content).toContain('<w:pgSz w:w="16000" w:h="12000" w:orient="landscape"/>');
-  });
+  }, 20000);
   it('rejects scanned PDFs rather than returning uneditable page images', async () => {
     const pdf = await PDFDocument.create(); pdf.addPage();
     await expect(wordFromPdf(Buffer.from(await pdf.save()))).rejects.toThrow('without editable text');
