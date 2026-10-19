@@ -5,6 +5,22 @@ import { wordFromHtml, wordFromPdf, boundedWordExport } from '../../server/src/s
 import { generateManualDocxBuffer } from '../../server/src/services/manualDocxGeneration.service';
 
 describe('agreement Word exports', () => {
+  it('preserves the empty stamp-paper box height, outline, and gap before the deed', async () => {
+    const html = `<html><head><style>
+      .stamp-paper-space { box-sizing:border-box; width:600px; aspect-ratio:763 / 321; display:flex; border:1px solid #c8d0d8; margin:0 0 24pt; }
+    </style></head><body><div class="stamp-paper-space"></div><p>RELEASE DEED</p></body></html>`;
+    const zip = await JSZip.loadAsync(await wordFromHtml(html));
+    const content = await zip.file('word/document.xml')!.async('string');
+    expect(content).toContain('<w:tblW w:w="9000" w:type="dxa"/>');
+    expect(content).toContain(`<w:trHeight w:val="${Math.round(600 * 321 / 763 * 15)}" w:hRule="exact"/>`);
+    expect(content).toContain('<w:cantSplit/>');
+    expect(content).toContain('w:color="C8D0D8"');
+    expect(content).toContain('w:after="479" w:line="1" w:lineRule="exact"');
+    expect(content.indexOf('</w:tbl>')).toBeLessThan(content.indexOf('RELEASE DEED'));
+    expect(content).not.toContain('<w:drawing>');
+    const withoutBox = await JSZip.loadAsync(await wordFromHtml(html.replace('<div class="stamp-paper-space"></div>', '')));
+    expect(await withoutBox.file('word/document.xml')!.async('string')).not.toContain('<w:trHeight');
+  }, 20000);
   it('preserves stylesheet fonts, spacing, alignment, indents, and paper margins', async () => {
     const html = `<html><head><style>
       body { font-family: Cambria; font-size: 10pt; line-height: 1.6; }

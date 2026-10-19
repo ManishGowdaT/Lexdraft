@@ -87,6 +87,21 @@ export async function wordFromHtml(html: string, pageSetup?: unknown, _reference
   const blocks = (node: WordLayoutNode, left = 0, right = 0): string => {
     if (node.style.display === 'none') return '';
     if (node.tag === '#text') return node.text?.trim() ? `<w:p>${run(node.text, root.style)}</w:p>` : '';
+    if (/(?:^|\s)stamp-paper-space(?:\s|$)/.test(node.attributes.class || '') && node.height > 0) {
+      // An empty HTML box still reserves physical space. A fixed-height Word
+      // cell preserves that space and its outline without rasterizing the deed.
+      const width = Math.round(node.width * 15);
+      const height = Math.round(node.height * 15);
+      const borderSize = Math.max(2, Math.round(px(node.style.borderTopWidth) * 6));
+      const border = node.style.borderTopStyle === 'none' ? 'nil' : 'single';
+      const borders = ['top', 'left', 'bottom', 'right'].map(edge => `<w:${edge} w:val="${border}" w:sz="${borderSize}" w:color="${colour(node.style.borderTopColor)}"/>`).join('');
+      const before = twips(node.style.marginTop);
+      const topGap = before > 0 ? `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${before}" w:lineRule="exact"/></w:pPr></w:p>` : '';
+      const content = node.children.map(child => runs(child, node.style)).join('');
+      const box = `<w:tbl><w:tblPr><w:tblW w:w="${width}" w:type="dxa"/><w:tblInd w:w="${Math.round(left * 15) + twips(node.style.marginLeft)}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${borders}</w:tblBorders><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${width}"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${height}" w:hRule="exact"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="center"/></w:pPr>${content}</w:p></w:tc></w:tr></w:tbl>`;
+      const bottomGap = `<w:p><w:pPr><w:spacing w:before="0" w:after="${Math.max(0, twips(node.style.marginBottom) - 1)}" w:line="1" w:lineRule="exact"/></w:pPr></w:p>`;
+      return topGap + box + bottomGap;
+    }
     const columns = node.children.filter(child => child.tag !== '#text' && child.style.display !== 'none');
     if (['grid', 'flex'].includes(node.style.display) && columns.length > 1 && columns.some(child => child.width < node.width * 0.95)) {
       const cells = columns.map(child => ({ ...child, tag: 'td', children: [child] }));
