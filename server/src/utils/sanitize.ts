@@ -7,6 +7,8 @@ const ALLOWED_CSS_PROPERTIES = [
   'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
   'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right',
   'font-weight', 'font-style', 'text-decoration', 'text-align', 'line-height',
+  'font-family', 'font-size', 'text-indent', 'vertical-align', 'letter-spacing',
+  'page-break-before', 'page-break-after', 'page-break-inside', 'break-before', 'break-after', 'break-inside',
   'color', 'background-color'
 ];
 
@@ -34,9 +36,9 @@ export const sanitizeHtml = (html: string): string => {
   return DOMPurify.sanitize(html, {
     ALLOWED_TAGS: [
       'p', 'strong', 'em', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
-      'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'br', 'span', 'div'
+      'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'br', 'span', 'div', 'section', 'main', 'b', 'i', 'u', 's', 'sub', 'sup'
     ],
-    ALLOWED_ATTR: ['class', 'style']
+    ALLOWED_ATTR: ['class', 'style', 'colspan', 'rowspan', 'start', 'value']
   }) as string;
 };
 

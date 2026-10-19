@@ -42,7 +42,7 @@ export const getDocumentWord = async (req: Request, res: Response, next: NextFun
       }
       const version = doc.versions[0];
       const content = version?.content || doc.content;
-      if ((!doc.template.masterPdfUrl || doc.template.documentType === 'special_power_of_attorney') && content) {
+      if (content && !content.includes('[PDF_TEMPLATE_MASTER_DOCUMENT]') && !content.includes('[MANUAL_DOCX_GENERATED_DOCUMENT]')) {
         return wordFromHtml(content, version?.pageSetup || doc.pageSetup, signed);
       }
       // PDF-only sources use their text layer; the sealed PDF is never modified.

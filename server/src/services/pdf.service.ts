@@ -327,7 +327,7 @@ export function compileHtml(content: string, language?: string, pageSetup?: Page
   return wrapDocument(content, language, pageSetup);
 }
 
-async function getExecutablePath(): Promise<string | undefined> {
+export async function getExecutablePath(): Promise<string | undefined> {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
   if (process.platform === 'win32') {
     const fs = require('fs');
