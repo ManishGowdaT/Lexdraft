@@ -1,0 +1,49 @@
+{
+  "execution": {
+    "date": "2026-10-20",
+    "place": "Audit example"
+  },
+  "testator": {
+    "title": "Sri.",
+    "fullName": "Synthetic Audit Person",
+    "relationshipType": "S/o",
+    "relationshipName": "Synthetic Audit Person",
+    "ageYears": "35",
+    "address": "Synthetic audit address, Bengaluru, Karnataka",
+    "pronounProfile": "Audit example"
+  },
+  "beneficiaries": [
+    {
+      "id": "audit-beneficiary-1",
+      "fullName": "Synthetic Beneficiary",
+      "relationshipLine": "Daughter",
+      "ageYears": "30",
+      "isMinor": false,
+      "guardian": {
+        "title": "",
+        "fullName": "",
+        "relationshipType": "",
+        "relationshipName": "",
+        "address": ""
+      }
+    }
+  ],
+  "recitals": {
+    "childBackground": "Audit example",
+    "guardianAppointment": "Audit example",
+    "propertyAcquisition": "Audit example",
+    "childEnjoyment": "Audit example"
+  },
+  "schedule": {
+    "propertyDescription": "Synthetic audit address, Bengaluru, Karnataka",
+    "boundaryEast": "Audit example",
+    "boundaryWest": "Audit example",
+    "boundaryNorth": "Audit example",
+    "boundarySouth": "Audit example"
+  },
+  "witnesses": {
+    "witness1Name": "Synthetic Audit Person",
+    "witness2Name": "Synthetic Audit Person",
+    "stampPaperSpace": "no"
+  }
+}

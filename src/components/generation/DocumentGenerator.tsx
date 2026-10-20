@@ -1,3 +1,4 @@
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { PageLoading } from '../common/PageLoading';
@@ -50,7 +51,7 @@ export const DocumentGenerator: React.FC = () => {
     templates,
     selectedTemplateId,
     setSelectedTemplateId,
-    generateDocument,
+    generateDocument: generateBaseDocument,
     setActiveTab,
     setSelectedDocumentId,
     theme,
@@ -118,9 +119,9 @@ export const DocumentGenerator: React.FC = () => {
     { id: 'tpl_agreement_of_sale', title: 'Agreement of Sale (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step wizard for Indian Agreements of Sale with title history, payment schedule, property schedule, and live preview.', onOpen: () => setActiveTab('agreement_of_sale_wizard') },
     { id: 'tpl_release_deed', title: 'Release Deed (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step Release Deed wizard with party details, title history, consideration, schedule property, and live preview.', onOpen: () => setActiveTab('release_deed_wizard') },
     { id: 'tpl_gift_deed', title: 'Gift Deed (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step parties, title history, gift terms, schedule property, and live deed preview.', onOpen: () => setActiveTab('gift_deed_wizard') },
-    { id: MORTGAGE_DEED_TEMPLATE_ID, title: 'Simple Mortgage Deed (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step borrower, lender, loan, and property details with a live HTML deed preview.', onOpen: () => { setSelectedTaskId(null); setSelectedTemplateId(null); setActiveTab('mortgage_deed_wizard'); } },
-    { id: TRUST_DEED_TEMPLATE_ID, title: 'Trust Deed (Guided Wizard)', category: 'General', description: 'Step-by-step trust formation details, trustees, governance, and a live deed preview.', onOpen: () => { setSelectedTaskId(null); setSelectedTemplateId(null); setActiveTab('trust_deed_wizard'); } },
-    { id: 'tpl_will', title: 'Will (Guided Wizard)', category: 'General', description: 'Step-by-step Will details with a live HTML draft preview.', onOpen: () => { setSelectedTaskId(null); setActiveTab('will_wizard'); } },
+    { id: MORTGAGE_DEED_TEMPLATE_ID, title: 'Simple Mortgage Deed (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step borrower, lender, loan, and property details with a live HTML deed preview.', onOpen: () => { if (tasks.find(task => task.id === selectedTaskId)?.templateId !== MORTGAGE_DEED_TEMPLATE_ID) setSelectedTaskId(null); setSelectedTemplateId(null); setActiveTab('mortgage_deed_wizard'); } },
+    { id: TRUST_DEED_TEMPLATE_ID, title: 'Trust Deed (Guided Wizard)', category: 'General', description: 'Step-by-step trust formation details, trustees, governance, and a live deed preview.', onOpen: () => { if (tasks.find(task => task.id === selectedTaskId)?.templateId !== TRUST_DEED_TEMPLATE_ID) setSelectedTaskId(null); setSelectedTemplateId(null); setActiveTab('trust_deed_wizard'); } },
+    { id: 'tpl_will', title: 'Will (Guided Wizard)', category: 'General', description: 'Step-by-step Will details with a live HTML draft preview.', onOpen: () => { if (tasks.find(task => task.id === selectedTaskId)?.templateId !== 'tpl_will') setSelectedTaskId(null); setActiveTab('will_wizard'); } },
     { id: LEASE_AGREEMENT_TEMPLATE_ID, title: 'Lease Agreement (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step lease details, payment installments, schedule property, and a live agreement preview.', onOpen: openLeaseAgreementWizard },
   ];
   const spaTemplate = templates.find(template => template.documentType === 'special_power_of_attorney' && isGeneratorTemplate(template));
@@ -281,6 +282,12 @@ export const DocumentGenerator: React.FC = () => {
       });
     }
   }, [selectedTemplate, variablesToRender, isManualDocxTemplate]);
+
+  const clientPrefill = useClientSubmissionPrefill({ state: formValues, getState: () => formValues, onApply: next => {
+    Object.keys(next).forEach(key => dirtyFieldKeysRef.current.add(`${activeTemplateId}:${key}`));
+    setFormValues(next);
+  }, templateId: activeTemplateId, taskId: selectedTaskId, generateBaseDocument, generic: true });
+  const generateDocument = clientPrefill.generateDocument;
 
   const handleInputChange = (key: string, value: any) => {
     if (activeTemplateId) dirtyFieldKeysRef.current.add(`${activeTemplateId}:${key}`);
@@ -484,13 +491,13 @@ export const DocumentGenerator: React.FC = () => {
   }
 
   if (step >= 2 && selectedTemplate && selectedTemplateIsPdf && selectedPdfIsReady) {
-    return <PdfTemplateGenerator
+    return <PdfTemplateGenerator key={`${selectedTemplate.id}:${selectedTaskId || 'unassigned'}`}
       template={selectedTemplate}
       clients={clients}
       matters={matters}
       priority={priority}
       dueDate={dueDate}
-      generateDocument={generateDocument}
+      generateDocument={generateBaseDocument}
       setActiveTab={setActiveTab}
       setSelectedDocumentId={setSelectedDocumentId}
       showToast={showToast}
@@ -515,6 +522,7 @@ export const DocumentGenerator: React.FC = () => {
     const previewConfig = selectedTemplate.manualDocxModel.previewConfig || {};
     return (
       <div className={`h-full max-h-full flex flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+        {clientPrefill.control}
         <div className="bg-[#F7F5F2] dark:bg-slate-950 text-slate-900 dark:text-slate-100 border-b border-[#e5e5e5] dark:border-slate-800 shrink-0 shadow-2xs">
           <div className="px-6 py-3 flex items-center justify-between border-b border-[#e5e5e5] dark:border-slate-800">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -589,6 +597,7 @@ export const DocumentGenerator: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
+      {clientPrefill.control}
       {/* Top Banner */}
       <PageHeader
         eyebrow={isPartner ? 'DOCUMENT CREATOR · AI COMPILATION ENGINE' : 'DOCUMENT DRAFTING'}

@@ -1,0 +1,65 @@
+[
+  {
+    "agreement": "gift",
+    "pages": 5,
+    "textChars": 5355,
+    "hasSyntheticMarker": true,
+    "scope": "Compiler/browser baseline, not production PDF route"
+  },
+  {
+    "agreement": "house-rental",
+    "pages": 6,
+    "textChars": 11366,
+    "hasSyntheticMarker": true,
+    "scope": "Compiler/browser baseline, not production PDF route"
+  },
+  {
+    "agreement": "lease",
+    "pages": 4,
+    "textChars": 5719,
+    "hasSyntheticMarker": true,
+    "scope": "Compiler/browser baseline, not production PDF route"
+  },
+  {
+    "agreement": "mortgage",
+    "pages": 4,
+    "textChars": 6614,
+    "hasSyntheticMarker": true,
+    "scope": "Compiler/browser baseline, not production PDF route"
+  },
+  {
+    "agreement": "release",
+    "pages": 3,
+    "textChars": 3957,
+    "hasSyntheticMarker": true,
+    "scope": "Compiler/browser baseline, not production PDF route"
+  },
+  {
+    "agreement": "sale",
+    "pages": 3,
+    "textChars": 5942,
+    "hasSyntheticMarker": true,
+    "scope": "Compiler/browser baseline, not production PDF route"
+  },
+  {
+    "agreement": "spa",
+    "pages": 3,
+    "textChars": 3206,
+    "hasSyntheticMarker": true,
+    "scope": "Compiler/browser baseline, not production PDF route"
+  },
+  {
+    "agreement": "trust",
+    "pages": 8,
+    "textChars": 13977,
+    "hasSyntheticMarker": true,
+    "scope": "Compiler/browser baseline, not production PDF route"
+  },
+  {
+    "agreement": "will",
+    "pages": 2,
+    "textChars": 2139,
+    "hasSyntheticMarker": true,
+    "scope": "Compiler/browser baseline, not production PDF route"
+  }
+]

@@ -1,3 +1,4 @@
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -232,11 +233,14 @@ const Field: React.FC<{
 export const ReleaseDeedWizard: React.FC = () => {
   const {
     clients, matters, tasks, selectedTaskId, currentUser, theme, setActiveTab,
-    setSelectedDocumentId, setSelectedTaskId, generateDocument,
+    setSelectedDocumentId, setSelectedTaskId, generateDocument: generateBaseDocument,
     submitDocumentForReview, showToast,
   } = useApp();
   const [state, setState] = useState<ReleaseDeedWizardState>({ ...DEFAULT_RELEASE_DEED_WIZARD_STATE, releasors: [{ ...DEFAULT_RELEASOR }], clauseLayout: { order: [], inserted: [], deleted: [] } });
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { const updates = Object.fromEntries(Object.entries(next).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify((stateRef.current as unknown as Record<string, unknown>)[key]))); updateState(updates); }, templateId: "tpl_release_deed", taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   const pendingClauseFocusRef = useRef<string | null>(null);
   const [currentTabIndex, setCurrentTabIndex] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -513,6 +517,7 @@ export const ReleaseDeedWizard: React.FC = () => {
 
   return (
     <div className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {clientPrefill.control}
       <div className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 dark:border-slate-800"><div className="flex items-center gap-2"><FileText size={16} className="text-blue-600" /><span className="text-xs font-bold uppercase tracking-widest text-blue-700">Release Deed</span></div><div className="flex items-center gap-3"><label className="flex items-center gap-2 text-xs font-semibold text-slate-600">Language<select value={language} onChange={event => { flushClauseEdits(); setLanguage(event.target.value as DocumentLanguage); }} className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-800"><option value={DocumentLanguage.EN}>{LANGUAGE_LABELS[DocumentLanguage.EN]}</option><option value={DocumentLanguage.KN}>{LANGUAGE_LABELS[DocumentLanguage.KN]}</option></select></label><button type="button" onClick={() => { flushClauseEdits(); setShowPreview(value => !value); }} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium"><Eye size={13} />{showPreview ? 'Hide Preview' : 'Show Preview'}</button><button type="button" onClick={() => setActiveTab('document_generator')} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium"><X size={13} /> Exit Wizard</button></div></div>
         <div className="flex items-stretch overflow-x-auto px-6">{RELEASE_DEED_WIZARD_TABS.map((tab, index) => <button type="button" key={tab.id} onClick={() => navigateToTab(index)} className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-5 py-3 text-sm font-semibold ${index === currentTabIndex ? 'border-blue-600 text-blue-700' : index < currentTabIndex ? 'border-transparent text-blue-600' : 'border-transparent text-slate-500'}`}>{index < currentTabIndex && <CheckCircle2 size={14} />}{tab.label}</button>)}</div>

@@ -1,0 +1,62 @@
+{
+  "scope": "Evidence consistency only; no application test or production validation",
+  "declaredConfigRows": 390,
+  "rendererSites": 145,
+  "customRoots": 32,
+  "baselineChecks": [
+    {
+      "agreement": "gift",
+      "pdfPages": 5,
+      "docxImages": 5,
+      "passed": true
+    },
+    {
+      "agreement": "house-rental",
+      "pdfPages": 6,
+      "docxImages": 6,
+      "passed": true
+    },
+    {
+      "agreement": "lease",
+      "pdfPages": 4,
+      "docxImages": 4,
+      "passed": true
+    },
+    {
+      "agreement": "mortgage",
+      "pdfPages": 4,
+      "docxImages": 4,
+      "passed": true
+    },
+    {
+      "agreement": "release",
+      "pdfPages": 3,
+      "docxImages": 3,
+      "passed": true
+    },
+    {
+      "agreement": "sale",
+      "pdfPages": 3,
+      "docxImages": 3,
+      "passed": true
+    },
+    {
+      "agreement": "spa",
+      "pdfPages": 3,
+      "docxImages": 3,
+      "passed": true
+    },
+    {
+      "agreement": "trust",
+      "pdfPages": 8,
+      "docxImages": 8,
+      "passed": true
+    },
+    {
+      "agreement": "will",
+      "pdfPages": 2,
+      "docxImages": 2,
+      "passed": true
+    }
+  ]
+}

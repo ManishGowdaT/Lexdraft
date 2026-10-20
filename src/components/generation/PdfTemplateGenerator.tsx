@@ -1,3 +1,5 @@
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
+import type { IntakePrefillReceipt } from '../../../shared/clientIntake/types';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, FileText, Save, Send } from 'lucide-react';
 import { PageLoading } from '../common/PageLoading';
@@ -183,7 +185,7 @@ export const PdfTemplateGenerator: React.FC<{
   matters: Matter[];
   priority: TaskPriority;
   dueDate: string;
-  generateDocument: (templateId: string, clientId: string, matterId: string, variables: Record<string, string>, priority?: TaskPriority, dueDate?: string, taskId?: string, templateVersion?: string) => Promise<any>;
+  generateDocument: (templateId: string, clientId: string, matterId: string, variables: Record<string, string>, priority?: TaskPriority, dueDate?: string, taskId?: string, templateVersion?: string, language?: string, translationSnapshot?: any, intakePrefill?: IntakePrefillReceipt) => Promise<any>;
   setActiveTab: (tab: any) => void;
   setSelectedDocumentId: (id: string | null) => void;
   showToast: (message: string, type: 'success' | 'info' | 'warning' | 'error') => void;
@@ -205,9 +207,11 @@ export const PdfTemplateGenerator: React.FC<{
   focusKeys?: string[];
   saveActions?: { saveDraft: (values: Record<string, string>) => Promise<void>; submitForReview: (values: Record<string, string>) => Promise<void> };
   saving?: boolean;
-}> = ({ template, clients, matters, priority, dueDate, generateDocument, setActiveTab, setSelectedDocumentId, showToast, initialClientId, initialMatterId, lockClientMatter, taskId, initialValues, onBack, hideVariableEditor, previewOnly, fixedLayoutPreview, liveValues, focusKeys = [], saveActions, saving }) => {
+}> = ({ template, clients, matters, priority, dueDate, generateDocument: generateBaseDocument, setActiveTab, setSelectedDocumentId, showToast, initialClientId, initialMatterId, lockClientMatter, taskId, initialValues, onBack, hideVariableEditor, previewOnly, fixedLayoutPreview, liveValues, focusKeys = [], saveActions, saving }) => {
   const [variables, setVariables] = useState<Variable[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
+  const clientPrefill = useClientSubmissionPrefill({ state: values, getState: () => values, onApply: setValues, templateId: template.id, taskId, generateBaseDocument, generic: true, blocked: !!previewOnly || !!saveActions });
+  const generateDocument = clientPrefill.generateDocument;
   const [clientId, setClientId] = useState(initialClientId || clients[0]?.id || '');
   const [matterId, setMatterId] = useState(initialMatterId || '');
   const [pdf, setPdf] = useState<any>(null);
@@ -436,6 +440,7 @@ export const PdfTemplateGenerator: React.FC<{
   if (loading) return <PageLoading message="Loading PDF template…" className="h-full" />;
   if (previewOnly) return <div className="flex h-full min-h-0 flex-col">{pdfPreviewPanel}</div>;
   return <div className="p-6 w-full h-full overflow-auto space-y-5">
+    {clientPrefill.control}
     <div className="flex items-center justify-between"><div><p className="text-[10px] uppercase tracking-widest text-blue-600 font-bold">PDF Template Generator</p><h1 className="text-xl font-bold">{template.name}</h1><p className="text-xs text-slate-500">Reusable definition · v{template.version}</p></div><button onClick={() => { if (onBack) onBack(); else setActiveTab('template_studio'); }} className="px-3 py-2 border rounded-lg text-xs"><ArrowLeft size={14} className="inline mr-1" />Back</button></div>
     {!hideVariableEditor && <div className="flex gap-1 overflow-x-auto border-b pb-1">{sections.map((section, index) => <button key={section} onClick={() => setActiveSectionIndex(index)} className={`whitespace-nowrap px-3 py-2 text-sm font-medium border-b-2 ${index === activeSectionIndex ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500'}`}>{section}</button>)}</div>}
     <div className={`grid grid-cols-1 ${hideVariableEditor ? 'xl:grid-cols-[320px_minmax(0,1fr)]' : 'xl:grid-cols-[420px_minmax(0,1fr)]'} gap-6 items-start`}>

@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "intake:generate": "node scripts/client-intake/generate.cjs",
+    "intake:check": "node scripts/client-intake/generate.cjs --check",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:server": "npm --prefix server install && npm --prefix server run build",

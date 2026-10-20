@@ -1,3 +1,4 @@
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Eye, FileText, Plus, Save, Send, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -104,12 +105,15 @@ const previewFieldKeys: Record<FormKey, string> = {
 export const SpecialPowerOfAttorneyWizard: React.FC = () => {
   const {
     templates, clients, matters, tasks, selectedTaskId, setSelectedTaskId, currentUser, theme,
-    setActiveTab, generateDocument, submitDocumentForReview, setSelectedDocumentId, showToast,
+    setActiveTab, generateDocument: generateBaseDocument, submitDocumentForReview, setSelectedDocumentId, showToast,
   } = useApp();
   const assignedTask = selectedTaskId ? tasks.find(task => task.id === selectedTaskId) : undefined;
-  const template = templates.find(item => item.documentType === 'special_power_of_attorney' && item.status === 'active' && item.processingStatus === 'active');
+  const template = templates.find(item => (!assignedTask || item.id === assignedTask.templateId) && item.documentType === 'special_power_of_attorney' && item.status === 'active' && item.processingStatus === 'active');
   const [state, setState] = useState<SpecialPowerOfAttorneyFormState>({ ...DEFAULT_SPECIAL_POWER_OF_ATTORNEY_STATE });
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { stateRef.current = next; setState(next); setErrors({}); }, templateId: (tasks.find(item => item.id === selectedTaskId)?.templateId || template?.id || ''), taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   const pendingClauseFocus = useRef<string | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -386,6 +390,7 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
 
   const activeFields = fields[step.id];
   return <div className={`flex h-full max-h-full flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {clientPrefill.control}
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-6 py-3 dark:border-slate-800">
         <div className="flex items-center gap-2"><FileText size={16} className="text-blue-600"/><span className="text-xs font-bold uppercase tracking-widest text-blue-700">Special Power of Attorney</span></div>

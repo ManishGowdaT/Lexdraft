@@ -1,3 +1,4 @@
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   ChevronLeft,
@@ -507,7 +508,7 @@ const QuestionRenderer: React.FC<{
 
 export const HouseRentalWizard: React.FC = () => {
   const {
-    generateDocument,
+    generateDocument: generateBaseDocument,
     clients,
     matters,
     tasks,
@@ -532,6 +533,9 @@ export const HouseRentalWizard: React.FC = () => {
 
   const [state, setState] = useState<HouseWizardState>(DEFAULT_HOUSE_WIZARD_STATE);
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { const updates = Object.fromEntries(Object.entries(next).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify((stateRef.current as unknown as Record<string, unknown>)[key]))); updateState(updates); }, templateId: "tpl_house_rental", taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   const pendingClauseFocusRef = useRef<string | null>(null);
 
   // ── Translation pipeline ──────────────────────────────────────────────────
@@ -983,6 +987,7 @@ export const HouseRentalWizard: React.FC = () => {
 
   return (
     <div className={`h-full max-h-full flex flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {clientPrefill.control}
 
       {/* ── Top Navigation Header ── */}
       <div className="bg-[#F7F5F2] dark:bg-slate-950 text-slate-900 dark:text-slate-100 border-b border-[#e5e5e5] dark:border-slate-800 shrink-0 shadow-2xs">

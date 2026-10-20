@@ -1,4 +1,5 @@
 import React from 'react';
+import { PartnerIntakeReview } from '../components/client-intake/PartnerIntakeReview';
 import { api, ApiError } from '../services/api';
 import { useApp } from '../context/AppContext';
 import { PartnerClientCatalogManager } from './PartnerClientCatalogManager';
@@ -6,6 +7,8 @@ import { PageLoading } from '../components/common/PageLoading';
 
 type RequestRow = {
   id: string;
+  intakeDefinitionId?: string | null;
+  intakeRevision?: number;
   status: string;
   serviceTitleSnapshot: string;
   answers: Record<string, unknown>;
@@ -43,6 +46,7 @@ export const PartnerClientRequestsPage: React.FC = () => {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
   const [notice, setNotice] = React.useState('');
+  const [reviewedRevisions, setReviewedRevisions] = React.useState<Record<string, number>>({});
   const [busy, setBusy] = React.useState('');
   const [assignees, setAssignees] = React.useState<Record<string, string>>({});
   const [matterCodes, setMatterCodes] = React.useState<Record<string, string>>({});
@@ -124,6 +128,7 @@ export const PartnerClientRequestsPage: React.FC = () => {
 
   const review = async (request: RequestRow) => {
     if (!reviewing || reviewing.id !== request.id || actionLock.current) return;
+    if (request.intakeDefinitionId && reviewedRevisions[request.id] !== request.intakeRevision) { setError('Review the latest agreement submission before responding.'); return; }
     const response = (responses[request.id] || '').trim();
     if (response.length < 2) {
       setError(reviewing.action === 'reject' ? 'Add a short reason before declining this request.' : 'Describe the information you need from the Client.');
@@ -134,7 +139,7 @@ export const PartnerClientRequestsPage: React.FC = () => {
     setError('');
     setNotice('');
     try {
-      await api.patch(`/partner/client-requests/${request.id}`, { action: reviewing.action, response });
+      await api.patch(`/partner/client-requests/${request.id}`, { action: reviewing.action, response, ...(request.intakeDefinitionId ? { expectedIntakeRevision: reviewedRevisions[request.id] } : {}) });
       setRows(current => current.map(row => row.id === request.id ? { ...row, status: reviewing.action === 'reject' ? 'REJECTED' : 'NEEDS_INFORMATION', partnerResponse: response } : row));
       setReviewing(null);
       setResponses(current => ({ ...current, [request.id]: '' }));
@@ -150,6 +155,7 @@ export const PartnerClientRequestsPage: React.FC = () => {
 
   const accept = async (request: RequestRow) => {
     if (actionLock.current) return;
+    if (request.intakeDefinitionId && reviewedRevisions[request.id] !== request.intakeRevision) { setError('Review the latest agreement submission before assigning this request.'); return; }
     const handlingMode = handlingModes[request.id] || 'LAWYER';
     const assigneeId = handlingMode === 'LAWYER' ? assignees[request.id] : undefined;
     const matterCode = (matterCodes[request.id] || '').trim();
@@ -169,6 +175,7 @@ export const PartnerClientRequestsPage: React.FC = () => {
     try {
       await api.post(`/partner/client-requests/${request.id}/convert`, {
         clientName,
+        ...(request.intakeDefinitionId ? { expectedIntakeRevision: reviewedRevisions[request.id] } : {}),
         matterTitle: request.serviceTitleSnapshot,
         matterCode,
         ...(assigneeId ? { assigneeId } : {}),
@@ -252,11 +259,13 @@ export const PartnerClientRequestsPage: React.FC = () => {
               <div className="flex flex-col items-end gap-2"><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold capitalize text-slate-700 dark:bg-slate-800 dark:text-slate-200">{statusLabel}</span>{request.status === 'CONVERTED' && <span className={`rounded-full px-3 py-1 text-xs font-medium ${hasClientAccount ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200'}`}>{hasClientAccount ? 'Workspace connected' : 'Workspace invitation needed'}</span>}</div>
             </div>
 
-            {Object.keys(request.answers || {}).length > 0 && <section className="rounded-lg bg-slate-50 p-4 dark:bg-slate-950/60"><h4 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Information provided</h4><dl className="mt-3 grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2">{Object.entries(request.answers).map(([label, value]) => <div key={label}><dt className="text-slate-500">{label}</dt><dd className="font-medium text-slate-800 dark:text-slate-100">{displayAnswer(value)}</dd></div>)}</dl></section>}
+            {!request.intakeDefinitionId && Object.keys(request.answers || {}).length > 0 && <section className="rounded-lg bg-slate-50 p-4 dark:bg-slate-950/60"><h4 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Information provided</h4><dl className="mt-3 grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2">{Object.entries(request.answers).map(([label, value]) => <div key={label}><dt className="text-slate-500">{label}</dt><dd className="font-medium text-slate-800 dark:text-slate-100">{displayAnswer(value)}</dd></div>)}</dl></section>}
+            {request.intakeDefinitionId && <PartnerIntakeReview key={`${request.id}-${request.intakeRevision}`} requestId={request.id} expectedRevision={request.intakeRevision!} onReviewed={revision => { setReviewedRevisions(previous => ({ ...previous, [request.id]: revision })); setNotice(`Submission revision ${revision} reviewed.`); }} />}
             {request.partnerResponse && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><span className="font-semibold">Previous response: </span>{request.partnerResponse}</p>}
 
+            {isOpen && request.intakeDefinitionId && <p className="text-xs text-slate-500">{request.status === 'NEEDS_INFORMATION' ? 'Waiting for the client’s correction before assignment.' : reviewedRevisions[request.id] === request.intakeRevision ? `Revision ${request.intakeRevision} reviewed. Assignment will use these exact answers.` : 'Review and confirm the latest submission before responding or assigning.'}</p>}
             {isOpen && <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-              <button type="button" disabled={Boolean(busy)} onClick={() => { setAcceptingId(acceptingId === request.id ? '' : request.id); setReviewing(null); setError(''); }} className="min-h-10 rounded-lg bg-sky-800 px-4 text-sm font-semibold text-white hover:bg-sky-900 disabled:opacity-50">{acceptingId === request.id ? 'Cancel acceptance' : 'Accept and set up matter'}</button>
+              <button type="button" disabled={Boolean(busy) || !!request.intakeDefinitionId && (request.status === 'NEEDS_INFORMATION' || reviewedRevisions[request.id] !== request.intakeRevision)} onClick={() => { setAcceptingId(acceptingId === request.id ? '' : request.id); setReviewing(null); setError(''); }} className="min-h-10 rounded-lg bg-sky-800 px-4 text-sm font-semibold text-white hover:bg-sky-900 disabled:opacity-50">{acceptingId === request.id ? 'Cancel acceptance' : 'Accept and set up matter'}</button>
               {hasClientAccount && <button type="button" disabled={Boolean(busy)} onClick={() => { setReviewing({ id: request.id, action: 'needs_information' }); setAcceptingId(''); setError(''); }} className={neutralButtonClass}>Request information</button>}
               <button type="button" disabled={Boolean(busy)} onClick={() => { setReviewing({ id: request.id, action: 'reject' }); setAcceptingId(''); setError(''); }} className="min-h-10 rounded-lg border border-rose-200 px-4 text-sm font-semibold text-rose-800 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:text-rose-200 dark:hover:bg-rose-950/30">Decline request</button>
             </div>}

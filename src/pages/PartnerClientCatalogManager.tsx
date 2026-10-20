@@ -1,6 +1,7 @@
 import React from 'react';
 import { ApiError, api } from '../services/api';
 import { PageLoading } from '../components/common/PageLoading';
+import { PartnerIntakeBuilder } from '../components/client-intake/PartnerIntakeBuilder';
 
 type CatalogTemplate = {
   id: string;
@@ -26,6 +27,25 @@ export const PartnerClientCatalogManager: React.FC = () => {
   const [loadError, setLoadError] = React.useState('');
   const [message, setMessage] = React.useState('');
   const savingRef = React.useRef(false);
+  const [intakeDirty, setIntakeDirty] = React.useState(false);
+  const [intakeBusy, setIntakeBusy] = React.useState(false);
+  const listingDirty = Boolean(selectedId && templates.find(item => item.id === selectedId)?.visibility === 'HIDDEN' && (() => {
+    const item = templates.find(t => t.id === selectedId)!;
+    return title !== (item.title || item.name) || description !== (item.description || '') || category !== (item.category || 'General');
+  })());
+  const unsaved = intakeDirty || listingDirty;
+  React.useEffect(() => {
+    if (!unsaved && !intakeBusy) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    const guard = (event: MouseEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const link = target?.closest('a[href], nav[aria-label="Primary navigation"] button');
+      if (!link || event.defaultPrevented || link.getAttribute('href')?.startsWith('#')) return;
+      if (intakeBusy || !window.confirm('Leave this page and discard unsaved catalogue or intake changes?')) { event.preventDefault(); event.stopPropagation(); }
+    };
+    window.addEventListener('beforeunload', warn); document.addEventListener('click', guard, true);
+    return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', guard, true); };
+  }, [unsaved, intakeBusy]);
 
   const load = React.useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
@@ -56,7 +76,8 @@ export const PartnerClientCatalogManager: React.FC = () => {
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selected || savingRef.current) return;
+    if (!selected || savingRef.current || intakeBusy) return;
+    if (intakeDirty && selected.visibility === 'PUBLIC' && !window.confirm('Remove the public listing while keeping your unsaved intake changes on this page?')) return;
     if (selected.visibility === 'PUBLIC' && !confirmRemove) {
       setConfirmRemove(true);
       return;
@@ -94,7 +115,7 @@ export const PartnerClientCatalogManager: React.FC = () => {
     {message && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100">{message}</p>}
     {loadError && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-100">{loadError}<button type="button" onClick={() => void load()} className="ml-3 font-semibold underline">Try again</button></div>}
     {!loadError && templates.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 p-5 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">No active documents are available to publish. Activate a supported template first.</p> : templates.length > 0 && <form aria-busy={saving} onSubmit={event => void save(event)} className="space-y-4">
-      <label htmlFor="client-catalog-template" className="block text-sm font-medium text-slate-800 dark:text-slate-100">Supported document<select disabled={saving} id="client-catalog-template" value={selectedId} onChange={event => { setSelectedId(event.target.value); setMessage(''); setLoadError(''); }} className={inputClass}>{templates.map(item => <option key={item.id} value={item.id}>{item.name} · {item.visibility === 'PUBLIC' ? 'Published' : 'Not published'}</option>)}</select></label>
+      <label htmlFor="client-catalog-template" className="block text-sm font-medium text-slate-800 dark:text-slate-100">Supported document<select disabled={saving || intakeBusy} id="client-catalog-template" value={selectedId} onChange={event => { if (unsaved && !window.confirm('Discard unsaved changes and switch agreements?')) return; setSelectedId(event.target.value); setMessage(''); setLoadError(''); }} className={inputClass}>{templates.map(item => <option key={item.id} value={item.id}>{item.name} · {item.visibility === 'PUBLIC' ? 'Published' : 'Not published'}</option>)}</select></label>
       {selected && <>
         {selected.visibility === 'PUBLIC' && <p className="text-sm text-slate-600 dark:text-slate-300">Published details are read-only. To revise them, remove the listing, edit the details, then approve and publish it again. Existing requests are unaffected.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -106,5 +127,6 @@ export const PartnerClientCatalogManager: React.FC = () => {
         <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving || (selected.visibility === 'HIDDEN' && !confirmPublish)} className={`min-h-11 rounded-lg px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${selected.visibility === 'PUBLIC' ? 'bg-rose-800 hover:bg-rose-900' : 'bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'}`}>{saving ? 'Saving…' : selected.visibility === 'PUBLIC' ? confirmRemove ? 'Confirm removal' : 'Remove from Client catalogue' : 'Approve and publish document'}</button>{confirmRemove && <button disabled={saving} type="button" onClick={() => setConfirmRemove(false)} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Keep published</button>}</div>
       </>}
     </form>}
+    {selected && <PartnerIntakeBuilder key={selected.id} templateId={selected.id} templateName={selected.name} listingPublished={selected.visibility === 'PUBLIC'} listingBusy={saving} onDirtyChange={setIntakeDirty} onBusyChange={setIntakeBusy} />}
   </section>;
 };

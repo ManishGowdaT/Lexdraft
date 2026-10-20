@@ -1,3 +1,4 @@
+import type { IntakePrefillReceipt } from '../../shared/clientIntake/types';
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useLocation, useNavigate, type NavigateOptions } from 'react-router';
 import {
@@ -113,7 +114,7 @@ interface AppContextType {
   rejectTemplateCustomization: (customizationId: string) => Promise<void>;
 
   // Document Actions
-  generateDocument: (templateId: string, clientId: string, matterId: string, variables: Record<string, string>, priority?: TaskPriority, dueDate?: string, taskId?: string, templateVersion?: string, language?: string, translationSnapshot?: any) => Promise<LegalDocument | null>;
+  generateDocument: (templateId: string, clientId: string, matterId: string, variables: Record<string, string>, priority?: TaskPriority, dueDate?: string, taskId?: string, templateVersion?: string, language?: string, translationSnapshot?: any, intakePrefill?: IntakePrefillReceipt) => Promise<LegalDocument | null>;
   saveDocumentDraft: (id: string, content: string, variables: Record<string, string>, changeDescription?: string, pageSetup?: import('../../shared/pageSetup').PageSetup) => Promise<boolean>;
   restoreDocumentVersion: (documentId: string, versionNumber: number) => Promise<void>;
   submitDocumentForReview: (id: string) => Promise<boolean>;
@@ -821,7 +822,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     taskId?: string,
     templateVersion?: string,
     language?: string,
-    translationSnapshot?: any
+    translationSnapshot?: any,
+    intakePrefill?: IntakePrefillReceipt
   ): Promise<LegalDocument | null> => {
     try {
       const res = await api.post('/documents/generate', {
@@ -834,7 +836,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         variables,
         templateVersion,
         language,
-        translationSnapshot
+        translationSnapshot,
+        ...(intakePrefill ? { intakePrefill } : {})
       });
 
       const newDoc = res.data.document;

@@ -1,3 +1,4 @@
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
@@ -411,7 +412,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
     setActiveTab,
     setSelectedDocumentId,
     setSelectedTaskId,
-    generateDocument,
+    generateDocument: generateBaseDocument,
     submitDocumentForReview,
     showToast,
     templates,
@@ -609,6 +610,9 @@ export const AgreementOfSaleWizard: React.FC = () => {
   }, []);
 
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { stateRef.current = next; setState(next); setErrors({}); }, templateId: "tpl_agreement_of_sale", taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   stateRef.current = state.clauseLayout === stateRef.current.clauseLayout
     ? state
     : { ...state, clauseLayout: stateRef.current.clauseLayout ?? state.clauseLayout };
@@ -823,6 +827,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
 
   return (
     <div className={`flex h-full max-h-full flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {clientPrefill.control}
       <div className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
           <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 dark:border-slate-800">
           <div className="flex items-center gap-2"><FileText size={16} className="text-blue-600" /><span className="text-xs font-bold uppercase tracking-widest text-blue-700">Agreement of Sale</span></div>

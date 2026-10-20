@@ -1,4 +1,5 @@
 import React from 'react';
+import { ClientAgreementIntakeForm } from '../../components/client-intake/ClientAgreementIntakeForm';
 import { ArrowRight, ClipboardList } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { api, ApiError } from '../../services/api';
@@ -11,6 +12,7 @@ import { clientDate } from '../../components/client/clientFormatting';
 
 type ClientRequest = {
   id: string;
+  intakeDefinitionId?: string | null;
   status: string;
   serviceTitle: string;
   convertedMatterId?: string | null;
@@ -172,7 +174,8 @@ export const ClientRequestsPage: React.FC = () => {
 
         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-3 border-t border-[var(--color-stone-border)] pt-4">
           {request.convertedMatterId && <Link to={`/client/matters/${request.convertedMatterId}`} className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline">Track your case and progress <ArrowRight size={15} aria-hidden="true" /></Link>}
-          {request.status === 'NEEDS_INFORMATION' && <button type="button" onClick={() => { setEditing(request); setAnswers(request.answersByField || {}); }} className="min-h-10 client-action-primary px-4 text-sm font-semibold">Provide information</button>}
+          {request.intakeDefinitionId && request.status !== 'NEEDS_INFORMATION' && <button type="button" onClick={() => { if (editing && !window.confirm('Close the current response and view this submission?')) return; setEditing(request); }} className="min-h-10 px-3 text-sm font-semibold underline">View submitted answers</button>}
+          {request.status === 'NEEDS_INFORMATION' && <button type="button" onClick={() => { if (editing && editing.id !== request.id && !window.confirm('Switch requests? Unsaved response changes will be lost.')) return; setEditing(request); setAnswers(request.answersByField || {}); }} className="min-h-10 client-action-primary px-4 text-sm font-semibold">Provide information</button>}
         </div>
       </article>)}
       </div>}
@@ -186,7 +189,8 @@ export const ClientRequestsPage: React.FC = () => {
       </div>
     </section>)}
 
-    {editing && <form ref={responseFormRef} onSubmit={submitAnswers} aria-busy={saving} className={`${card} client-response-form space-y-5 p-5 sm:p-7`}>
+    {editing?.intakeDefinitionId && <ClientAgreementIntakeForm key={editing.id} requestId={editing.id} title={editing.serviceTitle} onClose={() => setEditing(null)} onDone={() => { setEditing(null); retryLoad(); }} />}
+    {editing && !editing.intakeDefinitionId && <form ref={responseFormRef} onSubmit={submitAnswers} aria-busy={saving} className={`${card} client-response-form space-y-5 p-5 sm:p-7`}>
       <div className="border-b border-[var(--color-stone-border)] pb-4">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-cyan-edge)]">Additional information requested</p>
         <h2 className="mt-2 text-xl font-semibold">Update {editing.serviceTitle}</h2>

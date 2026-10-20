@@ -252,6 +252,7 @@ export interface DocumentDeliveryDetails {
 export type ClientApprovalStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED';
 
 export interface WorkflowTask {
+  acceptedIntakeSubmissionId?: string | null;
   id: string;
   documentId: string | null;
   linkedDocument?: {

@@ -1,0 +1,114 @@
+{
+  "scope": "Synthetic English compiler snapshots. Browser print is not the production PDF service; no DB or app runtime.",
+  "renderer": "Local Playwright Chromium 1234; native source CSS retained",
+  "results": [
+    {
+      "agreement": "house-rental",
+      "compiler": "src/utils/HouseAgreementCompiler.ts",
+      "function": "compileHouseAgreement",
+      "htmlSha256": "9ace5a15fa379ce33ecf6fe798c125ce4ec68517d44f55dc48ff4636ba245a1f",
+      "title": "Residential Rental Agreement",
+      "textLength": 11412,
+      "bodyWidth": 1100,
+      "viewportWidth": 1100,
+      "fonts": [],
+      "status": "isolated compiler baseline, not persisted UI or production export validation"
+    },
+    {
+      "agreement": "sale",
+      "compiler": "src/utils/AgreementOfSaleCompiler.ts",
+      "function": "compileAgreementOfSale",
+      "htmlSha256": "83f110781f03a1c959bd7ba474e9ae8b6d81ed058189bdf5310654a53da5f532",
+      "title": "Agreement of Sale",
+      "textLength": 5990,
+      "bodyWidth": 1100,
+      "viewportWidth": 1100,
+      "fonts": [],
+      "status": "isolated compiler baseline, not persisted UI or production export validation"
+    },
+    {
+      "agreement": "gift",
+      "compiler": "src/utils/GiftDeedCompiler.ts",
+      "function": "compileGiftDeed",
+      "htmlSha256": "2f56de4490a9a79032467241ffc59ce5f82543998bdc6086ff66a7367403e123",
+      "title": "Gift Deed",
+      "textLength": 5402,
+      "bodyWidth": 1100,
+      "viewportWidth": 1100,
+      "fonts": [],
+      "status": "isolated compiler baseline, not persisted UI or production export validation"
+    },
+    {
+      "agreement": "release",
+      "compiler": "src/utils/ReleaseDeedCompiler.ts",
+      "function": "compileReleaseDeed",
+      "htmlSha256": "27edbf5808c818386d46c0c5b960a207a1fb169eb58b601896d84feb3b16fb47",
+      "title": "Release Deed",
+      "textLength": 4005,
+      "bodyWidth": 1100,
+      "viewportWidth": 1100,
+      "fonts": [],
+      "status": "isolated compiler baseline, not persisted UI or production export validation"
+    },
+    {
+      "agreement": "mortgage",
+      "compiler": "src/utils/MortgageDeedCompiler.ts",
+      "function": "compileMortgageDeed",
+      "htmlSha256": "46aa8338ab148e3d4da79728d1711053cb3d3a9d8ece4f384ea31aa596409f33",
+      "title": "Simple Mortgage Deed",
+      "textLength": 6658,
+      "bodyWidth": 1100,
+      "viewportWidth": 1100,
+      "fonts": [],
+      "status": "isolated compiler baseline, not persisted UI or production export validation"
+    },
+    {
+      "agreement": "trust",
+      "compiler": "src/utils/TrustDeedCompiler.ts",
+      "function": "compileTrustDeed",
+      "htmlSha256": "01d793b33da7e634a0b908406cf9f795f2b9bcededd46af2a35dd653aad30e79",
+      "title": "Trust Deed",
+      "textLength": 14031,
+      "bodyWidth": 1100,
+      "viewportWidth": 1100,
+      "fonts": [],
+      "status": "isolated compiler baseline, not persisted UI or production export validation"
+    },
+    {
+      "agreement": "will",
+      "compiler": "src/utils/WillCompiler.ts",
+      "function": "compileWill",
+      "htmlSha256": "eb9450a76352e9e6f090576a6bf3e753cd2af0dd54b447853b7f98cb07605184",
+      "title": "Will",
+      "textLength": 2162,
+      "bodyWidth": 1100,
+      "viewportWidth": 1100,
+      "fonts": [],
+      "status": "isolated compiler baseline, not persisted UI or production export validation"
+    },
+    {
+      "agreement": "lease",
+      "compiler": "src/utils/LeaseAgreementCompiler.ts",
+      "function": "compileLeaseAgreement",
+      "htmlSha256": "6e1d9b3c89c3ef918785643e3052d851a35b6a761a950e660f16aeca591afaf5",
+      "title": "Lease Agreement",
+      "textLength": 5768,
+      "bodyWidth": 1100,
+      "viewportWidth": 1100,
+      "fonts": [],
+      "status": "isolated compiler baseline, not persisted UI or production export validation"
+    },
+    {
+      "agreement": "spa",
+      "compiler": "shared/specialPowerOfAttorneyCompiler.ts",
+      "function": "compileSpecialPowerOfAttorney",
+      "htmlSha256": "de22067d46265df2c3e3c2b20947bc9457952e838f89746569253deb330d8d53",
+      "title": "Special Power of Attorney",
+      "textLength": 3252,
+      "bodyWidth": 1100,
+      "viewportWidth": 1100,
+      "fonts": [],
+      "status": "isolated compiler baseline, not persisted UI or production export validation"
+    }
+  ]
+}

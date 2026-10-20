@@ -21,6 +21,7 @@ import aiRoutes from './routes/ai.routes';
 import invitationRoutes from './routes/invitation.routes';
 import translationRoutes from './routes/translation.routes';
 import clientRequestRoutes from './routes/client-requests.routes';
+import clientIntakeRoutes from './routes/client-intake.routes';
 import clientPortalRoutes from './routes/client-portal.routes';
 import { AUTH_SESSION_BOUNDARY_HEADER } from '../../shared/authSessionBoundary';
 
@@ -114,6 +115,7 @@ app.get('/api/status', (_req, res) => {
 app.use('/api/auth', authRoutes);
 // Mount explicit Client catalogue/request paths before the broad staff router
 // registered at /api, which has a staff authentication middleware.
+app.use('/api', clientIntakeRoutes);
 app.use('/api', clientRequestRoutes);
 app.use('/api', clientPortalRoutes);
 // Public, one-time-token signer pages must run before the broad staff router.

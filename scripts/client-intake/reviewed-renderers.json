@@ -1,0 +1,11 @@
+{
+  "src/components/agreements/AgreementOfSaleWizard.tsx": "0abda3424885f57c1877bb5a92d70d4ab59d0d5f011bc7261b18ff0e4b0dd0a3",
+  "src/components/agreements/GiftDeedWizard.tsx": "3001e90a5fc3dd125dfff6cef26c4c84cb5f5001000b57c0d1ef22d8a2bf2474",
+  "src/components/agreements/HouseRentalWizard.tsx": "e8b2cdecf47230f34aa58301e9fc9fa422af388f2c4cc8aca1accec9cfb0ee8c",
+  "src/components/agreements/LeaseAgreementWizard.tsx": "c84a859249dc7782445cc3b63483b13c33b6aa4edb6bd21a6b71f4a74176294d",
+  "src/components/agreements/MortgageDeedWizard.tsx": "c61cce6116a41d870d1d8665ef83f6b5179dd717356537d71663dbb99e5b1889",
+  "src/components/agreements/ReleaseDeedWizard.tsx": "d0bcfd664d4324c823f2eb4a4199fccac2fb3560b5d1585c0eef0908d50507c5",
+  "src/components/agreements/SpecialPowerOfAttorneyWizard.tsx": "f8d25bf1259ce25c6c43432124f5340167ce8a220402f71cc84713d6b9490e9a",
+  "src/components/agreements/TrustDeedWizard.tsx": "1b50e01b6c25feb37795e7414b2c409d059515b9a7dc4de67ded542d96d475cb",
+  "src/components/agreements/WillWizard.tsx": "ba4fbf878934d2aa2b90072fcb044585d135f0b2af4d63c3c9d289e6036dc64a"
+}

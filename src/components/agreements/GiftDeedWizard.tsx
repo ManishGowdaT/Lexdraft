@@ -1,3 +1,4 @@
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -113,10 +114,13 @@ const tabPreviewTarget = (tabIndex: number): { fieldKey: string; targetText?: st
 
 /** Guided Gift Deed follows the Release Deed authoring and save/review workflow. */
 export const GiftDeedWizard: React.FC = () => {
-  const { clients, matters, tasks, selectedTaskId, currentUser, theme, setActiveTab, generateDocument, submitDocumentForReview, showToast, setSelectedDocumentId, setSelectedTaskId } = useApp();
+  const { clients, matters, tasks, selectedTaskId, currentUser, theme, setActiveTab, generateDocument: generateBaseDocument, submitDocumentForReview, showToast, setSelectedDocumentId, setSelectedTaskId } = useApp();
   const assignedTask = selectedTaskId ? tasks.find(item => item.id === selectedTaskId) : undefined;
   const [state, setState] = useState<GiftDeedWizardState>({ ...DEFAULT_GIFT_DEED_WIZARD_STATE, clauseLayout: { order: [], inserted: [], deleted: [] } });
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { stateRef.current = next; setState(next); setErrors({}); }, templateId: "tpl_gift_deed", taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   const pendingClauseFocusRef = useRef<string | null>(null);
   const [tabIndex, setTabIndex] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -262,6 +266,7 @@ export const GiftDeedWizard: React.FC = () => {
   };
 
   return <div className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {clientPrefill.control}
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 dark:border-slate-800">
         <div><p className="text-xs font-bold uppercase tracking-widest text-blue-700">Guided Legal Template</p><h1 className="text-xl font-bold">Gift Deed</h1><p className="text-xs text-slate-500">Complete transaction facts; review the live deed before saving.</p></div>

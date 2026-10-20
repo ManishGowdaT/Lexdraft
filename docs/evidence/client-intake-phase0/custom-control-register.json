@@ -1,0 +1,401 @@
+[
+  {
+    "agreement": "house-rental",
+    "pathPattern": "landlords[]",
+    "children": [
+      "value"
+    ],
+    "source": "HouseRentalWizard.tsx:198",
+    "notes": "String rows, not person-object rows. Same for tenants[] and additionalClausesList[]."
+  },
+  {
+    "agreement": "house-rental",
+    "pathPattern": "tenants[]",
+    "children": [
+      "value"
+    ],
+    "source": "HouseRentalWizard.tsx:198",
+    "notes": "Names only; shared tenant contact/address fields remain separate."
+  },
+  {
+    "agreement": "house-rental",
+    "pathPattern": "additionalClausesList[]",
+    "children": [
+      "value"
+    ],
+    "source": "HouseRentalWizard.tsx:198",
+    "notes": "Legal-text input: staff candidate, not automatically client-publishable."
+  },
+  {
+    "agreement": "house-rental",
+    "pathPattern": "furnishingDetails",
+    "children": [
+      "beds",
+      "fans",
+      "tubes",
+      "sofas",
+      "acs",
+      "electricGeysers",
+      "gasGeysers",
+      "chairs",
+      "tables",
+      "washingMachines",
+      "curtains",
+      "bulbs"
+    ],
+    "source": "HouseRentalWizard.tsx:75",
+    "notes": "Nonnegative quantity controls; 12 actual grid item keys."
+  },
+  {
+    "agreement": "house-rental",
+    "pathPattern": "utilities",
+    "children": [
+      "utilElectricity",
+      "utilWater",
+      "utilSanitation",
+      "utilDrainage",
+      "utilAC",
+      "utilPropertyTax",
+      "utilStorage",
+      "utilOther",
+      "listUtilOther"
+    ],
+    "source": "HouseRentalWizard.tsx:133",
+    "notes": "Grid renders all utility rows; listUtilOther appears when utilOther != dns. Do not repeat the grid once per metadata row."
+  },
+  {
+    "agreement": "sale",
+    "pathPattern": "vendors[].",
+    "children": [
+      "salutation",
+      "name",
+      "relationPrefix",
+      "relativeName",
+      "age",
+      "pronoun",
+      "address"
+    ],
+    "source": "AgreementOfSaleWizard.tsx:148",
+    "notes": "First row synchronizes vendor*/purchaser* scalar fields; pronoun is an actual editable input here."
+  },
+  {
+    "agreement": "sale",
+    "pathPattern": "purchasers[].",
+    "children": [
+      "salutation",
+      "name",
+      "relationPrefix",
+      "relativeName",
+      "age",
+      "pronoun",
+      "address"
+    ],
+    "source": "AgreementOfSaleWizard.tsx:148",
+    "notes": "First row synchronizes vendor*/purchaser* scalar fields; pronoun is an actual editable input here."
+  },
+  {
+    "agreement": "sale",
+    "pathPattern": "paymentInstallments[].",
+    "children": [
+      "paymentMethod",
+      "amount",
+      "amountInWords",
+      "instrumentNumber",
+      "date",
+      "bank"
+    ],
+    "source": "AgreementOfSaleWizard.tsx:200",
+    "notes": "amountInWords is auto-updated but editable in this renderer; do not incorrectly classify all words fields as readonly. Instrument/bank/date visibility depends on payment method."
+  },
+  {
+    "agreement": "sale",
+    "pathPattern": "witnesses[].",
+    "children": [
+      "name",
+      "address"
+    ],
+    "source": "AgreementOfSaleWizard.tsx",
+    "notes": "First two witness rows alias witness1/2Name and Address. Row id is system metadata."
+  },
+  {
+    "agreement": "gift",
+    "pathPattern": "donors[].",
+    "children": [
+      "salutation",
+      "name",
+      "relationPrefix",
+      "relativeName",
+      "age",
+      "address"
+    ],
+    "source": "GiftDeedWizard.tsx:38",
+    "notes": "gender exists in state but has no current rendered input. Preserve it internally; do not invent a Gender selection. First row synchronizes legacy fields."
+  },
+  {
+    "agreement": "gift",
+    "pathPattern": "donees[].",
+    "children": [
+      "salutation",
+      "name",
+      "relationPrefix",
+      "relativeName",
+      "age",
+      "address"
+    ],
+    "source": "GiftDeedWizard.tsx:38",
+    "notes": "gender exists in state but has no current rendered input. Preserve it internally; do not invent a Gender selection. First row synchronizes legacy fields."
+  },
+  {
+    "agreement": "gift",
+    "pathPattern": "witnesses[].",
+    "children": [
+      "name",
+      "address"
+    ],
+    "source": "GiftDeedWizard.tsx:91",
+    "notes": "Optional dynamic witnesses, not restricted by legacy witnessCount enum. First two legacy aliases are synchronized."
+  },
+  {
+    "agreement": "release",
+    "pathPattern": "releasors[].",
+    "children": [
+      "salutation",
+      "name",
+      "relationPrefix",
+      "relativeName",
+      "age",
+      "secondaryRelation",
+      "address",
+      "relationshipToReleasee"
+    ],
+    "source": "ReleaseDeedWizard.tsx:151",
+    "notes": "secondaryRelation and relationshipToReleasee are explicitly optional UI inputs. Minimum row removal behavior and validation are separate rules."
+  },
+  {
+    "agreement": "release",
+    "pathPattern": "releasees[].",
+    "children": [
+      "salutation",
+      "name",
+      "relationPrefix",
+      "relativeName",
+      "age",
+      "address"
+    ],
+    "source": "ReleaseDeedWizard.tsx:109",
+    "notes": "Custom renderer replaces legacy releasee* input group; synchronize first-row aliases."
+  },
+  {
+    "agreement": "release",
+    "pathPattern": "witnesses[].",
+    "children": [
+      "name"
+    ],
+    "source": "ReleaseDeedWizard.tsx:188",
+    "notes": "Optional dynamic names; do not invent witness addresses."
+  },
+  {
+    "agreement": "mortgage",
+    "pathPattern": "mortgagors[].",
+    "children": [
+      "title",
+      "fullName",
+      "relationType",
+      "relationName",
+      "occupation",
+      "ageYears",
+      "address"
+    ],
+    "source": "MortgageDeedWizard.tsx:152",
+    "notes": "State camelCase differs from error/preview snake_case. First row aliases singular mortgagor/mortgagee. Additional-row checks live in the wizard."
+  },
+  {
+    "agreement": "mortgage",
+    "pathPattern": "mortgagees[].",
+    "children": [
+      "title",
+      "fullName",
+      "relationType",
+      "relationName",
+      "occupation",
+      "ageYears",
+      "address"
+    ],
+    "source": "MortgageDeedWizard.tsx:152",
+    "notes": "State camelCase differs from error/preview snake_case. First row aliases singular mortgagor/mortgagee. Additional-row checks live in the wizard."
+  },
+  {
+    "agreement": "mortgage",
+    "pathPattern": "witnessEntries[].",
+    "children": [
+      "name"
+    ],
+    "source": "MortgageDeedWizard.tsx:200",
+    "notes": "First two names synchronize witnesses.witness1Name/witness2Name; additional rows supported."
+  },
+  {
+    "agreement": "mortgage",
+    "pathPattern": "execution date",
+    "children": [
+      "ISO date input"
+    ],
+    "source": "MortgageDeedWizard.tsx:34",
+    "notes": "One date picker maps to execution.day/month/year, not an ISO string stored literally in day."
+  },
+  {
+    "agreement": "trust",
+    "pathPattern": "authors[].",
+    "children": [
+      "title",
+      "fullName",
+      "relationType",
+      "relationName",
+      "address"
+    ],
+    "source": "TrustDeedWizard.tsx:41",
+    "notes": "Replaces author1/author2 controls; preview field names can use full_name/relation_type."
+  },
+  {
+    "agreement": "trust",
+    "pathPattern": "trustees[].",
+    "children": [
+      "name"
+    ],
+    "source": "TrustDeedWizard.tsx:80",
+    "notes": "UI caps trustee signature rows at five. Preserve source limit, not a universal unbounded repeater."
+  },
+  {
+    "agreement": "trust",
+    "pathPattern": "witnessEntries[].",
+    "children": [
+      "name"
+    ],
+    "source": "TrustDeedWizard.tsx:80",
+    "notes": "At least two retained rows; maps to legacy one-based witnesses slots."
+  },
+  {
+    "agreement": "will",
+    "pathPattern": "beneficiaries[].",
+    "children": [
+      "fullName",
+      "relationshipLine",
+      "ageYears",
+      "isMinor",
+      "guardian.title",
+      "guardian.fullName",
+      "guardian.relationshipType",
+      "guardian.relationshipName",
+      "guardian.address",
+      "guardian.relationshipToTestator"
+    ],
+    "source": "willConfig.ts:154",
+    "notes": "Use exact rowFields metadata (included in JSON), guardian children only for rowIsMinor. Minor status is not inferred from age."
+  },
+  {
+    "agreement": "will",
+    "pathPattern": "witnessEntries[].",
+    "children": [
+      "name"
+    ],
+    "source": "WillWizard.tsx:524",
+    "notes": "Retains first two names, additional rows; legacy witnesses.witness1Name/witness2Name are aliases."
+  },
+  {
+    "agreement": "lease",
+    "pathPattern": "lessors[].",
+    "children": [
+      "salutation",
+      "fullName",
+      "relationType",
+      "relationName",
+      "age",
+      "address",
+      "mobile"
+    ],
+    "source": "LeaseAgreementWizard.tsx:363",
+    "notes": "Uses group questions for each row; legacy singular first party is synchronized. relationLine exists in type but is not a separate question."
+  },
+  {
+    "agreement": "lease",
+    "pathPattern": "lessees[].",
+    "children": [
+      "salutation",
+      "fullName",
+      "relationType",
+      "relationName",
+      "age",
+      "address",
+      "mobile"
+    ],
+    "source": "LeaseAgreementWizard.tsx:363",
+    "notes": "Uses group questions for each row; legacy singular first party is synchronized. relationLine exists in type but is not a separate question."
+  },
+  {
+    "agreement": "lease",
+    "pathPattern": "financials.payments[].",
+    "children": [
+      "amount",
+      "method",
+      "date"
+    ],
+    "source": "LeaseAgreementWizard.tsx:515",
+    "notes": "At least one payment; technical id is generated, not client input."
+  },
+  {
+    "agreement": "lease",
+    "pathPattern": "utilities.additionalClauses[].",
+    "children": [
+      "text"
+    ],
+    "source": "LeaseAgreementWizard.tsx",
+    "notes": "Legal text, staff candidate; stable row ids internal."
+  },
+  {
+    "agreement": "lease",
+    "pathPattern": "witnesses[].",
+    "children": [
+      "name"
+    ],
+    "source": "LeaseAgreementWizard.tsx",
+    "notes": "At least one witness; state row id appears in validation paths."
+  },
+  {
+    "agreement": "spa",
+    "pathPattern": "principalEntries[].",
+    "children": [
+      "title",
+      "name",
+      "relationType",
+      "relationName",
+      "age",
+      "addressLine1",
+      "addressLine2"
+    ],
+    "source": "SpecialPowerOfAttorneyWizard.tsx:458",
+    "notes": "Reuses embedded fields; first row synchronizes flat principal*/attorney* values."
+  },
+  {
+    "agreement": "spa",
+    "pathPattern": "attorneyEntries[].",
+    "children": [
+      "title",
+      "name",
+      "relationType",
+      "relationName",
+      "age",
+      "addressLine1",
+      "addressLine2"
+    ],
+    "source": "SpecialPowerOfAttorneyWizard.tsx:458",
+    "notes": "Reuses embedded fields; first row synchronizes flat principal*/attorney* values."
+  },
+  {
+    "agreement": "spa",
+    "pathPattern": "witnessEntries[].",
+    "children": [
+      "name"
+    ],
+    "source": "SpecialPowerOfAttorneyWizard.tsx:418",
+    "notes": "At least two witnesses in current UI; source fill fields are outputs, not the input schema."
+  }
+]

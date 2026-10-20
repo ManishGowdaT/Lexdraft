@@ -1,3 +1,4 @@
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -241,10 +242,13 @@ function sectionPreviewTarget(sectionId: MortgageWizardSection['id']): { fieldKe
 }
 
 export const MortgageDeedWizard: React.FC = () => {
-  const { clients, matters, tasks, selectedTaskId, theme, setActiveTab, generateDocument, showToast, setSelectedDocumentId, setSelectedTaskId } = useApp();
+  const { clients, matters, tasks, selectedTaskId, theme, setActiveTab, generateDocument: generateBaseDocument, showToast, setSelectedDocumentId, setSelectedTaskId } = useApp();
   const assignedTask = selectedTaskId ? tasks.find(item => item.id === selectedTaskId) : undefined;
   const [state, setState] = useState<MortgageWizardState>(createMortgageWizardState);
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { stateRef.current = next; setState(next); setErrors({}); }, templateId: "tpl_simple_mortgage_deed", taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
   const formScrollRef = useRef<HTMLElement>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
@@ -469,6 +473,7 @@ export const MortgageDeedWizard: React.FC = () => {
   }, [activeSection, errors]);
 
   return <div className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {clientPrefill.control}
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3 dark:border-slate-800 lg:px-6">
         <div>

@@ -1,3 +1,4 @@
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -250,7 +251,7 @@ const QuestionControl: React.FC<{
 export const TrustDeedWizard: React.FC = () => {
   const {
     clients, matters, tasks, templates, currentUser, selectedTaskId, setSelectedTaskId,
-    generateDocument, saveDocumentDraft, submitDocumentForReview, sendAgreementToClient, setSelectedDocumentId,
+    generateDocument: generateBaseDocument, saveDocumentDraft, submitDocumentForReview, sendAgreementToClient, setSelectedDocumentId,
     setActiveTab, showToast,
   } = useApp();
   const [state, setState] = useState<TrustWizardState>(cloneDefaultState);
@@ -266,6 +267,9 @@ export const TrustDeedWizard: React.FC = () => {
   const formScrollRef = useRef<HTMLDivElement>(null);
   const lastPreviewTargetRef = useRef<{ fieldKey?: string; targetText?: string; smooth?: boolean; flash?: boolean } | null>(null);
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { if (generatedDocumentId) throw new Error('Use the editor to revise the saved document.'); stateRef.current = next; setState(next); setErrors({}); }, templateId: "tpl_trust_deed", taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   const pendingClauseFocusRef = useRef<string | null>(null);
   const tabs = TRUST_DEED_WIZARD_TABS;
   const activeTab = tabs[activeStep];
@@ -537,6 +541,7 @@ export const TrustDeedWizard: React.FC = () => {
   };
 
   return <div className="flex h-full max-h-full flex-col overflow-hidden bg-slate-50 text-slate-900">
+      {clientPrefill.control}
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2]">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3 sm:px-6">
         <div><p className="text-xs font-bold uppercase tracking-widest text-blue-700">Guided Legal Template</p><h1 className="text-xl font-bold">Trust Deed</h1><p className="mt-1 text-sm text-slate-600">Enter the trust details and review the live deed as you work.</p></div>

@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { DocumentLanguage } from '../../../shared/localization/types';
+import { intakePrefillSchema } from './client-intake.schemas';
 
 export const generateDocumentSchema = z.object({
+  intakePrefill: intakePrefillSchema.optional(),
   templateId: z
     .string({ required_error: 'Template ID is required.' })
     .min(1, 'Template ID is required.'),
@@ -52,6 +54,7 @@ export const generateDocumentSchema = z.object({
 export type GenerateDocumentInput = z.infer<typeof generateDocumentSchema>;
 
 export const saveDraftSchema = z.object({
+  intakePrefill: intakePrefillSchema.optional(),
   content: z
     .string({ required_error: 'Document content is required.' })
     .min(1, 'Document content cannot be empty.'),

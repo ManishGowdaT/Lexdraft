@@ -700,6 +700,7 @@ export const generateDocument = async (
       const editableContent = renderManualDocxHtml(model.blocks, model.fields, resolvedVariables);
       const pageSetup = pageSetupFromPreviewConfig(model.previewConfig);
       return generateDocumentTx({
+        ...(data.intakePrefill ? { intakePrefill: data.intakePrefill, intakeActorRole: role } : {}),
         templateId: template.id,
         templateVersion: data.templateVersion || template.version,
         templateName: template.name,
@@ -751,6 +752,7 @@ export const generateDocument = async (
     const title = data.title && data.title.trim() ? data.title.trim() : `${template.name.split(' ')[0]} - ${client.name}`;
     const dueDate = data.dueDate ? new Date(data.dueDate) : new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
     return generateDocumentTx({
+      ...(data.intakePrefill ? { intakePrefill: data.intakePrefill, intakeActorRole: role } : {}),
       templateId: template.id,
       templateVersion: data.templateVersion || template.version,
       templateName: template.name,
@@ -912,6 +914,7 @@ export const generateDocument = async (
 
   // 9. Execute generation transaction
   return generateDocumentTx({
+    ...(data.intakePrefill ? { intakePrefill: data.intakePrefill, intakeActorRole: role } : {}),
     templateId: template.id,
     templateVersion: data.templateVersion || template.version,
     templateName: template.name,
@@ -980,6 +983,7 @@ export const saveDraft = async (
   }
 
   return saveDraftTx({
+    ...(data.intakePrefill ? { intakePrefill: data.intakePrefill, intakeActorRole: role } : {}),
     documentId: doc.id,
     content: data.content,
     variables: data.variables,

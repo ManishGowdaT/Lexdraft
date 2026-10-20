@@ -1,0 +1,65 @@
+[
+  {
+    "agreement": "gift",
+    "bytes": 1023864,
+    "embeddedPages": 5,
+    "drawingCount": 5,
+    "scope": "Actual wordFromPdf implementation; isolated imports; visual page-image copy, not editable paragraphs; no Office rendering"
+  },
+  {
+    "agreement": "house-rental",
+    "bytes": 1796525,
+    "embeddedPages": 6,
+    "drawingCount": 6,
+    "scope": "Actual wordFromPdf implementation; isolated imports; visual page-image copy, not editable paragraphs; no Office rendering"
+  },
+  {
+    "agreement": "lease",
+    "bytes": 1061568,
+    "embeddedPages": 4,
+    "drawingCount": 4,
+    "scope": "Actual wordFromPdf implementation; isolated imports; visual page-image copy, not editable paragraphs; no Office rendering"
+  },
+  {
+    "agreement": "mortgage",
+    "bytes": 1214281,
+    "embeddedPages": 4,
+    "drawingCount": 4,
+    "scope": "Actual wordFromPdf implementation; isolated imports; visual page-image copy, not editable paragraphs; no Office rendering"
+  },
+  {
+    "agreement": "release",
+    "bytes": 819248,
+    "embeddedPages": 3,
+    "drawingCount": 3,
+    "scope": "Actual wordFromPdf implementation; isolated imports; visual page-image copy, not editable paragraphs; no Office rendering"
+  },
+  {
+    "agreement": "sale",
+    "bytes": 1198083,
+    "embeddedPages": 3,
+    "drawingCount": 3,
+    "scope": "Actual wordFromPdf implementation; isolated imports; visual page-image copy, not editable paragraphs; no Office rendering"
+  },
+  {
+    "agreement": "spa",
+    "bytes": 643811,
+    "embeddedPages": 3,
+    "drawingCount": 3,
+    "scope": "Actual wordFromPdf implementation; isolated imports; visual page-image copy, not editable paragraphs; no Office rendering"
+  },
+  {
+    "agreement": "trust",
+    "bytes": 2582226,
+    "embeddedPages": 8,
+    "drawingCount": 8,
+    "scope": "Actual wordFromPdf implementation; isolated imports; visual page-image copy, not editable paragraphs; no Office rendering"
+  },
+  {
+    "agreement": "will",
+    "bytes": 362669,
+    "embeddedPages": 2,
+    "drawingCount": 2,
+    "scope": "Actual wordFromPdf implementation; isolated imports; visual page-image copy, not editable paragraphs; no Office rendering"
+  }
+]
