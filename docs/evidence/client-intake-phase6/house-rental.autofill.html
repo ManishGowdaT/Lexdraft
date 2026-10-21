@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Residential Rental Agreement</title>
+<style>
+/* Reset */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* Grey workspace canvas — the iframe fills the editor container width.
+   html provides the grey background with vertical breathing room.
+   The white .page floats centred on it, like paper on a desk. */
+html {
+  background: #c8c8c8;
+  padding: 24px 0;
+  font-family: 'Times New Roman', Times, serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body { background: transparent; margin: 0; padding: 0; }
+
+/* White A4 page
+   max-width 816px (210mm standard A4 proportional width).
+   width 100%.
+   Balanced professional legal document margins: 20mm (~48px) top/bottom, 22mm (~54px) left/right. */
+.page {
+  max-width: 816px;
+  width: 100%;
+  min-height: 1056px;
+  margin: 0 auto;
+  padding: 48px 54px;
+  background: #ffffff;
+  color: #000000;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 13.5pt;
+  line-height: 1.45;
+  box-shadow: 0 2px 18px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.08);
+}
+
+/* ═══ Stamp space ══════════════════════════════════════════════════════════ */
+.stamp-space {
+  margin-top: 0;
+  margin-bottom: 24pt;
+  text-align: center;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.stamp-paper-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 0 auto;
+}
+.stamp-paper-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 763 / 321;
+  object-fit: contain;
+  margin: 0 auto;
+  border-radius: 4px;
+  border: 1px solid #c8d0d8;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+.stamp-paper-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2pt;
+  margin-top: 6pt;
+  font-family: 'Times New Roman', Times, serif;
+}
+.stamp-badge {
+  font-size: 8.5pt;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #333333;
+}
+.stamp-note {
+  font-size: 8pt;
+  font-style: italic;
+  color: #666666;
+  text-align: center;
+}
+
+/* ═══ Title ════════════════════════════════════════════════════════════════ */
+.doc-title {
+  font-size: 17pt;
+  font-weight: bold;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: normal;   /* Issue 1: no tracked/stretched characters */
+  margin-bottom: 20pt;
+  margin-top: 6pt;
+}
+
+/* ═══ Preamble ═════════════════════════════════════════════════════════════ */
+.preamble-this {
+  margin-bottom: 12pt;
+  text-align: justify;
+  text-justify: inter-word;
+  line-height: 1.45;
+}
+.preamble-between {
+  margin-bottom: 5pt;
+}
+.party-name {
+  font-weight: bold;
+  font-size: 13.5pt;
+  text-align: center;
+  margin: 6pt 0 2pt 0;
+}
+.party-role {
+  text-align: center;
+  margin-bottom: 2pt;
+  font-size: 13pt;
+}
+.party-sep {
+  text-align: center;
+  font-weight: bold;
+  letter-spacing: normal;   /* Issue 2: — AND — not spaced-out */
+  margin: 8pt 0;
+  font-size: 12pt;
+}
+.consideration {
+  margin: 14pt 0 12pt 0;
+  text-align: justify;
+  text-justify: inter-word;
+  line-height: 1.45;
+}
+
+/* Issue 3: Section headings — always keep with next clause (orphan prevention) */
+.section-heading {
+  font-size: 13pt;
+  font-weight: bold;
+  text-decoration: underline;
+  margin-top: 14pt;
+  margin-bottom: 5pt;
+  page-break-after: avoid;    /* legacy */
+  break-after: avoid-page;    /* modern */
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+/* Issue 6+7: Body text 12pt, monetary/date bold via .val class */
+/* Issue 4: clauses pair with their heading via page-break-inside avoid on first clause */
+.clause {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 5pt;
+}
+.cnum {
+  flex: 0 0 24pt;
+  font-size: 12pt;
+  line-height: 1.5;
+  padding-right: 4pt;
+  font-weight: normal;
+}
+.cbody {
+  flex: 1;
+  font-size: 12pt;
+  line-height: 1.5;
+  text-align: justify;
+  text-justify: inter-word;
+}
+/* Bold only monetary amounts & dates for consistency (Issue 7) */
+.val {
+  font-weight: bold;
+}
+
+/* ═══ Lettered subclauses ══════════════════════════════════════════════════ */
+.subclause {
+  display: flex;
+  align-items: flex-start;
+  margin-left: 24pt;
+  margin-bottom: 3pt;
+}
+.scnum {
+  flex: 0 0 18pt;
+  font-size: 11.5pt;
+  line-height: 1.5;
+  padding-right: 4pt;
+}
+.scbody {
+  flex: 1;
+  font-size: 11.5pt;
+  line-height: 1.5;
+  text-align: justify;
+  text-justify: inter-word;
+}
+
+/* ═══ Continuation text ════════════════════════════════════════════════════ */
+.continuation {
+  font-size: 12pt;
+  margin-left: 24pt;
+  margin-bottom: 5pt;
+  text-align: justify;
+  text-justify: inter-word;
+}
+
+/* ═══ Execution block — Issue 4: no stray line before IN WITNESS WHEREOF ═══ */
+.execution {
+  margin-top: 28pt;
+  padding-top: 14pt;
+  border-top: 2px solid #000;  /* This border IS the only separator — no extra line */
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.exec-heading {
+  margin-bottom: 20pt;
+  text-align: justify;
+  text-justify: inter-word;
+  font-size: 12pt;
+  line-height: 1.5;
+}
+.sig-row {
+  display: flex;
+  gap: 36pt;
+  margin-bottom: 4pt;
+}
+.sig-col {
+  flex: 1;
+}
+.sig-line {
+  border-top: 1px solid #000;
+  margin-top: 30pt;
+  margin-bottom: 5pt;
+}
+.sig-name {
+  font-weight: bold;
+  font-size: 12pt;
+  margin-bottom: 2pt;
+}
+.sig-role {
+  font-size: 11pt;
+  margin-bottom: 1pt;
+}
+.witness-block {
+  margin-top: 26pt;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.witness-label {
+  font-size: 12pt;
+  font-weight: bold;
+  margin-bottom: 6pt;
+}
+
+/* Active variables highlight styling */
+.draft-var {
+  transition: background-color 0.8s ease, border-color 0.8s ease;
+}
+.draft-var-active {
+  background-color: rgba(251, 191, 36, 0.3) !important;
+  border: 1.5px dashed rgba(245, 158, 11, 0.7) !important;
+  border-radius: 4px;
+  padding: 2px 4px;
+  transition: none !important;
+}
+
+/* Issue 5: Page X of Y footer ─────────────────────────────────────────────── */
+.page-footer {
+  display: none; /* hidden on screen — shown only in @media print via counter */
+}
+
+/* ─── Print / PDF — match screen preview exactly ────────────────────────────
+   Strategy: Strip only the visual decorations (grey bg, drop-shadow).
+   Do NOT override font-size, line-height, padding or layout — they are already
+   correct on screen and must print the same way.  The @page rule makes the
+   browser/Chromium use A4 with zero additional browser margins so the .page
+   padding values are the only margins in the PDF.                            */
+@media print {
+  html {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  /* Keep .page sizing exactly as on screen — only remove shadow + auto-margin */
+  .page {
+    max-width: 100% !important;
+    width: 100% !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    padding: 48px 54px !important;   /* same as screen: ~12.7mm top/bottom, ~14.3mm sides */
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+  /* Remove grey canvas background so the page bleeds white to edge */
+  html, body, .page {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* Page X of Y via @page counter (supported in Chrome/Edge print-to-PDF) */
+  @page {
+    size: A4 portrait;
+    margin: 0;    /* zero — .page padding controls all white space */
+    @bottom-right {
+      content: 'Page ' counter(page) ' of ' counter(pages);
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 9pt;
+      color: #444;
+      margin-right: 54px;
+      margin-bottom: 14px;
+    }
+  }
+}
+
+</style>
+</head>
+<body>
+<div class="page">
+<p class="doc-title">RESIDENTIAL RENTAL AGREEMENT</p>
+<p class="preamble-this"><strong>THIS LEASE</strong>&ensp;(the “Lease”) dated this 20th day of October, 2026</p>
+<p class="preamble-between"><strong>BETWEEN:</strong></p>
+<p class="party-name"><span data-field="landlords" class="draft-var">1. Synthetic Landlord</span></p>
+<p class="party-role">(the “Landlord”)</p>
+<p class="party-sep">— AND —</p>
+<p class="party-name"><span data-field="tenants" class="draft-var">1. Synthetic Tenant</span></p>
+<p class="party-role">(the “Tenant”)</p>
+<p class="party-role">(individually the “Party” and collectively the “Parties”)</p>
+<p class="consideration"><strong>IN CONSIDERATION OF the Landlord leasing certain premises to the Tenant and other valuable consideration, the receipt and sufficiency of which consideration is hereby acknowledged, the Parties agree as follows:</strong></p>
+<p class="section-heading" id="sec-leased-property" data-section="leased-property">Leased Property</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">The Landlord agrees to rent to the Tenant the house, municipally described as <span data-field="propertyAddress" class="draft-var"><strong>Synthetic audit address, Bengaluru, Karnataka</strong></span> (the “Property”), for use as residential premises only.</span></div>
+<div class="clause"><span class="cnum">2.</span><span class="cbody"><span data-field="propertyType" class="draft-var">Property Type: <strong>Apartment / Flat</strong>; BHK Type: <strong>1 RK</strong></span></span></div>
+<div class="clause"><span class="cnum">3.</span><span class="cbody"><span data-field="otherOccupants" class="draft-var">Subject to the provisions of this Lease, apart from the Tenant, no other persons will live in the Property without the prior written permission of the Landlord.</span></span></div>
+<div class="clause"><span class="cnum">4.</span><span class="cbody">No guests of the Tenants may occupy the Property for longer than one week without the prior written permission of the Landlord.</span></div>
+<div class="clause"><span class="cnum">5.</span><span class="cbody"><span data-field="pets" class="draft-var">No pets or animals are allowed to be kept in or about the Property without the prior written permission of the Landlord. Upon 30 days’ notice, the Landlord may revoke any permission previously given pursuant to this clause.</span></span></div>
+<div class="clause"><span class="cnum">6.</span><span class="cbody"><span data-field="smoking" class="draft-var">The Tenant and members of Tenant’s household will not smoke anywhere in the Property nor permit any guests or visitors to smoke in the Property.</span></span></div>
+<div class="clause"><span class="cnum">7.</span><span class="cbody"><span data-field="furnished" class="draft-var">The Property is let on a fully furnished basis. The Landlord agrees to supply and the Tenant agrees to use and maintain in reasonable condition, normal wear and tear excepted, the following furnishings: .</span> <span data-field="furnishedList" class="draft-var"><strong>(as agreed between the Parties prior to possession)</strong></span>.</span></div>
+<p class="section-heading" id="sec-term" data-section="term">Term</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">The term of the Lease commences at 12:00 noon on <span data-field="leaseStartDate" class="draft-var"><strong>20 October 2026</strong></span> and ends at 12:00 noon on <span data-field="fixedEndDateEnd" class="draft-var"><strong>19 September 2027</strong></span>.</span></div>
+<div class="clause"><span class="cnum">2.</span><span class="cbody">Upon any notice required under the Act, or no notice where there is no Act or the Act does not specify, the Landlord may terminate this tenancy where the Tenant has breached any provision of this rental, including the failure to pay the Rent for at least one month.</span></div>
+<p class="section-heading" id="sec-rent" data-section="rent">Rent</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">Subject to the provisions of this Lease, the rent for the Property is <span data-field="rent" class="draft-var"><strong>₹20,000.00</strong></span> per <span data-field="rentPaymentPeriod" class="draft-var">month</span> (the “Rent”).</span></div>
+<div class="clause"><span class="cnum">2.</span><span class="cbody">The Tenant will pay the Rent on or before the <span data-field="rentPayDay" class="draft-var"><strong>5th</strong></span> of each and every <span data-field="rentPaymentPeriod" class="draft-var">month</span> of the term of this Lease by <span data-field="rentPaidByOtherDescription" class="draft-var"><strong>cheque, cash</strong></span> to the Landlord at <span data-field="rentAddress" class="draft-var"><strong>Synthetic audit address, Bengaluru, Karnataka</strong></span>.</span></div>
+<p class="section-heading" id="sec-quiet-enjoyment" data-section="quiet-enjoyment">Quiet Enjoyment</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">The Landlord covenants that on paying the Rent and performing the covenants contained in this Lease, the Tenant will peacefully and quietly have, hold, and enjoy the Property for the agreed term.</span></div>
+<p class="section-heading" id="sec-tenant-improvements" data-section="tenant-improvements">Tenant Improvements</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">The Tenant will obtain written permission from the Landlord before doing any of the following:</span></div>
+<div class="subclause"  data-house-subclause="house-clause-029-sub-1"><span class="scnum">a.</span><span class="scbody">applying adhesive materials, or inserting nails or hooks in walls or ceilings other than two small picture hooks per wall;</span></div>
+<div class="subclause"  data-house-subclause="house-clause-029-sub-2"><span class="scnum">b.</span><span class="scbody">painting, wallpapering, redecorating or in any way significantly altering the appearance of the Property;</span></div>
+<div class="subclause"  data-house-subclause="house-clause-029-sub-3"><span class="scnum">c.</span><span class="scbody">removing or adding walls, or performing any structural alterations;</span></div>
+<div class="subclause"  data-house-subclause="house-clause-029-sub-4"><span class="scnum">d.</span><span class="scbody">changing the amount of heat or power normally used on the Property as well as installing additional electrical wiring or heating units;</span></div>
+<div class="subclause"  data-house-subclause="house-clause-029-sub-5"><span class="scnum">e.</span><span class="scbody">placing or exposing or allowing to be placed or exposed anywhere inside or outside the Property any placard, notice or sign for advertising or any other purpose; or</span></div>
+<div class="subclause"  data-house-subclause="house-clause-029-sub-6"><span class="scnum">f.</span><span class="scbody">affixing to or erecting upon or near the Property any radio or TV antenna or tower.</span></div>
+<p class="section-heading" id="sec-attorney-fees" data-section="attorney-fees">Attorney Fees</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">In the event that any action is filed in relation to this Lease, the unsuccessful Party in the action will pay to the successful Party, in addition to all the sums that either Party may be called on to pay, a reasonable sum for the successful Party’s attorney fees.</span></div>
+<p class="section-heading" id="sec-governing-law" data-section="governing-law">Governing Law</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">This Lease will be construed in accordance with, and exclusively governed by, the laws of <span data-field="governingLaw" class="draft-var"><strong>Karnataka</strong></span>. Any disputes arising out of or in relation to this Lease shall be subject to the exclusive jurisdiction of the courts at <strong>Bengaluru</strong>.</span></div>
+<p class="section-heading" id="sec-severability" data-section="severability">Severability</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">If there is a conflict between any provision of this Lease and the Act, the Act will prevail and such provisions of the Lease will be amended or deleted as necessary in order to comply with the Act. Further, any provisions that are required by the Act are incorporated into this Lease.</span></div>
+<div class="clause"><span class="cnum">2.</span><span class="cbody">The invalidity or unenforceability of any provisions of this Lease will not affect the validity or enforceability of any other provision of this Lease. Such other provisions remain in full force and effect.</span></div>
+<p class="section-heading" id="sec-amendment-of-lease" data-section="amendment-of-lease">Amendment of Lease</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">This Lease may only be amended or modified by a written document executed by the Parties.</span></div>
+<p class="section-heading" id="sec-assignment-and-subletting" data-section="assignment-and-subletting">Assignment and Subletting</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody"><span data-field="subletting" class="draft-var">Without the prior, express, and written consent of the Landlord, the Tenant will not assign this Lease, or sublet or grant any concession or licence to use the Property or any part of the Property. Any assignment, subletting, concession, or licence without the prior written consent of the Landlord, or an assignment or subletting by operation of law, will be void and will, at the Landlord’s option, terminate this Lease.</span></span></div>
+<p class="section-heading" id="sec-maintenance" data-section="maintenance">Maintenance</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">The Tenant will, at its sole expense, keep and maintain the Property and appurtenances in good and sanitary condition and repair during the term of this Lease and any renewal of this Lease.</span></div>
+<div class="clause"><span class="cnum">2.</span><span class="cbody">Major maintenance and repair of the Property not due to the Tenant’s misuse, waste, or neglect or that of the Tenant’s employee, family, agent, or visitor, will be the responsibility of the Landlord or the Landlord’s assigns.</span></div>
+<p class="section-heading" id="sec-care-and-use" data-section="care-and-use">Care and Use of Property</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">The Tenant will promptly notify the Landlord of any damage, or of any situation that may significantly interfere with the normal use of the Property or to any furnishings supplied by the Landlord.</span></div>
+<div class="clause"><span class="cnum">2.</span><span class="cbody">The Tenant will not engage in any illegal trade or activity on or about the Property.</span></div>
+<div class="clause"><span class="cnum">3.</span><span class="cbody">The Parties will comply with standards of health, sanitation, fire, housing and safety as required by law.</span></div>
+<div class="clause"><span class="cnum">4.</span><span class="cbody">If the Tenant is absent from the Property and the Property is unoccupied for a period of 4 consecutive days or longer, the Tenant will arrange for regular inspection by a competent person. The Landlord will be notified in advance as to the name, address and phone number of the person doing the inspections.</span></div>
+<div class="clause"><span class="cnum">5.</span><span class="cbody">At the expiration of the term of this Lease, the Tenant will quit and surrender the Property in as good a state and condition as they were at the commencement of this Lease, reasonable use and wear and tear excepted.</span></div>
+<div class="clause"><span class="cnum">6.</span><span class="cbody">During the term of this Lease or after its termination, the Landlord may charge the Tenant for replacement of locks and/or lost keys to the Property, and any administrative fees associated with the replacement as a result of the Tenant’s misplacement of the keys.</span></div>
+<p class="section-heading" id="sec-rules-and-regulations" data-section="rules-and-regulations">Rules and Regulations</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">The Tenant will obey all rules and regulations of the Landlord regarding the Property.</span></div>
+<p class="section-heading" id="sec-additional-charges" data-section="additional-charges">Additional Charges</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">In addition to the Rent, the following charges and utilities shall be the responsibility of the Party specified herein:</span></div>
+<div class="subclause"  data-house-subclause="house-clause-046-sub-1"><span class="scnum">a.</span><span class="scbody"><span data-field="utilElectricity" class="draft-var"><strong>Electricity</strong>: to be paid by the <strong>Tenant</strong>.</span></span></div>
+<div class="subclause"  data-house-subclause="house-clause-046-sub-2"><span class="scnum">b.</span><span class="scbody"><span data-field="utilWater" class="draft-var"><strong>Water</strong>: to be paid by the <strong>Tenant</strong>.</span></span></div>
+<div class="subclause"  data-house-subclause="house-clause-046-sub-3"><span class="scnum">c.</span><span class="scbody"><span data-field="utilSanitation" class="draft-var"><strong>Sanitation</strong>: to be paid by the <strong>Tenant</strong>.</span></span></div>
+<div class="subclause"  data-house-subclause="house-clause-046-sub-4"><span class="scnum">d.</span><span class="scbody"><span data-field="utilDrainage" class="draft-var"><strong>Drainage</strong>: to be paid by the <strong>Tenant</strong>.</span></span></div>
+<div class="subclause"  data-house-subclause="house-clause-046-sub-5"><span class="scnum">e.</span><span class="scbody"><span data-field="utilAC" class="draft-var"><strong>Air Conditioning</strong>: to be paid by the <strong>Tenant</strong>.</span></span></div>
+<div class="subclause"  data-house-subclause="house-clause-046-sub-6"><span class="scnum">f.</span><span class="scbody"><span data-field="utilPropertyTax" class="draft-var"><strong>Property Tax</strong>: to be paid by the <strong>Tenant</strong>.</span></span></div>
+<div class="subclause"  data-house-subclause="house-clause-046-sub-7"><span class="scnum">g.</span><span class="scbody"><span data-field="utilStorage" class="draft-var"><strong>Storage</strong>: to be paid by the <strong>Tenant</strong>.</span></span></div>
+<p class="section-heading" id="sec-address-for-notice" data-section="address-for-notice">Address for Notice</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">For any matter relating to this tenancy, the Tenant may be contacted at the Property or through the phone number below. After this tenancy has been terminated, the contact information of the Tenant is:</span></div>
+<div class="subclause"  data-house-subclause="house-clause-050-sub-1"><span class="scnum">a.</span><span class="scbody">Name: <span data-field="tenants" class="draft-var"><strong>Synthetic Tenant</strong></span>.</span></div>
+<div class="subclause"  data-house-subclause="house-clause-050-sub-2"><span class="scnum">b.</span><span class="scbody">Phone: <span data-field="tenantPhone" class="draft-var"><strong>9000000000</strong></span>.</span></div>
+<div class="subclause"  data-house-subclause="house-clause-050-sub-3"><span class="scnum">c.</span><span class="scbody">Email: <span data-field="tenantEmail" class="draft-var"><strong>audit@example.invalid</strong></span>.</span></div>
+<div class="subclause"  data-house-subclause="house-clause-050-sub-4"><span class="scnum">d.</span><span class="scbody">Post termination notice address: <span data-field="tenantCurrentAddress" class="draft-var"><span data-field="tenantNoticeAddress" class="draft-var"><strong>Synthetic audit address, Bengaluru, Karnataka</strong></span></span>.</span></div>
+<div class="clause"><span class="cnum">2.</span><span class="cbody">For any matter relating to this tenancy, whether during or after this tenancy has been terminated, the Landlord’s address for notice is:</span></div>
+<div class="subclause"  data-house-subclause="house-clause-051-sub-1"><span class="scnum">a.</span><span class="scbody">Name: <span data-field="landlords" class="draft-var"><strong>Synthetic Landlord</strong></span>.</span></div>
+<div class="subclause"  data-house-subclause="house-clause-051-sub-2"><span class="scnum">b.</span><span class="scbody">Address: <span data-field="landlordNoticeAddress" class="draft-var"><strong>Synthetic audit address, Bengaluru, Karnataka</strong></span>.</span></div>
+<div class="subclause"  data-house-subclause="house-clause-051-sub-3"><span class="scnum">c.</span><span class="scbody">Phone: <span data-field="landlordPhone" class="draft-var"><strong>Synthetic long name & address <review> — Bengaluru / Office 42; Synthetic long name & address <review> — Bengaluru / Office 42;</strong></span>.</span></div>
+<div class="subclause"  data-house-subclause="house-clause-051-sub-4"><span class="scnum">d.</span><span class="scbody">Email: <span data-field="landlordEmail" class="draft-var"><strong>audit@example.invalid</strong></span>.</span></div>
+<p class="section-heading" id="sec-general-provisions" data-section="general-provisions">General Provisions</p>
+<div class="clause"><span class="cnum">1.</span><span class="cbody">All amounts in this Lease are in Indian Rupees unless otherwise stated.</span></div>
+<div class="clause"><span class="cnum">2.</span><span class="cbody">Any waiver by the Landlord of any failure by the Tenant to perform or observe the provisions of this Lease will not operate as a waiver of the Landlord’s rights under this Lease in respect of any subsequent defaults, breaches or non-performance and will not defeat or affect in any way the Landlord’s rights in respect of any subsequent default or breach.</span></div>
+<div class="clause"><span class="cnum">3.</span><span class="cbody">This Lease will extend to and be binding upon and inure to the benefit of the respective heirs, executors, administrators, successors and assigns, as the case may be, of each Party. All covenants are to be construed as conditions of this Lease.</span></div>
+<div class="clause"><span class="cnum">4.</span><span class="cbody">All sums payable by the Tenant to the Landlord pursuant to any provision of this Lease will be deemed to be additional rent and will be recovered by the Landlord as rental arrears.</span></div>
+<div class="clause"><span class="cnum">5.</span><span class="cbody">Locks may not be added or changed without the prior written agreement of both Parties.</span></div>
+<div class="clause"><span class="cnum">6.</span><span class="cbody">Headings are inserted for the convenience of the Parties only and are not to be considered when interpreting this Lease. Words in the singular mean and include the plural and vice versa. Words in the masculine mean and include the feminine and vice versa.</span></div>
+<div class="clause"><span class="cnum">7.</span><span class="cbody">This Lease may be signed in counterparts and each signed counterpart shall be deemed to be an original.</span></div>
+<div class="clause"><span class="cnum">8.</span><span class="cbody">This Lease constitutes the entire agreement between the Parties in respect of the Property and supersedes all prior agreements, representations, and understandings of the Parties with respect to the subject matter of this Lease.</span></div>
+<div class="clause"><span class="cnum">9.</span><span class="cbody">The Tenant will indemnify and save the Landlord, and the owner of the Property where different from the Landlord, harmless from all liabilities, fines, suits, claims, demands and actions of any kind or nature for which the Landlord will or may become liable or suffer by reason of any breach, violation or non-performance by the Tenant or by any person for whom the Tenant is responsible, of any covenant, term, or provisions hereof or by reason of any act, neglect or default on the part of the Tenant or other person for whom the Tenant is responsible. Such indemnification in respect of any such breach, violation or non-performance, damage to property, injury or death occurring during the term of the Lease will survive the termination of the Lease, notwithstanding anything in this Lease to the contrary.</span></div>
+<div class="clause"><span class="cnum">10.</span><span class="cbody">The Tenant agrees that the Landlord will not be liable or responsible in any way for any personal injury or death that may be suffered or sustained by the Tenant or by any person for whom the Tenant is responsible who may be on the Property of the Landlord or for any loss of or damage or injury to any property, including cars and contents thereof belonging to the Tenant or to any other person for whom the Tenant is responsible.</span></div>
+<div class="clause"><span class="cnum">11.</span><span class="cbody">The Tenant is responsible for any person or persons who are upon or occupying the Property or any other part of the Landlord’s premises at the request of the Tenant, either express or implied, whether for the purposes of visiting, making deliveries, repairs or attending upon the Property for any other reason. Without limiting the generality of the foregoing, the Tenant is responsible for all members of the Tenant’s family, guests, servants, tradesmen, repairmen, employees, agents, invitees or other similar persons.</span></div>
+<div class="clause"><span class="cnum">12.</span><span class="cbody">Time is of the essence in this Lease.</span></div>
+
+<div class="execution">
+  <p class="exec-heading"><strong>IN WITNESS WHEREOF, the Parties have duly executed this Lease as of the date first written above.</strong></p>
+  <div class="sig-row">
+    <div class="sig-col">
+      <div class="sig-line"></div>
+      <p class="sig-name"><span data-field="landlords" class="draft-var">Synthetic Landlord</span></p>
+      <p class="sig-role">LANDLORD</p>
+    </div>
+    <div class="sig-col">
+      <div class="sig-line"></div>
+      <p class="sig-name"><span data-field="tenants" class="draft-var">Synthetic Tenant</span></p>
+      <p class="sig-role">TENANT</p>
+    </div>
+  </div>
+  
+</div>
+</div>
+<script>
+/* Auto-resize: notify parent editor of full document height */
+(function () {
+  function report() {
+    var h = Math.max(
+      document.documentElement.scrollHeight,
+      document.body.scrollHeight
+    );
+    try { window.parent.postMessage({ type: 'lexdraft-iframe-height', height: h + 48 }, '*'); } catch (e) { console.warn('lexdraft-iframe-height postMessage failed:', e); }
+  }
+  window.addEventListener('load', function () { setTimeout(report, 150); });
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(function () { setTimeout(report, 80); }).observe(document.body);
+  }
+
+  /* Save scroll position on scroll & clear active target on manual scroll */
+  var isProgrammaticScroll = false;
+  var scrollDebounce;
+  window.addEventListener('scroll', function() {
+    if (!isProgrammaticScroll) {
+      try { sessionStorage.removeItem('lexdraft_active_target'); } catch(e) { console.warn('sessionStorage removeItem failed:', e); }
+    }
+    isProgrammaticScroll = false;
+    clearTimeout(scrollDebounce);
+    scrollDebounce = setTimeout(function() {
+      try { sessionStorage.setItem('lexdraft_preview_scroll_y', String(window.scrollY)); } catch(e) { console.warn('sessionStorage setItem failed:', e); }
+    }, 40);
+  }, { passive: true });
+
+  function scrollToTarget(targetId, targetText, fieldKey, smooth, flash) {
+    var el = null;
+    if (fieldKey) {
+      if (targetId) {
+        var section = document.getElementById(targetId) ||
+                      document.querySelector('[data-section="' + targetId + '"]') ||
+                      document.getElementById('sec-' + targetId) ||
+                      document.getElementById('clause-' + targetId);
+        if (section) {
+          el = section.querySelector('[data-field="' + fieldKey + '"]');
+        }
+      }
+      if (!el) {
+        el = document.querySelector('[data-field="' + fieldKey + '"]');
+      }
+    }
+    if (!el && targetId) {
+      el = document.getElementById(targetId) ||
+           document.querySelector('[data-section="' + targetId + '"]') ||
+           document.getElementById('sec-' + targetId) ||
+           document.getElementById('clause-' + targetId);
+    }
+    if (!el && targetText) {
+      var elements = document.querySelectorAll('.section-heading, .clause, .preamble-this, .party-name, .draft-var');
+      for (var i = 0; i < elements.length; i++) {
+        if (elements[i].textContent && elements[i].textContent.toLowerCase().indexOf(targetText.toLowerCase()) !== -1) {
+          el = elements[i];
+          break;
+        }
+      }
+    }
+    if (el) {
+      // Clear previous active highlights
+      var prevActive = document.querySelectorAll('.draft-var-active');
+      for (var j = 0; j < prevActive.length; j++) {
+        prevActive[j].classList.remove('draft-var-active');
+      }
+
+      // Highlight all matching occurrences of the variable field
+      if (fieldKey) {
+        var allOccurrences = document.querySelectorAll('[data-field="' + fieldKey + '"]');
+        for (var k = 0; k < allOccurrences.length; k++) {
+          allOccurrences[k].classList.add('draft-var-active');
+          if (flash !== false) {
+            (function(occur) {
+              occur.style.transition = 'background-color 0.4s ease';
+              var oldBg = occur.style.backgroundColor;
+              occur.style.backgroundColor = 'rgba(59, 130, 246, 0.15)';
+              setTimeout(function() {
+                occur.style.backgroundColor = oldBg || '';
+              }, 1200);
+            })(allOccurrences[k]);
+          }
+        }
+      } else {
+        var highlightEl = el.classList.contains('draft-var') ? el : el.querySelector('.draft-var');
+        if (highlightEl) {
+          highlightEl.classList.add('draft-var-active');
+          if (flash !== false) {
+            highlightEl.style.transition = 'background-color 0.4s ease';
+            var oldBg = highlightEl.style.backgroundColor;
+            highlightEl.style.backgroundColor = 'rgba(59, 130, 246, 0.15)';
+            setTimeout(function() {
+              highlightEl.style.backgroundColor = oldBg || '';
+            }, 1200);
+          }
+        }
+      }
+
+      // Content-Aware Scroll Position Calculation
+      var containerEl = el;
+      var parentClause = el.closest('.clause, .party-name, .preamble-this, .preamble-between');
+      if (parentClause) {
+        containerEl = parentClause;
+      }
+
+      var containerRect = containerEl.getBoundingClientRect();
+      var rect = el.getBoundingClientRect();
+      var currentScrollY = window.scrollY || window.pageYOffset || 0;
+      var viewportHeight = window.innerHeight;
+
+      // Comfortably visible thresholds (e.g. 80px buffer from edges)
+      var margin = 80;
+      var isComfortablyVisible = (containerRect.top >= margin && containerRect.bottom <= viewportHeight - margin);
+
+      if (!isComfortablyVisible) {
+        // Place the target element around 30% from the top of the visible preview viewport
+        var targetY = currentScrollY + rect.top - (viewportHeight * 0.3) + (rect.height / 2);
+        if (targetY < 0) targetY = 0;
+
+        isProgrammaticScroll = true;
+        window.scrollTo({
+          top: targetY,
+          behavior: smooth ? 'smooth' : 'instant'
+        });
+      }
+    }
+  }
+
+  /* Restore position or target on page load/reload */
+  function restorePosition() {
+    try {
+      var savedTarget = sessionStorage.getItem('lexdraft_active_target');
+      if (savedTarget) {
+        var parsed = JSON.parse(savedTarget);
+        if (parsed && (parsed.fieldKey || parsed.targetId || parsed.targetText)) {
+          scrollToTarget(parsed.targetId, parsed.targetText, parsed.fieldKey, false, false);
+          return;
+        }
+      }
+      var savedY = sessionStorage.getItem('lexdraft_preview_scroll_y');
+      if (savedY !== null && savedY !== undefined) {
+        window.scrollTo({ top: parseInt(savedY, 10), behavior: 'instant' });
+      }
+    } catch (e) { console.warn('Restore scroll position failed:', e); }
+  }
+
+  window.addEventListener('DOMContentLoaded', restorePosition);
+  window.addEventListener('load', function() { setTimeout(restorePosition, 40); });
+  setTimeout(restorePosition, 10);
+  setTimeout(restorePosition, 120);
+
+  /* Listen for scroll-to commands from the wizard */
+  window.addEventListener('message', function(event) {
+    if (!event.data) return;
+    if (event.data.type === 'lexdraft-scroll-to') {
+      var targetId = event.data.targetId;
+      var targetText = event.data.targetText;
+      var fieldKey = event.data.fieldKey;
+      try {
+        sessionStorage.setItem('lexdraft_active_target', JSON.stringify({ targetId: targetId, targetText: targetText, fieldKey: fieldKey }));
+      } catch (e) { console.warn('Save active target failed:', e); }
+      scrollToTarget(targetId, targetText, fieldKey, event.data.smooth !== false, event.data.flash !== false);
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

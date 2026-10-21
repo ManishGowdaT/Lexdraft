@@ -1,0 +1,635 @@
+{
+  "agreement": "mortgage",
+  "templateId": "tpl_simple_mortgage_deed",
+  "fields": [
+    {
+      "id": "mortgage:execution.day",
+      "label": "Execution date",
+      "section": "Execution Details",
+      "group": "execution",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "mortgage:mortgagors",
+      "label": "Mortgagors",
+      "section": "Mortgagor Details",
+      "group": "mortgagor",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "mortgage:mortgagors.*.title",
+          "label": "Salutation",
+          "section": "Mortgagor Details",
+          "group": "mortgagor",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagors.*.fullName",
+          "label": "Full name",
+          "section": "Mortgagor Details",
+          "group": "mortgagor",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagors.*.relationType",
+          "label": "Relation type",
+          "section": "Mortgagor Details",
+          "group": "mortgagor",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "S/o.",
+              "label": "S/o."
+            },
+            {
+              "value": "W/o.",
+              "label": "W/o."
+            },
+            {
+              "value": "D/o.",
+              "label": "D/o."
+            },
+            {
+              "value": "C/o.",
+              "label": "C/o."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagors.*.relationName",
+          "label": "Relative's name",
+          "section": "Mortgagor Details",
+          "group": "mortgagor",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagors.*.occupation",
+          "label": "Occupation",
+          "section": "Mortgagor Details",
+          "group": "mortgagor",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagors.*.ageYears",
+          "label": "Age (years)",
+          "section": "Mortgagor Details",
+          "group": "mortgagor",
+          "type": "number",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "min": 1,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagors.*.address",
+          "label": "Full address",
+          "section": "Mortgagor Details",
+          "group": "mortgagor",
+          "type": "multiline",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "mortgage:mortgagees",
+      "label": "Mortgagees",
+      "section": "Mortgagee Details",
+      "group": "mortgagee",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "mortgage:mortgagees.*.title",
+          "label": "Salutation",
+          "section": "Mortgagee Details",
+          "group": "mortgagee",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagees.*.fullName",
+          "label": "Full name",
+          "section": "Mortgagee Details",
+          "group": "mortgagee",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagees.*.relationType",
+          "label": "Relation type",
+          "section": "Mortgagee Details",
+          "group": "mortgagee",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "S/o.",
+              "label": "S/o."
+            },
+            {
+              "value": "W/o.",
+              "label": "W/o."
+            },
+            {
+              "value": "D/o.",
+              "label": "D/o."
+            },
+            {
+              "value": "C/o.",
+              "label": "C/o."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagees.*.relationName",
+          "label": "Relative's name",
+          "section": "Mortgagee Details",
+          "group": "mortgagee",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagees.*.occupation",
+          "label": "Occupation",
+          "section": "Mortgagee Details",
+          "group": "mortgagee",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagees.*.ageYears",
+          "label": "Age (years)",
+          "section": "Mortgagee Details",
+          "group": "mortgagee",
+          "type": "number",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "min": 1,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "mortgage:mortgagees.*.address",
+          "label": "Full address",
+          "section": "Mortgagee Details",
+          "group": "mortgagee",
+          "type": "multiline",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "mortgage:property.number",
+      "label": "Property number",
+      "section": "Property & Ownership",
+      "group": "propertyOwnership",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "helpText": "This value is reused in the recital and Schedule.",
+      "children": []
+    },
+    {
+      "id": "mortgage:property.name",
+      "label": "Property name / known as",
+      "section": "Property & Ownership",
+      "group": "propertyOwnership",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:property.location",
+      "label": "Property location",
+      "section": "Property & Ownership",
+      "group": "propertyOwnership",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:loan.purpose",
+      "label": "Purpose of borrowing",
+      "section": "Loan & Repayment",
+      "group": "loanRepayment",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:loan.amount_numeric",
+      "label": "Loan / mortgage amount (numeric)",
+      "section": "Loan & Repayment",
+      "group": "loanRepayment",
+      "type": "currency",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "helpText": "Enter the amount once; repeated principal amounts use this value.",
+      "children": []
+    },
+    {
+      "id": "mortgage:loan.amount_words",
+      "label": "Loan / mortgage amount (in words)",
+      "section": "Loan & Repayment",
+      "group": "loanRepayment",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "helpText": "Enter the written amount separately. It is not generated from the numeric amount.",
+      "children": []
+    },
+    {
+      "id": "mortgage:repayment.due_date",
+      "label": "Repayment due date",
+      "section": "Loan & Repayment",
+      "group": "loanRepayment",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "mortgage:interest.rate",
+      "label": "Interest rate",
+      "section": "Loan & Repayment",
+      "group": "loanRepayment",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "helpText": "Enter a positive rate, such as 12 or 12.5%. The source field is text; the value will be validated as numeric.",
+      "children": []
+    },
+    {
+      "id": "mortgage:interest.day",
+      "label": "Interest day",
+      "section": "Loan & Repayment",
+      "group": "loanRepayment",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:interest.month",
+      "label": "Interest month",
+      "section": "Loan & Repayment",
+      "group": "loanRepayment",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:repayment.installment_day",
+      "label": "Monthly installment day",
+      "section": "Loan & Repayment",
+      "group": "loanRepayment",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:insurance.cover_amount",
+      "label": "Insurance cover amount",
+      "section": "Loan & Repayment",
+      "group": "loanRepayment",
+      "type": "currency",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "mortgage:property.measurement",
+      "label": "Property measurement",
+      "section": "Property Schedule",
+      "group": "propertySchedule",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:property.boundary_east",
+      "label": "East boundary",
+      "section": "Property Schedule",
+      "group": "propertySchedule",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:property.boundary_west",
+      "label": "West boundary",
+      "section": "Property Schedule",
+      "group": "propertySchedule",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:property.boundary_south",
+      "label": "South boundary",
+      "section": "Property Schedule",
+      "group": "propertySchedule",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:property.boundary_north",
+      "label": "North boundary",
+      "section": "Property Schedule",
+      "group": "propertySchedule",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:property.market_value_numeric",
+      "label": "Market value (numeric)",
+      "section": "Property Schedule",
+      "group": "propertySchedule",
+      "type": "currency",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "mortgage:property.market_value_words",
+      "label": "Market value (in words)",
+      "section": "Property Schedule",
+      "group": "propertySchedule",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "mortgage:witnessEntries",
+      "label": "Witnesses",
+      "section": "Witnesses",
+      "group": "witnesses",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 2,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "mortgage:witnessEntries.*.name",
+          "label": "Name",
+          "section": "Witnesses",
+          "group": "witnesses",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "answers": {
+    "mortgage:execution.day": "2026-10-21",
+    "mortgage:mortgagors": [
+      {
+        "mortgage:mortgagors.*.title": "Sri.",
+        "mortgage:mortgagors.*.fullName": "Synthetic value",
+        "mortgage:mortgagors.*.relationType": "S/o.",
+        "mortgage:mortgagors.*.relationName": "Synthetic value",
+        "mortgage:mortgagors.*.occupation": "Synthetic value",
+        "mortgage:mortgagors.*.ageYears": 42,
+        "mortgage:mortgagors.*.address": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "mortgage:mortgagees": [
+      {
+        "mortgage:mortgagees.*.title": "Sri.",
+        "mortgage:mortgagees.*.fullName": "Synthetic value",
+        "mortgage:mortgagees.*.relationType": "S/o.",
+        "mortgage:mortgagees.*.relationName": "Synthetic value",
+        "mortgage:mortgagees.*.occupation": "Synthetic value",
+        "mortgage:mortgagees.*.ageYears": 42,
+        "mortgage:mortgagees.*.address": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "mortgage:property.number": "Synthetic value",
+    "mortgage:property.name": "Synthetic value",
+    "mortgage:property.location": "Synthetic value",
+    "mortgage:loan.purpose": "Synthetic value",
+    "mortgage:loan.amount_numeric": 42,
+    "mortgage:loan.amount_words": "Synthetic value",
+    "mortgage:repayment.due_date": "2026-10-21",
+    "mortgage:interest.rate": "Synthetic value",
+    "mortgage:interest.day": "Synthetic value",
+    "mortgage:interest.month": "Synthetic value",
+    "mortgage:repayment.installment_day": "Synthetic value",
+    "mortgage:insurance.cover_amount": 42,
+    "mortgage:property.measurement": "Synthetic value",
+    "mortgage:property.boundary_east": "Synthetic value",
+    "mortgage:property.boundary_west": "Synthetic value",
+    "mortgage:property.boundary_south": "Synthetic value",
+    "mortgage:property.boundary_north": "Synthetic value",
+    "mortgage:property.market_value_numeric": 42,
+    "mortgage:property.market_value_words": "Synthetic value",
+    "mortgage:witnessEntries": [
+      {
+        "mortgage:witnessEntries.*.name": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "mortgage:witnessEntries.*.name": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000002"
+      }
+    ]
+  }
+}

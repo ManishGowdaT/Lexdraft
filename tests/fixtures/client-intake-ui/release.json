@@ -1,0 +1,577 @@
+{
+  "agreement": "release",
+  "templateId": "tpl_release_deed",
+  "fields": [
+    {
+      "id": "release:executionDate",
+      "label": "Execution date",
+      "section": "Parties",
+      "group": "Execution Details",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "release:executionCity",
+      "label": "City where the deed is executed",
+      "section": "Parties",
+      "group": "Execution Details",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:releasors",
+      "label": "Releasors",
+      "section": "Parties",
+      "group": "Releasors",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "release:releasors.*.salutation",
+          "label": "Salutation",
+          "section": "Parties",
+          "group": "Releasors",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "release:releasors.*.name",
+          "label": "Full name",
+          "section": "Parties",
+          "group": "Releasors",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "release:releasors.*.relationPrefix",
+          "label": "Relation type",
+          "section": "Parties",
+          "group": "Releasors",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "S/o",
+              "label": "S/o"
+            },
+            {
+              "value": "W/o",
+              "label": "W/o"
+            },
+            {
+              "value": "D/o",
+              "label": "D/o"
+            },
+            {
+              "value": "C/o",
+              "label": "C/o"
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "release:releasors.*.relativeName",
+          "label": "Relative's name",
+          "section": "Parties",
+          "group": "Releasors",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "release:releasors.*.age",
+          "label": "Age",
+          "section": "Parties",
+          "group": "Releasors",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "release:releasors.*.secondaryRelation",
+          "label": "Secondary relation",
+          "section": "Parties",
+          "group": "Releasors",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "release:releasors.*.address",
+          "label": "Full address",
+          "section": "Parties",
+          "group": "Releasors",
+          "type": "multiline",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "release:releasors.*.relationshipToReleasee",
+          "label": "Relationship to releasee",
+          "section": "Parties",
+          "group": "Releasors",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "release:releasees",
+      "label": "Releasees",
+      "section": "Parties",
+      "group": "Releasee",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "release:releasees.*.salutation",
+          "label": "Salutation",
+          "section": "Parties",
+          "group": "Releasee",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "release:releasees.*.name",
+          "label": "Full name",
+          "section": "Parties",
+          "group": "Releasee",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "release:releasees.*.relationPrefix",
+          "label": "Relation type",
+          "section": "Parties",
+          "group": "Releasee",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "S/o",
+              "label": "S/o"
+            },
+            {
+              "value": "W/o",
+              "label": "W/o"
+            },
+            {
+              "value": "D/o",
+              "label": "D/o"
+            },
+            {
+              "value": "C/o",
+              "label": "C/o"
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "release:releasees.*.relativeName",
+          "label": "Relative's name",
+          "section": "Parties",
+          "group": "Releasee",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "release:releasees.*.age",
+          "label": "Age",
+          "section": "Parties",
+          "group": "Releasee",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "release:releasees.*.address",
+          "label": "Full address",
+          "section": "Parties",
+          "group": "Releasee",
+          "type": "multiline",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "release:originalOwnerName",
+      "label": "Original owner name",
+      "section": "Title History",
+      "group": "Prior Ownership Chain",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:khatadharName",
+      "label": "Current khatadhar name",
+      "section": "Title History",
+      "group": "Current Khata",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:siteNumber",
+      "label": "Site / property number",
+      "section": "Schedule Property",
+      "group": "Property Details",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:stageBlock",
+      "label": "Stage / block",
+      "section": "Schedule Property",
+      "group": "Property Details",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:layoutExtension",
+      "label": "Layout / extension",
+      "section": "Schedule Property",
+      "group": "Property Details",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:scheduleCity",
+      "label": "Schedule city",
+      "section": "Schedule Property",
+      "group": "Property Details",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:propertyDescription",
+      "label": "Property description",
+      "section": "Schedule Property",
+      "group": "Property Details",
+      "type": "multiline",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:eastWestMeasure",
+      "label": "East–West measurement",
+      "section": "Schedule Property",
+      "group": "Property Details",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:northSouthMeasure",
+      "label": "North–South measurement",
+      "section": "Schedule Property",
+      "group": "Property Details",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:totalBuiltUpArea",
+      "label": "Total built-up area",
+      "section": "Schedule Property",
+      "group": "Property Details",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:boundaryEast",
+      "label": "East boundary",
+      "section": "Schedule Property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:boundaryWest",
+      "label": "West boundary",
+      "section": "Schedule Property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:boundaryNorth",
+      "label": "North boundary",
+      "section": "Schedule Property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:boundarySouth",
+      "label": "South boundary",
+      "section": "Schedule Property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "release:witnesses",
+      "label": "Witnesses",
+      "section": "Witnesses & Signing",
+      "group": "Witnesses",
+      "type": "repeater",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "minItems": 0,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "release:witnesses.*.name",
+          "label": "Name",
+          "section": "Witnesses & Signing",
+          "group": "Witnesses",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "answers": {
+    "release:executionDate": "2026-10-21",
+    "release:executionCity": "Synthetic value",
+    "release:releasors": [
+      {
+        "release:releasors.*.salutation": "Sri.",
+        "release:releasors.*.name": "Synthetic value",
+        "release:releasors.*.relationPrefix": "S/o",
+        "release:releasors.*.relativeName": "Synthetic value",
+        "release:releasors.*.age": "Synthetic value",
+        "release:releasors.*.secondaryRelation": "Synthetic value",
+        "release:releasors.*.address": "Synthetic value",
+        "release:releasors.*.relationshipToReleasee": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "release:releasees": [
+      {
+        "release:releasees.*.salutation": "Sri.",
+        "release:releasees.*.name": "Synthetic value",
+        "release:releasees.*.relationPrefix": "S/o",
+        "release:releasees.*.relativeName": "Synthetic value",
+        "release:releasees.*.age": "Synthetic value",
+        "release:releasees.*.address": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "release:originalOwnerName": "Synthetic value",
+    "release:khatadharName": "Synthetic value",
+    "release:siteNumber": "Synthetic value",
+    "release:stageBlock": "Synthetic value",
+    "release:layoutExtension": "Synthetic value",
+    "release:scheduleCity": "Synthetic value",
+    "release:propertyDescription": "Synthetic value",
+    "release:eastWestMeasure": "Synthetic value",
+    "release:northSouthMeasure": "Synthetic value",
+    "release:totalBuiltUpArea": "Synthetic value",
+    "release:boundaryEast": "Synthetic value",
+    "release:boundaryWest": "Synthetic value",
+    "release:boundaryNorth": "Synthetic value",
+    "release:boundarySouth": "Synthetic value",
+    "release:witnesses": [
+      {
+        "release:witnesses.*.name": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ]
+  }
+}

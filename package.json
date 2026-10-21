@@ -6,6 +6,7 @@
   "scripts": {
     "intake:generate": "node scripts/client-intake/generate.cjs",
     "intake:check": "node scripts/client-intake/generate.cjs --check",
+    "intake:rollout-check": "node scripts/client-intake/rollout-readiness.cjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:server": "npm --prefix server install && npm --prefix server run build",

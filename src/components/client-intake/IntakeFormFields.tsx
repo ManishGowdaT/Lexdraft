@@ -15,37 +15,56 @@ export interface IntakeFormField {
 }
 const input = 'mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-sky-700 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100';
 /** Shared client-safe renderer. Preview values remain local and are never submitted by the builder. */
-export function IntakeFormFields({ fields, answers, onChange, root = answers, row = answers }: {
-  fields: IntakeFormField[]; answers: IntakeAnswers; onChange: (answers: IntakeAnswers) => void; root?: IntakeAnswers; row?: IntakeAnswers;
+export function IntakeFormFields({ fields, answers, onChange, root = answers, row = answers, compact = false, errors = [], labelPrefix = '' }: {
+  fields: IntakeFormField[]; answers: IntakeAnswers; onChange: (answers: IntakeAnswers) => void; root?: IntakeAnswers; row?: IntakeAnswers; compact?: boolean; errors?: string[]; labelPrefix?: string;
 }) {
   const prefix = React.useId();
-  return <div className="space-y-4">{fields.map((f, index) => {
+  return <div className={compact ? "grid min-w-0 gap-4 sm:grid-cols-2" : "space-y-4"}>{fields.map((f, index) => {
     if (f.condition && !isIntakeFieldActive(f.condition, root, row)) return null;
     const id = `${prefix}-${index}`;
     const value = answers[f.id];
+    const path = labelPrefix + f.label;
+    const fieldError = errors.find(error => error.startsWith(path + ' is required.') || error.startsWith(path + ':'));
+    const describedBy = [f.helpText ? id + '-help' : '', fieldError ? id + '-error' : ''].filter(Boolean).join(' ') || undefined;
+    const accessibility = { 'aria-invalid': fieldError ? true : undefined, 'aria-describedby': describedBy };
     const set = (v: AnswerValue) => onChange({ ...answers, [f.id]: v });
-    const title = <>{f.label}{f.required ? <span className="ml-1 text-rose-700 dark:text-rose-300">*</span> : <span className="ml-2 text-xs font-normal text-slate-500">Optional</span>}</>;
+    const title = <>{f.label}{f.required ? <><span aria-hidden="true" className="ml-1 text-rose-700 dark:text-rose-300">*</span><span className="sr-only"> (required)</span></> : <span className="ml-2 text-xs font-normal text-slate-500">Optional</span>}</>;
     if (f.type === 'group') {
       const nested = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-      return <fieldset key={f.id} className="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><legend className="px-1 text-sm font-semibold">{title}</legend><IntakeFormFields fields={f.children} answers={nested} root={root} row={row} onChange={set} /></fieldset>;
+      return <fieldset key={f.id} className={`min-w-0 rounded-lg border border-slate-200 p-4 dark:border-slate-700 ${compact ? 'sm:col-span-2' : ''}`}><legend className="px-1 text-sm font-semibold">{title}</legend>{f.helpText && <p className="mb-3 text-xs text-slate-500">{f.helpText}</p>}{fieldError && <p className="mb-3 text-sm text-rose-700 dark:text-rose-300">{fieldError}</p>}<IntakeFormFields fields={f.children} answers={nested} root={root} row={row} compact={compact} errors={errors} labelPrefix={`${path} / `} onChange={set} /></fieldset>;
     }
     if (f.type === 'repeater') {
       const rows = Array.isArray(value) ? value : [];
       const max = f.constraints.maxItems ?? 100;
-      return <fieldset key={f.id} className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700"><legend className="px-1 text-sm font-semibold">{title}</legend>
+      return <fieldset key={f.id} id={`${id}-group`} className={`min-w-0 space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700 ${compact ? 'sm:col-span-2' : ''}`}><legend className="px-1 text-sm font-semibold">{title}</legend>
+        {fieldError && <p className="text-sm text-rose-700 dark:text-rose-300">{fieldError}</p>}
+        {f.helpText && <p className="text-xs text-slate-500">{f.helpText}</p>}
         <p className="text-xs text-slate-500">Up to {max} entries{f.constraints.minItems ? ` · Minimum ${f.constraints.minItems} when supplied` : ''}</p>
-        {rows.map((r, i) => <div key={r && typeof r === 'object' && !Array.isArray(r) && typeof r._rowId === 'string' ? r._rowId : i} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50"><div className="flex items-center justify-between"><span className="text-xs font-medium">Entry {i + 1}</span><button type="button" aria-label={`Remove ${f.label} entry ${i + 1}`} onClick={() => set(rows.filter((_, n) => n !== i))} className="min-h-11 px-2 text-sm text-rose-700 dark:text-rose-300">Remove</button></div>
-          {f.collection?.kind === 'scalar' ? <label className="block text-sm">{f.label} {i + 1}<input className={input} maxLength={2000} value={typeof r === 'string' ? r : ''} onChange={e => set(rows.map((v, n) => n === i ? e.target.value : v))} /></label>
-            : <IntakeFormFields fields={f.children} answers={r && typeof r === 'object' && !Array.isArray(r) ? r : {}} root={root} row={r && typeof r === 'object' && !Array.isArray(r) ? r : {}} onChange={v => set(rows.map((old, n) => n === i ? v : old))} />}</div>)}
-        <button type="button" disabled={rows.length >= max} onClick={() => set([...rows, f.collection?.kind === 'scalar' ? '' : { _rowId: crypto.randomUUID() }])} className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm disabled:opacity-50 dark:border-slate-600">+ Add {f.label.toLowerCase()}</button>
+        {rows.map((r, i) => {
+          const rowAnswers = r && typeof r === 'object' && !Array.isArray(r) ? r : {};
+          const rowKey = typeof rowAnswers._rowId === 'string' ? rowAnswers._rowId : i;
+          const nameField = f.children.find(child => child.type === 'text' && /name/i.test(child.label));
+          const summary = typeof r === 'string' ? r : nameField && typeof rowAnswers[nameField.id] === 'string' && rowAnswers[nameField.id] ? rowAnswers[nameField.id] : Object.entries(rowAnswers).find(([key, value]) => key !== '_rowId' && typeof value === 'string' && value.trim())?.[1];
+          const invalid = errors.some(error => error.startsWith(path + ' ' + (i + 1) + ' / '));
+          const content = <div className="space-y-3 p-3">
+            <div className="flex justify-end"><button type="button" aria-label={`Remove ${f.label} entry ${i + 1}`} onClick={() => { if (!compact || !(typeof r === 'string' ? r.trim() : Object.keys(rowAnswers).some(key => key !== '_rowId')) || window.confirm('Remove this entry and its answers?')) { set(rows.filter((_, n) => n !== i)); if (compact) requestAnimationFrame(() => document.getElementById(id + '-add')?.focus()); } }} className="min-h-11 px-2 text-sm text-rose-700 dark:text-rose-300">Remove entry</button></div>
+            {f.collection?.kind === 'scalar' ? <label className="block text-sm">{f.label} {i + 1}<input className={input} maxLength={2000} value={typeof r === 'string' ? r : ''} onChange={e => set(rows.map((v, n) => n === i ? e.target.value : v))} /></label>
+              : <IntakeFormFields fields={f.children} answers={rowAnswers} root={root} row={rowAnswers} compact={compact} errors={errors} labelPrefix={`${path} ${i + 1} / `} onChange={v => set(rows.map((old, n) => n === i ? v : old))} />}
+          </div>;
+          return compact ? <details key={rowKey} className="group min-w-0 rounded-lg border border-slate-200 bg-slate-50 open:bg-white dark:border-slate-700 dark:bg-slate-800/50 dark:open:bg-slate-950" ref={node => { if (node) { if (invalid || !node.dataset.initialized && !summary) node.open = true; node.dataset.initialized = 'true'; } }}>
+            <summary className="min-h-11 cursor-pointer break-words px-3 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-sky-700">Entry {i + 1}{summary ? ' · ' + String(summary).slice(0, 70) : ' · Add details'}{invalid && <span className="ml-2 text-xs text-rose-700 dark:text-rose-300">Needs attention</span>}</summary>{content}
+          </details> : <div key={rowKey} className="rounded-lg bg-slate-50 dark:bg-slate-800/50"><p className="px-3 pt-3 text-xs font-medium">Entry {i + 1}</p>{content}</div>;
+        })}
+        <button id={`${id}-add`} type="button" disabled={rows.length >= max} onClick={() => { set([...rows, f.collection?.kind === 'scalar' ? '' : { _rowId: crypto.randomUUID() }]); if (compact) requestAnimationFrame(() => { const entries = document.getElementById(id + '-group')?.querySelectorAll<HTMLDetailsElement>(':scope > details'); const last = entries?.[entries.length - 1]; last?.querySelector<HTMLElement>('input, select, textarea, summary')?.focus(); }); }} className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm disabled:opacity-50 dark:border-slate-600">+ Add {f.label.toLowerCase()}</button>
       </fieldset>;
     }
-    return <div key={f.id}><label htmlFor={id} className="block text-sm font-medium">{title}</label>
-      {f.type === 'boolean' ? <select aria-required={f.required} id={id} className={input} value={value === true ? 'true' : value === false ? 'false' : ''} onChange={e => set(e.target.value === '' ? null : e.target.value === 'true')}><option value="">Choose an answer</option><option value="true">Yes</option><option value="false">No</option></select>
-        : f.type === 'select' ? <select aria-required={f.required} id={id} className={input} value={typeof value === 'string' ? value : ''} onChange={e => set(e.target.value)}><option value="">Select an option</option>{f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-          : f.type === 'multiline' ? <textarea aria-required={f.required} id={id} className={input} maxLength={f.constraints.maxLength ?? 2000} value={typeof value === 'string' ? value : ''} onChange={e => set(e.target.value)} />
-            : <input aria-required={f.required} id={id} className={input} type={f.type === 'date' ? 'date' : ['number', 'currency'].includes(f.type) ? 'number' : 'text'} step={f.constraints.integer ? 1 : 'any'} min={f.constraints.min} max={f.constraints.max} maxLength={f.constraints.maxLength ?? 2000} value={typeof value === 'string' || typeof value === 'number' ? value : ''} onChange={e => set(['number', 'currency'].includes(f.type) ? e.target.value === '' ? null : Number(e.target.value) : e.target.value)} />}
-      {f.helpText && <p className="mt-1 text-xs text-slate-500">{f.helpText}</p>}
+    return <div key={f.id} className={compact && f.type === 'multiline' ? 'min-w-0 sm:col-span-2' : 'min-w-0'}><label htmlFor={id} className="block text-sm font-medium">{title}</label>
+      {f.type === 'boolean' ? <select {...accessibility} aria-required={f.required} id={id} className={input} value={value === true ? 'true' : value === false ? 'false' : ''} onChange={e => set(e.target.value === '' ? null : e.target.value === 'true')}><option value="">Choose an answer</option><option value="true">Yes</option><option value="false">No</option></select>
+        : f.type === 'select' ? <select {...accessibility} aria-required={f.required} id={id} className={input} value={typeof value === 'string' ? value : ''} onChange={e => set(e.target.value)}><option value="">Select an option</option>{f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+          : f.type === 'multiline' ? <textarea {...accessibility} aria-required={f.required} id={id} className={input} maxLength={f.constraints.maxLength ?? 2000} value={typeof value === 'string' ? value : ''} onChange={e => set(e.target.value)} />
+            : <input {...accessibility} aria-required={f.required} id={id} className={input} type={f.type === 'date' ? 'date' : ['number', 'currency'].includes(f.type) ? 'number' : 'text'} step={f.constraints.integer ? 1 : 'any'} min={f.constraints.min} max={f.constraints.max} maxLength={f.constraints.maxLength ?? 2000} value={typeof value === 'string' || typeof value === 'number' ? value : ''} onChange={e => set(['number', 'currency'].includes(f.type) ? e.target.value === '' ? null : Number(e.target.value) : e.target.value)} />}
+      {fieldError && <p id={`${id}-error`} className="mt-1 text-xs text-rose-700 dark:text-rose-300">{fieldError}</p>}
+      {f.helpText && <p id={`${id}-help`} className="mt-1 text-xs text-slate-500">{f.helpText}</p>}
     </div>;
   })}</div>;
 }

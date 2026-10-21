@@ -1,0 +1,95 @@
+{
+  "scope": "Synthetic English compiler HTML screenshots, one long factual root field per agreement. Not production preview, PDF, DOCX or persisted document validation. External resources blocked.",
+  "results": [
+    {
+      "agreement": "gift",
+      "passed": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "htmlHash": "27887f81bc2ae69ca39f2d56cd075ba006d40e2b361e2fdc371e416ef102fce4",
+      "imageHash": "77dba498ea9fe6380473dcb7b3ac3247328f83c66ada20c88ac7d7578fab242c",
+      "width": 1100,
+      "height": 3926
+    },
+    {
+      "agreement": "house-rental",
+      "passed": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "htmlHash": "63805dab4e28a6f8aaee3dd053e61c30148851de45f2c31829a40c73b7e47e1b",
+      "imageHash": "f3a6e1c8a9a211b622777b804c0198323fc6c88ecc98666cc5dc8e99a1f9f46e",
+      "width": 1100,
+      "height": 4924
+    },
+    {
+      "agreement": "lease",
+      "passed": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "htmlHash": "52eb9e2a6c174b29cb856235b02ab5cc99649328c3d37a42cab77426e820f8ab",
+      "imageHash": "8c129ecfd438f3f2c73f3ce57222bd34b46fc7f99d99d7f73754978e4c5ec95f",
+      "width": 1100,
+      "height": 3425
+    },
+    {
+      "agreement": "mortgage",
+      "passed": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "htmlHash": "0109758af3df4fecb4f6a191d200cb003bd3b4cb11864747074d3e3fce3a58d9",
+      "imageHash": "411d7d333bee8656ec2bfabd32adb7c34f9200e078354cd95c6873a092b88b75",
+      "width": 1100,
+      "height": 3667
+    },
+    {
+      "agreement": "release",
+      "passed": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "htmlHash": "398d4289ee4d791100bde058fd81d05024033720353ed130af348f81f5aee9ee",
+      "imageHash": "e89f493b1451e8cdd70c1840a0b47eec0cf7c58c637c39174f18f3750cfe4cef",
+      "width": 1100,
+      "height": 2968
+    },
+    {
+      "agreement": "sale",
+      "passed": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "htmlHash": "ce873622d302c1c890abc39c5282ad8608e8cc277bf3dfc5df594ba278be9994",
+      "imageHash": "41b7db1e2e8fe010fb263be76e84cb5244fbc2dd1b4d27edcddfa63bb813aadf",
+      "width": 1100,
+      "height": 2719
+    },
+    {
+      "agreement": "spa",
+      "passed": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "htmlHash": "01ee6e98cb4f2a19133acaf29155e8fe55a3a9dddaad88971581ea7024871954",
+      "imageHash": "d93b8a83ce18a4e91933d819b6c8d7f7cb44934f0f06b73c879a22dd721c8af2",
+      "width": 1100,
+      "height": 2758
+    },
+    {
+      "agreement": "trust",
+      "passed": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "htmlHash": "4b0f544471b358c55db8c805b8516a98c0228042e3295b9e27726d7f624ba5bd",
+      "imageHash": "7786a9218882d4a0bbfc3c451c46291ae7c21def618f04c7eaa3d2753cbfd775",
+      "width": 1100,
+      "height": 7746
+    },
+    {
+      "agreement": "will",
+      "passed": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "htmlHash": "77e20d345afec8c60e2c205c5b8b589ff918f6b70e652d05b52edd59345a30c3",
+      "imageHash": "32bc360b1ffe1c1a84f8d4f59f50bfa3b5f8a4429f49563a5e4401c67c256710",
+      "width": 1100,
+      "height": 1528
+    }
+  ]
+}

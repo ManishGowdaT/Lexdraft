@@ -1,0 +1,280 @@
+{
+  "agreement": "trust",
+  "templateId": "tpl_trust_deed",
+  "fields": [
+    {
+      "id": "trust:execution.executionDate",
+      "label": "Execution date",
+      "section": "Execution Details",
+      "group": "Execution details",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "trust:authors",
+      "label": "Authors",
+      "section": "Authors of the Trust",
+      "group": "Author 1",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "trust:authors.*.title",
+          "label": "Salutation",
+          "section": "Authors of the Trust",
+          "group": "Author 1",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "trust:authors.*.fullName",
+          "label": "Full name",
+          "section": "Authors of the Trust",
+          "group": "Author 1",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "trust:authors.*.relationType",
+          "label": "Relation type",
+          "section": "Authors of the Trust",
+          "group": "Author 1",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "S/o.",
+              "label": "S/o."
+            },
+            {
+              "value": "W/o.",
+              "label": "W/o."
+            },
+            {
+              "value": "D/o.",
+              "label": "D/o."
+            },
+            {
+              "value": "C/o.",
+              "label": "C/o."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "trust:authors.*.relationName",
+          "label": "Relative's name",
+          "section": "Authors of the Trust",
+          "group": "Author 1",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "trust:authors.*.address",
+          "label": "Full residential address",
+          "section": "Authors of the Trust",
+          "group": "Author 1",
+          "type": "multiline",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "trust:corpus.amountNumeric",
+      "label": "Corpus amount (numeric)",
+      "section": "Corpus & Trust Setup",
+      "group": "Corpus amount",
+      "type": "number",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "trust:corpus.amountWords",
+      "label": "Corpus amount (in words)",
+      "section": "Corpus & Trust Setup",
+      "group": "Corpus amount",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "trust:trust.name",
+      "label": "Trust name",
+      "section": "Corpus & Trust Setup",
+      "group": "Trust details",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "trust:trust.officeAddress",
+      "label": "Trust office address",
+      "section": "Corpus & Trust Setup",
+      "group": "Trust details",
+      "type": "multiline",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "helpText": "This canonical multiline address is used at both source occurrences.",
+      "children": []
+    },
+    {
+      "id": "trust:trustees",
+      "label": "Trustee signatures",
+      "section": "Trustees & Witnesses",
+      "group": "Trustee signature names",
+      "type": "repeater",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "minItems": 0,
+        "maxItems": 5
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "trust:trustees.*.name",
+          "label": "Name",
+          "section": "Trustees & Witnesses",
+          "group": "Trustee signature names",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "trust:witnessEntries",
+      "label": "Witnesses",
+      "section": "Trustees & Witnesses",
+      "group": "Attesting witnesses",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 2,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "trust:witnessEntries.*.name",
+          "label": "Name",
+          "section": "Trustees & Witnesses",
+          "group": "Attesting witnesses",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "answers": {
+    "trust:execution.executionDate": "2026-10-21",
+    "trust:authors": [
+      {
+        "trust:authors.*.title": "Sri.",
+        "trust:authors.*.fullName": "Synthetic value",
+        "trust:authors.*.relationType": "S/o.",
+        "trust:authors.*.relationName": "Synthetic value",
+        "trust:authors.*.address": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "trust:corpus.amountNumeric": 42,
+    "trust:corpus.amountWords": "Synthetic value",
+    "trust:trust.name": "Synthetic value",
+    "trust:trust.officeAddress": "Synthetic value",
+    "trust:trustees": [
+      {
+        "trust:trustees.*.name": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "trust:witnessEntries": [
+      {
+        "trust:witnessEntries.*.name": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "trust:witnessEntries.*.name": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000002"
+      }
+    ]
+  }
+}

@@ -1,0 +1,608 @@
+{
+  "agreement": "lease",
+  "templateId": "tpl_lease_agreement",
+  "fields": [
+    {
+      "id": "lease:execution.executionDate",
+      "label": "Execution date",
+      "section": "Execution Details",
+      "group": "Execution details",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "lease:lessors",
+      "label": "Lessors",
+      "section": "Lessor Details",
+      "group": "Lessor details",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "lease:lessors.*.salutation",
+          "label": "Salutation",
+          "section": "Lessor Details",
+          "group": "Lessor details",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "lease:lessors.*.fullName",
+          "label": "Lessor full legal name",
+          "section": "Lessor Details",
+          "group": "Lessor details",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "lease:lessors.*.relationType",
+          "label": "Relation type",
+          "section": "Lessor Details",
+          "group": "Lessor details",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "S/o",
+              "label": "S/o"
+            },
+            {
+              "value": "W/o",
+              "label": "W/o"
+            },
+            {
+              "value": "D/o",
+              "label": "D/o"
+            },
+            {
+              "value": "C/o",
+              "label": "C/o"
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "lease:lessors.*.relationName",
+          "label": "Relative's name",
+          "section": "Lessor Details",
+          "group": "Lessor details",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        },
+        {
+          "id": "lease:lessors.*.age",
+          "label": "Lessor age",
+          "section": "Lessor Details",
+          "group": "Lessor details",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        },
+        {
+          "id": "lease:lessors.*.address",
+          "label": "Lessor address",
+          "section": "Lessor Details",
+          "group": "Lessor details",
+          "type": "multiline",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        },
+        {
+          "id": "lease:lessors.*.mobile",
+          "label": "Lessor mobile number (optional)",
+          "section": "Lessor Details",
+          "group": "Lessor details",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "lease:lessees",
+      "label": "Lessees",
+      "section": "Lessee Details",
+      "group": "Lessee details",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "lease:lessees.*.salutation",
+          "label": "Salutation",
+          "section": "Lessee Details",
+          "group": "Lessee details",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "lease:lessees.*.fullName",
+          "label": "Lessee full legal name",
+          "section": "Lessee Details",
+          "group": "Lessee details",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "lease:lessees.*.relationType",
+          "label": "Relation type",
+          "section": "Lessee Details",
+          "group": "Lessee details",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "S/o",
+              "label": "S/o"
+            },
+            {
+              "value": "W/o",
+              "label": "W/o"
+            },
+            {
+              "value": "D/o",
+              "label": "D/o"
+            },
+            {
+              "value": "C/o",
+              "label": "C/o"
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "lease:lessees.*.relationName",
+          "label": "Relative's name",
+          "section": "Lessee Details",
+          "group": "Lessee details",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        },
+        {
+          "id": "lease:lessees.*.age",
+          "label": "Lessee age",
+          "section": "Lessee Details",
+          "group": "Lessee details",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        },
+        {
+          "id": "lease:lessees.*.address",
+          "label": "Lessee address",
+          "section": "Lessee Details",
+          "group": "Lessee details",
+          "type": "multiline",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        },
+        {
+          "id": "lease:lessees.*.mobile",
+          "label": "Lessee mobile number (optional)",
+          "section": "Lessee Details",
+          "group": "Lessee details",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "lease:premises.premisesAddress",
+      "label": "House / premises address",
+      "section": "Premises & Lease Terms",
+      "group": "Premises",
+      "type": "multiline",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "helpText": "Used in the recitals and again in the Schedule.",
+      "children": []
+    },
+    {
+      "id": "lease:premises.premisesComposition",
+      "label": "Lease premises composition",
+      "section": "Premises & Lease Terms",
+      "group": "Premises",
+      "type": "multiline",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "helpText": "Describe the rooms, facilities, and floor included in the lease.",
+      "children": []
+    },
+    {
+      "id": "lease:term.termYears",
+      "label": "Lease term (years)",
+      "section": "Premises & Lease Terms",
+      "group": "Lease term and possession",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "lease:term.occupationDate",
+      "label": "Occupation date",
+      "section": "Premises & Lease Terms",
+      "group": "Lease term and possession",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "lease:financials.totalLeaseAmount",
+      "label": "Total lease amount",
+      "section": "Financial Terms",
+      "group": "Lease amount",
+      "type": "number",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "lease:financials.totalLeaseAmountWords",
+      "label": "Total amount in words",
+      "section": "Financial Terms",
+      "group": "Lease amount",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "lease:financials.payments",
+      "label": "Payment installments",
+      "section": "Financial Terms",
+      "group": "Payment installments",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "lease:financials.payments.*.amount",
+          "label": "Amount",
+          "section": "Financial Terms",
+          "group": "Payment installments",
+          "type": "currency",
+          "required": true,
+          "options": [],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "lease:financials.payments.*.method",
+          "label": "Payment method",
+          "section": "Financial Terms",
+          "group": "Payment installments",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        },
+        {
+          "id": "lease:financials.payments.*.date",
+          "label": "Payment date",
+          "section": "Financial Terms",
+          "group": "Payment installments",
+          "type": "date",
+          "required": true,
+          "options": [],
+          "constraints": {},
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "lease:schedule.buildingDescription",
+      "label": "Building, fittings, and amenities description",
+      "section": "Schedule & Witnesses",
+      "group": "Schedule property",
+      "type": "multiline",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "lease:schedule.eastWestMeasurement",
+      "label": "East-to-West measurement",
+      "section": "Schedule & Witnesses",
+      "group": "Schedule property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "lease:schedule.northSouthMeasurement",
+      "label": "North-to-South measurement",
+      "section": "Schedule & Witnesses",
+      "group": "Schedule property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "lease:schedule.boundaryEast",
+      "label": "East boundary",
+      "section": "Schedule & Witnesses",
+      "group": "Schedule property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "lease:schedule.boundaryWest",
+      "label": "West boundary",
+      "section": "Schedule & Witnesses",
+      "group": "Schedule property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "lease:schedule.boundaryNorth",
+      "label": "North boundary",
+      "section": "Schedule & Witnesses",
+      "group": "Schedule property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "lease:schedule.boundarySouth",
+      "label": "South boundary",
+      "section": "Schedule & Witnesses",
+      "group": "Schedule property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "lease:witnesses",
+      "label": "Witness names",
+      "section": "Schedule & Witnesses",
+      "group": "Witnesses",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "lease:witnesses.*.name",
+          "label": "Name",
+          "section": "Schedule & Witnesses",
+          "group": "Witnesses",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "answers": {
+    "lease:execution.executionDate": "2026-10-21",
+    "lease:lessors": [
+      {
+        "lease:lessors.*.salutation": "Sri.",
+        "lease:lessors.*.fullName": "Synthetic value",
+        "lease:lessors.*.relationType": "S/o",
+        "lease:lessors.*.relationName": "Synthetic value",
+        "lease:lessors.*.age": "Synthetic value",
+        "lease:lessors.*.address": "Synthetic value",
+        "lease:lessors.*.mobile": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "lease:lessees": [
+      {
+        "lease:lessees.*.salutation": "Sri.",
+        "lease:lessees.*.fullName": "Synthetic value",
+        "lease:lessees.*.relationType": "S/o",
+        "lease:lessees.*.relationName": "Synthetic value",
+        "lease:lessees.*.age": "Synthetic value",
+        "lease:lessees.*.address": "Synthetic value",
+        "lease:lessees.*.mobile": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "lease:premises.premisesAddress": "Synthetic value",
+    "lease:premises.premisesComposition": "Synthetic value",
+    "lease:term.termYears": "Synthetic value",
+    "lease:term.occupationDate": "2026-10-21",
+    "lease:financials.totalLeaseAmount": 42,
+    "lease:financials.totalLeaseAmountWords": "Synthetic value",
+    "lease:financials.payments": [
+      {
+        "lease:financials.payments.*.amount": 42,
+        "lease:financials.payments.*.method": "Synthetic value",
+        "lease:financials.payments.*.date": "2026-10-21",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "lease:schedule.buildingDescription": "Synthetic value",
+    "lease:schedule.eastWestMeasurement": "Synthetic value",
+    "lease:schedule.northSouthMeasurement": "Synthetic value",
+    "lease:schedule.boundaryEast": "Synthetic value",
+    "lease:schedule.boundaryWest": "Synthetic value",
+    "lease:schedule.boundaryNorth": "Synthetic value",
+    "lease:schedule.boundarySouth": "Synthetic value",
+    "lease:witnesses": [
+      {
+        "lease:witnesses.*.name": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ]
+  }
+}

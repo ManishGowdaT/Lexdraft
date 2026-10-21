@@ -1,0 +1,1607 @@
+{
+  "agreement": "house-rental",
+  "templateId": "tpl_house_rental",
+  "fields": [
+    {
+      "id": "house-rental:governingLaw",
+      "label": "State / Union Territory",
+      "section": "General",
+      "group": "Property Location",
+      "type": "select",
+      "required": true,
+      "options": [
+        {
+          "value": "AN",
+          "label": "Andaman & Nicobar Islands"
+        },
+        {
+          "value": "AP",
+          "label": "Andhra Pradesh"
+        },
+        {
+          "value": "AR",
+          "label": "Arunachal Pradesh"
+        },
+        {
+          "value": "AS",
+          "label": "Assam"
+        },
+        {
+          "value": "BR",
+          "label": "Bihar"
+        },
+        {
+          "value": "CH",
+          "label": "Chandigarh"
+        },
+        {
+          "value": "CT",
+          "label": "Chhattisgarh"
+        },
+        {
+          "value": "DN",
+          "label": "Dadra & Nagar Haveli and Daman & Diu"
+        },
+        {
+          "value": "DL",
+          "label": "Delhi"
+        },
+        {
+          "value": "GA",
+          "label": "Goa"
+        },
+        {
+          "value": "GJ",
+          "label": "Gujarat"
+        },
+        {
+          "value": "HR",
+          "label": "Haryana"
+        },
+        {
+          "value": "HP",
+          "label": "Himachal Pradesh"
+        },
+        {
+          "value": "JK",
+          "label": "Jammu & Kashmir"
+        },
+        {
+          "value": "JH",
+          "label": "Jharkhand"
+        },
+        {
+          "value": "KA",
+          "label": "Karnataka"
+        },
+        {
+          "value": "KL",
+          "label": "Kerala"
+        },
+        {
+          "value": "LA",
+          "label": "Ladakh"
+        },
+        {
+          "value": "LD",
+          "label": "Lakshadweep"
+        },
+        {
+          "value": "MP",
+          "label": "Madhya Pradesh"
+        },
+        {
+          "value": "MH",
+          "label": "Maharashtra"
+        },
+        {
+          "value": "MN",
+          "label": "Manipur"
+        },
+        {
+          "value": "ML",
+          "label": "Meghalaya"
+        },
+        {
+          "value": "MZ",
+          "label": "Mizoram"
+        },
+        {
+          "value": "NL",
+          "label": "Nagaland"
+        },
+        {
+          "value": "OD",
+          "label": "Odisha"
+        },
+        {
+          "value": "PY",
+          "label": "Puducherry"
+        },
+        {
+          "value": "PB",
+          "label": "Punjab"
+        },
+        {
+          "value": "RJ",
+          "label": "Rajasthan"
+        },
+        {
+          "value": "SK",
+          "label": "Sikkim"
+        },
+        {
+          "value": "TN",
+          "label": "Tamil Nadu"
+        },
+        {
+          "value": "TG",
+          "label": "Telangana"
+        },
+        {
+          "value": "TR",
+          "label": "Tripura"
+        },
+        {
+          "value": "UP",
+          "label": "Uttar Pradesh"
+        },
+        {
+          "value": "UK",
+          "label": "Uttarakhand"
+        },
+        {
+          "value": "WB",
+          "label": "West Bengal"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:leaseTermType",
+      "label": "Does your rental end on a set end date?",
+      "section": "General",
+      "group": "Rental Details",
+      "type": "select",
+      "required": true,
+      "options": [
+        {
+          "value": "fixedTerm",
+          "label": "Ends on a set date (Fixed Term)"
+        },
+        {
+          "value": "automaticRenewal",
+          "label": "Has no set end date (Automatic Renewal)"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:leaseStartDate",
+      "label": "Rental start date",
+      "section": "General",
+      "group": "Rental Details",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:fixedEndDateEnd",
+      "label": "Rental end date",
+      "section": "General",
+      "group": "Rental Details",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "condition": {
+        "op": "equals",
+        "scope": "root",
+        "fieldId": "house-rental:leaseTermType",
+        "value": "fixedTerm"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:possessionDate",
+      "label": "Possession / move-in date",
+      "section": "General",
+      "group": "Rental Details",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:renewalTermType",
+      "label": "Renewal term",
+      "section": "General",
+      "group": "Rental Details",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "11months",
+          "label": "11 Months"
+        },
+        {
+          "value": "1month",
+          "label": "1 Month"
+        },
+        {
+          "value": "3months",
+          "label": "3 Months"
+        },
+        {
+          "value": "6months",
+          "label": "6 Months"
+        },
+        {
+          "value": "1year",
+          "label": "1 Year"
+        },
+        {
+          "value": "other",
+          "label": "Other"
+        }
+      ],
+      "constraints": {},
+      "condition": {
+        "op": "equals",
+        "scope": "root",
+        "fieldId": "house-rental:leaseTermType",
+        "value": "automaticRenewal"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:renewalTermOther",
+      "label": "Specify renewal term",
+      "section": "General",
+      "group": "Rental Details",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "all",
+        "conditions": [
+          {
+            "op": "equals",
+            "scope": "root",
+            "fieldId": "house-rental:leaseTermType",
+            "value": "automaticRenewal"
+          },
+          {
+            "op": "equals",
+            "scope": "root",
+            "fieldId": "house-rental:renewalTermType",
+            "value": "other"
+          }
+        ]
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:propertyAddress",
+      "label": "Rental property address",
+      "section": "Property",
+      "group": "Property Address",
+      "type": "multiline",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:propertyType",
+      "label": "Property type",
+      "section": "Property",
+      "group": "Property Address",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "apartment",
+          "label": "Apartment / Flat"
+        },
+        {
+          "value": "independentHouse",
+          "label": "Independent House"
+        },
+        {
+          "value": "shop",
+          "label": "Shop"
+        },
+        {
+          "value": "office",
+          "label": "Office"
+        },
+        {
+          "value": "godown",
+          "label": "Godown"
+        },
+        {
+          "value": "landBuildingShed",
+          "label": "Land / Building / Shed"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:bhkType",
+      "label": "BHK type",
+      "section": "Property",
+      "group": "Property Address",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "1RK",
+          "label": "1 RK"
+        },
+        {
+          "value": "1BHK",
+          "label": "1 BHK"
+        },
+        {
+          "value": "2BHK",
+          "label": "2 BHK"
+        },
+        {
+          "value": "3BHK",
+          "label": "3 BHK"
+        },
+        {
+          "value": "4BHK",
+          "label": "4 BHK"
+        },
+        {
+          "value": "other",
+          "label": "Other"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:propertyPhoto",
+      "label": "Will photos of the property be attached to the final document?",
+      "section": "Property",
+      "group": "Property Address",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes"
+        },
+        {
+          "value": "no",
+          "label": "No"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:furtherDescribe",
+      "label": "Would you like to provide additional details about the property?",
+      "section": "Property",
+      "group": "Property Address",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes"
+        },
+        {
+          "value": "no",
+          "label": "No"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:describeProperty",
+      "label": "Additional property details",
+      "section": "Property",
+      "group": "Property Address",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "equals",
+        "scope": "root",
+        "fieldId": "house-rental:furtherDescribe",
+        "value": "yes"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:furnished",
+      "label": "Is the house furnished?",
+      "section": "Property",
+      "group": "Property Details",
+      "type": "select",
+      "required": true,
+      "options": [
+        {
+          "value": "fully",
+          "label": "Fully Furnished"
+        },
+        {
+          "value": "semi",
+          "label": "Semi-Furnished"
+        },
+        {
+          "value": "unfurnished",
+          "label": "Unfurnished"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:showFurnishedList",
+      "label": "Would you like to list the furnishings included?",
+      "section": "Property",
+      "group": "Property Details",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes"
+        },
+        {
+          "value": "no",
+          "label": "No"
+        }
+      ],
+      "constraints": {},
+      "condition": {
+        "op": "notEquals",
+        "scope": "root",
+        "fieldId": "house-rental:furnished",
+        "value": "unfurnished"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:furnishedList",
+      "label": "List of furnishings included",
+      "section": "Property",
+      "group": "Property Details",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "all",
+        "conditions": [
+          {
+            "op": "notEquals",
+            "scope": "root",
+            "fieldId": "house-rental:furnished",
+            "value": "unfurnished"
+          },
+          {
+            "op": "equals",
+            "scope": "root",
+            "fieldId": "house-rental:showFurnishedList",
+            "value": "yes"
+          }
+        ]
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:furnishingDetails",
+      "label": "Furnishing details",
+      "section": "Property",
+      "group": "Property Details",
+      "type": "group",
+      "required": false,
+      "options": [],
+      "constraints": {},
+      "condition": {
+        "op": "notEquals",
+        "scope": "root",
+        "fieldId": "house-rental:furnished",
+        "value": "unfurnished"
+      },
+      "children": [
+        {
+          "id": "house-rental:furnishingDetails.beds",
+          "label": "Beds",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "house-rental:furnishingDetails.fans",
+          "label": "Fans",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "house-rental:furnishingDetails.tubes",
+          "label": "Tubes",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "house-rental:furnishingDetails.sofas",
+          "label": "Sofas",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "house-rental:furnishingDetails.acs",
+          "label": "ACs",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "house-rental:furnishingDetails.electricGeysers",
+          "label": "Electric Geysers",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "house-rental:furnishingDetails.gasGeysers",
+          "label": "Gas Geysers",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "house-rental:furnishingDetails.chairs",
+          "label": "Chairs",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "house-rental:furnishingDetails.tables",
+          "label": "Tables",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "house-rental:furnishingDetails.washingMachines",
+          "label": "Washing Machines",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "house-rental:furnishingDetails.curtains",
+          "label": "Curtains",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "house-rental:furnishingDetails.bulbs",
+          "label": "Bulbs",
+          "section": "Property",
+          "group": "Property Details",
+          "type": "number",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "min": 0,
+            "integer": true
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "house-rental:landlordType",
+      "label": "Landlord type",
+      "section": "Parties",
+      "group": "Landlord Information",
+      "type": "select",
+      "required": true,
+      "options": [
+        {
+          "value": "individual",
+          "label": "Individual"
+        },
+        {
+          "value": "company",
+          "label": "Company / Organisation"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:landlords",
+      "label": "Landlord full name",
+      "section": "Parties",
+      "group": "Landlord Information",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "scalar",
+        "scalarControl": "text"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:propertyManager",
+      "label": "Is there a property manager?",
+      "section": "Parties",
+      "group": "Landlord Information",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes"
+        },
+        {
+          "value": "no",
+          "label": "No"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:propertyManagerName",
+      "label": "Property manager full name",
+      "section": "Parties",
+      "group": "Landlord Information",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "equals",
+        "scope": "root",
+        "fieldId": "house-rental:propertyManager",
+        "value": "yes"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:landlordPhone",
+      "label": "Landlord's phone number",
+      "section": "Parties",
+      "group": "Landlord Information",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:landlordEmail",
+      "label": "Landlord's email address",
+      "section": "Parties",
+      "group": "Landlord Information",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:landlordAddress",
+      "label": "Landlord's permanent address",
+      "section": "Parties",
+      "group": "Landlord Information",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:rentAddressSameLandlord",
+      "label": "Where should rent payments be sent?",
+      "section": "Parties",
+      "group": "Landlord Information",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "yes",
+          "label": "Same as landlord's address"
+        },
+        {
+          "value": "no",
+          "label": "Different address"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:rentAddress",
+      "label": "Rent payment address",
+      "section": "Parties",
+      "group": "Landlord Information",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "equals",
+        "scope": "root",
+        "fieldId": "house-rental:rentAddressSameLandlord",
+        "value": "no"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:tenants",
+      "label": "Tenant full name",
+      "section": "Parties",
+      "group": "Tenant Information",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "scalar",
+        "scalarControl": "text"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:otherOccupants",
+      "label": "Are there other occupants not signing the agreement?",
+      "section": "Parties",
+      "group": "Tenant Information",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "yes",
+          "label": "yes"
+        },
+        {
+          "value": "no",
+          "label": "no"
+        },
+        {
+          "value": "dns",
+          "label": "Do not specify"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:otherOccupantsList",
+      "label": "List of other occupants",
+      "section": "Parties",
+      "group": "Tenant Information",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "equals",
+        "scope": "root",
+        "fieldId": "house-rental:otherOccupants",
+        "value": "yes"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:tenantPhone",
+      "label": "Tenant's phone number",
+      "section": "Parties",
+      "group": "Tenant Information",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:tenantEmail",
+      "label": "Tenant's email address",
+      "section": "Parties",
+      "group": "Tenant Information",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:tenantCurrentAddress",
+      "label": "Tenant's current address",
+      "section": "Parties",
+      "group": "Tenant Information",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:guarantorRequired",
+      "label": "Is a guarantor required?",
+      "section": "Parties",
+      "group": "Guarantor Information",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes"
+        },
+        {
+          "value": "no",
+          "label": "No"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:guarantorType",
+      "label": "Guarantor type",
+      "section": "Parties",
+      "group": "Guarantor Information",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "individual",
+          "label": "Individual"
+        },
+        {
+          "value": "company",
+          "label": "Company / Organisation"
+        }
+      ],
+      "constraints": {},
+      "condition": {
+        "op": "equals",
+        "scope": "root",
+        "fieldId": "house-rental:guarantorRequired",
+        "value": "yes"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:guarantorName",
+      "label": "Guarantor full name",
+      "section": "Parties",
+      "group": "Guarantor Information",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "equals",
+        "scope": "root",
+        "fieldId": "house-rental:guarantorRequired",
+        "value": "yes"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:guarantorAddress",
+      "label": "Guarantor's address",
+      "section": "Parties",
+      "group": "Guarantor Information",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "equals",
+        "scope": "root",
+        "fieldId": "house-rental:guarantorRequired",
+        "value": "yes"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:rent",
+      "label": "How much is the rent?",
+      "section": "Terms",
+      "group": "Rent",
+      "type": "number",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:rentPaymentPeriod",
+      "label": "How often is rent paid?",
+      "section": "Terms",
+      "group": "Rent",
+      "type": "select",
+      "required": true,
+      "options": [
+        {
+          "value": "monthly",
+          "label": "Monthly"
+        },
+        {
+          "value": "weekly",
+          "label": "Weekly"
+        },
+        {
+          "value": "daily",
+          "label": "Daily"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:rentPayDay",
+      "label": "What day is rent due?",
+      "section": "Terms",
+      "group": "Rent",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:rentPaidByCheque",
+      "label": "Cheque",
+      "section": "Terms",
+      "group": "Rent",
+      "type": "boolean",
+      "required": false,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:rentPaidByCash",
+      "label": "Cash",
+      "section": "Terms",
+      "group": "Rent",
+      "type": "boolean",
+      "required": false,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:rentPaidByBank",
+      "label": "Bank Transfer (NEFT/RTGS/IMPS)",
+      "section": "Terms",
+      "group": "Rent",
+      "type": "boolean",
+      "required": false,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:bankAccountName",
+      "label": "Bank account name",
+      "section": "Terms",
+      "group": "Rent",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "truthy",
+        "scope": "root",
+        "fieldId": "house-rental:rentPaidByBank"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:bankAccountNumber",
+      "label": "Bank account number",
+      "section": "Terms",
+      "group": "Rent",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "truthy",
+        "scope": "root",
+        "fieldId": "house-rental:rentPaidByBank"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:rentPaidByOnline",
+      "label": "Online / UPI",
+      "section": "Terms",
+      "group": "Rent",
+      "type": "boolean",
+      "required": false,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:rentPaidByOther",
+      "label": "Other method",
+      "section": "Terms",
+      "group": "Rent",
+      "type": "boolean",
+      "required": false,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:rentPaidByOtherDescription",
+      "label": "Describe other payment method",
+      "section": "Terms",
+      "group": "Rent",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "truthy",
+        "scope": "root",
+        "fieldId": "house-rental:rentPaidByOther"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:securityDeposit",
+      "label": "Is there a rental / security deposit?",
+      "section": "Terms",
+      "group": "Deposit Details",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes"
+        },
+        {
+          "value": "no",
+          "label": "No"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:securityDepositAmount",
+      "label": "Deposit amount (₹)",
+      "section": "Terms",
+      "group": "Deposit Details",
+      "type": "number",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "condition": {
+        "op": "equals",
+        "scope": "root",
+        "fieldId": "house-rental:securityDeposit",
+        "value": "yes"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:specifyDepositDeadline",
+      "label": "Would you like to specify a deadline for returning the deposit?",
+      "section": "Terms",
+      "group": "Deposit Details",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes"
+        },
+        {
+          "value": "no",
+          "label": "No"
+        }
+      ],
+      "constraints": {},
+      "condition": {
+        "op": "equals",
+        "scope": "root",
+        "fieldId": "house-rental:securityDeposit",
+        "value": "yes"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:specifySecurityDepositDeadline",
+      "label": "Deposit return deadline",
+      "section": "Terms",
+      "group": "Deposit Details",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "all",
+        "conditions": [
+          {
+            "op": "equals",
+            "scope": "root",
+            "fieldId": "house-rental:securityDeposit",
+            "value": "yes"
+          },
+          {
+            "op": "equals",
+            "scope": "root",
+            "fieldId": "house-rental:specifyDepositDeadline",
+            "value": "yes"
+          }
+        ]
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:utilElectricity",
+      "label": "Electricity",
+      "section": "Terms",
+      "group": "Additional Charges",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "landlord",
+          "label": "landlord"
+        },
+        {
+          "value": "tenant",
+          "label": "tenant"
+        },
+        {
+          "value": "dns",
+          "label": "dns"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:utilWater",
+      "label": "Water",
+      "section": "Terms",
+      "group": "Additional Charges",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "landlord",
+          "label": "landlord"
+        },
+        {
+          "value": "tenant",
+          "label": "tenant"
+        },
+        {
+          "value": "dns",
+          "label": "dns"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:utilSanitation",
+      "label": "Sanitation",
+      "section": "Terms",
+      "group": "Additional Charges",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "landlord",
+          "label": "landlord"
+        },
+        {
+          "value": "tenant",
+          "label": "tenant"
+        },
+        {
+          "value": "dns",
+          "label": "dns"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:utilDrainage",
+      "label": "Drainage",
+      "section": "Terms",
+      "group": "Additional Charges",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "landlord",
+          "label": "landlord"
+        },
+        {
+          "value": "tenant",
+          "label": "tenant"
+        },
+        {
+          "value": "dns",
+          "label": "dns"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:utilAC",
+      "label": "Air Conditioning",
+      "section": "Terms",
+      "group": "Additional Charges",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "landlord",
+          "label": "landlord"
+        },
+        {
+          "value": "tenant",
+          "label": "tenant"
+        },
+        {
+          "value": "dns",
+          "label": "dns"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:utilPropertyTax",
+      "label": "Property Tax",
+      "section": "Terms",
+      "group": "Additional Charges",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "landlord",
+          "label": "landlord"
+        },
+        {
+          "value": "tenant",
+          "label": "tenant"
+        },
+        {
+          "value": "dns",
+          "label": "dns"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:utilStorage",
+      "label": "Storage",
+      "section": "Terms",
+      "group": "Additional Charges",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "landlord",
+          "label": "landlord"
+        },
+        {
+          "value": "tenant",
+          "label": "tenant"
+        },
+        {
+          "value": "dns",
+          "label": "dns"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:utilOther",
+      "label": "Other",
+      "section": "Terms",
+      "group": "Additional Charges",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "landlord",
+          "label": "landlord"
+        },
+        {
+          "value": "tenant",
+          "label": "tenant"
+        },
+        {
+          "value": "dns",
+          "label": "dns"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "house-rental:listUtilOther",
+      "label": "Describe other utilities",
+      "section": "Terms",
+      "group": "Additional Charges",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "condition": {
+        "op": "notEquals",
+        "scope": "root",
+        "fieldId": "house-rental:utilOther",
+        "value": "dns"
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:landlordNoticeAddress",
+      "label": "Landlord's address for notices",
+      "section": "Final Details",
+      "group": "Contact Address",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "house-rental:signingCity",
+      "label": "Where will the agreement be signed?",
+      "section": "Signing",
+      "group": "Signing Details",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    }
+  ],
+  "answers": {
+    "house-rental:governingLaw": "AN",
+    "house-rental:leaseTermType": "fixedTerm",
+    "house-rental:leaseStartDate": "2026-10-21",
+    "house-rental:fixedEndDateEnd": "2026-10-21",
+    "house-rental:possessionDate": "2026-10-21",
+    "house-rental:propertyAddress": "Synthetic value",
+    "house-rental:propertyType": "apartment",
+    "house-rental:bhkType": "1RK",
+    "house-rental:propertyPhoto": "yes",
+    "house-rental:furtherDescribe": "yes",
+    "house-rental:describeProperty": "Synthetic value",
+    "house-rental:furnished": "fully",
+    "house-rental:showFurnishedList": "yes",
+    "house-rental:furnishedList": "Synthetic value",
+    "house-rental:furnishingDetails": {
+      "house-rental:furnishingDetails.beds": 42,
+      "house-rental:furnishingDetails.fans": 42,
+      "house-rental:furnishingDetails.tubes": 42,
+      "house-rental:furnishingDetails.sofas": 42,
+      "house-rental:furnishingDetails.acs": 42,
+      "house-rental:furnishingDetails.electricGeysers": 42,
+      "house-rental:furnishingDetails.gasGeysers": 42,
+      "house-rental:furnishingDetails.chairs": 42,
+      "house-rental:furnishingDetails.tables": 42,
+      "house-rental:furnishingDetails.washingMachines": 42,
+      "house-rental:furnishingDetails.curtains": 42,
+      "house-rental:furnishingDetails.bulbs": 42
+    },
+    "house-rental:landlordType": "individual",
+    "house-rental:landlords": [
+      "Synthetic person"
+    ],
+    "house-rental:propertyManager": "yes",
+    "house-rental:propertyManagerName": "Synthetic value",
+    "house-rental:landlordPhone": "Synthetic value",
+    "house-rental:landlordEmail": "Synthetic value",
+    "house-rental:landlordAddress": "Synthetic value",
+    "house-rental:rentAddressSameLandlord": "yes",
+    "house-rental:tenants": [
+      "Synthetic person"
+    ],
+    "house-rental:otherOccupants": "yes",
+    "house-rental:otherOccupantsList": "Synthetic value",
+    "house-rental:tenantPhone": "Synthetic value",
+    "house-rental:tenantEmail": "Synthetic value",
+    "house-rental:tenantCurrentAddress": "Synthetic value",
+    "house-rental:guarantorRequired": "yes",
+    "house-rental:guarantorType": "individual",
+    "house-rental:guarantorName": "Synthetic value",
+    "house-rental:guarantorAddress": "Synthetic value",
+    "house-rental:rent": 42,
+    "house-rental:rentPaymentPeriod": "monthly",
+    "house-rental:rentPayDay": "Synthetic value",
+    "house-rental:rentPaidByCheque": true,
+    "house-rental:rentPaidByCash": true,
+    "house-rental:rentPaidByBank": true,
+    "house-rental:bankAccountName": "Synthetic value",
+    "house-rental:bankAccountNumber": "Synthetic value",
+    "house-rental:rentPaidByOnline": true,
+    "house-rental:rentPaidByOther": true,
+    "house-rental:rentPaidByOtherDescription": "Synthetic value",
+    "house-rental:securityDeposit": "yes",
+    "house-rental:securityDepositAmount": 42,
+    "house-rental:specifyDepositDeadline": "yes",
+    "house-rental:specifySecurityDepositDeadline": "Synthetic value",
+    "house-rental:utilElectricity": "landlord",
+    "house-rental:utilWater": "landlord",
+    "house-rental:utilSanitation": "landlord",
+    "house-rental:utilDrainage": "landlord",
+    "house-rental:utilAC": "landlord",
+    "house-rental:utilPropertyTax": "landlord",
+    "house-rental:utilStorage": "landlord",
+    "house-rental:utilOther": "landlord",
+    "house-rental:listUtilOther": "Synthetic value",
+    "house-rental:landlordNoticeAddress": "Synthetic value",
+    "house-rental:signingCity": "Synthetic value"
+  }
+}
