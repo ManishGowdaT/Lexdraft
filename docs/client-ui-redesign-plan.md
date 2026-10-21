@@ -43,6 +43,7 @@ Retain current identity; these are original LexDraft choices, not sampled compet
 | Muted | #52635B | #B1C4B5 |
 | Border | #D2DCD2 | #375142 |
 | Strong border | #97AA9C | #688975 |
+| Form-control boundary | #688975 | #688975 |
 | Accent | #245743 | #C4D9AC |
 | Primary fill | #173D32 | #D8E6CB |
 | Primary label | #FFFFFF | #142B25 |

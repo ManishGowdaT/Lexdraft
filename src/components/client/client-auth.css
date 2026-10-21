@@ -178,3 +178,4 @@
 .client-auth:is(.client-login-page,.client-registration-page,.client-verification-page) :is(button,a,input):focus-visible { outline:2px solid var(--auth-action); outline-offset:3px; }
 .client-auth.client-login-page form > div:has(input[type=checkbox]) { flex-wrap:wrap; }
 .client-auth.client-login-page > div > a { color:var(--auth-ink); }
+.client-auth:is(.client-login-page,.client-registration-page,.client-verification-page) input:not([type=checkbox]) { border-color:#688975; }

@@ -1,77 +1,66 @@
 import React from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { ArrowRight, RefreshCw, ArrowUpRight } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { useWorkspace, WorkspaceState, card } from './ClientWorkspacePages';
-import { ClientOverviewExperience } from '../../components/client/ClientOverviewExperience';
-import { ClientNextSteps } from '../../components/client/ClientNextSteps';
-import { canSignNow, clientNextSteps } from '../../components/client/clientActionEligibility';
+import { api, ApiError } from '../../services/api';
+import { useWorkspace, WorkspaceState } from './ClientWorkspacePages';
 import { ClientRequestStatus } from '../../components/client/ClientRequestStatus';
-import { ClientPageHeader, ClientButton } from '../../components/client/ClientPrimitives';
-import { clientDate } from '../../components/client/clientFormatting';
-import { ClientChromeContext } from '../../components/client/ClientChromeContext';
+import { clientNextSteps } from '../../components/client/clientActionEligibility';
+import { clientDate, clientMatterReference } from '../../components/client/clientFormatting';
 import { ClientStageTracker } from '../../components/client/ClientStageTracker';
+import { ClientChromeContext } from '../../components/client/ClientChromeContext';
+import { clientHomeAction, unlinkedHomeRequests, type HomeDraft } from '../../components/client/clientHomePresentation';
+import { ClientServiceDiscovery } from '../../components/client/ClientServiceDiscovery';
 
 export const ClientDashboardPage: React.FC = () => {
   const { currentUser } = useApp();
   const state = useWorkspace('/client/overview');
   const data = state.data;
   const { publish } = React.useContext(ClientChromeContext);
+  const [drafts, setDrafts] = React.useState<HomeDraft[]>([]);
+  const [draftLoading, setDraftLoading] = React.useState(true);
+  const [draftError, setDraftError] = React.useState(false);
+  const [retry, setRetry] = React.useState(0);
   React.useEffect(() => { publish(data); }, [data, publish]);
+  React.useEffect(() => {
+    const controller = new AbortController();
+    setDraftLoading(true);
+    api.get('/client/intake-drafts', { signal: controller.signal }).then(response => {
+      if (!controller.signal.aborted) { setDrafts(Array.isArray(response.data) ? response.data : []); setDraftError(false); }
+    }).catch(error => {
+      if (!controller.signal.aborted) { setDrafts([]); setDraftError(!(error instanceof ApiError && error.status === 503)); }
+    }).finally(() => { if (!controller.signal.aborted) setDraftLoading(false); });
+    return () => controller.abort();
+  }, [retry]);
   const steps = data ? clientNextSteps(data.requests, data.cases) : [];
-  const notifications = data ? [...new Map<string, any>(data.cases.flatMap((item: any) =>
-    item.notifications.map((notification: any) => [notification.id, { ...notification, matterId: item.matter.id }])
-  )).values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5) : [];
-  const team = data ? [...new Map<string, any>(data.cases.flatMap((item: any) => item.progress.map((task: any) => [`${task.handlerRole}-${task.handler}`, task]))).values()] : [];
-
-  return <div className="client-overview w-full space-y-6">
-    <section className="client-overview-banner" aria-label="Client workspace welcome">
-      <div className="client-overview-banner-copy">
-        <p className="client-overview-banner-kicker">LexDraft · Client workspace</p>
-        <ClientPageHeader title={`Welcome back, ${currentUser.name.split(' ')[0]}`}
-          subtitle={state.error ? 'Refresh to see the latest shared work.' : !data ? 'Your legal work and next steps, in one place.' : steps.length ? `${steps.length} ${steps.length === 1 ? 'item needs' : 'items need'} your attention.` : 'Follow your legal work and the latest shared updates.'}
-          actions={<><span className="client-refresh-context">{data && `Updated ${clientDate(data.updatedAt)}`}<ClientButton variant="ghost" aria-label="Refresh updates" title="Refresh updates" onClick={state.refresh}><RefreshCw size={15} aria-hidden="true" /></ClientButton></span><Link to="/client/services" className="client-button client-action-primary">Request a document <ArrowRight size={15} aria-hidden="true" /></Link></>} />
+  const action = data ? clientHomeAction(data, drafts) : null;
+  const pendingDrafts = (draftLoading || draftError) && !steps.length;
+  const requests = data ? unlinkedHomeRequests(data) : [];
+  const releases = data ? (data.documents || data.cases.flatMap((item: any) => item.documents)) : [];
+  const updates: any[] = data ? [...new Map<string, any>(data.cases.flatMap((item: any) => (item.notifications || []).map((notice: any) => [notice.id, { ...notice, matterId: item.matter.id }]))).values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 3) : [];
+  const hasWork = data && (data.requests.length || data.cases.length || releases.length || drafts.length);
+  return <div className="client-folio-home client-desk-home">
+    <header className="client-desk-introduction">
+      <div><p className="client-page-eyebrow">Welcome, {currentUser.name.split(' ')[0]} · Your personal legal desk</p><h1>{!data || draftLoading ? 'Your legal documents.' : hasWork ? <>Your legal work, <em>made clear.</em></> : <>Life moves forward. <em>Make it official.</em></>}</h1><p>{!data ? 'Your agreements and next steps, in one place.' : hasWork ? 'The details, the decisions and the next step. All right here.' : 'Find your agreement, share the details and move forward with your legal team.'}</p></div>
+      <div className="client-folio-primary" aria-label="Your primary next action">
+        {action && !pendingDrafts ? <><span>{action.context}</span><Link to={action.to} state={action.state} className="client-button client-action-primary">{action.label}<ArrowRight size={17} aria-hidden="true" /></Link></> : <p role="status">{state.error ? 'Refresh to check your next step.' : draftError ? 'Check your saved drafts to continue.' : 'Finding your next step…'}</p>}
       </div>
-      <div className="client-overview-banner-note"><span aria-hidden="true" className="client-overview-banner-mark">LD</span><p>Shared with your legal team<br /><strong>Your work, clearly connected.</strong></p></div>
-    </section>
-    {!data && !state.error ? <section aria-label="Loading your workspace" role="status" className="client-overview-skeleton"><span className="sr-only">Loading your workspace…</span><div className="client-skeleton client-skeleton-wide" /><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map(index => <div key={index} className="client-skeleton" />)}</div><div className="client-skeleton client-skeleton-wide" /></section> : <WorkspaceState {...state} />}
+    </header>
+    <div className="client-folio-utility client-compact-status"><span>{data ? `Last refreshed ${clientDate(data.updatedAt)}` : 'Loading your shared work'}</span><button type="button" aria-label="Refresh updates" onClick={state.refresh}><RefreshCw size={14} aria-hidden="true" />Refresh</button><Link to="/client/services">Browse services <ArrowUpRight size={14} aria-hidden="true" /></Link></div>
+    <WorkspaceState {...state} />
+    {draftError && <p role="alert" className="client-folio-notice">Saved drafts could not be checked. <button type="button" onClick={() => setRetry(n => n + 1)}>Retry draft check</button> · <Link to="/client/services">View drafts in Services</Link></p>}
     {data && <>
-      <ClientOverviewExperience summary={{ requests: data.requests.length, openRequests: data.requests.filter((request: any) => ['SUBMITTED', 'UNDER_REVIEW', 'NEEDS_INFORMATION'].includes(request.status)).length, matters: data.cases.length, activeMatters: data.cases.filter((item: any) => item.matter.status === 'active').length, awaiting: steps.length, documents: data.documents?.length ?? data.cases.reduce((total: number, item: any) => total + item.documents.length, 0) }} />
-      <ClientNextSteps steps={steps} hasWork={!!(data.requests.length || data.cases.length)} stale={!!state.error} compactEmpty />
-      <div className="client-dashboard-grid">
-        <div className="min-w-0 space-y-6">
-          <section aria-labelledby="client-cases-heading">
-            <div className="client-panel-heading client-panel-heading-plain"><div><p className="client-kicker">Shared work</p><h2 id="client-cases-heading">Your matters</h2></div><Link to="/client/matters">View all <ArrowRight size={14} aria-hidden="true" /></Link></div>
-            {data.cases.length ? <div className="grid gap-4 xl:grid-cols-2">{data.cases.slice(0, 4).map((item: any) => <Link key={item.matter.id} to={`/client/matters/${item.matter.id}`} className={`${card} client-matter-card`}>
-              <p className="client-matter-code">{item.matter.matterCode || 'Shared matter'}</p><h3 className="mt-2 font-semibold">{item.matter.title}</h3>
-              {item.progress[0] && <div className="client-lawyer"><span className="client-lawyer-avatar" aria-hidden="true">{item.progress[0].handler.split(/\s+/).filter(Boolean).slice(-2).map((part: string) => part[0]).join('')}</span><span>{item.progress[0].handlerRole}: {item.progress[0].handler}</span></div>}
-              <ClientStageTracker item={item} />
-              {item.progress[0] && <p className="client-record-meta">Updated {clientDate(item.progress[0].updatedAt)}</p>}
-              <div className="client-matter-footer"><span>{item.documents.length} released {item.documents.length === 1 ? 'version' : 'versions'} · {item.signers.filter((signer: any) => canSignNow(signer)).length} ready to sign</span><ArrowRight size={15} aria-hidden="true" /></div>
-            </Link>)}</div> : <div className={`${card} client-panel-empty`}><h3>No matters shared yet</h3><p>Accepted account-linked requests and securely connected guest requests appear here once your legal team shares access.</p></div>}
-          </section>
-          <section aria-labelledby="client-requests-heading" className="client-work-panel">
-            <div className="client-panel-heading"><div><p className="client-kicker">Recent activity</p><h2 id="client-requests-heading">Your requests</h2></div><Link to="/client/requests">View all <ArrowRight size={14} aria-hidden="true" /></Link></div>
-            {data.requests.length ? <div className="divide-y divide-[var(--color-stone-border)]">{data.requests.slice(0, 4).map((request: any) => <article key={request.id} className="client-activity-row">
-              <div className="client-activity-row-main"><div className="client-activity-row-heading"><h3>{request.serviceTitleSnapshot}</h3><ClientRequestStatus status={request.status} compact /></div>
-                <p className="client-record-meta">Submitted {clientDate(request.createdAt)}</p>
-                {request.partnerResponse && <p className="client-activity-row-response">{request.partnerResponse}</p>}</div>
-              {request.convertedMatterId && data.cases.some((item: any) => item.matter.id === request.convertedMatterId) && <Link className="client-activity-row-action" to={`/client/matters/${request.convertedMatterId}`}>View matter <ArrowRight size={15} aria-hidden="true" /></Link>}
-            </article>)}</div> : <div className="client-panel-empty"><h3>No requests connected yet</h3><p>Requests made while signed in appear here. For an earlier guest request, open the secure connection invitation from your legal team.</p><Link to="/client/help">How sharing works <ArrowRight size={14} aria-hidden="true" /></Link></div>}
-          </section>
-        </div>
-        <aside className="min-w-0 space-y-4">
-          <section className="client-work-panel" aria-labelledby="client-team-heading"><div className="client-panel-heading"><h2 id="client-team-heading">Your legal team</h2></div><div className="client-team-list">{team.length ? team.map(task => <div key={`${task.handlerRole}-${task.handler}`} className="client-lawyer"><span className="client-lawyer-avatar" aria-hidden="true">{task.handler.split(/\s+/).filter(Boolean).slice(-2).map((part: string) => part[0]).join('')}</span><div><strong>{task.handler}</strong><p>{task.handlerRole}</p></div></div>) : <p className="client-record-meta">Team details appear when assigned work is shared.</p>}</div></section>
-          <section className="client-work-panel" aria-labelledby="client-updates-heading">
-            <div className="client-panel-heading"><div><p className="client-kicker">From your legal team</p><h2 id="client-updates-heading">Latest updates</h2></div></div>
-            {notifications.length ? <div className="client-update-list">{notifications.map((notification: any) => <Link key={notification.id} to={`/client/matters/${notification.matterId}`}>
-              <span className="client-update-dot" aria-hidden="true" /><div><h3>{notification.title}</h3><p>{notification.message}</p><time dateTime={notification.createdAt}>{clientDate(notification.createdAt)}</time></div>
-            </Link>)}</div> : <div className="client-panel-empty"><p>No recorded updates yet. Current request and matter statuses are shown alongside.</p></div>}
-            <p className="client-freshness">Last refreshed {new Date(data.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · Updates every 45 seconds while visible</p>
-          </section>
-          <section className="client-help-panel"><p className="client-kicker">Here to help</p><h2>Understand your next step</h2><p>Find guidance on shared documents, secure invitations, signing, and payments.</p><Link to="/client/help">Open help <ArrowRight size={15} aria-hidden="true" /></Link></section>
-        </aside>
-      </div>
+      {steps.length > 0 && <section className="client-folio-attention" aria-labelledby="folio-actions"><div><p className="client-page-eyebrow">Your next steps</p><h2 id="folio-actions">A moment of your attention.</h2></div><ul>{steps.map(step => <li key={step.id}><div><h3>{step.title}</h3><p>{step.description}</p>{step.expiresAt && <p>Available until {clientDate(step.expiresAt)}</p>}</div><Link to={step.to} state={step.requestId ? { informationRequestId: step.requestId } : undefined}>{step.action}<ArrowRight size={15} aria-hidden="true" /></Link></li>)}</ul></section>}
+      {!hasWork && !draftLoading && <ClientServiceDiscovery />}
+      {!hasWork && !draftLoading && <section className="client-folio-onboarding desk-how-it-works" aria-labelledby="folio-start"><h2 id="folio-start">From a first detail to a finished document.</h2><ol><li><span>01</span><h3>Choose your document</h3><p>Find the agreement you need from the available services.</p></li><li><span>02</span><h3>Share the details</h3><p>Complete your form at your own pace. Save a private draft whenever you need.</p></li><li><span>03</span><h3>Your team takes it forward</h3><p>A Partner reviews your request and shares the work when it is ready.</p></li></ol><Link to="/client/help">How requests and sharing work <ArrowRight size={15} aria-hidden="true" /></Link></section>}
+      {(data.cases.length > 0 || requests.length > 0) && <section aria-labelledby="folio-agreements" className="client-folio-work"><div className="client-folio-section-title"><div><p className="client-page-eyebrow">Your personal folio</p><h2 id="folio-agreements">Agreements in focus</h2></div><Link to="/client/matters">All agreements <ArrowRight size={15} aria-hidden="true" /></Link></div>
+        <div className={`client-showcase-grid${data.cases.length + requests.length === 1 ? ' is-single' : ''}`}>{data.cases.slice(0, 3).map((item: any) => <article key={item.matter.id} className="client-folio-record"><div className="client-showcase-copy"><p className="client-page-eyebrow">{clientMatterReference(item.matter.matterCode)}</p><h3>{item.matter.title}</h3>{item.progress?.[0]?.handler && <p className="client-folio-record-note">{item.progress[0].handlerRole}: {item.progress[0].handler}</p>}<ClientStageTracker item={item} /></div><Link to={`/client/matters/${item.matter.id}`}>View progress <ArrowRight size={17} aria-hidden="true" /></Link></article>)}
+        {requests.slice(0, 3).map((request: any) => <article key={request.id} className="client-folio-record"><div className="client-showcase-copy"><p className="client-page-eyebrow">Request · {clientDate(request.createdAt)}</p><h3>{request.serviceTitleSnapshot}</h3><p>{request.partnerResponse || 'Your request has been sent to your legal team.'}</p></div><div className="client-folio-record-end"><ClientRequestStatus status={request.status} /><Link to="/client/requests">View request <ArrowRight size={15} aria-hidden="true" /></Link></div></article>)}
+        </div><Link to="/client/requests" className="client-folio-text-link">View all requests <ArrowRight size={15} aria-hidden="true" /></Link>
+      </section>}
+      {drafts.length > 0 && <section className="client-folio-saved" aria-labelledby="folio-drafts"><div><p className="client-page-eyebrow">Private, until you send</p><h2 id="folio-drafts">Pick up where you left off.</h2></div><ul>{drafts.slice(0, 3).map(draft => <li key={draft.id}><span>{draft.definition.template?.clientTitle || 'Agreement draft'}<small>Saved {clientDate(draft.updatedAt)}</small></span><Link to="/client/services" state={{ resumeDraftId: draft.id }}>Continue draft <ArrowRight size={15} aria-hidden="true" /></Link></li>)}</ul><Link to="/client/services">All private drafts</Link></section>}
+      {releases.length > 0 && <section className="client-folio-work" aria-labelledby="folio-documents"><div className="client-folio-section-title"><h2 id="folio-documents">Shared with you</h2><Link to="/client/documents">All documents <ArrowRight size={15} aria-hidden="true" /></Link></div>{releases.slice(0, 3).map((release: any) => <Link key={release.id} to={`/client/documents/${release.id}`} className="client-folio-document"><span>{release.document.title}<small>Version {release.documentVersion.versionNumber}</small></span><span>Open document <ArrowUpRight size={15} aria-hidden="true" /></span></Link>)}</section>}
+      {hasWork && <ClientServiceDiscovery />}<div className="client-folio-closing">{updates.length > 0 && <section aria-labelledby="folio-updates"><p className="client-page-eyebrow">From your legal team</p><h2 id="folio-updates">Latest shared updates</h2>{updates.map(notice => <Link key={notice.id} to={`/client/matters/${notice.matterId}`}><strong>{notice.title}</strong><p>{notice.message}</p><small>{clientDate(notice.createdAt)}</small></Link>)}</section>}<section><p className="client-page-eyebrow">Here to help</p><h2>A little clarity goes a long way.</h2><p>Questions about shared access, reviewing a document or what happens next?</p><Link to="/client/help">Help & guidance <ArrowRight size={15} aria-hidden="true" /></Link></section></div>
     </>}
   </div>;
 };

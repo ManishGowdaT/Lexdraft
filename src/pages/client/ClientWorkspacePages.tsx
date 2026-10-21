@@ -7,6 +7,8 @@ import { PageLoading } from '../../components/common/PageLoading';
 import { canSignNow, clientNextSteps } from '../../components/client/clientActionEligibility';
 import { ClientNextSteps } from '../../components/client/ClientNextSteps';
 import { ClientPageHeader } from '../../components/client/ClientPrimitives';
+import { ClientDetailNavigation } from '../../components/client/ClientDetailNavigation';
+import { clientDate, clientDateTime, clientMatterReference, clientStatusLabel } from '../../components/client/clientFormatting';
 
 export const card = 'rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5';
 
@@ -76,26 +78,27 @@ export function ClientCasePage() {
     <Link to="/client" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline"><ArrowLeft size={16} aria-hidden="true" />Workspace</Link>
     <WorkspaceState {...state} />
     {data && <>
-      <ClientPageHeader eyebrow="Matter overview" title={data.matter.title} subtitle={`Matter ${data.matter.matterCode}`} actions={<button type="button" className="client-button client-button-secondary inline-flex items-center gap-2" onClick={state.refresh}><RefreshCw size={15} aria-hidden="true" />Refresh updates</button>} />
+      <ClientPageHeader eyebrow="Matter overview" title={data.matter.title} subtitle={clientMatterReference(data.matter.matterCode)} actions={<button type="button" className="client-button client-button-secondary inline-flex items-center gap-2" onClick={state.refresh}><RefreshCw size={15} aria-hidden="true" />Refresh updates</button>} />
       <ClientNextSteps steps={clientNextSteps([], [data])} hasWork stale={!!state.error} />
+      <ClientDetailNavigation links={[{ id: 'case-documents', label: 'Documents & signing' }, { id: 'case-tasks', label: 'Legal team' }, { id: 'case-fulfillment', label: 'Costs & delivery' }, { id: 'case-updates', label: 'Updates' }]} />
 
-      <section className={`${card} client-case-section`} aria-labelledby="case-tasks-heading">
+      <section id="case-tasks" tabIndex={-1} className={`${card} client-case-section`} aria-labelledby="case-tasks-heading">
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--color-paper-mist)] text-[var(--color-cyan-edge)]"><Clock3 size={18} aria-hidden="true" /></span>
           <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Current snapshot</p><h2 id="case-tasks-heading" className="mt-1 text-lg font-semibold">Current legal team tasks</h2></div>
         </div>
         <p className="mt-4 text-sm leading-6 text-[var(--color-warm-gray)]">Live status from the case’s assigned workflow tasks. This is the current snapshot; it is not an event-by-event activity history.</p>
-        {data.progress.length ? <ol className="mt-5 space-y-4">
+        {data.progress.length ? <details className="client-team-task-details"><summary>View assigned tasks ({data.progress.length})</summary><ol className="mt-5 space-y-4">
           {data.progress.map((task: any, index: number) => <li key={`${task.label}-${index}`} className="relative border-l border-[var(--color-stone-muted)] pb-2 pl-5 last:pb-0">
             <span aria-hidden="true" className="absolute -left-[5px] top-1 size-2.5 rounded-full bg-[var(--color-cyan-edge)] ring-4 ring-[var(--color-pure-white)]" />
             <h3 className="font-semibold">{task.label}</h3>
             <p className="mt-1 text-sm text-[var(--color-warm-gray)]">{task.handlerRole}: {task.handler}</p>
-            <p className="mt-1 text-xs text-[var(--color-warm-gray)]">Updated {new Date(task.updatedAt).toLocaleString()}{task.dueDate ? ` · Due ${new Date(task.dueDate).toLocaleDateString()}` : ''}</p>
+            <p className="mt-1 text-xs text-[var(--color-warm-gray)]">Updated {clientDateTime(task.updatedAt)}{task.dueDate ? ` · Due ${clientDate(task.dueDate)}` : ''}</p>
           </li>)}
-        </ol> : <p className="mt-5 border-t border-[var(--color-stone-border)] pt-4 text-sm text-[var(--color-warm-gray)]">Your Partner has not created a workflow task for this case yet.</p>}
+        </ol></details> : <p className="mt-5 border-t border-[var(--color-stone-border)] pt-4 text-sm text-[var(--color-warm-gray)]">Your Partner has not created a workflow task for this case yet.</p>}
       </section>
 
-      <section className={`${card} client-case-section`} aria-labelledby="case-documents-heading">
+      <section id="case-documents" tabIndex={-1} className={`${card} client-case-section`} aria-labelledby="case-documents-heading">
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--color-paper-mist)] text-[var(--color-cyan-edge)]"><FileText size={18} aria-hidden="true" /></span>
           <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Released content</p><h2 id="case-documents-heading" className="mt-1 text-lg font-semibold">Documents and signing</h2></div>
@@ -118,34 +121,34 @@ export function ClientCasePage() {
         </div>}
       </section>
 
-      <section className={`${card} client-case-section client-case-fulfillment`} aria-labelledby="case-fulfillment-heading">
+      <section id="case-fulfillment" tabIndex={-1} className={`${card} client-case-section client-case-fulfillment`} aria-labelledby="case-fulfillment-heading">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Case costs and delivery</p>
         <h2 id="case-fulfillment-heading" className="mt-1 text-lg font-semibold">Payments and fulfillment</h2>
         {data.quotes.length || data.deliveries.length ? <div className="mt-4 space-y-4">
           {data.quotes.map((quote: any) => <div key={quote.id} className="border-t border-[var(--color-stone-border)] pt-4">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Quote and payment</p>
             <p className="mt-1 font-semibold">{quote.currency} {(quote.totalPaise / 100).toFixed(2)}</p>
-            <p className="mt-1 text-sm text-[var(--color-warm-gray)]">{quote.orders.length ? quote.orders.map((order: any) => `${order.status} (${order.provider})`).join(', ') : 'Not paid'}</p>
+            <p className="mt-1 text-sm text-[var(--color-warm-gray)]">{quote.orders.length ? quote.orders.map((order: any) => `${clientStatusLabel(order.status)} (${order.provider})`).join(', ') : 'Not paid'}</p>
           </div>)}
           {data.deliveries.map((delivery: any, index: number) => <div key={`delivery-${index}`} className="border-t border-[var(--color-stone-border)] pt-4">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Delivery</p>
-            <p className="mt-1 font-medium">{delivery.option.replaceAll('_', ' ')} · {delivery.status.replaceAll('_', ' ')}{delivery.isMock ? ' · Simulated delivery' : ''}</p>
+            <p className="mt-1 font-medium">{clientStatusLabel(delivery.option)} · {clientStatusLabel(delivery.status)}{delivery.isMock ? ' · Simulated delivery' : ''}</p>
             {delivery.pickupAddress && <p className="mt-1 text-sm text-[var(--color-warm-gray)]">Pickup: {delivery.pickupAddress}</p>}
             {delivery.events.length > 0 && <ul className="mt-3 space-y-2 border-l border-[var(--color-stone-muted)] pl-4">
-              {delivery.events.map((event: any, eventIndex: number) => <li key={`delivery-event-${eventIndex}`} className="text-sm"><span className="font-medium">{event.toStatus.replaceAll('_', ' ')}</span><time className="ml-2 text-xs text-[var(--color-warm-gray)]">{new Date(event.createdAt).toLocaleString()}</time></li>)}
+              {delivery.events.map((event: any, eventIndex: number) => <li key={`delivery-event-${eventIndex}`} className="text-sm"><span className="font-medium">{clientStatusLabel(event.toStatus)}</span><time className="ml-2 text-xs text-[var(--color-warm-gray)]">{clientDateTime(event.createdAt)}</time></li>)}
             </ul>}
           </div>)}
         </div> : <p className="mt-3 text-sm text-[var(--color-warm-gray)]">Payment and fulfillment records appear here after your legal team starts that step.</p>}
       </section>
 
-      <section className={`${card} client-case-section`} aria-labelledby="case-updates-heading">
+      <section id="case-updates" tabIndex={-1} className={`${card} client-case-section`} aria-labelledby="case-updates-heading">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Case activity</p>
         <h2 id="case-updates-heading" className="mt-1 text-lg font-semibold">Updates</h2>
         {data.notifications.length ? <ul className="mt-4 divide-y divide-[var(--color-stone-border)] border-t border-[var(--color-stone-border)]">
           {data.notifications.map((notification: any) => <li key={notification.id} className="py-4 first:pt-4">
             <h3 className="font-semibold">{notification.title}</h3>
             <p className="mt-1 text-sm leading-6 text-[var(--color-warm-gray)]">{notification.message}</p>
-            <time className="mt-2 block text-xs text-[var(--color-warm-gray)]">{new Date(notification.createdAt).toLocaleString()}</time>
+            <time className="mt-2 block text-xs text-[var(--color-warm-gray)]">{clientDateTime(notification.createdAt)}</time>
           </li>)}
         </ul> : <p className="mt-3 text-sm leading-6 text-[var(--color-warm-gray)]">No case notifications yet. Current task and document status are shown above.</p>}
       </section>
@@ -210,8 +213,10 @@ export function ClientSigningPage() {
     <WorkspaceState {...state} />
     {state.data && <>
       <ClientPageHeader eyebrow="Secure signing invitation" title={`Sign ${state.data.title}`} subtitle={`Version ${state.data.version} · Prepared for ${state.data.signerName}`} />
+      <ClientDetailNavigation links={[{ id: 'signing-reader', label: 'Read your document' }, { id: 'signing-response', label: 'Your signature & response' }]} />
+      <div className="client-signing-layout">
 
-      <section className={`${card} client-signing-document`} aria-labelledby="signature-document-heading">
+      <section id="signing-reader" tabIndex={-1} className={`${card} client-signing-document`} aria-labelledby="signature-document-heading">
         <div className="mb-4 flex items-center gap-3 border-b border-[var(--color-stone-border)] pb-4">
           <span className="grid size-10 place-items-center rounded-full bg-[var(--color-paper-mist)] text-[var(--color-cyan-edge)]"><FileText size={18} aria-hidden="true" /></span>
           <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Review before signing</p><h2 id="signature-document-heading" className="mt-1 font-semibold">Document content</h2></div>
@@ -219,7 +224,7 @@ export function ClientSigningPage() {
         <article className="prose prose-slate max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: state.data.contentHtml }} />
       </section>
 
-      <section className={`${card} client-signing-actions space-y-5`} aria-labelledby="signature-action-heading">
+      <section id="signing-response" tabIndex={-1} className={`${card} client-signing-actions space-y-5`} aria-labelledby="signature-action-heading">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-cyan-edge)]">Your response</p>
           <h2 id="signature-action-heading" className="mt-1 text-xl font-semibold">Electronic signature</h2>
@@ -237,14 +242,15 @@ export function ClientSigningPage() {
 
         <button type="button" disabled={busy || !signature || !consent} onClick={() => void act('sign')} className="min-h-11 client-action-primary px-5 text-sm font-semibold disabled:opacity-50">{busy ? 'Recording signature…' : 'Sign this version'}</button>
 
-        <div className="border-t border-[var(--color-stone-border)] pt-5">
+        <details className="client-signing-decline border-t border-[var(--color-stone-border)] pt-5"><summary>Prefer not to sign? Decline with a reason</summary>
           <label className="block text-sm font-medium">Reason for declining
             <textarea className="mt-2 block w-full rounded-md border border-[var(--color-stone-border)] p-3 text-sm" maxLength={2000} rows={3} value={reason} onChange={event => setReason(event.target.value)} aria-describedby="decline-reason-help" />
           </label>
           <p id="decline-reason-help" className="mt-1 text-xs text-[var(--color-warm-gray)]">Enter at least two characters to enable decline.</p>
           <button type="button" disabled={busy || reason.trim().length < 2} onClick={() => void act('decline')} className="client-action-danger mt-3 min-h-11 border border-[var(--color-stone-border)] px-5 text-sm font-semibold disabled:opacity-50">{busy ? 'Recording response…' : 'Decline signing'}</button>
-        </div>
+        </details>
       </section>
+      </div>
     </>}
   </section>;
 }

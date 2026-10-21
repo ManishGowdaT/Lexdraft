@@ -66,3 +66,8 @@
 .client-ui.client-workspace-shell .client-help-disclosure summary { min-height:44px; align-content:center; }
 .client-ui.client-workspace-shell .client-help-privacy-note { border:1px solid var(--border); border-radius:12px; background:var(--surface-subtle); }
 @media(max-width:600px) { .client-ui.client-workspace-shell #client-main :is(.client-account-security,.client-help-topic) { padding:20px 18px; } }
+/* Distinguishable control boundaries: 3.87:1 on white. Decorative borders stay quiet. */
+.client-ui.client-workspace-shell #client-main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea),
+.client-ui.client-workspace-shell #client-main :is(.client-search,.desk-service-search),
+.client-public-services :is(input:not([type=checkbox]):not([type=radio]),select,textarea,.client-search) { border-color:#688975; }
+.client-ui.client-workspace-shell #client-main .client-category-filter button:not([aria-pressed=true]), .client-public-services .client-category-filter button:not([aria-pressed=true]) { border-color:#688975; }

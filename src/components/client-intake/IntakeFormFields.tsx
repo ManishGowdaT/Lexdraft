@@ -1,4 +1,5 @@
 import React from 'react';
+import { GuidedIntakeEntries } from './GuidedIntakeEntries';
 import { isIntakeFieldActive } from './intakeFormPolicy';
 import type { FieldConstraints, FieldControl, Scalar } from '../../../shared/clientIntake/types';
 import type { AnswerValue, IntakeAnswers } from '../../../shared/clientIntake/submission';
@@ -36,6 +37,13 @@ export function IntakeFormFields({ fields, answers, onChange, root = answers, ro
     if (f.type === 'repeater') {
       const rows = Array.isArray(value) ? value : [];
       const max = f.constraints.maxItems ?? 100;
+      if (compact) return <div key={f.id} className="min-w-0 sm:col-span-2">
+        {fieldError && <p className="mb-2 text-sm text-rose-700 dark:text-rose-300">{fieldError}</p>}
+        <GuidedIntakeEntries field={f} rows={rows} root={root} onChange={set} showErrors={errors.length > 0}>{(entry, i, entryErrors) => f.collection?.kind === 'scalar'
+          ? <label className="block text-sm font-medium">{f.label} {i + 1}<input className={input} maxLength={2000} value={typeof entry === 'string' ? entry : ''} onChange={event => set(rows.map((old, n) => n === i ? event.target.value : old))} /></label>
+          : <IntakeFormFields fields={f.children} answers={entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : {}} root={root} row={entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : {}} compact errors={entryErrors.map(message => labelPrefix + message)} labelPrefix={`${path} ${i + 1} / `} onChange={values => set(rows.map((old, n) => n === i ? values : old))} />}
+        </GuidedIntakeEntries>
+      </div>;
       return <fieldset key={f.id} id={`${id}-group`} className={`min-w-0 space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700 ${compact ? 'sm:col-span-2' : ''}`}><legend className="px-1 text-sm font-semibold">{title}</legend>
         {fieldError && <p className="text-sm text-rose-700 dark:text-rose-300">{fieldError}</p>}
         {f.helpText && <p className="text-xs text-slate-500">{f.helpText}</p>}

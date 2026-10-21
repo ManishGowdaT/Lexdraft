@@ -4,15 +4,16 @@ import { BookOpenText, CircleHelp, ClipboardList, FilePlus2, FileText, FolderOpe
 import { useApp } from '../../context/AppContext';
 import './client-ui.css';
 import './client-premium.css';
+import './client-refinement.css';
 import { ClientHeaderTools } from './ClientHeaderTools';
 import { ClientChromeContext } from './ClientChromeContext';
 import { clientNextSteps } from './clientActionEligibility';
 
 const workspaceLinks = [
-  { to: '/client', label: 'Overview', icon: BookOpenText, end: true },
+  { to: '/client', label: 'Home', icon: BookOpenText, end: true },
   { to: '/client/services', label: 'Services', icon: FilePlus2 },
   { to: '/client/requests', label: 'My requests', icon: ClipboardList },
-  { to: '/client/matters', label: 'Matters', icon: FolderOpen },
+  { to: '/client/matters', label: 'My agreements', icon: FolderOpen },
   { to: '/client/documents', label: 'Documents', icon: FileText },
   { to: '/client/account', label: 'Account', icon: UserRound },
   { to: '/client/help', label: 'Help', icon: CircleHelp },
@@ -88,24 +89,12 @@ export const ClientLayout: React.FC = () => {
         <ClientHeaderTools data={overviewSnapshot} publish={setOverviewSnapshot} name={currentUser.name} email={currentUser.email} signOut={signOut} />
       </div>
     </header>
+    <nav className="client-folio-navigation" aria-label="Main client navigation">
+      {workspaceLinks.slice(0, 5).map(({ to, label, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => isActive ? 'is-active' : undefined}>{label}{badgeFor(to) > 0 && <span className="client-nav-badge">{badgeFor(to)}</span>}</NavLink>)}
+      <Link to="/client/help" className="client-folio-help">Help & guidance</Link>
+    </nav>
 
     <div className="client-app-body">
-      <aside className="client-app-sidebar" aria-label="Client workspace">
-        <p className="client-app-nav-caption">Workspace</p>
-        <nav aria-label="Client navigation">
-          {workspaceLinks.slice(0, 5).map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `client-app-nav-link${isActive ? ' is-active' : ''}`}>
-            <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>{badgeFor(to) > 0 && <span className="client-nav-badge" aria-label={`${badgeFor(to)} need your attention`}>{badgeFor(to)}</span>}
-          </NavLink>)}
-        </nav>
-        <p className="client-app-nav-caption client-app-nav-caption-secondary">Your account</p>
-        <nav aria-label="Account and help">
-          {workspaceLinks.slice(5).map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => `client-app-nav-link${isActive ? ' is-active' : ''}`}>
-            <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
-          </NavLink>)}
-        </nav>
-        <Link to="/client/help" className="client-sidebar-help"><CircleHelp size={16} aria-hidden="true" />Sharing and privacy</Link>
-      </aside>
-
       <main id="client-main" tabIndex={-1} className="client-workspace-main">
         <div key={location.pathname} className="client-route-content"><Outlet /></div>
         <footer className="client-app-footer"><span>LexDraft · Client workspace</span><Link to="/client/help">Need help?</Link></footer>

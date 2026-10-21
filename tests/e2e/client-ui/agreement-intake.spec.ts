@@ -49,6 +49,12 @@ async function chooseSection(page: Page, name: string) {
 for (const key of keys) test(`${key}: published sections, drafts and review validation retain state`, async ({ page }, info) => {
   const fixture = loadFixture(key);
   const state = await setup(page, key);
+  if (key === 'trust') {
+    await page.screenshot({ path: info.outputPath('intake-light.png') });
+    await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+    await page.screenshot({ path: info.outputPath('intake-dark.png') });
+    await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  }
   const firstInput = page.locator('fieldset input:not([type=checkbox]), fieldset textarea').first();
   if (await firstInput.count()) {
     const type = await firstInput.getAttribute('type');
@@ -103,38 +109,40 @@ test('review/send retry preserves payload and idempotency key', async ({ page })
   expect(state.answers).toEqual({ [field.id]: 'Synthetic Trust' });
 });
 
-for (const key of ['trust', 'gift', 'sale']) test(`${key}: repeated people collapse without losing row identity or answers`, async ({ page }, info) => {
+for (const key of ['trust', 'gift', 'sale']) test(`${key}: guided people retain row identity and answers`, async ({ page }, info) => {
   const field = loadFixture(key).fields.find(f => f.type === 'repeater' && f.collection?.kind === 'object')!;
   const state = await setup(page, key, [field]);
-  const add = page.getByRole('button', { name: `+ Add ${field.label.toLowerCase()}`, exact: true });
-  await add.click();
-  const entries = page.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Entry \d+/ }) });
-  const entry = entries.first();
-  await expect(entry).toHaveAttribute('open', '');
+  const add = page.getByRole('button', { name: `Add ${field.label.toLowerCase()}`, exact: true });
+  const editor = page.getByRole('region', { name: /Editing entry/ });
   const name = field.children.find(f => /name/i.test(f.label) && f.type === 'text')!;
-  await entry.getByLabel(name.label, { exact: false }).fill('Synthetic person one');
-  await entry.locator('summary').click();
-  await expect(entry).not.toHaveAttribute('open', '');
   await add.click();
-  await entries.nth(1).getByLabel(name.label, { exact: false }).fill('Synthetic person two');
+  await expect(editor).toHaveCount(1);
+  await editor.getByLabel(name.label, { exact: false }).fill('Synthetic person one');
+  await page.getByRole('button', { name: 'Done with entry', exact: true }).click();
+  await page.getByRole('button', { name: 'Close and finish later', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await add.click();
+  await editor.getByLabel(name.label, { exact: false }).fill('Synthetic person two');
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(page.getByText('Draft saved privately.', { exact: false })).toBeVisible();
   const rows = state.answers[field.id] as Record<string, unknown>[];
   expect(rows).toHaveLength(2);
   expect(rows[0][name.id]).toBe('Synthetic person one');
   expect(rows[0]._rowId).not.toBe(rows[1]._rowId);
-  await entry.locator('summary').click();
-  await expect(entry.getByLabel(name.label, { exact: false })).toHaveValue('Synthetic person one');
+  await page.getByRole('button', { name: `Edit ${field.label} entry 1`, exact: true }).click();
+  await expect(editor.getByLabel(name.label, { exact: false })).toHaveValue('Synthetic person one');
   await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeInViewport();
-  await page.screenshot({ path: info.outputPath(`${key}-compact.png`) });
+  await page.screenshot({ path: info.outputPath(`${key}-guided.png`) });
   await page.getByRole('button', { name: 'Review answers', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Please check');
-  await expect(entry).toHaveAttribute('open', '');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: info.outputPath(`${key}-repeaters.png`) });
+  await expect(editor).toHaveCount(1);
+  await expect(editor.locator('[aria-invalid="true"]').first()).toBeVisible();
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: `Remove ${field.label} entry 2`, exact: true }).click();
-  await expect(page.locator('details').filter({ has: page.getByText('Synthetic person two', { exact: false }) })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `Edit ${field.label} entry 2`, exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect.poll(() => (state.answers[field.id] as unknown[]).length).toBe(1);
+  expect((state.answers[field.id] as Record<string, unknown>[])[0]._rowId).toBe(rows[0]._rowId);
 });
 
 test('save failure retains edits and accurately reports unsaved state', async ({ page }) => {
@@ -172,7 +180,7 @@ for (const key of keys) test(`${key}: complete saved answers review and submit u
 test('Sale payment conditions retain hidden edits privately and omit them from submission', async ({ page }) => {
   const field = loadFixture('sale').fields.find(f => f.label === 'Payment installments')!;
   const state = await setup(page, 'sale', [field]);
-  await page.getByRole('button', { name: '+ Add payment installments', exact: true }).click();
+  await page.getByRole('button', { name: 'Add payment installments', exact: true }).click();
   await page.getByLabel('Payment mode', { exact: false }).selectOption('cheque');
   await page.getByLabel('Instrument / transaction reference', { exact: false }).fill('KEEP-REFERENCE');
   await page.getByLabel('Amount', { exact: false }).first().fill('42');
@@ -214,4 +222,53 @@ test('corrections preserve revision transport and submitted answers remain read-
   await expect(page.getByRole('textbox', { name: field.label })).toHaveCount(0);
   await page.getByText('Original answers and correction history', { exact: true }).click();
   await expect(page.getByRole('heading', { name: /Revision 1/ })).toBeVisible();
+});
+
+for (const count of [5, 10]) test(`${count} guided authors keep one editor and stable saved order`, async ({ page }, info) => {
+  const field = loadFixture('trust').fields.find(f => f.label === 'Authors')!;
+  const state = await setup(page, 'trust', [field]);
+  const name = field.children.find(f => f.label === 'Full name')!;
+  const editor = page.getByRole('region', { name: /Editing entry/ });
+  for (let index = 0; index < count; index++) {
+    await page.getByRole('button', { name: 'Add authors', exact: true }).click();
+    await expect(editor).toHaveCount(1);
+    await editor.getByLabel(name.label, { exact: false }).fill(`Person ${index + 1}`);
+  }
+  await expect(page.getByRole('list', { name: 'Authors entries' }).getByRole('listitem')).toHaveCount(count);
+  const box = await page.getByRole('list', { name: 'Authors entries' }).boundingBox();
+  const maxHeight = await page.getByRole('list', { name: 'Authors entries' }).evaluate(node => parseFloat(getComputedStyle(node).maxHeight));
+  expect(box!.height).toBeLessThanOrEqual(maxHeight + 2);
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(page.getByText('Draft saved privately.', { exact: false })).toBeVisible();
+  const rows = state.answers[field.id] as Record<string, string>[];
+  expect(rows.map(row => row[name.id])).toEqual(Array.from({ length: count }, (_, i) => `Person ${i + 1}`));
+  expect(new Set(rows.map(row => row._rowId)).size).toBe(count);
+  await page.getByRole('button', { name: 'Find an unfinished entry', exact: true }).click();
+  await expect(page.getByRole('heading', { name: `Editing entry 1 of ${count}`, exact: true })).toBeVisible();
+  await expect(editor.locator('[aria-invalid="true"]').first()).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Review answers', exact: true })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`authors-${count}.png`) });
+});
+
+test('keyboard entry editing exposes names, required state and validation focus', async ({ page }) => {
+  const field = loadFixture('trust').fields.find(f => f.label === 'Authors')!;
+  await setup(page, 'trust', [field]);
+  const add = page.getByRole('button', { name: 'Add authors', exact: true });
+  await add.focus(); await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Editing entry 1 of 1', exact: true })).toBeFocused();
+  const editor = page.getByRole('region', { name: 'Editing entry 1 of 1', exact: true });
+  await page.keyboard.press('Tab');
+  await expect(editor.getByRole('combobox').first()).toBeFocused();
+  await expect(editor.getByRole('combobox').first()).toHaveAttribute('aria-required', 'true');
+  await page.getByRole('button', { name: 'Done with entry', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(editor.locator('[aria-invalid="true"]').first()).toBeFocused();
+  await page.getByRole('button', { name: 'Close and finish later', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(add).toBeFocused();
+  await expect(editor).toHaveCount(0);
+  const edit = page.getByRole('button', { name: 'Edit Authors entry 1', exact: true });
+  await edit.focus(); await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Editing entry 1 of 1', exact: true })).toBeFocused();
 });
