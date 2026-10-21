@@ -163,3 +163,18 @@
     transition: none;
   }
 }
+
+/* Scoped folio identity. The unified login keeps its role-resolution behavior. */
+.client-auth:is(.client-login-page,.client-registration-page,.client-verification-page) { --auth-canvas:#f8f7f2; --auth-surface:#fff; --auth-ink:#142b25; --auth-muted:#52635b; --auth-border:#d2dcd2; --auth-action:#173d32; --auth-label:#fff; background:var(--auth-canvas); color:var(--auth-ink); }
+.dark .client-auth:is(.client-login-page,.client-registration-page,.client-verification-page), .client-auth.dark { --auth-canvas:#101c18; --auth-surface:#172820; --auth-ink:#edf4e9; --auth-muted:#b1c4b5; --auth-border:#688975; --auth-action:#d8e6cb; --auth-label:#142b25; }
+.client-auth.client-login-page > div { max-width:480px; }
+.client-auth:is(.client-login-page,.client-registration-page,.client-verification-page) .client-auth-card { border:1px solid var(--auth-border); border-top:3px solid var(--auth-action); border-radius:12px; background:var(--auth-surface); box-shadow:0 16px 48px rgb(20 43 37 / 8%); }
+.client-auth:is(.client-login-page,.client-registration-page,.client-verification-page) h1 { font:400 clamp(30px,4vw,38px)/1.15 Georgia,'Times New Roman',serif; color:var(--auth-ink); letter-spacing:-.03em; }
+.client-auth:is(.client-login-page,.client-registration-page,.client-verification-page) :is(p,label,a,button) { color:var(--auth-ink); }
+.client-auth:is(.client-login-page,.client-registration-page,.client-verification-page) :is(p,label)[class*="text-slate"] { color:var(--auth-muted); }
+.client-auth:is(.client-login-page,.client-registration-page,.client-verification-page) input:not([type=checkbox]) { border:1px solid var(--auth-border); border-radius:6px; background:var(--auth-canvas); color:var(--auth-ink); }
+.client-auth:is(.client-login-page,.client-registration-page,.client-verification-page) :is(button,a)[class*="bg-sky-700"] { background:var(--auth-action); border-color:var(--auth-action); color:var(--auth-label); border-radius:6px; }
+.client-auth:is(.client-login-page,.client-registration-page,.client-verification-page) :is(button,a)[class*="bg-sky-700"]:hover:not(:disabled) { background:var(--auth-action); color:var(--auth-label); filter:brightness(.94); }
+.client-auth:is(.client-login-page,.client-registration-page,.client-verification-page) :is(button,a,input):focus-visible { outline:2px solid var(--auth-action); outline-offset:3px; }
+.client-auth.client-login-page form > div:has(input[type=checkbox]) { flex-wrap:wrap; }
+.client-auth.client-login-page > div > a { color:var(--auth-ink); }

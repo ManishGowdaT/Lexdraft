@@ -40,7 +40,7 @@ const statusCopy: Record<string, { label: string; detail: string; tone: string }
 
 export const ClientRequestStatus: React.FC<{ status: string; compact?: boolean }> = ({ status, compact = false }) => {
   const copy = statusCopy[status] ?? {
-    label: status.toLowerCase().replaceAll('_', ' ').replace(/\b\w/g, character => character.toUpperCase()),
+    label: status.charAt(0).toUpperCase() + status.slice(1).toLowerCase().replaceAll('_', ' '),
     detail: 'Check this request for the latest information.',
     tone: 'border-[var(--color-stone-border)] bg-[var(--color-paper-mist)] text-[var(--color-ink-black)]'
   };
