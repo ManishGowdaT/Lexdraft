@@ -74,6 +74,7 @@ startupGate.listen(port, '0.0.0.0', () => {
     if (shuttingDown) return;
     if (code !== 0 || signal) {
       console.error(`Prisma migrations did not complete (exit=${code}, signal=${signal || 'none'}). API startup cancelled.`);
+      console.error('For the intake prerequisite failure, run npm run intake:migration:inspect from the server directory. P3009 needs verified migration recovery; restarting or changing feature flags will not clear it.');
       removeStartupSignalHandlers();
       stopStartup(code ?? 1);
       return;
