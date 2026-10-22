@@ -9,7 +9,7 @@ import path from 'path';
  * and database are ready. Keeping migrations in Node avoids shell and
  * working-directory differences between Render and local deployments.
  */
-const prismaCli = path.resolve(process.cwd(), 'node_modules', 'prisma', 'build', 'index.js');
+const migrationRunner = path.resolve(process.cwd(), 'scripts', 'deploy-migrations.cjs');
 const port = Number(process.env.PORT || 5001);
 let migration: ReturnType<typeof spawn> | undefined;
 let shuttingDown = false;
@@ -58,7 +58,7 @@ startupGate.on('error', (error) => {
 
 startupGate.listen(port, '0.0.0.0', () => {
   console.log(`Startup readiness gate listening on 0.0.0.0:${port}; returning 503 until migrations complete.`);
-  migration = spawn(process.execPath, [prismaCli, 'migrate', 'deploy'], {
+  migration = spawn(process.execPath, [migrationRunner], {
     cwd: process.cwd(),
     env: process.env,
     stdio: 'inherit'
@@ -74,7 +74,7 @@ startupGate.listen(port, '0.0.0.0', () => {
     if (shuttingDown) return;
     if (code !== 0 || signal) {
       console.error(`Prisma migrations did not complete (exit=${code}, signal=${signal || 'none'}). API startup cancelled.`);
-      console.error('For the intake prerequisite failure, run npm run intake:migration:inspect from the server directory. P3009 needs verified migration recovery; restarting or changing feature flags will not clear it.');
+      console.error('Migration recovery stopped safely. For identical unreferenced duplicate versions, review INTAKE_PREREQUISITE_RECOVERY in docs/CLIENT_INTAKE_MIGRATION_RECOVERY.md. Other failures require separate investigation.');
       removeStartupSignalHandlers();
       stopStartup(code ?? 1);
       return;

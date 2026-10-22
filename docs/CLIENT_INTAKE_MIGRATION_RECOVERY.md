@@ -1,5 +1,81 @@
 # Intake migration failure recovery
 
+## Current path: automatic Render startup, no paid shell required
+
+Read-only inspection on 22 October confirmed that local `PRODUCTION_DATABASE_URL`
+identifies a different database from local `DATABASE_URL`. Production has one
+duplicate document/version pair (two version-2 rows). All non-identity fields,
+including legal content, variables, page setup, change description and author,
+match. Neither row has approval, signature, release or review references. The
+unique index is absent, and only the prerequisite migration is recorded failed.
+The failed SQL checksum matches the unchanged repository migration. No production
+schema or record was modified during inspection.
+
+`start.ts` now invokes `scripts/deploy-migrations.cjs` while the readiness gate
+stays closed. It first invokes ordinary Prisma deployment, including Prisma's own
+migration locking. Only P3009 or a failed application of this exact prerequisite
+can trigger inspection/recovery, with a matching SQL checksum, followed by one
+ordinary deployment retry. A lock timeout/network error cannot trigger recovery.
+Unknown failed migrations stop startup. Applied migrations are never edited or rerun.
+
+### One-time Render setting
+
+Keep Render's existing `DATABASE_URL` set to the production connection (the same
+value labelled `PRODUCTION_DATABASE_URL` in your local env). **Do not change local
+`DATABASE_URL` and do not add a production fallback to application code.**
+
+After reviewing the archival behavior below, add this **backend Render variable**:
+
+```text
+INTAKE_PREREQUISITE_RECOVERY=archive-identical-unreferenced
+```
+
+Push/deploy the updated startup code. No Render Shell, paid pre-deploy command,
+manual Prisma command, or frontend environment change is needed. Adding this
+value explicitly authorizes archival of identical unreferenced duplicate copies;
+without it, duplicates are reported and recovery refuses to modify records.
+Remove this variable after the first successful migration deployment. Normal
+startup continues to run pending migrations on subsequent pushes without it.
+
+### Exactly what the opt-in does
+
+1. Confirm that unresolved failures refer only to the known prerequisite and the
+   stored SQL checksum matches the unchanged migration file.
+2. Acquire a write-blocking lock on DocumentVersion and every referencing table.
+   Re-read duplicates and reference counts under these locks. Unexpected compound
+   references, different content/metadata, or **any** references in a duplicate
+   group abort recovery. No referenced version is chosen for removal.
+3. Retain the earliest-created row (ID breaks ties). Copy each extra identical row
+   **in full**, including its original ID and timestamp, into
+   `lexdraft_migration_recovery.document_version_copies`. This private schema has
+   PUBLIC access revoked and is outside the public API schema.
+4. Remove an extra row from the active DocumentVersion table only after verifying
+   the archive exactly matches it. This reduces duplicate history entries; it is
+   not a permanent loss of the archived row. It does not renumber any version,
+   edit document content, or alter approvals, signatures, releases or reviews.
+5. Create/verify the exact unique index and commit archival + uniqueness together.
+   Any SQL error rolls back this entire transaction. Only after successful commit,
+   record the prerequisite applied through Prisma and deploy remaining migrations.
+
+This is a narrowly scoped data repair, not a blanket P3009 bypass. Locks can block
+writes during recovery (five-second lock timeout, two-minute transaction timeout).
+The private archive is a recovery record, not a substitute for a database backup.
+If Prisma resolution fails after commit, the archive and valid index remain;
+recovery can verify them again on restart without archiving additional copies.
+
+Successful logs should include `Archived 1 identical, unreferenced duplicate...`,
+successful Prisma migration deployment and then `Starting the API...`. Set the
+Render health-check path to `/api/status`; do not rely on port detection's “live”
+message. Do not enable the intake rollout flags merely to clear migration errors.
+
+The automatic path and refusal cases have local mocked tests. The backend build
+is checked separately. End-to-end PostgreSQL repair and the Render deployment
+have **not** been executed here; production inspection was read-only. Review the
+deployment logs before claiming production recovery complete.
+
+The manual inspection/recovery instructions below remain available as an
+alternative, but are not required for the free-Render startup path above.
+
 ## Render failure of the prerequisite (22 October 2026)
 
 `P3009` means an unresolved failed migration is recorded in the target database.
