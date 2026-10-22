@@ -1,6 +1,6 @@
 # Client UI refinement report
 
-21 October 2026. Implements `client-ui-redesign-plan.md` following the user's instruction to proceed after the reference-browser limitation was reported.
+Started 21 October 2026; final verification resumed 22 October 2026. Implements `client-ui-redesign-plan.md` following the user's instruction to proceed after the reference-browser limitation was reported.
 
 ## Scope and research boundary
 
@@ -33,7 +33,7 @@ All ten article URLs were attempted. Nine returned readable content; Hall of Zer
 - New `tests/unit/clientFormatting.test.ts`: four pure presentation cases.
 - Research, plan and this report.
 
-Earlier uncommitted intake/client changes are preserved. No new backend/database/API/auth-context/routing/shared-field-definition/public-landing/package changes. No production data or migrations run.
+Earlier intake/client changes are preserved. They were subsequently included in the existing `a266f68` commit; the resumed verification started with a clean working tree. No new backend/database/API/auth-context/routing/shared-field-definition/public-landing/package changes in this refinement. No production data or migrations run.
 
 ## Verification log
 
@@ -42,7 +42,21 @@ Earlier uncommitted intake/client changes are preserved. No new backend/database
 - Phase 3: scoped lint/typecheck/build and six correction/save-refresh browser checks passed.
 - Phase 4/5: lint/typecheck/build passed. Task run 14/15 passed, one mobile quote assertion failed. Three traced repeats passed. The fixture PDF was header-only and invoked Chromium's error viewer; replaced with a valid blank PDF. No payment application change made. Subsequent nine quote/guest/auth/claim cases passed. Final suite is the clean result, not a sum of overlapping repeats.
 - Final selected unit suites: **88/88 passed in nine suites**, covering display, homepage eligibility, intake presentation/discovery/prefill/authorization, guided repeat entries, routing and access.
-- Final build/browser/source-parity outcomes pending at report creation.
+- Saved completed production-run records confirm **87/87 client/public/auth**, **84/84 intake** and **15/15 partner** browser cases passed: **186 distinct cases** across desktop/tablet/mobile. All four `.last-run.json` records (including the separate control-contrast run) contain `status: passed` and no failed tests.
+- Six focused discovery/guest/auth cases passed after the final control-boundary contrast adjustment; these overlap the cases above and are not counted as additional distinct tests. Guest/auth includes a 360px viewport.
+- Earlier development-server runs were interrupted by a stylesheet hot reload, resetting a partner page and an open intake form. Those interrupted runs are excluded. The complete suites were restarted against the frozen production preview on port 5175; no backend was started.
+- Scoped lint passed, with the pre-existing Fast Refresh mixed-export warning. Typecheck passed. Source parity verified for all nine agreements. Whitespace checks passed.
+- Current production build rechecked 22 October: passed, 1,964 modules; CSS 276.57 kB (gzip 41.91 kB), main JavaScript 3,044.57 kB (gzip 1,107.28 kB). Existing large-chunk advisory remains.
+- Screenshot review covered the zero/draft/action/one/many home states, directories, document review, guided intake and auth examples across the responsive evidence. Final control-contrast captures include tablet discovery and 360px dark login.
+- Measured token contrast: primary white on #173D32 **12.00:1**; selected-service text **10.80:1**; muted #52635B on #F8F7F2 **5.94:1**; dark accent **11.54:1**; control boundary #688975 on white **3.87:1**. Decorative borders retain a lower-contrast treatment. These are selected pair measurements, not a complete accessibility certification.
+
+Evidence folders: `test-results/client-refinement-production/`, `client-refinement-intake-production/`, `client-refinement-partner-production/`, and `client-refinement-control-contrast/` (relative to `test-results/`). All contain synthetic fixture data.
+
+## Commit record
+
+- `4c7a4d2`: isolated new presentation primitives, display helpers, auth styling, research and plan. Earlier overlapping page work deliberately remained separate at that point.
+- `a266f68` (`ui`): already present on resumption; contains remaining page integration and earlier client/intake work. Verification did not reset or rewrite this commit.
+- Final report/changelog update is documentation only. No push or deployment performed.
 
 ## Remaining limitations
 
@@ -52,4 +66,4 @@ Earlier uncommitted intake/client changes are preserved. No new backend/database
 - Catalog owner TODO: replace scaffold seed descriptions with reviewed client-facing explanations. UI fallback does not mutate seed/database content or offer legal-suitability guarantees.
 - Existing bundle-size advisory and the existing Fast Refresh warning for the mixed exports in `ClientWorkspacePages.tsx` remain. They are not new business failures.
 - Existing Will beneficiary definition inconsistency remains outside this display-only scope.
-- Existing working-tree changes overlap the edited page files. Preserve those; do not manufacture clean phase commits by resetting, stashing or sweeping unrelated earlier work into a commit. Record isolated checkpoint commit details separately.
+- Individual phase commits were not manufactured from overlapping prior work. The isolated checkpoint and subsequent existing integration commit are recorded above.

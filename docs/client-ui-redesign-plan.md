@@ -114,7 +114,7 @@ Partner-maintained service descriptions containing obvious scaffolding such as `
 
 ## Commit boundary
 
-The workspace already contains extensive uncommitted client/intake work from prior requests. Before commits, preserve a baseline and isolate this request's deltas; do not commit prior work merely because it shares a filename. No commits, staging, resets or stashes have been performed for this request yet.
+At the start, the workspace contained extensive uncommitted client/intake work. Isolated checkpoint `4c7a4d2` included only new files and previously clean files changed in this request. On resumption, integration commit `a266f68` was already present and the working tree was clean. No history reset, stash or rewrite was used to manufacture per-phase commits.
 
 ## Changelog
 
@@ -127,4 +127,5 @@ The workspace already contains extensive uncommitted client/intake work from pri
 - Phase 5: Account/Help/claim panels and client auth visual tokens refined. Login/register/verify handlers and disclosures untouched. Screenshot review found the selected category background being overridden by older styles; strengthened the client-only selector and added a computed-color assertion.
 - Phase 4/5 verification: first task run passed 14/15 with one isolated mobile quote failure. Three traced repeats passed; the header-only PDF fixture invoked the native error viewer, so replaced it with a valid blank PDF for representative preview behavior. No payment application code changed. Subsequent quote/guest/auth/claim run passed 9/9. Phase 5 lint/typecheck/build passed. Final suite includes a 360px guest/auth check and dark auth screenshot/assertion.
 
-- Research/preparation: source article read, all ten destinations attempted; nine readable, one empty. Visual browser disabled; requested access/screenshots. Actual component audit and this draft saved. **No application code modified and no implementation test results claimed.** Phase A visual verification and Phase C remain pending.
+- Research/preparation: source article read, all ten destinations attempted; nine readable, one empty. Visual browser disabled; requested access/screenshots. The plan was saved before implementation. The subsequent instruction to proceed authorized the original code-grounded design; reference-site visual/motion details remain unverified.
+- Phase 6, completed-run records checked 22 October: production preview suites passed 87 client/public/auth, 84 intake and 15 partner cases (186 distinct). Final contrast adjustment passed six overlapping responsive checks; unit suite passed 88 tests. Scoped lint/typecheck/source parity/whitespace checks passed. See `CLIENT_UI_REFINEMENT_REPORT.md` for evidence, commit boundaries and remaining manual/live-integration limitations.
