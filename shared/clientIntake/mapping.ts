@@ -1,5 +1,7 @@
 import type { IntakeField } from './types';
 import { pathParts, readPath } from './conditions';
+import { validCalendarDate, validateSemanticInput } from '../inputValidation';
+import { inputRuleFor } from './inputPolicy';
 
 /** Resolve an input for a prefill preview. Does not mutate wizard state or execute compiler code. */
 export function readMappedInput(field: IntakeField, state: unknown, rowIndex?: number): unknown {
@@ -39,7 +41,7 @@ function decode(field: IntakeField, value: unknown): unknown {
 }
 /** Prepare one value for the existing state shape; does not write state, authorize or overwrite edits. */
 export function encodeMappedInput(field: IntakeField, input: unknown): unknown {
-  const errors = validateInputValue(field, input);
+  const errors = validateInputValue(field, input, false);
   if (errors.length) throw new Error(errors[0]);
   if (field.mapping.transform === 'numericString') {
     if (typeof input !== 'number') throw new Error('A numeric value is required.');
@@ -53,21 +55,24 @@ export function encodeMappedInput(field: IntakeField, input: unknown): unknown {
   return structuredClone(input);
 }
 export function validDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(value + 'T00:00:00.000Z');
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  return validCalendarDate(value);
 }
 /** Primitive constraints only. Complete legal/cross-field validation remains the existing wizard's responsibility. */
-export function validateInputValue(field: IntakeField, value: unknown): string[] {
+export function validateInputValue(field: IntakeField, value: unknown, semantics = true): string[] {
   if (value === undefined || value === null || value === '') return []; // Selection/conditional required checks belong to submission policy.
+  const semanticError = semantics ? validateSemanticInput(inputRuleFor(field), value) : undefined;
+  if (semanticError) return [semanticError];
   const c = field.constraints;
   switch (field.control) {
     case 'text': case 'multiline':
       return typeof value === 'string' && value.length <= (c.maxLength ?? 2000) ? [] : ['Enter a supported text value.'];
     case 'date': return validDate(value) ? [] : ['Enter a valid calendar date.'];
     case 'number': case 'currency':
-      return typeof value === 'number' && Number.isFinite(value) && (!c.integer || Number.isSafeInteger(value))
-        && (c.min === undefined || value >= c.min) && (c.max === undefined || value <= c.max) ? [] : ['Enter a supported numeric value.'];
+      if (typeof value !== 'number' || !Number.isFinite(value)) return ['Enter a valid number using digits only.'];
+      if (c.integer && !Number.isSafeInteger(value)) return ['Enter a whole number.'];
+      if (c.min !== undefined && value < c.min) return [`Enter a value of ${c.min} or greater.`];
+      if (c.max !== undefined && value > c.max) return [`Enter a value of ${c.max} or less.`];
+      return [];
     case 'boolean': return typeof value === 'boolean' ? [] : ['Enter a boolean value.'];
     case 'select': return typeof value === 'string' && field.options.some(o => o.value === value) ? [] : ['Choose an allowed option.'];
     case 'repeater':

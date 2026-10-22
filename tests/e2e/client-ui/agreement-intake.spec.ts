@@ -272,3 +272,37 @@ test('keyboard entry editing exposes names, required state and validation focus'
   await edit.focus(); await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Editing entry 1 of 1', exact: true })).toBeFocused();
 });
+
+for (const key of ['sale', 'mortgage', 'trust', 'lease']) test(`${key}: amount words update immediately and custom wording survives numeric edits`, async ({ page }) => {
+  const fixture = loadFixture(key);
+  const flat = (fields: IntakeFormField[]): IntakeFormField[] => fields.flatMap(field => [field, ...flat(field.children)]);
+  const fields = flat(fixture.fields);
+  const pairs: Record<string, [string, string]> = {
+    sale: ['sale:totalSaleConsideration', 'sale:totalSaleConsiderationInWords'],
+    mortgage: ['mortgage:loan.amount_numeric', 'mortgage:loan.amount_words'],
+    trust: ['trust:corpus.amountNumeric', 'trust:corpus.amountWords'],
+    lease: ['lease:financials.totalLeaseAmount', 'lease:financials.totalLeaseAmountWords'],
+  };
+  const [amountId, wordsId] = pairs[key];
+  const amount = fields.find(field => field.id === amountId)!;
+  const words = fields.find(field => field.id === wordsId)!;
+  expect(amount).toBeTruthy(); expect(words).toBeTruthy();
+  const state = await setup(page, key, [amount, words]);
+  const numeric = page.getByLabel(amount.label, { exact: false });
+  const written = page.getByLabel(words.label, { exact: false });
+  await numeric.fill('1500');
+  if (amount.section !== words.section) await chooseSection(page, words.section);
+  await expect(written).toHaveValue('Rupees One Thousand Five Hundred only');
+  await written.fill('Custom agreed wording');
+  if (amount.section !== words.section) await chooseSection(page, amount.section);
+  await numeric.fill('25000');
+  if (amount.section !== words.section) await chooseSection(page, words.section);
+  await expect(written).toHaveValue('Custom agreed wording');
+  if (amount.section !== words.section) await chooseSection(page, amount.section);
+  await numeric.fill('50a'); await numeric.press('Tab');
+  await expect(numeric).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText(/Enter a valid amount/)).toBeVisible();
+  await expect(numeric).toHaveValue('50a');
+  await page.getByRole('button', { name: 'Review answers', exact: true }).click();
+  expect(state.submits).toHaveLength(0);
+});

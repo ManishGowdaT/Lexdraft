@@ -212,6 +212,7 @@ read('scripts/client-intake/generate.cjs');read('scripts/client-intake/source-lo
 read('src/utils/willValidation.ts');
 read('shared/amountToWords.ts');
 for(const f of ['types.ts','conditions.ts','mapping.ts','prefill.ts','collectionPolicy.ts'])read('shared/clientIntake/'+f);
+for(const f of ['shared/inputValidation.ts','shared/clientIntake/inputPolicy.ts','shared/clientIntake/agreementInputValidation.ts','src/utils/agreementInputErrors.ts','src/utils/agreementBlurValidation.ts'])read(f);
 const orderedHashes=Object.fromEntries(Object.entries(hashes).sort(([a],[b])=>a<b?-1:a>b?1:0));
 for(const definition of definitions){definition.sourceHashes=orderedHashes;definition.sourceHash=sha({adapterVersion:definition.adapterVersion,fields:definition.fields,sourceHashes:orderedHashes});}
 const target=path.join(root,'shared/clientIntake/builtin.generated.json');

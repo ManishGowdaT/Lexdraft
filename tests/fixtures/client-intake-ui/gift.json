@@ -692,7 +692,7 @@
         "gift:donors.*.name": "Synthetic value",
         "gift:donors.*.relationPrefix": "S/o",
         "gift:donors.*.relativeName": "Synthetic value",
-        "gift:donors.*.age": "Synthetic value",
+        "gift:donors.*.age": "35",
         "gift:donors.*.address": "Synthetic value",
         "_rowId": "00000000-0000-4000-8000-000000000001"
       }
@@ -703,7 +703,7 @@
         "gift:donees.*.name": "Synthetic value",
         "gift:donees.*.relationPrefix": "S/o",
         "gift:donees.*.relativeName": "Synthetic value",
-        "gift:donees.*.age": "Synthetic value",
+        "gift:donees.*.age": "35",
         "gift:donees.*.address": "Synthetic value",
         "_rowId": "00000000-0000-4000-8000-000000000001"
       }

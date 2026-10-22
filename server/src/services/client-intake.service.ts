@@ -73,16 +73,17 @@ export async function getIntakeBuilder(a: IntakeActor, templateId: string) {
   return transaction(async db => {
     await actor(db, a, ['BOSS']);
     const current = await discovery(db, a.organizationId, templateId);
-    const draft = await db.clientIntakeConfiguration.findFirst({ where: { organizationId: a.organizationId, templateId } });
+    const draft = await db.clientIntakeConfiguration.findFirst({ where: { organizationId: a.organizationId, templateId }, include: { publishedDefinition: { select: { id: true, version: true, sourceHash: true, selection: true } } } });
     return { discovery: current.discovery, draft };
   });
 }
-export async function saveIntakeBuilder(a: IntakeActor, templateId: string, input: { expectedRevision: number; sourceHash: string; fields: IntakeSelection['fields'] }) {
+export async function saveIntakeBuilder(a: IntakeActor, templateId: string, input: { expectedRevision: number; sourceHash: string; fields: IntakeSelection['fields']; builderMode?: 'exclude-v1' }) {
   return transaction(async db => {
     await actor(db, a, ['BOSS']);
     const { discovery: d } = await discovery(db, a.organizationId, templateId);
     if (d.sourceHash !== input.sourceHash) throw conflict();
-    const selection: IntakeSelection = { organizationId: a.organizationId, templateId, templateVersion: d.templateVersion, sourceHash: d.sourceHash, fields: input.fields };
+    const selection: IntakeSelection = { organizationId: a.organizationId, templateId, templateVersion: d.templateVersion, sourceHash: d.sourceHash, fields: input.fields,
+      ...(input.builderMode === 'exclude-v1' ? { builderMode: input.builderMode } : {}) };
     const issues = validateSelection(d, selection);
     // Incomplete dependency/group selections can be saved privately, but never published.
     if (issues.some(i => !['INVALID_SELECTION_SIZE', 'MISSING_PARENT', 'EMPTY_GROUP', 'MISSING_REQUIRED_CHILD', 'MISSING_DEPENDENCY'].includes(i.code))) throw new AppError('Selection contains unknown, duplicate or restricted fields.', 422);

@@ -5,7 +5,7 @@ import baseline from '../../server/src/services/client-intake-legacy-v1.json';
 import { isCompatibleLegacyIntake } from '../../server/src/services/client-intake-compatibility';
 import { canonicalJson, discoverBuiltin } from '../../shared/clientIntake/discovery';
 import { canCollectField, needsPartnerReview } from '../../shared/clientIntake/collectionPolicy';
-import { planFieldAddition, planFieldRemoval } from '../../shared/clientIntake/builderSelection';
+import { initialBuilderFields, initializeExclusionBuilder, planFieldAddition, planFieldRemoval, planRestoreAll } from '../../shared/clientIntake/builderSelection';
 import { flattenFields, validateSelection } from '../../shared/clientIntake/selection';
 import { publicIntakeFields } from '../../shared/clientIntake/submission';
 import { intakeBuilderSchema } from '../../server/src/schemas/client-intake.schemas';
@@ -18,6 +18,54 @@ const source = { contentTemplate: '<p>Unchanged template</p>', variables: [{ id:
 const boundHash = (adapterHash: string, template = source) => createHash('sha256').update(canonicalJson({ adapterHash, content: template.contentTemplate, variables: template.variables })).digest('hex');
 
 describe('partner field policy and atomic selection', () => {
+  it.each(current.map((d, i) => [d.agreement, i] as const))('%s upgrades legacy selections to all included without overriding later exclusions or granting consent', (_, index) => {
+    const d = get(index), full = initialBuilderFields(d.fields, null), saved = full.slice(0, 2), before = JSON.stringify(saved);
+    const upgraded = initializeExclusionBuilder(d.fields, { fields: saved });
+    expect(new Set(upgraded.map(f => f.fieldId))).toEqual(new Set(full.map(f => f.fieldId)));
+    expect(upgraded.every(f => !f.reviewAuthorized)).toBe(true);
+    expect(initializeExclusionBuilder(d.fields, { fields: saved, builderMode: 'exclude-v1' })).toEqual(saved);
+    expect(initializeExclusionBuilder(d.fields, { fields: [], builderMode: 'exclude-v1' })).toEqual([]);
+    expect(initializeExclusionBuilder(d.fields, null)).toEqual(full);
+    expect(JSON.stringify(saved)).toBe(before);
+    expect(intakeBuilderSchema.safeParse({ expectedRevision: 0, sourceHash: d.sourceHash, fields: [], builderMode: 'exclude-v1' }).success).toBe(true);
+    expect(intakeBuilderSchema.safeParse({ expectedRevision: 0, sourceHash: d.sourceHash, fields: [], builderMode: 'invented' }).success).toBe(false);
+  });
+  it.each(current.map((d, i) => [d.agreement, i] as const))('%s includes every eligible input only for a new configuration, without granting review consent', (_, index) => {
+    const d = get(index), fields = initialBuilderFields(d.fields, null), eligible = flattenFields(d.fields).filter(canCollectField);
+    expect(fields.map(f => f.fieldId)).toEqual(eligible.map(f => f.id));
+    expect(fields.every(f => f.reviewAuthorized === undefined)).toBe(true);
+    expect(validateSelection(d, selection(d, fields)).every(i => i.code === 'REVIEW_AUTHORIZATION_REQUIRED')).toBe(true);
+    const authorized = planRestoreAll(d.fields, fields);
+    expect(authorized.review.map(f => f.id)).toEqual(eligible.filter(needsPartnerReview).map(f => f.id));
+    expect(validateSelection(d, selection(d, authorized.next))).toEqual([]);
+    expect(() => publicIntakeFields(d, selection(d, authorized.next))).not.toThrow();
+    expect(initialBuilderFields(d.fields, [])).toEqual([]);
+    const saved = [...authorized.next].reverse().slice(0, 3);
+    expect(initialBuilderFields(d.fields, saved)).toEqual(saved);
+    expect(initialBuilderFields(d.fields, saved)).not.toBe(saved);
+  });
+  it.each(current.map((d, i) => [d.agreement, i] as const))('%s removal never leaves a dangling parent, required child or controller', (_, index) => {
+    const d = get(index), full = planRestoreAll(d.fields, []).next;
+    for (const field of flattenFields(d.fields).filter(canCollectField)) {
+      const removed = planFieldRemoval(d.fields, full, field.id);
+      const issues = validateSelection(d, selection(d, removed.next));
+      expect(issues.filter(i => i.code !== 'INVALID_SELECTION_SIZE'), field.id).toEqual([]);
+      const restored = planRestoreAll(d.fields, removed.next);
+      expect(restored.blocked, field.id).toEqual([]);
+      expect(new Set(restored.next.map(f => f.fieldId))).toEqual(new Set(full.map(f => f.fieldId)));
+      expect(validateSelection(d, selection(d, restored.next)), field.id).toEqual([]);
+    }
+  });
+  it('restores a removed field at its source position without rearranging existing choices or required settings', () => {
+    const d = get(2), full = planRestoreAll(d.fields, []).next;
+    const target = full[1];
+    const removed = planFieldRemoval(d.fields, full, target.fieldId);
+    const restored = planFieldAddition(d.fields, removed.next, target.fieldId);
+    expect(restored.next.map(f => f.fieldId)).toEqual(full.map(f => f.fieldId));
+    const changed = [...removed.next].reverse().map(f => f.fieldId === 'gift:propertyNatureRecital' ? { ...f, required: false } : f);
+    const all = planRestoreAll(d.fields, changed);
+    expect(all.next.filter(f => changed.some(c => c.fieldId === f.fieldId))).toEqual(changed);
+  });
   it.each(current.map((d, i) => [d.agreement, i] as const))('%s exposes the same stable input IDs and exact mappings', (_, index) => {
     const d = get(index), old = flattenFields(baseline[index].fields as any), fields = flattenFields(d.fields);
     expect(fields.map(f => f.id)).toEqual(old.map(f => f.id));

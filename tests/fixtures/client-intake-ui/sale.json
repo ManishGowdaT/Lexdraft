@@ -368,10 +368,10 @@
       "section": "Consideration & Payments",
       "group": "Sale Consideration",
       "type": "repeater",
-      "required": true,
+      "required": false,
       "options": [],
       "constraints": {
-        "minItems": 1,
+        "minItems": 0,
         "maxItems": 100
       },
       "collection": {
@@ -423,7 +423,7 @@
           "section": "Consideration & Payments",
           "group": "Sale Consideration",
           "type": "text",
-          "required": true,
+          "required": false,
           "options": [],
           "constraints": {
             "maxLength": 2000

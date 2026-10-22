@@ -97,7 +97,9 @@ test('compact inbox searches, filters and opens an accessible responsive drawer'
   await page.getByRole('button', { name: 'Client intake fields', exact: true }).click();
   await expect(page.getByLabel('Client-facing document name')).not.toBeVisible();
   await expect(page.getByRole('heading', { name: 'Build the client intake' })).toBeVisible();
-  await page.getByRole('button', { name: /^Add / }).first().click();
+  await page.getByRole('button', { name: /^Remove / }).first().click();
+  await page.getByRole('button', { name: 'Review collection authorization', exact: true }).click();
+  await page.getByRole('button', { name: 'Authorize selected review fields', exact: true }).click();
   await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Listing details', exact: true }).click();
   await expect(page.getByLabel('Client-facing document name')).toHaveValue('Trust Deed');
@@ -109,8 +111,8 @@ test('compact inbox searches, filters and opens an accessible responsive drawer'
   if (info.project.name !== 'desktop') {
     await page.getByRole('button', { name: /^Selected \(/ }).click();
     await expect(page.getByRole('heading', { name: /^Selected fields/ })).toBeVisible();
-    await expect(page.getByLabel('Search agreement fields')).not.toBeVisible();
-    await page.getByRole('button', { name: /^Available \(/ }).click();
+    await expect(page.getByRole('heading', { name: /^Excluded fields/ })).not.toBeVisible();
+    await page.getByRole('button', { name: /^Excluded \(/ }).click();
     await expect(page.getByLabel('Search agreement fields')).toBeVisible();
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

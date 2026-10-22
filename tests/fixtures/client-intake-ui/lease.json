@@ -559,9 +559,9 @@
         "lease:lessors.*.fullName": "Synthetic value",
         "lease:lessors.*.relationType": "S/o",
         "lease:lessors.*.relationName": "Synthetic value",
-        "lease:lessors.*.age": "Synthetic value",
+        "lease:lessors.*.age": "35",
         "lease:lessors.*.address": "Synthetic value",
-        "lease:lessors.*.mobile": "Synthetic value",
+        "lease:lessors.*.mobile": "+919876543210",
         "_rowId": "00000000-0000-4000-8000-000000000001"
       }
     ],
@@ -571,9 +571,9 @@
         "lease:lessees.*.fullName": "Synthetic value",
         "lease:lessees.*.relationType": "S/o",
         "lease:lessees.*.relationName": "Synthetic value",
-        "lease:lessees.*.age": "Synthetic value",
+        "lease:lessees.*.age": "35",
         "lease:lessees.*.address": "Synthetic value",
-        "lease:lessees.*.mobile": "Synthetic value",
+        "lease:lessees.*.mobile": "+919876543210",
         "_rowId": "00000000-0000-4000-8000-000000000001"
       }
     ],

@@ -1,3 +1,4 @@
+import { inputRuleFor } from '../../shared/clientIntake/inputPolicy';
 import { describe, it, expect } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { AGREEMENT_KEYS, discoverBuiltin, flattenFields, validateSelection } from '../../shared/clientIntake';
@@ -26,7 +27,7 @@ function fixture(key: AgreementKey) {
   const seed = (schema: IntakeFormField[]): IntakeAnswers => Object.fromEntries(schema.map(f => [f.id,
     f.type === 'group' ? seed(f.children) : f.type === 'repeater' ? Array.from({ length: Math.max(1, f.constraints.minItems ?? 0) }, (_, index) => f.collection?.kind === 'scalar' ? 'Synthetic person' : { ...seed(f.children), _rowId: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}` })
       : f.type === 'date' ? '2026-10-21' : f.type === 'boolean' ? true : f.type === 'select' ? f.options[0].value
-        : ['number', 'currency'].includes(f.type) ? Math.min(f.constraints.max ?? 42, Math.max(f.constraints.min ?? 0, 42)) : 'Synthetic value']));
+        : ['number', 'currency'].includes(f.type) ? Math.min(f.constraints.max ?? 42, Math.max(f.constraints.min ?? 0, 42)) : inputRuleFor(f) === 'age' ? '35' : inputRuleFor(f) === 'positiveRate' ? '12.5%' : inputRuleFor(f) === 'phone' ? '+919876543210' : inputRuleFor(f) === 'email' ? 'person@example.com' : 'Synthetic value']));
   const answers = activeIntakeAnswers(fields, seed(fields));
   expect(validatePublicIntake(fields, answers)).toEqual([]);
   expect(() => validateIntakeAnswers(d, selection, answers, true)).not.toThrow();

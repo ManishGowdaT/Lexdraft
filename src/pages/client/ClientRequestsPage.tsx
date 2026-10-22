@@ -10,6 +10,7 @@ import { ClientListTools, ClientNoMatches } from '../../components/client/Client
 import { ClientPageHeader } from '../../components/client/ClientPrimitives';
 import { clientDate } from '../../components/client/clientFormatting';
 import { ClientCollectionNavigation } from '../../components/client/ClientCollectionNavigation';
+import { legacyIntakeError } from '../../../shared/legacyIntakeValidation';
 
 type ClientRequest = {
   id: string;
@@ -36,6 +37,7 @@ export const ClientRequestsPage: React.FC = () => {
   const [error, setError] = React.useState('');
   const [editing, setEditing] = React.useState<ClientRequest | null>(null);
   const [answers, setAnswers] = React.useState<Record<string, unknown>>({});
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [saving, setSaving] = React.useState(false);
   const savingRef = React.useRef(false);
   const responseFormRef = React.useRef<HTMLFormElement>(null);
@@ -69,6 +71,7 @@ export const ClientRequestsPage: React.FC = () => {
 
   React.useEffect(() => {
     if (!editing) return;
+    setFieldErrors({});
     responseFormRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
     responseFormRef.current?.querySelector<HTMLElement>('input, select, button')?.focus({ preventScroll: true });
   }, [editing]);
@@ -127,6 +130,9 @@ export const ClientRequestsPage: React.FC = () => {
   const submitAnswers = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!editing || savingRef.current) return;
+    const invalid = Object.fromEntries(editing.fields.flatMap(field => { const message = legacyIntakeError(field, answers[field.id]); return message ? [[field.id, message]] : []; }));
+    setFieldErrors(invalid);
+    if (Object.keys(invalid).length) { requestAnimationFrame(() => responseFormRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); return; }
     savingRef.current = true;
     setSaving(true);
     setError('');
@@ -136,8 +142,8 @@ export const ClientRequestsPage: React.FC = () => {
       const signal = controllerRef.current?.signal;
       await pendingLoadRef.current?.catch(() => undefined);
       await reload(signal).catch(loadError => { if (!signal?.aborted) handleLoadError(loadError); });
-    } catch {
-      setError('Your response could not be saved. Check required fields and try again.');
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : 'Your response could not be saved. Check required fields and try again.');
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -198,7 +204,7 @@ export const ClientRequestsPage: React.FC = () => {
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-cyan-edge)]">Additional information requested</p>
         <h2 className="mt-2 text-xl font-semibold">Update {editing.serviceTitle}</h2>
       </div>
-      {editing.fields.map(field => <label key={field.id} className="block text-sm font-medium">
+      {editing.fields.map(field => <label key={field.id} onBlur={() => { const message = legacyIntakeError(field, answers[field.id]); setFieldErrors(previous => { const next = { ...previous }; if (message) next[field.id] = message; else delete next[field.id]; return next; }); }} className="block text-sm font-medium">
         {field.label}{field.required && <span aria-hidden="true"> *</span>}{field.required && <span className="sr-only"> (required)</span>}
         {field.type === 'boolean' ? <input disabled={saving} type="checkbox" checked={Boolean(answers[field.id])} onChange={event => setAnswers(current => ({ ...current, [field.id]: event.target.checked }))} className="ml-3 size-4 align-middle" />
           : field.type === 'multiselect' ? <>
@@ -210,7 +216,8 @@ export const ClientRequestsPage: React.FC = () => {
             : field.type === 'select' ? <select disabled={saving} required={field.required} value={String(answers[field.id] ?? '')} onChange={event => setAnswers(current => ({ ...current, [field.id]: event.target.value }))} className={fieldClass}>
               <option value="">Choose…</option>{field.options.map(option => <option key={option} value={option}>{option}</option>)}
             </select>
-              : <input disabled={saving} required={field.required} type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'} value={String(answers[field.id] ?? '')} onChange={event => setAnswers(current => ({ ...current, [field.id]: event.target.value }))} className={fieldClass} />}
+              : <input aria-invalid={!!fieldErrors[field.id]} aria-describedby={fieldErrors[field.id] ? `legacy-intake-${field.id}-error` : undefined} disabled={saving} required={field.required} type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'} value={String(answers[field.id] ?? '')} onChange={event => setAnswers(current => ({ ...current, [field.id]: event.target.value }))} className={fieldClass} />}
+        {fieldErrors[field.id] && <span id={`legacy-intake-${field.id}-error`} role="alert" className="mt-1 block text-xs text-rose-700 dark:text-rose-300">{fieldErrors[field.id]}</span>}
       </label>)}
       <div className="flex flex-wrap gap-3 border-t border-[var(--color-stone-border)] pt-4">
         <button disabled={saving} className="min-h-11 client-action-primary px-5 text-sm font-semibold">{saving ? 'Saving…' : 'Send response'}</button>

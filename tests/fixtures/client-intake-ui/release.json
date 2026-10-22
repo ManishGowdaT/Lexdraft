@@ -535,7 +535,7 @@
         "release:releasors.*.name": "Synthetic value",
         "release:releasors.*.relationPrefix": "S/o",
         "release:releasors.*.relativeName": "Synthetic value",
-        "release:releasors.*.age": "Synthetic value",
+        "release:releasors.*.age": "35",
         "release:releasors.*.secondaryRelation": "Synthetic value",
         "release:releasors.*.address": "Synthetic value",
         "release:releasors.*.relationshipToReleasee": "Synthetic value",
@@ -548,7 +548,7 @@
         "release:releasees.*.name": "Synthetic value",
         "release:releasees.*.relationPrefix": "S/o",
         "release:releasees.*.relativeName": "Synthetic value",
-        "release:releasees.*.age": "Synthetic value",
+        "release:releasees.*.age": "35",
         "release:releasees.*.address": "Synthetic value",
         "_rowId": "00000000-0000-4000-8000-000000000001"
       }

@@ -609,7 +609,7 @@
     "mortgage:loan.amount_numeric": 42,
     "mortgage:loan.amount_words": "Synthetic value",
     "mortgage:repayment.due_date": "2026-10-21",
-    "mortgage:interest.rate": "Synthetic value",
+    "mortgage:interest.rate": "12.5%",
     "mortgage:interest.day": "Synthetic value",
     "mortgage:interest.month": "Synthetic value",
     "mortgage:repayment.installment_day": "Synthetic value",

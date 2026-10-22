@@ -2,6 +2,7 @@ import { matchesCondition, pathParts } from './conditions';
 import { flattenFields, validateSelection } from './selection';
 import { encodeMappedInput, validateInputValue } from './mapping';
 import type { Condition, IntakeDiscovery, IntakeField, IntakeSelection } from './types';
+import { validateAgreementInputs } from './agreementInputValidation';
 
 export type AnswerValue = string | number | boolean | null | AnswerValue[] | { [key: string]: AnswerValue };
 export type IntakeAnswers = Record<string, AnswerValue>;
@@ -87,10 +88,10 @@ function answerState(fields: SelectedIntakeField[], answers: IntakeAnswers, root
 }
 
 /** Original answers are returned unchanged; inactive answers are rejected at submission, never silently erased. */
-export function validateIntakeAnswers(discovery: IntakeDiscovery, selection: IntakeSelection, value: unknown, submit: boolean): IntakeAnswers {
+export function validateIntakeAnswers(discovery: IntakeDiscovery, selection: IntakeSelection, value: unknown, submit: boolean, semantics = submit): IntakeAnswers {
   assertAnswerEnvelope(value);
   const fields = selectedIntakeFields(discovery, selection);
-  const checkStructure = (schema: SelectedIntakeField[], answers: IntakeAnswers, repeaterRow = false): void => {
+  const checkStructure = (schema: SelectedIntakeField[], answers: IntakeAnswers, repeaterRow = false, prefix = ''): void => {
     const ids = new Set(schema.map(f => f.id));
     // Transport-only row identity; never a wizard mapping, database record ID or permission.
     if (repeaterRow && Object.hasOwn(answers, '_rowId')) {
@@ -102,12 +103,13 @@ export function validateIntakeAnswers(discovery: IntakeDiscovery, selection: Int
       const v = answers[f.id];
       if (v === undefined || v === null || v === '') continue;
       const constraints = !submit && f.control === 'repeater' ? { ...f.constraints, minItems: 0 } : f.constraints;
-      if (validateInputValue({ ...f, constraints }, v).length) throw new Error(`Invalid value for ${f.label}.`);
-      if (f.control === 'group') checkStructure(f.children, v as IntakeAnswers);
+      const issues = validateInputValue({ ...f, constraints }, v, semantics);
+      if (issues.length) throw new Error(`${prefix}${f.label}: ${issues[0]}`);
+      if (f.control === 'group') checkStructure(f.children, v as IntakeAnswers, false, `${prefix}${f.label} / `);
       if (f.control === 'repeater' && f.collection?.kind !== 'scalar') {
         const rowIds = new Set<string>();
-        (v as IntakeAnswers[]).forEach(row => {
-          checkStructure(f.children, row, true);
+        (v as IntakeAnswers[]).forEach((row, index) => {
+          checkStructure(f.children, row, true, `${prefix}${f.label} ${index + 1} / `);
           if (typeof row._rowId === 'string') { if (rowIds.has(row._rowId)) throw new Error('Repeater row identities must be unique.'); rowIds.add(row._rowId); }
         });
       }
@@ -116,6 +118,10 @@ export function validateIntakeAnswers(discovery: IntakeDiscovery, selection: Int
   checkStructure(fields, value);
   if (submit) {
     const root = answerState(fields, value);
+    if (semantics && discovery.agreement === 'house-rental') {
+      const issue = validateAgreementInputs('house-rental', root)[0];
+      if (issue) throw new Error(issue.message);
+    }
     const required = (schema: SelectedIntakeField[], answers: IntakeAnswers, row: unknown, indices: number[] = []): void => {
       for (const f of schema) {
         const v = answers[f.id];

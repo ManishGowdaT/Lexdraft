@@ -144,7 +144,7 @@
       "label": "Beneficiaries",
       "section": "Beneficiary / Guardian",
       "group": "Beneficiary details",
-      "type": "text",
+      "type": "repeater",
       "required": true,
       "options": [],
       "constraints": {
@@ -456,9 +456,23 @@
     "will:testator-name": "Synthetic value",
     "will:testator-relationship-type": "S/o",
     "will:testator-relationship-name": "Synthetic value",
-    "will:testator-age": "Synthetic value",
+    "will:testator-age": "35",
     "will:testator-address": "Synthetic value",
-    "will:beneficiaries": "Synthetic value",
+    "will:beneficiaries": [
+      {
+        "will:beneficiaries.*.fullName": "Synthetic value",
+        "will:beneficiaries.*.relationshipLine": "Synthetic value",
+        "will:beneficiaries.*.ageYears": "35",
+        "will:beneficiaries.*.isMinor": true,
+        "will:beneficiaries.*.guardian.title": "Sri.",
+        "will:beneficiaries.*.guardian.fullName": "Synthetic value",
+        "will:beneficiaries.*.guardian.relationshipType": "S/o",
+        "will:beneficiaries.*.guardian.relationshipName": "Synthetic value",
+        "will:beneficiaries.*.guardian.address": "Synthetic value",
+        "will:beneficiaries.*.guardian.relationshipToTestator": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
     "will:property-description": "Synthetic value",
     "will:boundary-east": "Synthetic value",
     "will:boundary-west": "Synthetic value",

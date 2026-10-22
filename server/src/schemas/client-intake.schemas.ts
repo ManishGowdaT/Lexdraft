@@ -9,6 +9,7 @@ export const intakeAnswersSchema = z.record(z.unknown()).superRefine((value, ctx
 export const intakeBuilderSchema = z.object({
   expectedRevision: revision,
   sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
+  builderMode: z.literal('exclude-v1').optional(),
   fields: z.array(z.object({ fieldId: z.string().min(1).max(240), required: z.boolean(), reviewAuthorized: z.literal(true).optional() }).strict()).max(1000)
 }).strict();
 export const intakePublishSchema = z.object({ expectedRevision: revision.min(1), confirmPublicRelease: z.literal(true) }).strict();

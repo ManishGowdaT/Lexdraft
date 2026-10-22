@@ -1,5 +1,7 @@
 import type { WillTabId } from '../config/agreements/willConfig';
 import type { WillWizardState } from '../types/willWizardTypes';
+import { validateAgreementInputs } from '../../shared/clientIntake/agreementInputValidation';
+import { WILL_WIZARD_TABS } from '../config/agreements/willConfig';
 
 export interface WillValidationIssue {
   path: string;
@@ -64,6 +66,12 @@ export function validateWillState(state: WillWizardState): WillValidationIssue[]
   required('schedule.boundaryNorth', 'schedule', 'North boundary', state.schedule.boundaryNorth);
   required('schedule.boundarySouth', 'schedule', 'South boundary', state.schedule.boundarySouth);
 
+  for (const issue of validateAgreementInputs('will', state)) {
+    const tab = WILL_WIZARD_TABS.find(t => t.label === issue.section);
+    let path = issue.path;
+    path = path.replace(/^beneficiaries\.(\d+)\./, (_, index: string) => `beneficiaries.${state.beneficiaries[Number(index)]?.id ?? index}.`);
+    if (tab) issues.push({ path, tabId: tab.id, message: issue.message });
+  }
   return issues;
 }
 

@@ -1,3 +1,5 @@
+import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
+import { agreementInputErrors } from '../../utils/agreementInputErrors';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
@@ -10,7 +12,7 @@ import { DEFAULT_LEASE_STATE, type LeaseAdditionalClause, type LeaseParty, type 
 import type { WizardQuestion } from '../../types/houseWizardTypes';
 import { compileLeaseAgreement, getLeaseClauseOrder } from '../../utils/LeaseAgreementCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
-import { amountToWords } from '../../../shared/amountToWords';
+import { updateAmountWords } from '../../../shared/amountToWords';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
 const errorClass = 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20';
@@ -281,7 +283,7 @@ export const LeaseAgreementWizard: React.FC = () => {
     setState(previous => {
       const updated = setLeaseValue(previous, path, value);
       return path === 'financials.totalLeaseAmount'
-        ? setLeaseValue(updated, 'financials.totalLeaseAmountWords', amountToWords(typeof value === 'boolean' ? '' : value))
+        ? setLeaseValue(updated, 'financials.totalLeaseAmountWords', updateAmountWords(previous.financials.totalLeaseAmount, previous.financials.totalLeaseAmountWords, typeof value === 'boolean' ? '' : value))
         : updated;
     });
     clearIssuesFor(path);
@@ -436,6 +438,7 @@ export const LeaseAgreementWizard: React.FC = () => {
         }
       });
     }
+    Object.assign(found, agreementInputErrors('lease', state, tabs.slice(0, end + 1).map(tab => tab.label)));
     setErrors(found);
     return found;
   };
@@ -668,7 +671,7 @@ export const LeaseAgreementWizard: React.FC = () => {
     : 'All required information is complete.';
 
   return (
-    <div className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+    <div onBlurCapture={agreementBlurValidation('lease', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       {clientPrefill.control}
       <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
         <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 sm:px-6 dark:border-slate-800">

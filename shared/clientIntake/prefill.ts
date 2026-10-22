@@ -26,7 +26,8 @@ function aliases(f: SelectedIntakeField, indices: number[]): string[] {
 /** Proposals carry only trusted field paths. No answer key is ever used as a state path. */
 export function buildPrefillChanges(source: PrefillSource, state: unknown): PrefillChange[] {
   if (source.sourceHash !== source.discovery.sourceHash || source.mappingVersion !== source.discovery.adapterVersion) throw new Error('Intake mapping version mismatch.');
-  const answers = validateIntakeAnswers(source.discovery, source.selection, source.answers, true);
+  // Previously accepted submissions remain usable; new/corrected submissions are validated on write.
+  const answers = validateIntakeAnswers(source.discovery, source.selection, source.answers, true, false);
   const changes: PrefillChange[] = [];
   const visit = (schema: SelectedIntakeField[], values: IntakeAnswers, indices: number[] = [], prefix = '') => {
     for (const f of schema) {

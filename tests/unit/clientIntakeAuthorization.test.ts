@@ -84,6 +84,13 @@ describe('Phase 6 staff authority and tampered provenance', () => {
     db.legalTemplate.findFirst.mockResolvedValue({ id: definition.templateId, status: 'active', version: '1.0', contentTemplate: '<p>Changed</p>', variables: [] });
     await expect(previewTaskIntake(partner, 'task')).rejects.toMatchObject({ statusCode: 409 });
   });
+  it('persists the exclusion-workflow marker in existing JSON without changing field selections', async () => {
+    const d = (await getIntakeBuilder(partner, 'tpl_house_rental')).discovery;
+    const fields = planFieldAddition(d.fields, [], 'house-rental:propertyAddress').next;
+    db.clientIntakeConfiguration.findUnique.mockResolvedValue({ revision: 1 });
+    await saveIntakeBuilder(partner, d.templateId, { expectedRevision: 0, sourceHash: d.sourceHash, fields, builderMode: 'exclude-v1' });
+    expect(db.clientIntakeConfiguration.create).toHaveBeenCalledWith({ data: expect.objectContaining({ selection: expect.objectContaining({ fields, builderMode: 'exclude-v1' }) }) });
+  });
   it('persists partner review authorization and publishes a new immutable version without updating old definitions', async () => {
     const d = (await getIntakeBuilder(partner, 'tpl_house_rental')).discovery;
     const plan = planFieldAddition(d.fields, [], 'house-rental:pets');

@@ -2,6 +2,7 @@ import type { IntakeAnswers, AnswerValue } from '../../../shared/clientIntake/su
 import { validateInputValue } from '../../../shared/clientIntake/mapping';
 import type { IntakeField } from '../../../shared/clientIntake/types';
 import type { FormCondition, IntakeFormField } from './IntakeFormFields';
+import { validateSemanticInput } from '../../../shared/inputValidation';
 
 export function findAnswer(answers: IntakeAnswers, id: string): AnswerValue | undefined {
   if (Object.hasOwn(answers, id)) return answers[id];
@@ -50,6 +51,12 @@ export function validatePublicIntake(fields: IntakeFormField[], answers: IntakeA
       if (emptyAnswer(v)) { if (f.required) errors.push(`${label} is required.`); return; }
       const issues = validateInputValue({ ...f, control: f.type } as unknown as IntakeField, v);
       if (issues.length) errors.push(`${label}: ${issues[0]}`);
+      if (f.id === 'house-rental:landlords' && answers['house-rental:landlordType'] === 'individual' && Array.isArray(v)) v.forEach((entry, index) => {
+        const issue = validateSemanticInput('person', entry); if (issue) errors.push(`${label}: entry ${index + 1}: ${issue}`);
+      });
+      if (f.id === 'house-rental:guarantorName' && answers['house-rental:guarantorType'] === 'individual') {
+        const issue = validateSemanticInput('person', v); if (issue) errors.push(`${label}: ${issue}`);
+      }
       if (f.type === 'group') visit(f.children, answerObject(v), `${label} / `, row);
       if (f.type === 'repeater' && Array.isArray(v) && f.collection?.kind !== 'scalar') v.forEach((r, i) => visit(f.children, answerObject(r), `${label} ${i + 1} / `, answerObject(r)));
     });

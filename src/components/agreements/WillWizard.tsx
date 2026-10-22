@@ -1,3 +1,4 @@
+import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
@@ -531,13 +532,13 @@ export const WillWizard: React.FC = () => {
       const repeatedField = `witnessEntries.${index}.name`;
       const legacyField = index === 0 ? 'witnesses.witness1Name' : 'witnesses.witness2Name';
       return <div key={witness.id} className="flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-        <label htmlFor={`will-witness-${witness.id}`} className="min-w-0 flex-1 text-sm font-semibold">Witness {index + 1} name<input id={`will-witness-${witness.id}`} value={witness.name} disabled={saving || Boolean(generatedDocumentId)} onFocus={() => scrollPreviewTo({ fieldKey: state.witnessEntries?.length ? repeatedField : legacyField, smooth: true, flash: true })} onChange={event => updateWitnessRows(getWillWitnessRows(stateRef.current).map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row))} className={`${inputClass} mt-1`} /></label>
+        <label htmlFor={`will-witness-${witness.id}`} className="min-w-0 flex-1 text-sm font-semibold">Witness {index + 1} name<input data-input-path={repeatedField} aria-invalid={!!errors[repeatedField]} aria-describedby={errors[repeatedField] ? `will-witness-${witness.id}-error` : undefined} id={`will-witness-${witness.id}`} value={witness.name} disabled={saving || Boolean(generatedDocumentId)} onFocus={() => scrollPreviewTo({ fieldKey: state.witnessEntries?.length ? repeatedField : legacyField, smooth: true, flash: true })} onChange={event => updateWitnessRows(getWillWitnessRows(stateRef.current).map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row))} className={`${inputClass} mt-1`} />{errors[repeatedField] && <span id={`will-witness-${witness.id}-error`} className="mt-1 block text-xs text-rose-700" role="alert">{errors[repeatedField]}</span>}</label>
         {index >= 2 && <button type="button" disabled={saving || Boolean(generatedDocumentId)} aria-label={`Remove witness ${index + 1}`} onClick={() => { if (witness.name.trim() && !window.confirm(`Remove witness ${index + 1} and its name?`)) return; updateWitnessRows(getWillWitnessRows(stateRef.current).filter((_, rowIndex) => rowIndex !== index)); }} className="mb-0.5 rounded-md p-2 text-slate-500 hover:text-rose-600 disabled:opacity-50"><Trash2 size={16} /></button>}
       </div>;
     })}
     <button type="button" disabled={saving || Boolean(generatedDocumentId)} onClick={() => updateWitnessRows([...getWillWitnessRows(stateRef.current), createWillWitness()])} className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-800 dark:text-blue-200 dark:hover:bg-blue-950"><Plus size={15} /> Add witness</button>
   </div>;
-  return <div className="flex h-full max-h-full flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+  return <div onBlurCapture={agreementBlurValidation('will', state, setErrors)} className="flex h-full max-h-full flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {clientPrefill.control}
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 sm:px-6 dark:border-slate-800">

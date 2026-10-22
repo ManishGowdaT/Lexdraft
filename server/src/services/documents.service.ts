@@ -47,6 +47,9 @@ import { TRUST_DEED_HTML_POLICY } from '../../../shared/trustDeedStyles';
 import { MORTGAGE_DEED_HTML_POLICY } from '../../../shared/mortgageDeedStyles';
 import { MORTGAGE_DEED_TEMPLATE_ID } from '../../../shared/agreementTemplateIds';
 import { ensureMortgageDeedTemplate } from './mortgageDeedTemplate.service';
+import { agreementStateFromVariables, validateAgreementInputs } from '../../../shared/clientIntake/agreementInputValidation';
+import { resolveBuiltin } from '../../../shared/clientIntake/discovery';
+import { legacyIntakeError } from '../../../shared/legacyIntakeValidation';
 
 // ─── Document Service ─────────────────────────────────────────────────────────
 
@@ -538,6 +541,12 @@ export const generateDocument = async (
     }
   }
 
+  const agreementKey = resolveBuiltin({ organizationId, templateId: template.id, templateVersion: template.version, documentType: template.documentType ?? undefined });
+  if (agreementKey) {
+    const formatIssues = validateAgreementInputs(agreementKey, agreementStateFromVariables(data.variables));
+    if (formatIssues.length) throw new AppError(formatIssues[0].message, 422);
+  }
+
   // SPA no longer uses the legacy PDF-master variable contract. Older
   // organizations can still have those obsolete grouped keys persisted on
   // the template, so validate canonical wizard inputs and the compiled HTML
@@ -652,6 +661,8 @@ export const generateDocument = async (
     const hasDefault = v.defaultValue !== undefined && v.defaultValue !== null && String(v.defaultValue).trim() !== '';
 
     if (hasProvided) {
+      const formatError = legacyIntakeError({ type: v.type, required: false }, val);
+      if (formatError) throw new AppError(`${v.label}: ${formatError}`, 422);
       resolvedVariables[v.key] = String(val);
     } else if (hasDefault) {
       resolvedVariables[v.key] = String(v.defaultValue);

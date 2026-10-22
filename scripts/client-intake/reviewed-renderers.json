@@ -1,11 +1,11 @@
 {
-  "src/components/agreements/AgreementOfSaleWizard.tsx": "82761f2eb092297d1754fbe0d67368f7a31725526b223409ea92104715f3e78d",
-  "src/components/agreements/GiftDeedWizard.tsx": "a17e04f522cf36865bc52ba0112f43befdcbac3c84f36e266d54e2e9b477bfe1",
-  "src/components/agreements/HouseRentalWizard.tsx": "e8b2cdecf47230f34aa58301e9fc9fa422af388f2c4cc8aca1accec9cfb0ee8c",
-  "src/components/agreements/LeaseAgreementWizard.tsx": "51de4a4b1c14488c59207b0c94d87268ec38d3850b001cb205d32b18bd75a298",
-  "src/components/agreements/MortgageDeedWizard.tsx": "6337c8f6a7b185d21d03fee09496274e35b085ecd9f01bf4b682f7503bcf6234",
-  "src/components/agreements/ReleaseDeedWizard.tsx": "d0bcfd664d4324c823f2eb4a4199fccac2fb3560b5d1585c0eef0908d50507c5",
-  "src/components/agreements/SpecialPowerOfAttorneyWizard.tsx": "7b763771f8dd0f5778a72e6ef7572e8c5ef398308617f2fcb1b3461075169776",
-  "src/components/agreements/TrustDeedWizard.tsx": "9d3a104f67891d04731e8b8ded4c64b1fb4be89ee40e1dbfa7ed86fbef4e9ba5",
-  "src/components/agreements/WillWizard.tsx": "ba180b34244ebeee1cdac5f38ccbbc90db48866105f120153b3c64778cb59fe6"
+  "src/components/agreements/AgreementOfSaleWizard.tsx": "46bb29a74d3acd08d42e462df824a6314390d2f68776a0ff54ef6e7431322b83",
+  "src/components/agreements/GiftDeedWizard.tsx": "04bc625142a91df87a531e09fb76cc8aad74c94eb6ad2722fc45d88cf9107be9",
+  "src/components/agreements/HouseRentalWizard.tsx": "b965c8e974b6bb3209335bf831264e2bae61fd55d650a8cb70670560047d1e0a",
+  "src/components/agreements/LeaseAgreementWizard.tsx": "e05736cdfc92781db7ec259c332015b374d26aedee9ec211950b009d72900c27",
+  "src/components/agreements/MortgageDeedWizard.tsx": "c0146c3e06f6e3d2fdc83ccba79ac0b469a6d6bc9b8f6ecb4700c8e1fd0b0be6",
+  "src/components/agreements/ReleaseDeedWizard.tsx": "3e2f0ea02695c8b77895bc1db5cfb4ae8d9e578ed433fc2920d41055ad220cbf",
+  "src/components/agreements/SpecialPowerOfAttorneyWizard.tsx": "062a728ad3592dde00058738e5bb4886950b98330a38eb564aab2df6fb043306",
+  "src/components/agreements/TrustDeedWizard.tsx": "1c1405da77c3c1ed90c177bbd8054c521afc68320a1138326f8ec0693993a1b7",
+  "src/components/agreements/WillWizard.tsx": "2b3fe284a624b17aa5a34b3efe99e5557a8f51ea202203889e2fe873f4a3ccb3"
 }

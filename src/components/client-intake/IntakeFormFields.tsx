@@ -3,6 +3,8 @@ import { GuidedIntakeEntries } from './GuidedIntakeEntries';
 import { isIntakeFieldActive } from './intakeFormPolicy';
 import type { FieldConstraints, FieldControl, Scalar } from '../../../shared/clientIntake/types';
 import type { AnswerValue, IntakeAnswers } from '../../../shared/clientIntake/submission';
+import { validateInputValue } from '../../../shared/clientIntake/mapping';
+import type { IntakeField } from '../../../shared/clientIntake/types';
 
 export type FormCondition = { op: 'constant'; value: boolean }
   | { op: 'all' | 'any'; conditions: FormCondition[] }
@@ -20,12 +22,14 @@ export function IntakeFormFields({ fields, answers, onChange, root = answers, ro
   fields: IntakeFormField[]; answers: IntakeAnswers; onChange: (answers: IntakeAnswers) => void; root?: IntakeAnswers; row?: IntakeAnswers; compact?: boolean; errors?: string[]; labelPrefix?: string;
 }) {
   const prefix = React.useId();
+  const [touched, setTouched] = React.useState<Record<string, boolean>>({});
   return <div className={compact ? "grid min-w-0 gap-4 sm:grid-cols-2" : "space-y-4"}>{fields.map((f, index) => {
     if (f.condition && !isIntakeFieldActive(f.condition, root, row)) return null;
     const id = `${prefix}-${index}`;
     const value = answers[f.id];
     const path = labelPrefix + f.label;
-    const fieldError = errors.find(error => error.startsWith(path + ' is required.') || error.startsWith(path + ':'));
+    const fieldError = errors.find(error => error.startsWith(path + ' is required.') || error.startsWith(path + ':'))
+      ?? (touched[f.id] ? (f.required && (value === undefined || value === null || typeof value === 'string' && !value.trim()) ? `${path} is required.` : validateInputValue({ ...f, control: f.type } as unknown as IntakeField, value)[0]) : undefined);
     const describedBy = [f.helpText ? id + '-help' : '', fieldError ? id + '-error' : ''].filter(Boolean).join(' ') || undefined;
     const accessibility = { 'aria-invalid': fieldError ? true : undefined, 'aria-describedby': describedBy };
     const set = (v: AnswerValue) => onChange({ ...answers, [f.id]: v });
@@ -66,11 +70,11 @@ export function IntakeFormFields({ fields, answers, onChange, root = answers, ro
         <button id={`${id}-add`} type="button" disabled={rows.length >= max} onClick={() => { set([...rows, f.collection?.kind === 'scalar' ? '' : { _rowId: crypto.randomUUID() }]); if (compact) requestAnimationFrame(() => { const entries = document.getElementById(id + '-group')?.querySelectorAll<HTMLDetailsElement>(':scope > details'); const last = entries?.[entries.length - 1]; last?.querySelector<HTMLElement>('input, select, textarea, summary')?.focus(); }); }} className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm disabled:opacity-50 dark:border-slate-600">+ Add {f.label.toLowerCase()}</button>
       </fieldset>;
     }
-    return <div key={f.id} className={compact && f.type === 'multiline' ? 'min-w-0 sm:col-span-2' : 'min-w-0'}><label htmlFor={id} className="block text-sm font-medium">{title}</label>
+    return <div key={f.id} onBlur={() => setTouched(previous => ({ ...previous, [f.id]: true }))} className={compact && f.type === 'multiline' ? 'min-w-0 sm:col-span-2' : 'min-w-0'}><label htmlFor={id} className="block text-sm font-medium">{title}</label>
       {f.type === 'boolean' ? <select {...accessibility} aria-required={f.required} id={id} className={input} value={value === true ? 'true' : value === false ? 'false' : ''} onChange={e => set(e.target.value === '' ? null : e.target.value === 'true')}><option value="">Choose an answer</option><option value="true">Yes</option><option value="false">No</option></select>
         : f.type === 'select' ? <select {...accessibility} aria-required={f.required} id={id} className={input} value={typeof value === 'string' ? value : ''} onChange={e => set(e.target.value)}><option value="">Select an option</option>{f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
           : f.type === 'multiline' ? <textarea {...accessibility} aria-required={f.required} id={id} className={input} maxLength={f.constraints.maxLength ?? 2000} value={typeof value === 'string' ? value : ''} onChange={e => set(e.target.value)} />
-            : <input {...accessibility} aria-required={f.required} id={id} className={input} type={f.type === 'date' ? 'date' : ['number', 'currency'].includes(f.type) ? 'number' : 'text'} step={f.constraints.integer ? 1 : 'any'} min={f.constraints.min} max={f.constraints.max} maxLength={f.constraints.maxLength ?? 2000} value={typeof value === 'string' || typeof value === 'number' ? value : ''} onChange={e => set(['number', 'currency'].includes(f.type) ? e.target.value === '' ? null : Number(e.target.value) : e.target.value)} />}
+            : <input {...accessibility} aria-required={f.required} id={id} className={input} type={f.type === 'date' ? 'date' : 'text'} inputMode={['number', 'currency'].includes(f.type) ? f.constraints.integer ? 'numeric' : 'decimal' : undefined} maxLength={f.constraints.maxLength ?? 2000} value={typeof value === 'string' || typeof value === 'number' ? value : ''} onChange={e => set(['number', 'currency'].includes(f.type) ? e.target.value === '' ? null : /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(e.target.value) && Number.isFinite(Number(e.target.value)) ? Number(e.target.value) : e.target.value : e.target.value)} />}
       {fieldError && <p id={`${id}-error`} className="mt-1 text-xs text-rose-700 dark:text-rose-300">{fieldError}</p>}
       {f.helpText && <p id={`${id}-help`} className="mt-1 text-xs text-slate-500">{f.helpText}</p>}
     </div>;
