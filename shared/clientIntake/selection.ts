@@ -1,4 +1,5 @@
 import { conditionPaths, pathParts } from './conditions';
+import { canCollectField, needsPartnerReview } from './collectionPolicy';
 import type { IntakeDiscovery, IntakeField, IntakeSelection, SelectionIssue } from './types';
 
 export function flattenFields(fields: readonly IntakeField[], depth = 0): IntakeField[] {
@@ -31,7 +32,8 @@ export function validateSelection(discovery: IntakeDiscovery, selection: IntakeS
     if (!f) { issues.push({ code: 'UNKNOWN_FIELD', fieldId: s.fieldId, message: 'This field does not belong to the selected agreement.' }); continue; }
     if (chosen.has(f.id)) issues.push({ code: 'DUPLICATE_FIELD', fieldId: f.id, message: 'Select a field only once.' });
     chosen.add(f.id);
-    if (!f.publishable || f.owner !== 'client') issues.push({ code: 'RESTRICTED_FIELD', fieldId: f.id, message: f.lockedReason || 'This field is internal.' });
+    if (!canCollectField(f)) issues.push({ code: 'RESTRICTED_FIELD', fieldId: f.id, message: f.lockedReason || 'This field is internal.' });
+    if (needsPartnerReview(f) && s.reviewAuthorized !== true) issues.push({ code: 'REVIEW_AUTHORIZATION_REQUIRED', fieldId: f.id, message: 'Authorize client collection; the legal team must verify this answer.' });
     if (f.requiredPolicy === 'required' && !s.required || f.requiredPolicy === 'optional' && s.required) {
       issues.push({ code: 'REQUIRED_POLICY', fieldId: f.id, message: 'This required setting conflicts with the agreement rules.' });
     }
@@ -60,7 +62,7 @@ export function assertDiscovery(discovery: IntakeDiscovery): void {
   for (const f of fields) {
     if (!f.id || ids.has(f.id)) throw new Error('Duplicate or missing intake ID.');
     ids.add(f.id); pathParts(f.mapping.statePath, true);
-    if (f.publishable && (f.owner !== 'client' || f.lockedReason)) throw new Error('Invalid publication policy.');
+    if (f.publishable && !canCollectField(f)) throw new Error('Invalid publication policy.');
     if (f.condition) for (const d of conditionPaths(f.condition)) pathParts(d.path);
     for (const alias of f.mapping.firstRowAliases || []) pathParts(alias);
     for (const alias of f.mapping.rowAliases || []) {

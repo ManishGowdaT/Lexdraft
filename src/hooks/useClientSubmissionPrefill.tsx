@@ -1,4 +1,6 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowRight, FileInput, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { api } from '../services/api';
 import { useApp } from '../context/AppContext';
 import { applyPrefill, buildPrefillChanges, type PrefillSource } from '../../shared/clientIntake/prefill';
@@ -23,6 +25,7 @@ export function useClientSubmissionPrefill<T extends object>({ state, getState, 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   const [notice, setNotice] = React.useState('');
+  const [appliedIdentity, setAppliedIdentity] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<string[]>([]);
   const [confirmed, setConfirmed] = React.useState(false);
   const [previewState, setPreviewState] = React.useState<T | null>(null);
@@ -32,15 +35,16 @@ export function useClientSubmissionPrefill<T extends object>({ state, getState, 
   const dialog = React.useRef<HTMLDialogElement>(null);
   const task = tasks.find(t => t.id === taskId);
   const locked = blocked || !!task?.documentId;
+  const valuesApplied = appliedIdentity === identity;
   React.useEffect(() => {
-    receipt.current = null; setSource(null); setOpen(false); setError(''); setNotice(''); sequence.current++;
+    receipt.current = null; setSource(null); setOpen(false); setError(''); setNotice(''); setAppliedIdentity(null); sequence.current++;
   }, [identity]);
   React.useEffect(() => {
     if (open) { dialog.current?.showModal(); dialog.current?.querySelector<HTMLElement>('button, input')?.focus(); }
     else { dialog.current?.close(); }
   }, [open]);
   const load = async () => {
-    const request = ++sequence.current; setBusy(true); setError('');
+    const request = ++sequence.current; setBusy(true); setError(''); setNotice('');
     try {
       const response = await api.get(`/tasks/${encodeURIComponent(taskId!)}/client-intake`);
       if (request !== sequence.current) return;
@@ -59,14 +63,16 @@ export function useClientSubmissionPrefill<T extends object>({ state, getState, 
   const close = () => { setOpen(false); trigger.current?.focus(); };
   const apply = () => {
     if (!source || !previewState || locked) return;
+    setError(''); setNotice('');
     try {
       if (JSON.stringify(getState()) !== JSON.stringify(previewState)) throw new Error('The draft changed after preview. Close and reload the client submission before applying.');
       const result = applyPrefill(source, getState(), defaults.current.value, selected, confirmed);
-      if (!result.fieldIds.length) { setNotice('These values are already present. No draft changes were needed.'); close(); return; }
+      if (!result.fieldIds.length) { if (changes.length > 0 && changes.every(c => c.unchanged)) setAppliedIdentity(identity); setNotice('These values are already present. No draft changes were needed.'); close(); return; }
       onApply(result.state as T);
       const prior = receipt.current?.identity === identity && receipt.current.source.submissionId === source.submissionId ? receipt.current.fields : [];
       const priorPaths = receipt.current?.identity === identity && receipt.current.source.submissionId === source.submissionId ? receipt.current.paths : [];
       receipt.current = { identity, source, fields: [...new Set([...prior, ...result.fieldIds])], paths: [...new Set([...priorPaths, ...result.paths])] };
+      setAppliedIdentity(identity);
       setNotice('Client values applied. Verify all fields and complete the remaining details before saving.'); close();
     } catch (e) { setError((e as Error).message); }
   };
@@ -86,8 +92,10 @@ export function useClientSubmissionPrefill<T extends object>({ state, getState, 
     return doc;
   };
   const hasConflicts = changes.some(c => selected.includes(c.id) && c.conflict);
-  const control = !taskId || !task?.acceptedIntakeSubmissionId ? null : <section className="w-full shrink-0 border-b border-slate-200 bg-sky-50/60 px-4 py-3 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-    <div className="flex flex-wrap items-center gap-3"><button ref={trigger} type="button" disabled={busy || locked} onClick={() => void load()} className={button}>{busy ? 'Loading client submission…' : 'Autofill from Client Submission'}</button><p className="text-xs text-slate-500">{locked ? 'A document is already saved. Continue revisions in the editor.' : 'Preview exact task-linked answers. Existing values stay protected.'}</p></div>
+  const control = !taskId || !task?.acceptedIntakeSubmissionId ? null : createPortal(<section aria-label="Client submission autofill" className="fixed right-3 z-30 w-[min(21rem,calc(100vw-1.5rem))] rounded-2xl border border-blue-200 bg-white p-3 text-slate-900 shadow-[0_12px_40px_-12px_rgba(15,23,42,0.35)] sm:right-6 sm:p-4 dark:border-blue-800 dark:bg-slate-900 dark:text-slate-100" style={{ bottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))' }}>
+    <div className="mb-3 hidden items-start gap-3 sm:flex"><span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><FileInput size={20} /></span><div><p className="text-sm font-semibold">{locked ? 'Client submission linked' : valuesApplied ? 'Client values applied' : 'Client submission ready'}</p><p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{locked ? 'Continue revisions in the saved document editor.' : valuesApplied ? 'Review the filled details and complete any remaining fields.' : 'Bring the client’s answers into this agreement.'}</p></div></div>
+    <button ref={trigger} type="button" disabled={busy || locked} onClick={() => void load()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-3 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600 disabled:shadow-none motion-reduce:transition-none dark:bg-blue-600 dark:hover:bg-blue-500 dark:focus-visible:outline-blue-300 dark:disabled:bg-slate-800 dark:disabled:text-slate-400">{busy ? <LoaderCircle size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <FileInput size={17} aria-hidden="true" className="shrink-0 sm:hidden" />}<span>{busy ? 'Loading client submission…' : valuesApplied ? 'Review client answers' : 'Autofill from Client Submission'}</span>{!busy && <ArrowRight size={16} aria-hidden="true" className="shrink-0" />}</button>
+    <p className="mt-2 flex items-center justify-center gap-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300"><ShieldCheck size={14} aria-hidden="true" className="shrink-0" />{locked ? 'Saved document protected' : valuesApplied ? 'Applied to this draft · Review before saving' : 'Review before applying · Existing values protected'}</p>
     {error && <p role="alert" className="mt-2 text-sm text-rose-700 dark:text-rose-300">{error}</p>}{notice && <p role="status" className="mt-2 text-sm text-sky-800 dark:text-sky-200">{notice}</p>}
     <dialog ref={dialog} onCancel={e => { e.preventDefault(); close(); }} onClose={() => setOpen(false)} aria-labelledby="client-prefill-heading" className="m-auto max-h-[85vh] w-[min(94vw,60rem)] overflow-auto rounded-xl border border-slate-300 bg-white p-5 text-slate-900 backdrop:bg-slate-950/50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
       <header className="flex items-start justify-between gap-4"><div><h2 id="client-prefill-heading" className="text-lg font-semibold">Review client autofill</h2><p className="mt-1 text-sm text-slate-500">Accepted submission revision {source?.revision}. Empty fields are selected; existing values require deliberate selection.</p></div><button type="button" className={button} onClick={close}>Close</button></header>
@@ -98,6 +106,6 @@ export function useClientSubmissionPrefill<T extends object>({ state, getState, 
       {hasConflicts && <label className="mb-4 flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>Replace only the existing values I explicitly selected, including their linked legacy fields.</span></label>}
       <button type="button" disabled={!selected.length || hasConflicts && !confirmed} onClick={apply} className={`${button} bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900`}>Apply selected client values</button>
     </dialog>
-  </section>;
+  </section>, document.body);
   return { control, generateDocument };
 }

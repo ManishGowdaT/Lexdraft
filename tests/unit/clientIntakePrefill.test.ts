@@ -3,6 +3,8 @@ import { AGREEMENT_KEYS, discoverBuiltin, flattenFields, encodeMappedInput, read
 import { applyPrefill, buildPrefillChanges, type PrefillSource } from '../../shared/clientIntake/prefill';
 import { validateIntakeAnswers } from '../../shared/clientIntake/submission';
 import type { AgreementKey, IntakeField } from '../../shared/clientIntake/types';
+import { needsPartnerReview } from '../../shared/clientIntake/collectionPolicy';
+import { planFieldAddition } from '../../shared/clientIntake/builderSelection';
 import snapshots from '../../docs/evidence/client-intake-phase0/default-state-snapshots.json';
 import { compileHouseAgreement } from '../../src/utils/HouseAgreementCompiler';
 import { compileAgreementOfSale } from '../../src/utils/AgreementOfSaleCompiler';
@@ -29,6 +31,22 @@ function set(o: any, path: string, value: any) { const keys = path.split('.'); l
 const compilers: Record<AgreementKey, (state: any) => string> = { 'house-rental': compileHouseAgreement, sale: compileAgreementOfSale, gift: compileGiftDeed, release: compileReleaseDeed, mortgage: compileMortgageDeed, trust: compileTrustDeed, will: compileWill, lease: compileLeaseAgreement, spa: compileSpecialPowerOfAttorney };
 
 describe('Phase 6 exact-state and compiler parity', () => {
+  it.each(AGREEMENT_KEYS.filter(key => key !== 'spa'))('%s partner-authorized input follows the original mapping and compiles identically', key => {
+    const d = discovery(key), field = flattenFields(d.fields).find(f => needsPartnerReview(f) && !f.condition && !f.children.length)!;
+    const plan = planFieldAddition(d.fields, [], field.id);
+    const value = example(field);
+    const s = source(key, [field.sourceId], { [field.sourceId]: value });
+    s.selection.fields = plan.next;
+    const baseline = JSON.parse(readFileSync(`docs/evidence/client-intake-phase0/baselines/${key}.state.json`, 'utf8'));
+    const manual = structuredClone(baseline); set(manual, field.mapping.statePath, encodeMappedInput(field, value));
+    const originalAnswers = JSON.stringify(s.answers), originalState = JSON.stringify(baseline);
+    const proposals = buildPrefillChanges(s, baseline);
+    const result = applyPrefill(s, baseline, (snapshots as any)[key].defaults, proposals.map(p => p.id), true);
+    expect(result.state).toEqual(manual);
+    expect(compilers[key](result.state)).toBe(compilers[key](manual));
+    expect(JSON.stringify(s.answers)).toBe(originalAnswers);
+    expect(JSON.stringify(baseline)).toBe(originalState);
+  });
   it.each(AGREEMENT_KEYS)('%s manual and autofilled final state compile identically', key => {
     const field = discovery(key).fields.find(f => f.publishable && f.control === 'text' && !f.condition && !f.children.length && !f.dependencies.length)!;
     expect(field, 'Unconditional factual text input').toBeTruthy();

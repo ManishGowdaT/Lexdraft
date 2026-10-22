@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
   user: { findFirst: vi.fn() }, legalTemplate: { findFirst: vi.fn() },
-  clientIntakeConfiguration: { findFirst: vi.fn() }, workflowTask: { findFirst: vi.fn() }, documentIntakePrefill: { create: vi.fn() },
+  clientIntakeConfiguration: { findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn() },
+  clientIntakeDefinition: { findFirst: vi.fn(), create: vi.fn() }, workflowTask: { findFirst: vi.fn() }, documentIntakePrefill: { create: vi.fn() },
   $transaction: vi.fn(),
 }));
 vi.mock('../../server/src/lib/prisma', () => ({ prisma: db }));
 vi.mock('../../server/src/config/env', () => ({ env: { CLIENT_REQUESTS_ENABLED: 'true', CLIENT_INTAKE_ENABLED: 'true' } }));
 vi.mock('../../server/src/middlewares/errorHandler', () => ({ AppError: class extends Error { constructor(message: string, public statusCode: number) { super(message); } } }));
-import { getIntakeBuilder, intakeHash, previewTaskIntake, recordIntakePrefill } from '../../server/src/services/client-intake.service';
+import { getIntakeBuilder, intakeHash, previewTaskIntake, recordIntakePrefill, saveIntakeBuilder, publishIntakeBuilder } from '../../server/src/services/client-intake.service';
+import legacy from '../../server/src/services/client-intake-legacy-v1.json';
+import { planFieldAddition } from '../../shared/clientIntake/builderSelection';
 
 describe('Phase 6 staff authority and tampered provenance', () => {
   const partner = { userId: 'partner', organizationId: 'org', role: 'BOSS' };
@@ -66,5 +69,40 @@ describe('Phase 6 staff authority and tampered provenance', () => {
   it('records exact source, concrete path and saved version after authorization', async () => {
     task.documentId = 'doc'; await recordIntakePrefill(db as any, partner, doc as any, input);
     expect(db.documentIntakePrefill.create).toHaveBeenCalledWith({ data: expect.objectContaining({ taskId: 'task', submissionId: 'submission', documentVersion: 1, appliedPaths: ['propertyAddress'], actorId: 'partner' }) });
+  });
+  it('preserves assigned-task autofill from an immutable pre-policy publication, but rejects real source changes', async () => {
+    const old = legacy.find(d => d.agreement === 'house-rental')!;
+    const hash = intakeHash({ adapterHash: old.sourceHash, content: '<p>Fixture</p>', variables: [] });
+    definition.sourceHash = hash; definition.adapterVersion = old.adapterVersion;
+    definition.discovery = { ...definition.discovery, fields: structuredClone(old.fields), adapterVersion: old.adapterVersion, sourceHash: hash };
+    definition.selection.sourceHash = hash;
+    const before = JSON.stringify(task.acceptedIntakeSubmission.answers);
+    const result = await previewTaskIntake({ ...partner, userId: 'lawyer', role: 'EMPLOYEE' }, 'task');
+    expect(result.sourceHash).toBe(hash);
+    expect(result.discovery.adapterVersion).toBe('1.1.0');
+    expect(JSON.stringify(task.acceptedIntakeSubmission.answers)).toBe(before);
+    db.legalTemplate.findFirst.mockResolvedValue({ id: definition.templateId, status: 'active', version: '1.0', contentTemplate: '<p>Changed</p>', variables: [] });
+    await expect(previewTaskIntake(partner, 'task')).rejects.toMatchObject({ statusCode: 409 });
+  });
+  it('persists partner review authorization and publishes a new immutable version without updating old definitions', async () => {
+    const d = (await getIntakeBuilder(partner, 'tpl_house_rental')).discovery;
+    const plan = planFieldAddition(d.fields, [], 'house-rental:pets');
+    const selection = { organizationId: 'org', templateId: d.templateId, templateVersion: '1.0', sourceHash: d.sourceHash, fields: plan.next };
+    const draft = { id: 'config', revision: 1, sourceHash: d.sourceHash, selection };
+    db.clientIntakeConfiguration.findUnique.mockResolvedValue(draft);
+    db.clientIntakeConfiguration.findFirst.mockResolvedValue(draft);
+    db.clientIntakeConfiguration.updateMany.mockResolvedValue({ count: 1 });
+    db.legalTemplate.findFirst.mockResolvedValue({ id: d.templateId, organizationId: 'org', status: 'active', version: '1.0', contentTemplate: '<p>Fixture</p>', variables: [], clientCatalogVisibility: 'PUBLIC', clientTitle: 'House rental', clientDescription: 'A published rental service.', clientCategory: 'Property' });
+    await expect(saveIntakeBuilder(partner, d.templateId, { expectedRevision: 0, sourceHash: d.sourceHash, fields: plan.next.map(({ fieldId, required }) => ({ fieldId, required })) })).rejects.toMatchObject({ statusCode: 422 });
+    expect(db.clientIntakeConfiguration.create).not.toHaveBeenCalled();
+    await saveIntakeBuilder(partner, d.templateId, { expectedRevision: 0, sourceHash: d.sourceHash, fields: plan.next });
+    expect(db.clientIntakeConfiguration.create).toHaveBeenCalledWith({ data: expect.objectContaining({ selection }) });
+    db.clientIntakeDefinition.findFirst.mockResolvedValue({ id: 'old', version: 4 });
+    db.clientIntakeDefinition.create.mockResolvedValue({ id: 'new', version: 5 });
+    expect(await publishIntakeBuilder(partner, d.templateId, 1)).toMatchObject({ definitionId: 'new', version: 5 });
+    expect(db.clientIntakeDefinition.create).toHaveBeenCalledWith({ data: expect.objectContaining({ version: 5, selection, createdById: 'partner' }) });
+    db.clientIntakeConfiguration.updateMany.mockResolvedValue({ count: 0 });
+    await expect(saveIntakeBuilder(partner, d.templateId, { expectedRevision: 1, sourceHash: d.sourceHash, fields: plan.next })).rejects.toMatchObject({ statusCode: 409 });
+    await expect(saveIntakeBuilder({ ...partner, role: 'CLIENT' }, d.templateId, { expectedRevision: 1, sourceHash: d.sourceHash, fields: plan.next })).rejects.toMatchObject({ statusCode: 403 });
   });
 });

@@ -11,6 +11,7 @@ import type { IntakeDiscovery, IntakeSelection } from '../../../shared/clientInt
 import { toPublicClientCatalogItem } from './client-catalog.policy';
 import type { IntakePrefillInput } from '../schemas/client-intake.schemas';
 import { buildPrefillChanges } from '../../../shared/clientIntake/prefill';
+import { isCompatibleLegacyIntake } from './client-intake-compatibility';
 
 type DB = Prisma.TransactionClient;
 export interface IntakeActor { userId: string; organizationId: string; role: string }
@@ -54,9 +55,9 @@ function validateAnswers(def: { discovery: unknown; selection: unknown }, answer
   try { return validateIntakeAnswers(d, s, answers, submit); }
   catch (e) { throw new AppError((e as Error).message, 422); }
 }
-async function assertCurrent(db: DB, def: { organizationId: string; templateId: string; sourceHash: string }) {
+async function assertCurrent(db: DB, def: { organizationId: string; templateId: string; sourceHash: string; discovery: unknown }) {
   const current = await discovery(db, def.organizationId, def.templateId);
-  if (current.discovery.sourceHash !== def.sourceHash) throw new AppError('The agreement source changed. Ask the partner to publish a compatible intake.', 409);
+  if (current.discovery.sourceHash !== def.sourceHash && !isCompatibleLegacyIntake(def, current.discovery, current.template)) throw new AppError('The agreement source changed. Ask the partner to publish a compatible intake.', 409);
   return current;
 }
 async function available(db: DB, organizationId: string, templateId: string) {

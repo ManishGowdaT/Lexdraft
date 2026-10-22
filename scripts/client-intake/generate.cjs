@@ -41,9 +41,10 @@ function predicate(fn){
  };
  return parse(arrow.body);
 }
-function paths(c){if(!c||c.op==='constant')return [];if(c.conditions)return c.conditions.flatMap(paths);return c.scope==='row'?[]:[c.path];}
-function control(q){return ({textarea:'multiline',multiline:'multiline',checkbox:'boolean',radio:'select',yesno:'select',dns:'select',yesnodns:'select',utility_grid:'select',furnishing_grid:'group',readonly:'readonly'})[q.controlType||q.control||q.type]||q.controlType||q.control||q.type||'text';}
+function paths(c,rowBase=''){if(!c||c.op==='constant')return [];if(c.conditions)return c.conditions.flatMap(x=>paths(x,rowBase));if(c.op==='some')return [c.path,...paths(c.condition,c.path+'.*.')];return c.scope==='row'?(rowBase?[rowBase+c.path]:[]):[c.path];}
+function control(q){return ({textarea:'multiline',multiline:'multiline',checkbox:'boolean',radio:'select',yesno:'select',dns:'select',yesnodns:'select',utility_grid:'select',furnishing_grid:'group',readonly:'readonly'})[q.controlType||q.control||q.type||q.kind]||q.controlType||q.control||q.type||q.kind||'text';}
 const definitions=[];
+const reviewPolicy=JSON.parse(read('scripts/client-intake/field-policy.json'));
 const reviewedRenderers=JSON.parse(read('scripts/client-intake/reviewed-renderers.json'));
 for(const [key,config,wizard,exportName] of specs){
  const wf='src/components/agreements/'+wizard+'Wizard.tsx';read(wf);
@@ -59,7 +60,7 @@ for(const [key,config,wizard,exportName] of specs){
   if(q.showWhen==='rowIsMinor')condition={op:'truthy',scope:'row',path:'isMinor'};
   if(q.showWhen==='hasMinorBeneficiary')condition={op:'some',path:'beneficiaries',condition:{op:'truthy',scope:'row',path:'isMinor'}};
   if(!['text','multiline','date','number','currency','select','boolean','repeater','group','readonly'].includes(c)){reason='Unsupported input control.';c='readonly';}
-  const internal=/stampPaper|includeStampPaper|requiresEsign|esignMethod/i.test(sourceId+' '+(q.path||''));
+  const internal=/stampPaper|includeStampPaper|requiresEsign|esignMethod/i.test(sourceId+' '+(q.statePath||q.path||'').replace(/_/g,''));
   const owner=q.readOnly||c==='readonly'?'calculated':internal?'system':allowed[key].has(sourceId)?'client':'lawyer';
   let options=(q.options||[]).map(o=>typeof o==='string'?{value:o,label:o}:o);
   if(c==='select'&&!options.length){
@@ -120,7 +121,7 @@ for(const [key,config,wizard,exportName] of specs){
    const specs=[['salutation','Salutation','select',titles],['name','Full name','text'],['relationPrefix','Relation type','select',relations],['relativeName',"Relative's name",'text'],['age','Age (years)','number'],['pronoun',prefix==='vendor'?'Vendor pronoun (used in clauses)':'Purchaser possessive pronoun (used in clauses)','text'],['address','Full residential address','multiline']].map(([p,l,t,opts])=>scalar(p,l,t,true,opts||[],[prefix+p[0].toUpperCase()+p.slice(1)]));
    replace(qs.map(f=>f.sourceId),plural,plural==='vendors'?'Vendors':'Purchasers',specs);
   }
-  const pay=replace(['paymentInstallments'],'paymentInstallments','Payment installments',[scalar('paymentMethod','Payment mode','select',true,['cheque','dd','neft','cash']),scalar('amount','Amount','currency'),scalar('amountInWords','Amount in words'),scalar('instrumentNumber','Instrument / transaction reference','text',false),scalar('date','Date','date',false),scalar('bank','Bank','text',false)]);
+  const pay=replace(['paymentInstallments'],'paymentInstallments','Payment installments',[scalar('paymentMethod','Payment mode','select',true,['cheque','dd','neft','cash']),scalar('amount','Amount','currency'),scalar('amountInWords','Amount in words','text',false),scalar('instrumentNumber','Instrument / transaction reference','text',false),scalar('date','Date','date',false),scalar('bank','Bank','text',false)],{min:0});
   for(const f of pay.children.filter(f=>['instrumentNumber','bank'].includes(f.sourceId.split('.').at(-1))))f.condition={op:'notEquals',scope:'row',path:'paymentMethod',value:'cash'};
   replace(['witness1Name','witness1Address','witness2Name','witness2Address'],'witnesses','Witnesses',[scalar('name','Full name','text',false),scalar('address','Full address','multiline',false)],{min:0});
  }
@@ -157,7 +158,7 @@ for(const [key,config,wizard,exportName] of specs){
   // Source IDs differ from state paths; factual policy is applied by exact state path as well.
   const eligible=new Set(['execution.date','execution.place','testator.title','testator.fullName','testator.relationshipType','testator.relationshipName','testator.ageYears','testator.address','schedule.propertyDescription','schedule.boundaryEast','schedule.boundaryWest','schedule.boundaryNorth','schedule.boundarySouth']);
   for(const f of fields)if(eligible.has(f.mapping.statePath)){f.owner='client';f.publishable=true;delete f.lockedReason;}
-  const beneficiary=fields.find(f=>f.sourceId==='beneficiaries');beneficiary.owner='client';beneficiary.publishable=true;delete beneficiary.lockedReason;beneficiary.constraints={minItems:1,maxItems:100};beneficiary.collection={kind:'object'};
+  const beneficiary=fields.find(f=>f.sourceId==='beneficiaries');beneficiary.control='repeater';beneficiary.owner='client';beneficiary.publishable=true;delete beneficiary.lockedReason;beneficiary.constraints={minItems:1,maxItems:100};beneficiary.collection={kind:'object'};
   replace(fields.filter(f=>f.mapping.statePath==='witnesses.witness1Name'||f.mapping.statePath==='witnesses.witness2Name').map(f=>f.sourceId),'witnessEntries','Witnesses',[scalar('name','Name','text',false)],{min:2});
  }
  if(key==='lease'){
@@ -196,13 +197,21 @@ for(const [key,config,wizard,exportName] of specs){
   f.dependencies=[...new Set(deps.filter(Boolean))];
   if(deps.some(x=>!x)){f.publishable=false;f.lockedReason='Conditional dependency is not supported by this adapter.';}
  }
- definitions.push({agreement:key,adapterVersion:'1.1.0',fields});
+ const reviewed=new Set(reviewPolicy[key]);
+ for(const id of reviewed){
+  const f=flat.find(f=>f.sourceId===id);
+  if(!f || f.owner!=='lawyer' || f.control==='readonly' || f.condition?.op==='constant' && !f.condition.value
+    || f.lockedReason && !['Staff review is required for this input.','Staff legal drafting input.'].includes(f.lockedReason)) throw Error('Invalid reviewed field: '+key+':'+id);
+  f.publishable=true;delete f.lockedReason;
+  f.collectionPolicy={mode:'partner_authorized',reviewReason:'Client-supplied preference or legal narrative. The assigned legal team must verify it before use.',policyVersion:'2026-10-22'};
+ }
+ definitions.push({agreement:key,adapterVersion:'1.2.0',fields});
 }
 // Fingerprint complete source graph, including custom renderers and generator policy itself.
 read('scripts/client-intake/generate.cjs');read('scripts/client-intake/source-loader.cjs');
 read('src/utils/willValidation.ts');
 read('shared/amountToWords.ts');
-for(const f of ['types.ts','conditions.ts','mapping.ts','prefill.ts'])read('shared/clientIntake/'+f);
+for(const f of ['types.ts','conditions.ts','mapping.ts','prefill.ts','collectionPolicy.ts'])read('shared/clientIntake/'+f);
 const orderedHashes=Object.fromEntries(Object.entries(hashes).sort(([a],[b])=>a<b?-1:a>b?1:0));
 for(const definition of definitions){definition.sourceHashes=orderedHashes;definition.sourceHash=sha({adapterVersion:definition.adapterVersion,fields:definition.fields,sourceHashes:orderedHashes});}
 const target=path.join(root,'shared/clientIntake/builtin.generated.json');

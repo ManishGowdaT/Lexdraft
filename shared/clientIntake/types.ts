@@ -39,6 +39,8 @@ export interface IntakeField {
   owner: FieldOwner;
   publishable: boolean;
   lockedReason?: string;
+  /** Server-owned publication policy; legal-review inputs require explicit partner consent. */
+  collectionPolicy?: { mode: 'partner_authorized'; reviewReason: string; policyVersion: '2026-10-22' };
   documentRequired: boolean;
   requiredPolicy: 'optional' | 'configurable' | 'required';
   constraints: FieldConstraints;
@@ -71,7 +73,7 @@ export interface IntakeDiscovery extends TemplateScope {
   sourceHash: string;
   fields: IntakeField[];
 }
-export interface FieldSelection { fieldId: string; required: boolean; }
+export interface FieldSelection { fieldId: string; required: boolean; reviewAuthorized?: true; }
 export interface SelectionIssue { code: string; fieldId?: string; message: string; }
 export interface IntakeSelection {
   organizationId: string;

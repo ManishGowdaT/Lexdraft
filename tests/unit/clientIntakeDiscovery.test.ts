@@ -1,3 +1,4 @@
+import { canCollectField } from '../../shared/clientIntake/collectionPolicy';
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -31,7 +32,7 @@ describe('source-bound agreement discovery', () => {
     expect(fields.every(f => f.id.startsWith(key + ':'))).toBe(true);
     expect(() => canonicalJson(d)).not.toThrow();
     expect(JSON.stringify(d)).not.toContain('=>');
-    expect(fields.every(f => !f.publishable || f.owner === 'client' && !f.lockedReason)).toBe(true);
+    expect(fields.every(f => !f.publishable || canCollectField(f))).toBe(true);
     for (const f of fields) expect(() => pathParts(f.mapping.statePath, true)).not.toThrow();
   });
   it('fingerprints source files so configuration/renderer/type drift fails the standard unit suite', () => {
@@ -137,7 +138,7 @@ describe('safe selection and conditional dependencies', () => {
   it('does not silently select a missing or internal controller', () => {
     expect(validateSelection(get('house-rental'), selection('house-rental', ['fixedEndDateEnd'])).some(i => i.code === 'MISSING_DEPENDENCY')).toBe(true);
     expect(validateSelection(get('house-rental'), selection('house-rental', ['leaseTermType', 'fixedEndDateEnd']))).toEqual([]);
-    expect(validateSelection(get('gift'), selection('gift', ['includeRelationshipRecital', 'relationshipToDonor'])).some(i => i.code === 'RESTRICTED_FIELD')).toBe(true);
+    expect(validateSelection(get('gift'), selection('gift', ['includeRelationshipRecital', 'relationshipToDonor'])).some(i => i.code === 'REVIEW_AUTHORIZATION_REQUIRED')).toBe(true);
   });
   it('fails closed for unsafe condition paths and missing negative conditions', () => {
     expect(() => pathParts('a.__proto__.x')).toThrow();
