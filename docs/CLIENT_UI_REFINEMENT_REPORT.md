@@ -58,7 +58,16 @@ Evidence folders: `test-results/client-refinement-production/`, `client-refineme
 - `a266f68` (`ui`): already present on resumption; contains remaining page integration and earlier client/intake work. Verification did not reset or rewrite this commit.
 - Final report/changelog update is documentation only. No push or deployment performed.
 
-## Remaining limitations
+## Additional accessibility regression checks — 22 October 2026
+
+- Added two browser scenarios, each run in the three configured projects: **six additional cases passed** against the existing production artifact. They extend the earlier 186-case coverage; the entire expanded suite was not rerun in this continuation.
+- Category filters: native Space/Enter operation, pressed state, visible keyboard focus, identical filtered results and clear selection; horizontal reflow checked at 1440, 720, 360 and 320 pixels. Reduced-motion removes discovery entrance animation.
+- Login: 320px layout, email-to-password Tab order and sampled rendered foreground/background contrast of the heading, descriptive text and sign-in button in light/dark themes. These sampled settled pairs exceed 4.5:1.
+- Initial immediate theme-switch assertions sampled the existing 140ms transition and failed; polling the settled rendered state passed on all three projects. No application styling, auth handler, API or permission was changed.
+- Test lint, typecheck and whitespace checks passed. Evidence: `test-results/client-refinement-accessibility-final/`.
+- These are automated viewport-reflow checks, **not actual browser zoom, screen-reader or real-device certification**. Contrast helper is scoped to the sampled opaque surfaces, not a general compositing/accessibility scanner.
+
+## Remaining limitations (unchanged)
 
 - Reference visual/motion research incomplete for the reason above. Not a user study or audited competitor review.
 - Tests use mocked APIs; live email, actual customer data, payments and real storage require staging smoke checks. No deployment performed.

@@ -1,4 +1,19 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Locator } from '@playwright/test';
+
+async function renderedContrast(locator: Locator) {
+  return locator.evaluate(element => {
+    const rgb = (color: string) => color.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+    const luminance = (values: number[]) => {
+      const linear = values.map(value => { const c = value / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+      return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
+    };
+    let surface: Element | null = element;
+    while (surface && ['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(surface).backgroundColor)) surface = surface.parentElement;
+    const foreground = luminance(rgb(getComputedStyle(element).color));
+    const background = luminance(rgb(surface ? getComputedStyle(surface).backgroundColor : 'rgb(255, 255, 255)'));
+    return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
+  });
+}
 // A valid blank PDF keeps native preview loading representative; a header-only
 // fixture invokes Chromium's error viewer and can steal scroll/focus mid-action.
 function blankPdf() {
@@ -291,4 +306,49 @@ test('claim keeps explicit action and invalid-token protection in both themes', 
   await page.getByRole('button', { name: 'Switch to dark mode' }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('claim-dark.png'), fullPage: true });
+});
+
+test('category keyboard controls retain contrast and reflow from 1440 to 320 pixels', async ({ page }, testInfo) => {
+  await fixture(page, 'empty'); await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/client');
+  for (const width of [1440, 720, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const group = page.getByRole('group', { name: 'Browse by category' });
+    const property = group.getByRole('button', { name: 'Property', exact: true });
+    await property.focus(); await page.keyboard.press('Space');
+    await expect(property).toHaveAttribute('aria-pressed', 'true');
+    await expect(property).toBeFocused();
+    expect(await property.evaluate(node => getComputedStyle(node).outlineStyle)).not.toBe('none');
+    expect(await renderedContrast(property)).toBeGreaterThanOrEqual(4.5);
+    await expect(page.getByRole('region', { name: 'Selected service details' })).toContainText('Rental Agreement');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await group.getByRole('button', { name: 'All services', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('list', { name: 'Available service choices' }).getByRole('button')).toHaveCount(3);
+  }
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  const selected = page.getByRole('group', { name: 'Browse by category' }).getByRole('button', { name: 'All services', exact: true });
+  expect(await renderedContrast(selected)).toBeGreaterThanOrEqual(4.5);
+  expect(await page.locator('.client-service-discovery').evaluate(node => getComputedStyle(node).animationName)).toBe('none');
+  await page.screenshot({ path: testInfo.outputPath('discovery-320-dark.png'), fullPage: true });
+});
+
+test('login text contrast and controls remain readable at 320 pixels in both themes', async ({ page }, testInfo) => {
+  await page.route('**/api/**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ status: 'error', message: 'Authentication required' }) }));
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/login');
+  const heading = page.getByRole('heading', { name: 'Sign in to LexDraft' });
+  await expect(heading).toBeVisible();
+  for (const dark of [false, true]) {
+    await page.evaluate(value => document.documentElement.classList.toggle('dark', value), dark);
+    // Theme colors transition for 140ms. Measure their settled rendered state.
+    await expect.poll(() => renderedContrast(heading)).toBeGreaterThanOrEqual(4.5);
+    await expect.poll(() => renderedContrast(page.locator('.client-auth-card > p').nth(1))).toBeGreaterThanOrEqual(4.5);
+    await expect.poll(() => renderedContrast(page.getByRole('button', { name: 'Sign in', exact: true }))).toBeGreaterThanOrEqual(4.5);
+    await page.getByLabel('Email address', { exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`login-320-${dark ? 'dark' : 'light'}.png`), fullPage: true });
+  }
 });
