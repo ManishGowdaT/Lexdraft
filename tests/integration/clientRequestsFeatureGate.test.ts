@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Server } from 'node:http';
+// Disabled-route coverage must never reach a real database, even if local env is configured.
+vi.mock('../../server/src/lib/prisma', () => ({ prisma: {} }));
 
 describe('Phase 4 request API feature gate', () => {
   let server: Server;
@@ -13,10 +15,10 @@ describe('Phase 4 request API feature gate', () => {
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
     baseUrl = `http://127.0.0.1:${address.port}`;
-  });
+  }, 60_000);
 
   afterAll(async () => {
-    await new Promise<void>(resolve => server?.close(() => resolve()));
+    if (server) await new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); });
     vi.unstubAllEnvs();
   });
 

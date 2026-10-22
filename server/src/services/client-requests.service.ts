@@ -8,15 +8,16 @@ import { CLIENT_INTAKE_TYPES, isSafeClientIntake, normalizeCatalogIntakeFields, 
 import { buildClientRequestTaskHandoff } from './client-request-handoff';
 import { clientWorkspaceUrl, hashCapability } from './client-workspace-security.service';
 import { validateClientRequestAnswers } from './client-request-validation';
+import { pinAcceptedIntake, intakeHash } from './client-intake.service';
 
 type IntakeField = { id: string; label: string; type: string; required: boolean; options: string[]; sourceKey?: string; origin?: 'template_variable' | 'intake_only' };
 const publicFields = (value: unknown) => (Array.isArray(value) ? value : []).map((f: any) => ({ id: f.id, label: f.label, type: f.type, required: f.required, options: f.options || [] }));
-const safeOffering = (o: any) => ({ id: o.id, title: o.title, description: o.description, category: o.category });
+const safeOffering = (o: any) => ({ id: o.id, intakeTemplateId: o.templateId, title: o.title, description: o.description, category: o.category });
 const safeRequest = (r: any) => {
   const fields = r.intakeSnapshot as IntakeField[];
   const values = r.answers as Record<string, unknown>;
   const answers = Object.fromEntries(fields.filter(f => values[f.id] !== undefined).map(f => [f.label, values[f.id]]));
-  return { id: r.id, status: r.status, serviceTitle: r.serviceTitleSnapshot, fields: publicFields(fields), answers, answersByField: values, partnerResponse: r.partnerResponse, convertedMatterId: r.convertedMatterId, createdAt: r.createdAt, updatedAt: r.updatedAt };
+  return { id: r.id, intakeDefinitionId: r.intakeDefinitionId, intakeRevision: r.intakeRevision, status: r.status, serviceTitle: r.serviceTitleSnapshot, fields: publicFields(fields), answers, answersByField: values, partnerResponse: r.partnerResponse, convertedMatterId: r.convertedMatterId, createdAt: r.createdAt, updatedAt: r.updatedAt };
 };
 
 const assertSameSubmission = (existing: any, input: any) => {
@@ -114,11 +115,16 @@ export async function submitRequest(user: { userId: string; organizationId: stri
     template = offering.template; title = offering.title; intakeVersion = offering.intakeVersion; intakeFields = offering.intakeFields;
   }
   const definitions = (intakeFields as unknown as IntakeField[]);
+  if (env.CLIENT_INTAKE_ENABLED === 'true' && await prisma.clientIntakeConfiguration.findFirst({ where: { organizationId: user.organizationId, templateId: template.id, publishedDefinitionId: { not: null } }, select: { id: true } })) throw new AppError('Complete the published agreement intake form before submitting this request.', 409);
   if (!isSafeClientIntake(definitions, Boolean(input.catalogTemplateId))) throw new AppError('Service intake is not configured.', 503);
   const sanitizedAnswers = validateClientRequestAnswers(definitions, input.answers, false);
   try {
     const row = await prisma.$transaction(async tx => {
       const row = await tx.clientRequest.create({ data: { requesterUserId: user.userId, organizationId: user.organizationId, offeringId: offering?.id ?? null, catalogTemplateId: template.id, idempotencyKey: input.idempotencyKey, serviceTitleSnapshot: title, intakeVersionSnapshot: intakeVersion, intakeSnapshot: definitions as any, answers: sanitizedAnswers as any, contactName: user.name || '', contactEmail: user.email || '', contactPhone: input.contactPhone } });
+      if (env.CLIENT_INTAKE_ENABLED === 'true') {
+        await tx.clientIntakeSubmission.create({ data: { requestId: row.id, organizationId: user.organizationId, revision: 1, answers: sanitizedAnswers as any, answersHash: intakeHash(sanitizedAnswers), createdById: user.userId } });
+        await tx.clientRequest.update({ where: { id: row.id }, data: { intakeRevision: 1 } });
+      }
       const partners = await tx.user.findMany({where:{organizationId:user.organizationId,role:'BOSS',accountStatus:'active'},select:{id:true}});
       if(partners.length) await tx.notification.createMany({data:partners.map(partner => ({userId:partner.id,title:'New Client document request',message:`${user.name || 'Client'} requested ${title}. Open Client Requests to review.`,type:'client_request',linkId:row.id}))});
       return row;
@@ -220,7 +226,22 @@ export async function getOwnRequest(id: string, userId: string, organizationId: 
 export async function updateOwnRequestAnswers(id: string, userId: string, organizationId: string, answers: Record<string, unknown>) {
   const request = await prisma.clientRequest.findFirst({ where: { id, requesterUserId: userId, organizationId, status: ClientRequestStatus.NEEDS_INFORMATION } });
   if (!request) throw new AppError('Request not found or no longer awaiting information.', 404);
+  if (request.intakeDefinitionId) throw new AppError('Use the versioned intake correction form for this request.', 409);
   const cleanAnswers = validateClientRequestAnswers(request.intakeSnapshot as unknown as IntakeField[], answers);
+  if (env.CLIENT_INTAKE_ENABLED === 'true') {
+    await prisma.$transaction(async tx => {
+      const previous = await tx.clientIntakeSubmission.findFirst({ where: { requestId: id, organizationId }, orderBy: { revision: 'desc' } });
+      let revision = previous?.revision ?? 0;
+      if (!previous) {
+        revision = 1;
+        await tx.clientIntakeSubmission.create({ data: { requestId: id, organizationId, revision, answers: request.answers as any, answersHash: intakeHash(request.answers), legacyBaseline: true, createdById: userId } });
+      }
+      const changed = await tx.clientRequest.updateMany({ where: { id, requesterUserId: userId, organizationId, status: ClientRequestStatus.NEEDS_INFORMATION, updatedAt: request.updatedAt, intakeRevision: request.intakeRevision }, data: { answers: cleanAnswers as any, status: ClientRequestStatus.SUBMITTED, intakeRevision: revision + 1 } });
+      if (!changed.count) throw new AppError('Request changed while you were editing. Reload and try again.', 409);
+      await tx.clientIntakeSubmission.create({ data: { requestId: id, organizationId, revision: revision + 1, answers: cleanAnswers as any, answersHash: intakeHash(cleanAnswers), createdById: userId } });
+    }, { isolationLevel: 'Serializable', maxWait: 5000, timeout: 15000 });
+    return getOwnRequest(id, userId, organizationId);
+  }
   const updated = await prisma.clientRequest.updateMany({ where: { id, requesterUserId: userId, organizationId, status: ClientRequestStatus.NEEDS_INFORMATION }, data: { answers: cleanAnswers as any, status: ClientRequestStatus.SUBMITTED } });
   if (!updated.count) throw new AppError('Request changed while you were editing. Reload and try again.', 409);
   return getOwnRequest(id, userId, organizationId);
@@ -232,13 +253,13 @@ export async function listPartnerRequests(organizationId: string) {
     const fields = r.intakeSnapshot as unknown as IntakeField[];
     const values = r.answers as Record<string, unknown>;
     const answers = Object.fromEntries(fields.filter(f => values[f.id] !== undefined).map(f => [f.label, values[f.id]]));
-    return { id: r.id, status: r.status, serviceTitleSnapshot: r.serviceTitleSnapshot, answers, contactPhone: r.contactPhone, contactName: r.contactName || r.requester?.name, contactEmail: r.contactEmail || r.requester?.email, requesterUserId: r.requesterUserId, portalCanDecide: r.portalCanDecide, portalCanPay: r.portalCanPay, convertedMatterId: r.convertedMatterId, createdAt: r.createdAt, requester: r.requester, offering: r.offering, partnerResponse: r.partnerResponse };
+    return { id: r.id, intakeDefinitionId: r.intakeDefinitionId, intakeRevision: r.intakeRevision, status: r.status, serviceTitleSnapshot: r.serviceTitleSnapshot, answers, contactPhone: r.contactPhone, contactName: r.contactName || r.requester?.name, contactEmail: r.contactEmail || r.requester?.email, requesterUserId: r.requesterUserId, portalCanDecide: r.portalCanDecide, portalCanPay: r.portalCanPay, convertedMatterId: r.convertedMatterId, createdAt: r.createdAt, requester: r.requester, offering: r.offering, partnerResponse: r.partnerResponse };
   });
 }
 
-export async function reviewPartnerRequest(id: string, organizationId: string, partnerId: string, action: string, response: string) {
+export async function reviewPartnerRequest(id: string, organizationId: string, partnerId: string, action: string, response: string, expectedIntakeRevision?: number) {
   const status = action === 'reject' ? ClientRequestStatus.REJECTED : ClientRequestStatus.NEEDS_INFORMATION;
-  const result = await prisma.clientRequest.updateMany({ where: { id, organizationId, status: { in: [ClientRequestStatus.SUBMITTED, ClientRequestStatus.UNDER_REVIEW, ClientRequestStatus.NEEDS_INFORMATION] } }, data: { status, partnerResponse: response, reviewedById: partnerId, reviewedAt: new Date() } });
+  const result = await prisma.clientRequest.updateMany({ where: { id, organizationId, OR: [{ intakeDefinitionId: null }, ...(expectedIntakeRevision ? [{ intakeRevision: expectedIntakeRevision }] : [])], status: { in: [ClientRequestStatus.SUBMITTED, ClientRequestStatus.UNDER_REVIEW, ClientRequestStatus.NEEDS_INFORMATION] } }, data: { status, partnerResponse: response, reviewedById: partnerId, reviewedAt: new Date() } });
   if (!result.count) throw new AppError('Request not found or no longer reviewable.', 409);
 }
 
@@ -246,6 +267,7 @@ export async function convertPartnerRequest(id: string, organizationId: string, 
   const request = await prisma.clientRequest.findFirst({ where: { id, organizationId }, include: { offering: { include: { template: true } }, catalogTemplate: true, requester: true } });
   if (!request) throw new AppError('Request not found.', 404);
   if (request.status === ClientRequestStatus.CONVERTED && request.convertedTaskId) return { clientId: request.convertedClientId, matterId: request.convertedMatterId, taskId: request.convertedTaskId };
+  if (request.intakeDefinitionId && input.expectedIntakeRevision !== request.intakeRevision) throw new AppError('Review the latest client submission before assigning this request.', 409);
   const actionableStatuses: ClientRequestStatus[] = [ClientRequestStatus.SUBMITTED, ClientRequestStatus.UNDER_REVIEW, ClientRequestStatus.NEEDS_INFORMATION];
   if (!actionableStatuses.includes(request.status)) throw new AppError('This request cannot be converted.', 409);
   const sourceTemplate = request.catalogTemplate ?? request.offering?.template;
@@ -261,7 +283,8 @@ export async function convertPartnerRequest(id: string, organizationId: string, 
   const claimToken = request.requesterUserId ? null : crypto.randomBytes(32).toString('hex');
   try {
     const conversion = await prisma.$transaction(async tx => {
-      const updated = await tx.clientRequest.updateMany({ where: { id, organizationId, status: { in: [ClientRequestStatus.SUBMITTED, ClientRequestStatus.UNDER_REVIEW, ClientRequestStatus.NEEDS_INFORMATION] } }, data: { status: ClientRequestStatus.CONVERTED, reviewedById: partnerId, reviewedAt: new Date(), convertedAt: new Date() } });
+      const acceptedIntakeSubmissionId = await pinAcceptedIntake(tx, request, partnerId);
+      const updated = await tx.clientRequest.updateMany({ where: { id, organizationId, ...(request.intakeDefinitionId ? { intakeRevision: request.intakeRevision, status: { in: [ClientRequestStatus.SUBMITTED, ClientRequestStatus.UNDER_REVIEW] } } : { updatedAt: request.updatedAt, status: { in: [ClientRequestStatus.SUBMITTED, ClientRequestStatus.UNDER_REVIEW, ClientRequestStatus.NEEDS_INFORMATION] } }) }, data: { status: ClientRequestStatus.CONVERTED, reviewedById: partnerId, reviewedAt: new Date(), convertedAt: new Date() } });
       if (!updated.count) throw new AppError('Request has already been converted or is no longer actionable.', 409);
       const client = input.clientId
         ? await tx.client.findFirst({ where: { id: input.clientId, organizationId } })
@@ -275,9 +298,9 @@ export async function convertPartnerRequest(id: string, organizationId: string, 
       }
       const answers = request.answers as Record<string, unknown>;
       const fields = request.intakeSnapshot as unknown as IntakeField[];
-      const handoff = buildClientRequestTaskHandoff(fields, answers);
+      const handoff = request.intakeDefinitionId ? { requirements: '{}', intakeNotes: 'Structured client answers are available through this task’s accepted intake submission.' } : buildClientRequestTaskHandoff(fields, answers);
       const taskNotes = [`Created from Client request ${request.id}`, ...(handoff.intakeNotes ? [handoff.intakeNotes] : [])].join('\n');
-      const task = await tx.workflowTask.create({ data: { templateId: sourceTemplate.id, title: request.serviceTitleSnapshot, clientId: client.id, matterId: matter.id, assigneeId: assignee.id, assignedById: partnerId, dueDate: new Date(input.dueDate), organizationId, status: 'assigned', priority: 'medium', requirements: handoff.requirements, notes: taskNotes } });
+      const task = await tx.workflowTask.create({ data: { templateId: sourceTemplate.id, title: request.serviceTitleSnapshot, clientId: client.id, matterId: matter.id, assigneeId: assignee.id, assignedById: partnerId, dueDate: new Date(input.dueDate), organizationId, status: 'assigned', priority: 'medium', requirements: handoff.requirements, notes: taskNotes, ...(acceptedIntakeSubmissionId ? { acceptedIntakeSubmissionId } : {}) } });
       await tx.clientRequest.update({ where: { id }, data: { convertedClientId: client.id, convertedMatterId: matter.id, convertedTaskId: task.id, portalCanDecide: input.canDecide === true, portalCanPay: input.canPay === true, ...(claimToken ? { claimTokenHash: hashCapability(claimToken), claimExpiresAt: new Date(Date.now() + 7 * 86400_000) } : {}) } });
       if (handlingMode === 'LAWYER') await tx.notification.create({ data: { userId: assignee.id, title: 'New Client request assigned', message: `${client.name} requested ${request.serviceTitleSnapshot}.`, type: 'task', linkId: task.id } });
       await tx.activityLog.create({ data: { userId: partnerId, action: 'Accepted Client Service Request', entityType: 'task', entityId: task.id, entityName: request.serviceTitleSnapshot, details: `Client request ${request.id} accepted for ${handlingMode === 'PARTNER' ? 'Partner handling' : 'Lawyer assignment'}.`, organizationId } });

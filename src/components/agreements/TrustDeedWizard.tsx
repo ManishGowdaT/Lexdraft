@@ -1,3 +1,7 @@
+import { NumericInput } from '../common/NumericInput';
+import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
+import { agreementInputErrors } from '../../utils/agreementInputErrors';
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -5,7 +9,7 @@ import { TRUST_DEED_TEMPLATE_ID, TRUST_DEED_WIZARD_TABS, type TrustFieldPath, ty
 import { DEFAULT_TRUST_STATE, type TrustAuthor, type TrustNamedSigner, type TrustWizardState } from '../../types/trustDeedWizardTypes';
 import { compileTrustDeed, getTrustDeedClauseOrder, getTrustDeedCompileIssues } from '../../utils/TrustDeedCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
-import { amountToWords } from '../../../shared/amountToWords';
+import { updateAmountWords } from '../../../shared/amountToWords';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
 const TRUST_AUTHOR_IDENTITY_PAIRS: Record<string, string> = {
@@ -164,7 +168,7 @@ const updateValue = (state: TrustWizardState, path: TrustFieldPath, value: strin
     return {
       ...state,
       corpus: field === 'amountNumeric'
-        ? { ...state.corpus, amountNumeric: Number.isFinite(Number(value)) ? Number(value) : 0, amountWords: amountToWords(value) }
+        ? { ...state.corpus, amountNumeric: Number(value), amountWords: updateAmountWords(state.corpus.amountNumeric, state.corpus.amountWords, value) }
         : { ...state.corpus, amountWords: String(value) },
     };
   }
@@ -177,8 +181,8 @@ const updateValue = (state: TrustWizardState, path: TrustFieldPath, value: strin
     };
   }
   if (root === 'governance') {
-    const parsed = Number.parseInt(String(value), 10);
-    const number = Number.isFinite(parsed) ? parsed : 0;
+    const parsed = Number(value);
+    const number = parsed;
     return {
       ...state,
       governance: {
@@ -239,7 +243,7 @@ const QuestionControl: React.FC<{
     </select>;
   }
   if (question.type === 'number') {
-    return <input id={id} type="number" min="0" step={question.id === 'corpus.amountNumeric' ? '0.01' : '1'} value={value === 0 ? '' : String(value ?? '')} onFocus={() => onFocusField(question.id)} onChange={event => onChange(question.id, event.target.value === '' ? 0 : Number(event.target.value))} placeholder={question.placeholder} className={controlClass} />;
+    return <NumericInput id={id} min={0} value={value === 0 ? '' : typeof value === 'boolean' ? '' : value} onFocus={() => onFocusField(question.id)} onChange={next => onChange(question.id, next === '' ? 0 : next)} placeholder={question.placeholder} className={controlClass} />;
   }
   if (question.type === 'date') {
     return <input id={id} type="date" value={String(value ?? '')} onFocus={() => onFocusField(question.id)} onChange={event => onTextChange(event.target.value)} className={controlClass} />;
@@ -250,7 +254,7 @@ const QuestionControl: React.FC<{
 export const TrustDeedWizard: React.FC = () => {
   const {
     clients, matters, tasks, templates, currentUser, selectedTaskId, setSelectedTaskId,
-    generateDocument, saveDocumentDraft, submitDocumentForReview, sendAgreementToClient, setSelectedDocumentId,
+    generateDocument: generateBaseDocument, saveDocumentDraft, submitDocumentForReview, sendAgreementToClient, setSelectedDocumentId,
     setActiveTab, showToast,
   } = useApp();
   const [state, setState] = useState<TrustWizardState>(cloneDefaultState);
@@ -266,6 +270,9 @@ export const TrustDeedWizard: React.FC = () => {
   const formScrollRef = useRef<HTMLDivElement>(null);
   const lastPreviewTargetRef = useRef<{ fieldKey?: string; targetText?: string; smooth?: boolean; flash?: boolean } | null>(null);
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { if (generatedDocumentId) throw new Error('Use the editor to revise the saved document.'); stateRef.current = next; setState(next); setErrors({}); }, templateId: "tpl_trust_deed", taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   const pendingClauseFocusRef = useRef<string | null>(null);
   const tabs = TRUST_DEED_WIZARD_TABS;
   const activeTab = tabs[activeStep];
@@ -447,6 +454,7 @@ export const TrustDeedWizard: React.FC = () => {
       if (!witness.name.trim()) nextErrors[`witnessEntries.${index}.name`] = `Witness ${index + 1} name is required.`;
     });
     if (compileIssues.length) nextErrors[compileIssues[0].field] = compileIssues[0].message;
+    Object.assign(nextErrors, agreementInputErrors('trust', current));
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       const firstPath = Object.keys(nextErrors)[0] as TrustFieldPath;
@@ -536,7 +544,8 @@ export const TrustDeedWizard: React.FC = () => {
     }
   };
 
-  return <div className="flex h-full max-h-full flex-col overflow-hidden bg-slate-50 text-slate-900">
+  return <div onBlurCapture={agreementBlurValidation('trust', state, setErrors)} className="flex h-full max-h-full flex-col overflow-hidden bg-slate-50 text-slate-900">
+      {clientPrefill.control}
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2]">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3 sm:px-6">
         <div><p className="text-xs font-bold uppercase tracking-widest text-blue-700">Guided Legal Template</p><h1 className="text-xl font-bold">Trust Deed</h1><p className="mt-1 text-sm text-slate-600">Enter the trust details and review the live deed as you work.</p></div>

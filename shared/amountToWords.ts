@@ -19,7 +19,7 @@ function englishIndian(value: number): string {
   const parts: string[] = [];
   for (const [size, name] of [[10000000,'Crore'],[100000,'Lakh'],[1000,'Thousand']] as const) {
     const group = Math.floor(value / size);
-    if (group) { parts.push(`${englishUnderThousand(group)} ${name}`); value %= size; }
+    if (group) { parts.push(`${group >= 1000 ? englishIndian(group) : englishUnderThousand(group)} ${name}`); value %= size; }
   }
   if (value) parts.push(englishUnderThousand(value));
   return parts.join(' ');
@@ -37,7 +37,7 @@ function kannadaIndian(value: number): string {
   const parts: string[] = [];
   for (const [size, name] of [[10000000,'ಕೋಟಿ'],[100000,'ಲಕ್ಷ'],[1000,'ಸಾವಿರ']] as const) {
     const group = Math.floor(value / size);
-    if (group) { parts.push(`${kannadaUnderThousand(group)} ${name}`); value %= size; }
+    if (group) { parts.push(`${group >= 1000 ? kannadaIndian(group) : kannadaUnderThousand(group)} ${name}`); value %= size; }
   }
   if (value) parts.push(kannadaUnderThousand(value));
   return parts.join(' ');
@@ -46,6 +46,7 @@ function kannadaIndian(value: number): string {
 /** Converts positive INR values to deterministic Indian-numbering words. Blank, zero, invalid, and negative values yield blank. */
 export function amountToWords(value: number | string | null | undefined, language: AmountWordsLanguage = 'en'): string {
   if (value === null || value === undefined || String(value).trim() === '') return '';
+  if (typeof value === 'string' && !/^(?:\d+(?:\.\d+)?|\.\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?)$/.test(value.trim())) return '';
   const parsed = typeof value === 'number' ? value : Number(String(value).replace(/,/g, '').trim());
   if (!Number.isFinite(parsed) || parsed <= 0 || parsed > Number.MAX_SAFE_INTEGER) return '';
   const rounded = Math.round((parsed + Number.EPSILON) * 100) / 100;
@@ -61,4 +62,10 @@ export function amountToWords(value: number | string | null | undefined, languag
   const paiseText = paise ? `${englishIndian(paise)} Paise` : '';
   if (rupeeText && paiseText) return `${rupeeText} and ${paiseText} only`;
   return `${rupeeText || paiseText} only`;
+}
+
+/** Preserve deliberate wording. Existing rounding, language and currency conventions stay unchanged. */
+export function updateAmountWords(previousAmount: number | string | null | undefined, previousWords: string | undefined, nextAmount: number | string | null | undefined, language: AmountWordsLanguage = 'en'): string {
+  if (nextAmount === null || nextAmount === undefined || String(nextAmount).trim() === '' || !Number.isFinite(Number(nextAmount)) || typeof nextAmount === 'string' && !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(nextAmount.trim())) return previousWords ?? '';
+  return previousWords?.trim() && previousWords !== amountToWords(previousAmount, language) ? previousWords : amountToWords(nextAmount, language);
 }

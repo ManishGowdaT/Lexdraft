@@ -1,3 +1,6 @@
+import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
+import { agreementInputErrors } from '../../utils/agreementInputErrors';
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
@@ -45,7 +48,7 @@ import { canInviteClients } from '../../utils/permissions';
 import { DocumentLanguage } from '../../../shared/localization/types';
 import { hasApprovedAgreementOfSaleKannadaContent } from '../../../shared/localization/agreementOfSale';
 import { useTranslatedDocumentValues } from '../../hooks/useTranslatedDocumentValues';
-import { amountToWords } from '../../../shared/amountToWords';
+import { updateAmountWords } from '../../../shared/amountToWords';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
 const PARTY_IDENTITY_PAIR_BY_SELECT_ID: Record<string, string> = {
@@ -177,10 +180,10 @@ const AgreementPartyRepeater: React.FC<{
     const error = errors[path] || (index === 0 ? errors[`${role}${field.key.charAt(0).toUpperCase()}${field.key.slice(1)}`] : undefined);
     const className = `${inputClass} mt-1 ${error ? 'border-rose-500' : ''}`;
     const control = field.kind === 'select'
-      ? <select value={String(party[field.key])} onFocus={() => onFocusField(path)} onChange={event => update(index, field.key, event.target.value)} aria-invalid={Boolean(error)} className={className}><option value="">Select...</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select>
+      ? <select data-input-path={path} value={String(party[field.key])} onFocus={() => onFocusField(path)} onChange={event => update(index, field.key, event.target.value)} aria-invalid={Boolean(error)} className={className}><option value="">Select...</option>{field.options?.map(option => <option key={option} value={option}>{option}</option>)}</select>
       : field.kind === 'textarea'
-        ? <textarea value={String(party[field.key])} onFocus={() => onFocusField(path)} rows={3} onChange={event => update(index, field.key, event.target.value)} aria-invalid={Boolean(error)} className={`${className} resize-y`} />
-        : <input type={field.kind === 'number' ? 'number' : 'text'} min={field.kind === 'number' ? 1 : undefined} value={String(party[field.key])} onFocus={() => onFocusField(path)} onChange={event => update(index, field.key, field.kind === 'number' ? Number(event.target.value) : event.target.value)} aria-invalid={Boolean(error)} className={className} />;
+        ? <textarea data-input-path={path} value={String(party[field.key])} onFocus={() => onFocusField(path)} rows={3} onChange={event => update(index, field.key, event.target.value)} aria-invalid={Boolean(error)} className={`${className} resize-y`} />
+        : <input data-input-path={path} type={field.kind === 'number' ? 'number' : 'text'} min={field.kind === 'number' ? 1 : undefined} value={String(party[field.key])} onFocus={() => onFocusField(path)} onChange={event => update(index, field.key, field.kind === 'number' ? Number(event.target.value) : event.target.value)} aria-invalid={Boolean(error)} className={className} />;
     return <label key={field.key} className="block min-w-0 text-xs font-semibold">{field.label}{field.required && <span className="ml-1 text-rose-500">*</span>}{control}{error && <span className="mt-1 block text-xs font-normal text-rose-600">{error}</span>}</label>;
   };
   return <div className="space-y-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
@@ -207,7 +210,7 @@ const PaymentInstallmentRepeater: React.FC<{
     onChange(values.map((row, rowIndex) => {
       if (rowIndex !== index) return row;
       if (Object.prototype.hasOwnProperty.call(updates, 'amount')) {
-        return { ...row, ...updates, amountInWords: amountToWords(updates.amount ?? 0), amountInWordsByLanguage: { en: amountToWords(updates.amount ?? 0, 'en'), kn: amountToWords(updates.amount ?? 0, 'kn') } };
+        return { ...row, ...updates, amountInWords: updateAmountWords(row.amount, row.amountInWords, updates.amount), amountInWordsByLanguage: { en: updateAmountWords(row.amount, row.amountInWordsByLanguage?.en ?? row.amountInWords, updates.amount, 'en'), kn: updateAmountWords(row.amount, row.amountInWordsByLanguage?.kn, updates.amount, 'kn') } };
       }
       return { ...row, ...updates };
     }));
@@ -394,7 +397,7 @@ const Field: React.FC<{
   }
 
   if (question.type === 'number') {
-    return <NumericInput value={typeof rawValue === 'number' ? rawValue : ''} min={0} onFocus={() => onFocusField(String(question.id))} onClick={() => onFocusField(String(question.id))} onChange={next => onUpdate({ [key]: next === '' ? 0 : next } as Partial<AgreementOfSaleWizardState>)} className={`${inputClass} ${error ? 'border-rose-500' : ''}`} placeholder={question.placeholder} />;
+    return <NumericInput id={controlId} value={typeof rawValue === 'number' ? rawValue : ''} min={0} onFocus={() => onFocusField(String(question.id))} onClick={() => onFocusField(String(question.id))} onChange={next => onUpdate({ [key]: next === '' ? 0 : next } as Partial<AgreementOfSaleWizardState>)} className={`${inputClass} ${error ? 'border-rose-500' : ''}`} placeholder={question.placeholder} />;
   }
 
   return <input id={controlId} type="text" value={textValue} onFocus={() => onFocusField(String(question.id))} onClick={() => onFocusField(String(question.id))} onChange={event => onUpdate({ [key]: event.target.value } as Partial<AgreementOfSaleWizardState>)} placeholder={question.placeholder} className={`${inputClass} ${error ? 'border-rose-500' : ''}`} aria-invalid={Boolean(error)} />;
@@ -411,7 +414,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
     setActiveTab,
     setSelectedDocumentId,
     setSelectedTaskId,
-    generateDocument,
+    generateDocument: generateBaseDocument,
     submitDocumentForReview,
     showToast,
     templates,
@@ -550,7 +553,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
     for (const [amountKey, wordsKey, languageKey] of pairs) {
       if (Object.prototype.hasOwnProperty.call(updates, amountKey)) {
         const amount = updates[amountKey] as number;
-        normalized = { ...normalized, [wordsKey]: amountToWords(amount), [languageKey]: { en: amountToWords(amount, 'en'), kn: amountToWords(amount, 'kn') } };
+        normalized = { ...normalized, [wordsKey]: updateAmountWords(stateRef.current[amountKey], stateRef.current[wordsKey], amount), [languageKey]: { en: updateAmountWords(stateRef.current[amountKey], stateRef.current[languageKey]?.en ?? stateRef.current[wordsKey], amount, 'en'), kn: updateAmountWords(stateRef.current[amountKey], stateRef.current[languageKey]?.kn, amount, 'kn') } };
       } else if (Object.prototype.hasOwnProperty.call(updates, wordsKey)) {
         const value = updates[wordsKey] as string;
         const current = stateRef.current[languageKey] || {};
@@ -609,6 +612,9 @@ export const AgreementOfSaleWizard: React.FC = () => {
   }, []);
 
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { stateRef.current = next; setState(next); setErrors({}); }, templateId: "tpl_agreement_of_sale", taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   stateRef.current = state.clauseLayout === stateRef.current.clauseLayout
     ? state
     : { ...state, clauseLayout: stateRef.current.clauseLayout ?? state.clauseLayout };
@@ -699,6 +705,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
         });
       });
     }
+    Object.assign(validationErrors, agreementInputErrors('sale', state, tabs.map(tab => tab.label)));
     return validationErrors;
   };
 
@@ -822,7 +829,8 @@ export const AgreementOfSaleWizard: React.FC = () => {
   };
 
   return (
-    <div className={`flex h-full max-h-full flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+    <div onBlurCapture={agreementBlurValidation('sale', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {clientPrefill.control}
       <div className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
           <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 dark:border-slate-800">
           <div className="flex items-center gap-2"><FileText size={16} className="text-blue-600" /><span className="text-xs font-bold uppercase tracking-widest text-blue-700">Agreement of Sale</span></div>

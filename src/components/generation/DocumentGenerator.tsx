@@ -1,4 +1,6 @@
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { legacyIntakeError } from '../../../shared/legacyIntakeValidation';
 import { useApp } from '../../context/AppContext';
 import { PageLoading } from '../common/PageLoading';
 import {
@@ -50,7 +52,7 @@ export const DocumentGenerator: React.FC = () => {
     templates,
     selectedTemplateId,
     setSelectedTemplateId,
-    generateDocument,
+    generateDocument: generateBaseDocument,
     setActiveTab,
     setSelectedDocumentId,
     theme,
@@ -73,6 +75,7 @@ export const DocumentGenerator: React.FC = () => {
   const [priority, setPriority] = useState<TaskPriority>('high');
   const [dueDate, setDueDate] = useState<string>(new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
   const [formValues, setFormValues] = useState<Record<string, any>>({});
+  const [inputErrors, setInputErrors] = useState<Record<string, string>>({});
   // Keep track of values changed locally so a delayed template/draft
   // hydration can update untouched fields without overwriting active edits.
   const dirtyFieldKeysRef = useRef<Set<string>>(new Set());
@@ -118,9 +121,9 @@ export const DocumentGenerator: React.FC = () => {
     { id: 'tpl_agreement_of_sale', title: 'Agreement of Sale (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step wizard for Indian Agreements of Sale with title history, payment schedule, property schedule, and live preview.', onOpen: () => setActiveTab('agreement_of_sale_wizard') },
     { id: 'tpl_release_deed', title: 'Release Deed (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step Release Deed wizard with party details, title history, consideration, schedule property, and live preview.', onOpen: () => setActiveTab('release_deed_wizard') },
     { id: 'tpl_gift_deed', title: 'Gift Deed (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step parties, title history, gift terms, schedule property, and live deed preview.', onOpen: () => setActiveTab('gift_deed_wizard') },
-    { id: MORTGAGE_DEED_TEMPLATE_ID, title: 'Simple Mortgage Deed (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step borrower, lender, loan, and property details with a live HTML deed preview.', onOpen: () => { setSelectedTaskId(null); setSelectedTemplateId(null); setActiveTab('mortgage_deed_wizard'); } },
-    { id: TRUST_DEED_TEMPLATE_ID, title: 'Trust Deed (Guided Wizard)', category: 'General', description: 'Step-by-step trust formation details, trustees, governance, and a live deed preview.', onOpen: () => { setSelectedTaskId(null); setSelectedTemplateId(null); setActiveTab('trust_deed_wizard'); } },
-    { id: 'tpl_will', title: 'Will (Guided Wizard)', category: 'General', description: 'Step-by-step Will details with a live HTML draft preview.', onOpen: () => { setSelectedTaskId(null); setActiveTab('will_wizard'); } },
+    { id: MORTGAGE_DEED_TEMPLATE_ID, title: 'Simple Mortgage Deed (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step borrower, lender, loan, and property details with a live HTML deed preview.', onOpen: () => { if (tasks.find(task => task.id === selectedTaskId)?.templateId !== MORTGAGE_DEED_TEMPLATE_ID) setSelectedTaskId(null); setSelectedTemplateId(null); setActiveTab('mortgage_deed_wizard'); } },
+    { id: TRUST_DEED_TEMPLATE_ID, title: 'Trust Deed (Guided Wizard)', category: 'General', description: 'Step-by-step trust formation details, trustees, governance, and a live deed preview.', onOpen: () => { if (tasks.find(task => task.id === selectedTaskId)?.templateId !== TRUST_DEED_TEMPLATE_ID) setSelectedTaskId(null); setSelectedTemplateId(null); setActiveTab('trust_deed_wizard'); } },
+    { id: 'tpl_will', title: 'Will (Guided Wizard)', category: 'General', description: 'Step-by-step Will details with a live HTML draft preview.', onOpen: () => { if (tasks.find(task => task.id === selectedTaskId)?.templateId !== 'tpl_will') setSelectedTaskId(null); setActiveTab('will_wizard'); } },
     { id: LEASE_AGREEMENT_TEMPLATE_ID, title: 'Lease Agreement (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step lease details, payment installments, schedule property, and a live agreement preview.', onOpen: openLeaseAgreementWizard },
   ];
   const spaTemplate = templates.find(template => template.documentType === 'special_power_of_attorney' && isGeneratorTemplate(template));
@@ -282,9 +285,21 @@ export const DocumentGenerator: React.FC = () => {
     }
   }, [selectedTemplate, variablesToRender, isManualDocxTemplate]);
 
+  const clientPrefill = useClientSubmissionPrefill({ state: formValues, getState: () => formValues, onApply: next => {
+    Object.keys(next).forEach(key => dirtyFieldKeysRef.current.add(`${activeTemplateId}:${key}`));
+    setFormValues(next);
+  }, templateId: activeTemplateId, taskId: selectedTaskId, generateBaseDocument, generic: true });
+  const generateDocument = clientPrefill.generateDocument;
+
   const handleInputChange = (key: string, value: any) => {
     if (activeTemplateId) dirtyFieldKeysRef.current.add(`${activeTemplateId}:${key}`);
     setFormValues(prev => ({ ...prev, [key]: value }));
+    setInputErrors(previous => { const next = { ...previous }; delete next[key]; return next; });
+  };
+
+  const checkVariable = (variable: { key: string; type: string; required?: boolean }) => {
+    const message = legacyIntakeError({ type: variable.type, required: !!variable.required }, formValues[variable.key]);
+    setInputErrors(previous => { const next = { ...previous }; if (message) next[variable.key] = message; else delete next[variable.key]; return next; });
   };
 
   const handleAutofillPreset = () => {
@@ -357,6 +372,20 @@ export const DocumentGenerator: React.FC = () => {
   };
 
   const handleGenerate = async () => {
+    const invalid: Record<string, string> = Object.fromEntries(variablesToRender.flatMap((variable: any) => {
+      const message = legacyIntakeError({ type: variable.type, required: !!variable.required }, formValues[variable.key]);
+      return message ? [[variable.key, `${variable.label}: ${message}`]] : [];
+    }));
+    setInputErrors(invalid);
+    if (Object.keys(invalid).length) {
+      showToast(Object.values(invalid)[0], 'error');
+      if (isManualDocxTemplate) {
+        const variable = variablesToRender.find((item: any) => invalid[item.key]);
+        if (variable) setManualSectionIndex(Math.max(0, manualSections.indexOf((variable as any).section || 'General')));
+      }
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-generator-invalid="true"] input, [data-generator-invalid="true"] textarea, [data-generator-invalid="true"] select')?.focus());
+      return;
+    }
     if (selectedTaskId && !assignedTask) {
       showToast('The assigned task is still loading. Refresh the task list before saving.', 'error');
       return;
@@ -484,13 +513,13 @@ export const DocumentGenerator: React.FC = () => {
   }
 
   if (step >= 2 && selectedTemplate && selectedTemplateIsPdf && selectedPdfIsReady) {
-    return <PdfTemplateGenerator
+    return <PdfTemplateGenerator key={`${selectedTemplate.id}:${selectedTaskId || 'unassigned'}`}
       template={selectedTemplate}
       clients={clients}
       matters={matters}
       priority={priority}
       dueDate={dueDate}
-      generateDocument={generateDocument}
+      generateDocument={generateBaseDocument}
       setActiveTab={setActiveTab}
       setSelectedDocumentId={setSelectedDocumentId}
       showToast={showToast}
@@ -515,6 +544,7 @@ export const DocumentGenerator: React.FC = () => {
     const previewConfig = selectedTemplate.manualDocxModel.previewConfig || {};
     return (
       <div className={`h-full max-h-full flex flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+        {clientPrefill.control}
         <div className="bg-[#F7F5F2] dark:bg-slate-950 text-slate-900 dark:text-slate-100 border-b border-[#e5e5e5] dark:border-slate-800 shrink-0 shadow-2xs">
           <div className="px-6 py-3 flex items-center justify-between border-b border-[#e5e5e5] dark:border-slate-800">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -561,9 +591,10 @@ export const DocumentGenerator: React.FC = () => {
               {manualSectionIndex < manualSections.length ? (
                 <div className="mb-8">
                   <div className="flex items-center justify-between mb-4"><h3 className="text-base font-bold text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-800 pb-2 flex-1">{manualActiveSection}</h3></div>
-                  {manualVisibleVariables.map((variable: any) => <div key={variable.id || variable.key} className="mb-5">
+                  {manualVisibleVariables.map((variable: any) => <div key={variable.id || variable.key} data-generator-invalid={!!inputErrors[variable.key]} onBlur={() => checkVariable(variable)} className="mb-5">
                     <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{variable.label}{variable.required && <span className="text-rose-500 ml-1">*</span>}</label>
                     {variable.type === 'multiline' || variable.type === 'address' ? <textarea rows={4} value={formValues[variable.key] || ''} onChange={(event) => handleInputChange(variable.key, event.target.value)} className="w-full input-composer text-sm resize-y" /> : variable.type === 'select' ? <select value={formValues[variable.key] || ''} onChange={(event) => handleInputChange(variable.key, event.target.value)} className="w-full input-composer text-sm">{variable.options?.map((option: string) => <option key={option} value={option}>{option}</option>)}</select> : variable.type === 'number' || variable.type === 'currency' ? <NumericInput value={formValues[variable.key] ?? ''} onChange={(value) => handleInputChange(variable.key, value)} placeholder={variable.label} className="w-full input-composer text-sm" /> : <input type={variable.type === 'date' ? 'date' : 'text'} value={formValues[variable.key] || ''} onChange={(event) => handleInputChange(variable.key, event.target.value)} placeholder={variable.label} className="w-full input-composer text-sm" />}
+                    {inputErrors[variable.key] && <p role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">{inputErrors[variable.key]}</p>}
                   </div>)}
                 </div>
               ) : (
@@ -589,6 +620,7 @@ export const DocumentGenerator: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 w-full animate-page-fade">
+      {clientPrefill.control}
       {/* Top Banner */}
       <PageHeader
         eyebrow={isPartner ? 'DOCUMENT CREATOR · AI COMPILATION ENGINE' : 'DOCUMENT DRAFTING'}
@@ -804,7 +836,7 @@ export const DocumentGenerator: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {variablesToRender.map((v: any) => (
-                  <div key={v.id} className={v.type === 'multiline' || v.type === 'address' ? 'sm:col-span-2' : ''}>
+                  <div key={v.id} data-generator-invalid={!!inputErrors[v.key]} onBlur={() => checkVariable(v)} className={v.type === 'multiline' || v.type === 'address' ? 'sm:col-span-2' : ''}>
                     <label className="text-xs font-semibold flex items-center justify-between mb-1 text-slate-650 dark:text-slate-350">
                       <span>
                         {v.label}
@@ -845,6 +877,7 @@ export const DocumentGenerator: React.FC = () => {
                         className="w-full input-composer text-xs"
                       />
                     )}
+                    {inputErrors[v.key] && <p role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">{inputErrors[v.key]}</p>}
                   </div>
                 ))}
               </div>

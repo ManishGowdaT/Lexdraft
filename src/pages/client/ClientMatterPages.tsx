@@ -6,7 +6,9 @@ import { api } from '../../services/api';
 import { PageLoading } from '../../components/common/PageLoading';
 import { ClientListTools, ClientNoMatches } from '../../components/client/ClientListTools';
 import { ClientPageHeader } from '../../components/client/ClientPrimitives';
-import { clientDate } from '../../components/client/clientFormatting';
+import { clientDate, clientMatterReference, clientStatusLabel } from '../../components/client/clientFormatting';
+import { ClientCollectionNavigation } from '../../components/client/ClientCollectionNavigation';
+import { ClientDetailNavigation } from '../../components/client/ClientDetailNavigation';
 
 type Matter = {
   id: string;
@@ -75,7 +77,8 @@ export const ClientMattersPage: React.FC = () => {
   React.useEffect(() => { void load(); }, [load]);
 
   return <section className="client-matters-page mx-auto w-full space-y-6">
-    <PageHeading eyebrow="Shared with you" title="Matters" description="Cases your legal team has securely shared with you." />
+    <PageHeading eyebrow="Your personal folio" title="My agreements" description="The work your legal team has shared with you, all in one place." />
+    <ClientCollectionNavigation />
     {loading ? <PageLoading message="Loading your matters…" />
       : error ? <LoadError onRetry={() => void load()} />
         : rows.length === 0 ? <div className={`${card} px-6 py-12 text-center sm:px-10`}>
@@ -85,20 +88,17 @@ export const ClientMattersPage: React.FC = () => {
         </div>
           : <><ClientListTools query={query} onQuery={setQuery} label="matters" count={visibleRows.length} total={rows.length} />
           {!visibleRows.length && <ClientNoMatches />}
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="client-agreement-collection">
             {visibleRows.map(matter => <Link key={matter.id} to={`/client/matters/${matter.id}`} className={`${card} client-matter-card client-matter-list-card group block transition-colors hover:border-[var(--color-cyan-edge)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-cyan-edge)]`}>
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">{matter.matterCode}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">{clientMatterReference(matter.matterCode)}</p>
                   <h2 className="mt-2 text-xl font-semibold tracking-tight">{matter.title}</h2>
-                  <p className="mt-1 text-sm text-[var(--color-warm-gray)]">{matter.client.name}</p>
+                  <p className="mt-1 text-sm text-[var(--color-warm-gray)]">{matter.client.name} · {clientStatusLabel(matter.status)}</p>
                 </div>
                 <FolderOpen size={20} className="mt-1 shrink-0 text-[var(--color-cyan-edge)]" aria-hidden="true" />
               </div>
-              <div className="mt-5 grid grid-cols-2 gap-3 border-t border-[var(--color-stone-border)] pt-4">
-                <p className="text-sm"><span className="block text-xs text-[var(--color-warm-gray)]">Shared documents</span><span className="mt-1 block font-semibold">{matter.releasedDocumentCount}</span></p>
-                <p className="text-sm"><span className="block text-xs text-[var(--color-warm-gray)]">Pending reviews</span><span className="mt-1 block font-semibold">{matter.pendingDecisionCount}</span></p>
-              </div>
+              <p className="client-agreement-collection-meta">{matter.releasedDocumentCount} shared {matter.releasedDocumentCount === 1 ? 'document' : 'documents'} · {matter.pendingDecisionCount} pending {matter.pendingDecisionCount === 1 ? 'review' : 'reviews'}</p>
               <span className="mt-4 flex items-center justify-between border-t border-[var(--color-stone-border)] pt-4 text-sm font-semibold text-[var(--color-cyan-edge)]">View matter <ArrowRight size={16} aria-hidden="true" /></span>
             </Link>)}
           </div></>}
@@ -175,7 +175,7 @@ export const ClientMatterDetailPage: React.FC = () => {
     {loading ? <PageLoading message="Loading matter…" />
       : error || !matter ? <LoadError onRetry={() => void load()} />
         : <>
-          <PageHeading eyebrow={matter.matterCode} title={matter.title} description="Released document versions for this matter." />
+          <PageHeading eyebrow={clientMatterReference(matter.matterCode)} title={matter.title} description="Released document versions for this matter." />
           <section aria-labelledby="matter-documents-heading" className="space-y-4">
             <h2 id="matter-documents-heading" className="text-xl font-semibold">Released documents</h2>
             {rows.length ? <div className="client-matter-releases space-y-3">{rows.map(release => <Link key={release.id} to={`/client/documents/${release.id}`} className={`${card} client-document-list-row group flex flex-col gap-3 transition-colors hover:border-[var(--color-cyan-edge)] sm:flex-row sm:items-center sm:justify-between`}>
@@ -330,8 +330,9 @@ export const ClientDocumentPage: React.FC = () => {
 
     {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">{error}</p>}
 
+    <ClientDetailNavigation links={[{ id: 'client-document-reader', label: 'Read document' }, { id: 'client-document-actions', label: 'Review actions' }]} />
     <div className="client-review-layout grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <section aria-label="Released document preview" className={`${card} client-review-preview min-w-0 p-3 sm:p-5`}>
+      <section id="client-document-reader" tabIndex={-1} aria-label="Released document preview" className={`${card} client-review-preview min-w-0 p-3 sm:p-5`}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-stone-border)] px-2 pb-3">
           <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Document preview</p><p className="mt-1 text-sm font-medium">Version {doc.version}</p></div>
           {pdfUrl && <div className="relative" ref={downloadMenuRef}>
@@ -350,7 +351,7 @@ export const ClientDocumentPage: React.FC = () => {
           : <article className="prose prose-slate max-w-none px-2 py-4 dark:prose-invert" dangerouslySetInnerHTML={{ __html: doc.contentHtml }} />}
       </section>
 
-      <aside className={`${card} client-review-actions h-fit xl:sticky xl:top-24`} aria-labelledby="review-status-heading">
+      <aside id="client-document-actions" tabIndex={-1} className={`${card} client-review-actions h-fit xl:sticky xl:top-24`} aria-labelledby="review-status-heading">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-warm-gray)]">Document action</p>
         <h2 id="review-status-heading" className="mt-2 text-xl font-semibold">Review status</h2>
         <div className="mt-4"><ReviewStatus status={reviewState(doc.approval)} /></div>

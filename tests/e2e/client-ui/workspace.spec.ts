@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const client = { id: 'client-ux-fixture', name: 'Avery Client', email: 'avery@example.test', role: 'CLIENT', title: 'Client', organizationId: 'fixture-org', accountStatus: 'active', emailVerifiedAt: '2026-01-01T00:00:00Z', organization: { id: 'fixture-org', name: 'Fixture Firm', plan: 'PRO' } };
 const request = { id: 'request-fixture', status: 'NEEDS_INFORMATION', serviceTitle: 'Trust Deed', serviceTitleSnapshot: 'Trust Deed', createdAt: '2026-10-05T07:00:00Z', fields: [{ id: 'name', label: 'Contact name', type: 'text', required: true, options: [] }], answers: {}, answersByField: {}, partnerResponse: 'Please confirm the contact details.' };
-const service = { id: 'trust', catalogTemplateId: 'trust', title: 'Trust Deed', description: 'Prepare a trust deed with your legal team.', category: 'General' };
+// This suite exercises the legacy contact-only offering; versioned intake has its own suite.
+const service = { id: 'trust', title: 'Trust Deed', description: 'Prepare a trust deed with your legal team.', category: 'General' };
 
 async function mockApi(page: Page) {
   const state = { submissions: [] as any[], overviewStatus: 200, overviewCalls: 0, requestsStatus: 200, failSubmission: false, failAnswers: false };
@@ -80,7 +81,7 @@ test('rapid repeated submissions send only one request', async ({ page }) => {
 test('background refresh retains loaded data on temporary failure but clears it on denied access', async ({ page }) => {
   const state = await mockApi(page);
   await page.goto('/client');
-  const heading = page.getByRole('heading', { name: 'Trust Deed', exact: true });
+  const heading = page.getByRole('heading', { name: 'Trust Deed', exact: true }).first();
   await expect(heading).toBeVisible();
   state.overviewStatus = 503;
   await page.getByRole('button', { name: 'Refresh updates' }).click();

@@ -158,6 +158,7 @@ const mapDocument = (d: any): LegalDocument => ({
 const mapTask = (t: any): WorkflowTask => {
   const latestApproval = t.clientApprovals && t.clientApprovals.length > 0 ? t.clientApprovals[0] : undefined;
   return {
+    acceptedIntakeSubmissionId: t.acceptedIntakeSubmissionId || null,
     id: t.id,
     documentId: t.documentId || null,
     linkedDocument: t.document ? {

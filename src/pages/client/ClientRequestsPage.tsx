@@ -1,4 +1,5 @@
 import React from 'react';
+import { ClientAgreementIntakeForm } from '../../components/client-intake/ClientAgreementIntakeForm';
 import { ArrowRight, ClipboardList } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { api, ApiError } from '../../services/api';
@@ -8,9 +9,12 @@ import { card } from './ClientWorkspacePages';
 import { ClientListTools, ClientNoMatches } from '../../components/client/ClientListTools';
 import { ClientPageHeader } from '../../components/client/ClientPrimitives';
 import { clientDate } from '../../components/client/clientFormatting';
+import { ClientCollectionNavigation } from '../../components/client/ClientCollectionNavigation';
+import { legacyIntakeError } from '../../../shared/legacyIntakeValidation';
 
 type ClientRequest = {
   id: string;
+  intakeDefinitionId?: string | null;
   status: string;
   serviceTitle: string;
   convertedMatterId?: string | null;
@@ -33,6 +37,7 @@ export const ClientRequestsPage: React.FC = () => {
   const [error, setError] = React.useState('');
   const [editing, setEditing] = React.useState<ClientRequest | null>(null);
   const [answers, setAnswers] = React.useState<Record<string, unknown>>({});
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [saving, setSaving] = React.useState(false);
   const savingRef = React.useRef(false);
   const responseFormRef = React.useRef<HTMLFormElement>(null);
@@ -66,6 +71,7 @@ export const ClientRequestsPage: React.FC = () => {
 
   React.useEffect(() => {
     if (!editing) return;
+    setFieldErrors({});
     responseFormRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
     responseFormRef.current?.querySelector<HTMLElement>('input, select, button')?.focus({ preventScroll: true });
   }, [editing]);
@@ -124,6 +130,9 @@ export const ClientRequestsPage: React.FC = () => {
   const submitAnswers = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!editing || savingRef.current) return;
+    const invalid = Object.fromEntries(editing.fields.flatMap(field => { const message = legacyIntakeError(field, answers[field.id]); return message ? [[field.id, message]] : []; }));
+    setFieldErrors(invalid);
+    if (Object.keys(invalid).length) { requestAnimationFrame(() => responseFormRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); return; }
     savingRef.current = true;
     setSaving(true);
     setError('');
@@ -133,8 +142,8 @@ export const ClientRequestsPage: React.FC = () => {
       const signal = controllerRef.current?.signal;
       await pendingLoadRef.current?.catch(() => undefined);
       await reload(signal).catch(loadError => { if (!signal?.aborted) handleLoadError(loadError); });
-    } catch {
-      setError('Your response could not be saved. Check required fields and try again.');
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : 'Your response could not be saved. Check required fields and try again.');
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -142,7 +151,8 @@ export const ClientRequestsPage: React.FC = () => {
   };
 
   return <div className="client-requests-page mx-auto w-full space-y-6" aria-busy={loading || saving}>
-    <ClientPageHeader eyebrow="Your activity" title="My requests" subtitle="Follow requests sent from your account and see when your legal team replies." actions={<Link to="/client/services" className="client-button client-action-primary">Browse services <ArrowRight size={15} aria-hidden="true" /></Link>} />
+    <ClientPageHeader eyebrow="Your legal service" title={editing ? editing.serviceTitle : 'My requests'} subtitle={editing ? 'Your submitted details and your legal team’s response, together.' : 'Every request, with a clear next step.'} actions={!editing && <Link to="/client/services" className="client-button client-action-primary">Browse services <ArrowRight size={15} aria-hidden="true" /></Link>} />
+    {!editing && <ClientCollectionNavigation />}
 
     {location.state?.submitted && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900">Your request was submitted for Partner review.</p>}
 
@@ -153,7 +163,7 @@ export const ClientRequestsPage: React.FC = () => {
 
     {loading && <PageLoading message="Loading your requests…" />}
 
-    {!loading && (!error || rows.length > 0) && (rows.length ? <section aria-label="Requests submitted from your account">
+    {!editing && !loading && (!error || rows.length > 0) && (rows.length ? <section aria-label="Requests submitted from your account">
       <ClientListTools query={query} onQuery={setQuery} filter={status} onFilter={setStatus} label="requests" count={visibleRows.length} total={rows.length} options={[{ value: '', label: 'All statuses' }, ...[...new Set(rows.map(row => row.status))].sort().map(value => ({ value, label: statusNames[value] || value.replaceAll('_', ' ').toLowerCase() }))]} />
       {!visibleRows.length ? <ClientNoMatches /> : <div className={`${card} client-request-list mt-4 overflow-hidden p-0`}>
       {visibleRows.map(request => <article key={request.id} className="client-request-list-row">
@@ -165,13 +175,14 @@ export const ClientRequestsPage: React.FC = () => {
           <ClientRequestStatus status={request.status} />
         </div>
 
-        {request.partnerResponse && <div className="mt-5 border-l-2 border-[var(--color-cyan-edge)] bg-[var(--color-paper-mist)] px-4 py-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-warm-gray)]">Partner message</p>
+        {request.partnerResponse && <details className="client-request-message">
+          <summary>Message from your legal team</summary>
           <p className="mt-1 text-sm leading-6">{request.partnerResponse}</p>
-        </div>}
+        </details>}
 
         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-3 border-t border-[var(--color-stone-border)] pt-4">
           {request.convertedMatterId && <Link to={`/client/matters/${request.convertedMatterId}`} className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline">Track your case and progress <ArrowRight size={15} aria-hidden="true" /></Link>}
+          {request.intakeDefinitionId && request.status !== 'NEEDS_INFORMATION' && <button type="button" onClick={() => { setEditing(request); }} className="min-h-10 px-3 text-sm font-semibold underline">View submitted answers</button>}
           {request.status === 'NEEDS_INFORMATION' && <button type="button" onClick={() => { setEditing(request); setAnswers(request.answersByField || {}); }} className="min-h-10 client-action-primary px-4 text-sm font-semibold">Provide information</button>}
         </div>
       </article>)}
@@ -186,12 +197,14 @@ export const ClientRequestsPage: React.FC = () => {
       </div>
     </section>)}
 
-    {editing && <form ref={responseFormRef} onSubmit={submitAnswers} aria-busy={saving} className={`${card} client-response-form space-y-5 p-5 sm:p-7`}>
+    {editing?.intakeDefinitionId && <ClientAgreementIntakeForm key={editing.id} requestId={editing.id} title={editing.serviceTitle} onClose={() => setEditing(null)} onDone={() => { setEditing(null); retryLoad(); }} />}
+    {editing?.partnerResponse && <aside className="client-folio-notice" aria-label="Message from your legal team"><p className="font-semibold">Message from your legal team</p><p>{editing.partnerResponse}</p></aside>}
+    {editing && !editing.intakeDefinitionId && <form ref={responseFormRef} onSubmit={submitAnswers} aria-busy={saving} className={`${card} client-response-form space-y-5 p-5 sm:p-7`}>
       <div className="border-b border-[var(--color-stone-border)] pb-4">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-cyan-edge)]">Additional information requested</p>
         <h2 className="mt-2 text-xl font-semibold">Update {editing.serviceTitle}</h2>
       </div>
-      {editing.fields.map(field => <label key={field.id} className="block text-sm font-medium">
+      {editing.fields.map(field => <label key={field.id} onBlur={() => { const message = legacyIntakeError(field, answers[field.id]); setFieldErrors(previous => { const next = { ...previous }; if (message) next[field.id] = message; else delete next[field.id]; return next; }); }} className="block text-sm font-medium">
         {field.label}{field.required && <span aria-hidden="true"> *</span>}{field.required && <span className="sr-only"> (required)</span>}
         {field.type === 'boolean' ? <input disabled={saving} type="checkbox" checked={Boolean(answers[field.id])} onChange={event => setAnswers(current => ({ ...current, [field.id]: event.target.checked }))} className="ml-3 size-4 align-middle" />
           : field.type === 'multiselect' ? <>
@@ -203,7 +216,8 @@ export const ClientRequestsPage: React.FC = () => {
             : field.type === 'select' ? <select disabled={saving} required={field.required} value={String(answers[field.id] ?? '')} onChange={event => setAnswers(current => ({ ...current, [field.id]: event.target.value }))} className={fieldClass}>
               <option value="">Choose…</option>{field.options.map(option => <option key={option} value={option}>{option}</option>)}
             </select>
-              : <input disabled={saving} required={field.required} type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'} value={String(answers[field.id] ?? '')} onChange={event => setAnswers(current => ({ ...current, [field.id]: event.target.value }))} className={fieldClass} />}
+              : <input aria-invalid={!!fieldErrors[field.id]} aria-describedby={fieldErrors[field.id] ? `legacy-intake-${field.id}-error` : undefined} disabled={saving} required={field.required} type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'} value={String(answers[field.id] ?? '')} onChange={event => setAnswers(current => ({ ...current, [field.id]: event.target.value }))} className={fieldClass} />}
+        {fieldErrors[field.id] && <span id={`legacy-intake-${field.id}-error`} role="alert" className="mt-1 block text-xs text-rose-700 dark:text-rose-300">{fieldErrors[field.id]}</span>}
       </label>)}
       <div className="flex flex-wrap gap-3 border-t border-[var(--color-stone-border)] pt-4">
         <button disabled={saving} className="min-h-11 client-action-primary px-5 text-sm font-semibold">{saving ? 'Saving…' : 'Send response'}</button>

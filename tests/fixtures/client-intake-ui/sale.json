@@ -1,0 +1,719 @@
+{
+  "agreement": "sale",
+  "templateId": "tpl_agreement_of_sale",
+  "fields": [
+    {
+      "id": "sale:executionDate",
+      "label": "Agreement execution date",
+      "section": "Parties",
+      "group": "Execution Details",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "sale:executionCity",
+      "label": "City where agreement is executed",
+      "section": "Parties",
+      "group": "Execution Details",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:vendors",
+      "label": "Vendors",
+      "section": "Parties",
+      "group": "Vendor",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "sale:vendors.*.salutation",
+          "label": "Salutation",
+          "section": "Parties",
+          "group": "Vendor",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "sale:vendors.*.name",
+          "label": "Full name",
+          "section": "Parties",
+          "group": "Vendor",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "sale:vendors.*.relationPrefix",
+          "label": "Relation type",
+          "section": "Parties",
+          "group": "Vendor",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "S/o",
+              "label": "S/o"
+            },
+            {
+              "value": "W/o",
+              "label": "W/o"
+            },
+            {
+              "value": "D/o",
+              "label": "D/o"
+            },
+            {
+              "value": "C/o",
+              "label": "C/o"
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "sale:vendors.*.relativeName",
+          "label": "Relative's name",
+          "section": "Parties",
+          "group": "Vendor",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "sale:vendors.*.age",
+          "label": "Age (years)",
+          "section": "Parties",
+          "group": "Vendor",
+          "type": "number",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "min": 1,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "sale:vendors.*.pronoun",
+          "label": "Vendor pronoun (used in clauses)",
+          "section": "Parties",
+          "group": "Vendor",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "sale:vendors.*.address",
+          "label": "Full residential address",
+          "section": "Parties",
+          "group": "Vendor",
+          "type": "multiline",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "sale:purchasers",
+      "label": "Purchasers",
+      "section": "Parties",
+      "group": "Purchaser",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "sale:purchasers.*.salutation",
+          "label": "Salutation",
+          "section": "Parties",
+          "group": "Purchaser",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "sale:purchasers.*.name",
+          "label": "Full name",
+          "section": "Parties",
+          "group": "Purchaser",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "sale:purchasers.*.relationPrefix",
+          "label": "Relation type",
+          "section": "Parties",
+          "group": "Purchaser",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "S/o",
+              "label": "S/o"
+            },
+            {
+              "value": "W/o",
+              "label": "W/o"
+            },
+            {
+              "value": "D/o",
+              "label": "D/o"
+            },
+            {
+              "value": "C/o",
+              "label": "C/o"
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "sale:purchasers.*.relativeName",
+          "label": "Relative's name",
+          "section": "Parties",
+          "group": "Purchaser",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "sale:purchasers.*.age",
+          "label": "Age (years)",
+          "section": "Parties",
+          "group": "Purchaser",
+          "type": "number",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "min": 1,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "sale:purchasers.*.pronoun",
+          "label": "Purchaser possessive pronoun (used in clauses)",
+          "section": "Parties",
+          "group": "Purchaser",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "sale:purchasers.*.address",
+          "label": "Full residential address",
+          "section": "Parties",
+          "group": "Purchaser",
+          "type": "multiline",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "sale:totalSaleConsideration",
+      "label": "Total sale consideration amount (₹)",
+      "section": "Consideration & Payments",
+      "group": "Sale Consideration",
+      "type": "number",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "sale:totalSaleConsiderationInWords",
+      "label": "Total sale consideration in words (e.g. Rupees One Crore Ten Lakhs only)",
+      "section": "Consideration & Payments",
+      "group": "Sale Consideration",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:advanceReceivedToDate",
+      "label": "Total advance paid by purchaser to date (₹)",
+      "section": "Consideration & Payments",
+      "group": "Sale Consideration",
+      "type": "number",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "sale:advanceReceivedInWords",
+      "label": "Advance amount in words (e.g. Rupees Twenty Lakhs Fifty Thousand only)",
+      "section": "Consideration & Payments",
+      "group": "Sale Consideration",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:paymentInstallments",
+      "label": "Payment installments",
+      "section": "Consideration & Payments",
+      "group": "Sale Consideration",
+      "type": "repeater",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "minItems": 0,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "sale:paymentInstallments.*.paymentMethod",
+          "label": "Payment mode",
+          "section": "Consideration & Payments",
+          "group": "Sale Consideration",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "cheque",
+              "label": "cheque"
+            },
+            {
+              "value": "dd",
+              "label": "dd"
+            },
+            {
+              "value": "neft",
+              "label": "neft"
+            },
+            {
+              "value": "cash",
+              "label": "cash"
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "sale:paymentInstallments.*.amount",
+          "label": "Amount",
+          "section": "Consideration & Payments",
+          "group": "Sale Consideration",
+          "type": "currency",
+          "required": true,
+          "options": [],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "sale:paymentInstallments.*.amountInWords",
+          "label": "Amount in words",
+          "section": "Consideration & Payments",
+          "group": "Sale Consideration",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "sale:paymentInstallments.*.instrumentNumber",
+          "label": "Instrument / transaction reference",
+          "section": "Consideration & Payments",
+          "group": "Sale Consideration",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "condition": {
+            "op": "notEquals",
+            "scope": "row",
+            "fieldId": "sale:paymentInstallments.*.paymentMethod",
+            "value": "cash"
+          },
+          "children": []
+        },
+        {
+          "id": "sale:paymentInstallments.*.date",
+          "label": "Date",
+          "section": "Consideration & Payments",
+          "group": "Sale Consideration",
+          "type": "date",
+          "required": false,
+          "options": [],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "sale:paymentInstallments.*.bank",
+          "label": "Bank",
+          "section": "Consideration & Payments",
+          "group": "Sale Consideration",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "condition": {
+            "op": "notEquals",
+            "scope": "row",
+            "fieldId": "sale:paymentInstallments.*.paymentMethod",
+            "value": "cash"
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "sale:surveyNumber",
+      "label": "Survey / Sy. number",
+      "section": "Schedule Property",
+      "group": "Property Description",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:extentDescription",
+      "label": "Total extent of land",
+      "section": "Schedule Property",
+      "group": "Property Description",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:village",
+      "label": "Village name",
+      "section": "Schedule Property",
+      "group": "Property Description",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:hobli",
+      "label": "Hobli name",
+      "section": "Schedule Property",
+      "group": "Property Description",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:taluk",
+      "label": "Taluk name",
+      "section": "Schedule Property",
+      "group": "Property Description",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:district",
+      "label": "District name",
+      "section": "Schedule Property",
+      "group": "Property Description",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:boundaryEast",
+      "label": "East boundary",
+      "section": "Schedule Property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:boundaryWest",
+      "label": "West boundary",
+      "section": "Schedule Property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:boundaryNorth",
+      "label": "North boundary",
+      "section": "Schedule Property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:boundarySouth",
+      "label": "South boundary",
+      "section": "Schedule Property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "sale:witnesses",
+      "label": "Witnesses",
+      "section": "Witnesses & Signing",
+      "group": "Witnesses",
+      "type": "repeater",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "minItems": 0,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "sale:witnesses.*.name",
+          "label": "Full name",
+          "section": "Witnesses & Signing",
+          "group": "Witnesses",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "sale:witnesses.*.address",
+          "label": "Full address",
+          "section": "Witnesses & Signing",
+          "group": "Witnesses",
+          "type": "multiline",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "answers": {
+    "sale:executionDate": "2026-10-21",
+    "sale:executionCity": "Synthetic value",
+    "sale:vendors": [
+      {
+        "sale:vendors.*.salutation": "Sri.",
+        "sale:vendors.*.name": "Synthetic value",
+        "sale:vendors.*.relationPrefix": "S/o",
+        "sale:vendors.*.relativeName": "Synthetic value",
+        "sale:vendors.*.age": 42,
+        "sale:vendors.*.pronoun": "Synthetic value",
+        "sale:vendors.*.address": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "sale:purchasers": [
+      {
+        "sale:purchasers.*.salutation": "Sri.",
+        "sale:purchasers.*.name": "Synthetic value",
+        "sale:purchasers.*.relationPrefix": "S/o",
+        "sale:purchasers.*.relativeName": "Synthetic value",
+        "sale:purchasers.*.age": 42,
+        "sale:purchasers.*.pronoun": "Synthetic value",
+        "sale:purchasers.*.address": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "sale:totalSaleConsideration": 42,
+    "sale:totalSaleConsiderationInWords": "Synthetic value",
+    "sale:advanceReceivedToDate": 42,
+    "sale:advanceReceivedInWords": "Synthetic value",
+    "sale:paymentInstallments": [
+      {
+        "sale:paymentInstallments.*.paymentMethod": "cheque",
+        "sale:paymentInstallments.*.amount": 42,
+        "sale:paymentInstallments.*.amountInWords": "Synthetic value",
+        "sale:paymentInstallments.*.instrumentNumber": "Synthetic value",
+        "sale:paymentInstallments.*.date": "2026-10-21",
+        "sale:paymentInstallments.*.bank": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "sale:surveyNumber": "Synthetic value",
+    "sale:extentDescription": "Synthetic value",
+    "sale:village": "Synthetic value",
+    "sale:hobli": "Synthetic value",
+    "sale:taluk": "Synthetic value",
+    "sale:district": "Synthetic value",
+    "sale:boundaryEast": "Synthetic value",
+    "sale:boundaryWest": "Synthetic value",
+    "sale:boundaryNorth": "Synthetic value",
+    "sale:boundarySouth": "Synthetic value",
+    "sale:witnesses": [
+      {
+        "sale:witnesses.*.name": "Synthetic value",
+        "sale:witnesses.*.address": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ]
+  }
+}

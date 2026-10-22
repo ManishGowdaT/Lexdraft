@@ -51,7 +51,7 @@ export const ClientHelpPage: React.FC = () => {
   const [query, setQuery] = React.useState('');
   const visibleTopics = helpTopics.filter(topic => `${topic.title} ${topic.description}`.toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="client-help-page mx-auto w-full space-y-6">
-  <ClientPageHeader eyebrow="Help and guidance" title="Help" subtitle="Find the next step for requests, shared documents, signing, and account access." />
+  <ClientPageHeader eyebrow="Help and guidance" title="A little clarity, whenever you need it." subtitle="Find your next step for requests, shared documents, signing and account access." />
 
   <label className="client-help-search"><Search size={17} aria-hidden="true" /><span className="sr-only">Search help topics</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search help topics…" /></label>
 

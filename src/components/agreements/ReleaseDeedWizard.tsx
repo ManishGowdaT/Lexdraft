@@ -1,3 +1,6 @@
+import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
+import { agreementInputErrors } from '../../utils/agreementInputErrors';
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -118,13 +121,13 @@ const ReleaseeRepeater: React.FC<{
       <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-slate-500">Releasee {index + 1}</span>{values.length > 1 && <button type="button" aria-label={`Remove releasee ${index + 1}`} onClick={() => onChange(values.filter((_, rowIndex) => rowIndex !== index))} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div>
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
         <label className="min-w-0 text-xs font-semibold">Salutation<select aria-label={`Releasee ${index + 1} salutation`} value={row.salutation} onFocus={() => onFocusField(`releasees.${index}.salutation`)} onChange={event => update(index, { salutation: event.target.value })} className={`${inputClass} mt-1`}><option value="">Select...</option>{RELEASE_DEED_HONORIFIC_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}</select></label>
-        <label className="min-w-0 text-xs font-semibold">Full name *<input value={row.name} onFocus={() => onFocusField(`releasees.${index}.name`)} onChange={event => update(index, { name: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.name`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.name`])} /></label>
+        <label className="min-w-0 text-xs font-semibold">Full name *<input data-input-path={`releasees.${index}.name`} value={row.name} onFocus={() => onFocusField(`releasees.${index}.name`)} onChange={event => update(index, { name: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.name`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.name`])} /></label>
       </div>
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
         <label className="min-w-0 text-xs font-semibold">Relation type *<select aria-label={`Releasee ${index + 1} relation type`} value={row.relationPrefix} onFocus={() => onFocusField(`releasees.${index}.relationPrefix`)} onChange={event => update(index, { relationPrefix: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.relationPrefix`] ? 'border-rose-500' : ''}`}><option value="">Select...</option>{RELEASE_DEED_RELATION_PREFIX_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}</select></label>
-        <label className="min-w-0 text-xs font-semibold">Relative's name *<input value={row.relativeName} onFocus={() => onFocusField(`releasees.${index}.relativeName`)} onChange={event => update(index, { relativeName: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.relativeName`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.relativeName`])} /></label>
+        <label className="min-w-0 text-xs font-semibold">Relative's name *<input data-input-path={`releasees.${index}.relativeName`} value={row.relativeName} onFocus={() => onFocusField(`releasees.${index}.relativeName`)} onChange={event => update(index, { relativeName: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.relativeName`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.relativeName`])} /></label>
       </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2"><label className="text-xs font-semibold">Age *<input value={row.age} onFocus={() => onFocusField(`releasees.${index}.age`)} onChange={event => update(index, { age: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.age`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.age`])} /></label><label className="text-xs font-semibold">Full address *<textarea value={row.address} onFocus={() => onFocusField(`releasees.${index}.address`)} onChange={event => update(index, { address: event.target.value })} rows={3} className={`${inputClass} mt-1 resize-none ${errors[`releasees.${index}.address`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.address`])} /></label></div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2"><label className="text-xs font-semibold">Age *<input data-input-path={`releasees.${index}.age`} value={row.age} onFocus={() => onFocusField(`releasees.${index}.age`)} onChange={event => update(index, { age: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.age`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.age`])} /></label><label className="text-xs font-semibold">Full address *<textarea value={row.address} onFocus={() => onFocusField(`releasees.${index}.address`)} onChange={event => update(index, { address: event.target.value })} rows={3} className={`${inputClass} mt-1 resize-none ${errors[`releasees.${index}.address`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.address`])} /></label></div>
       {(['name', 'relationPrefix', 'relativeName', 'age', 'address'] as const).map(field => errors[`releasees.${index}.${field}`] && <p key={field} className="text-xs text-rose-600">{errors[`releasees.${index}.${field}`]}</p>)}
     </div>)}
     <button type="button" onClick={() => onChange([...values, { ...DEFAULT_RELEASEE, id: `releasee-${globalThis.crypto?.randomUUID?.() ?? Date.now()}` }])} className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"><Plus size={15} /> Add releasee</button>
@@ -232,11 +235,14 @@ const Field: React.FC<{
 export const ReleaseDeedWizard: React.FC = () => {
   const {
     clients, matters, tasks, selectedTaskId, currentUser, theme, setActiveTab,
-    setSelectedDocumentId, setSelectedTaskId, generateDocument,
+    setSelectedDocumentId, setSelectedTaskId, generateDocument: generateBaseDocument,
     submitDocumentForReview, showToast,
   } = useApp();
   const [state, setState] = useState<ReleaseDeedWizardState>({ ...DEFAULT_RELEASE_DEED_WIZARD_STATE, releasors: [{ ...DEFAULT_RELEASOR }], clauseLayout: { order: [], inserted: [], deleted: [] } });
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { const updates = Object.fromEntries(Object.entries(next).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify((stateRef.current as unknown as Record<string, unknown>)[key]))); updateState(updates); }, templateId: "tpl_release_deed", taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   const pendingClauseFocusRef = useRef<string | null>(null);
   const [currentTabIndex, setCurrentTabIndex] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -434,6 +440,7 @@ export const ReleaseDeedWizard: React.FC = () => {
         if (!releasee[field].trim()) result[`releasees.${index}.${field}`] = `${field === 'relativeName' ? "Releasee's relative name" : field === 'relationPrefix' ? 'Relation type' : field === 'address' ? 'Full address' : field === 'age' ? 'Age' : 'Full name'} is required.`;
       });
     });
+    Object.assign(result, agreementInputErrors('release', state, tabIndexes.map(tab => tab.label)));
     return result;
   };
 
@@ -512,7 +519,8 @@ export const ReleaseDeedWizard: React.FC = () => {
   };
 
   return (
-    <div className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+    <div onBlurCapture={agreementBlurValidation('release', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {clientPrefill.control}
       <div className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 dark:border-slate-800"><div className="flex items-center gap-2"><FileText size={16} className="text-blue-600" /><span className="text-xs font-bold uppercase tracking-widest text-blue-700">Release Deed</span></div><div className="flex items-center gap-3"><label className="flex items-center gap-2 text-xs font-semibold text-slate-600">Language<select value={language} onChange={event => { flushClauseEdits(); setLanguage(event.target.value as DocumentLanguage); }} className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-800"><option value={DocumentLanguage.EN}>{LANGUAGE_LABELS[DocumentLanguage.EN]}</option><option value={DocumentLanguage.KN}>{LANGUAGE_LABELS[DocumentLanguage.KN]}</option></select></label><button type="button" onClick={() => { flushClauseEdits(); setShowPreview(value => !value); }} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium"><Eye size={13} />{showPreview ? 'Hide Preview' : 'Show Preview'}</button><button type="button" onClick={() => setActiveTab('document_generator')} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium"><X size={13} /> Exit Wizard</button></div></div>
         <div className="flex items-stretch overflow-x-auto px-6">{RELEASE_DEED_WIZARD_TABS.map((tab, index) => <button type="button" key={tab.id} onClick={() => navigateToTab(index)} className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-5 py-3 text-sm font-semibold ${index === currentTabIndex ? 'border-blue-600 text-blue-700' : index < currentTabIndex ? 'border-transparent text-blue-600' : 'border-transparent text-slate-500'}`}>{index < currentTabIndex && <CheckCircle2 size={14} />}{tab.label}</button>)}</div>

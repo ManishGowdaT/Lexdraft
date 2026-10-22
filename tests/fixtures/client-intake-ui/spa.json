@@ -1,0 +1,574 @@
+{
+  "agreement": "spa",
+  "templateId": "test-spa",
+  "fields": [
+    {
+      "id": "spa:executionDate",
+      "label": "Execution date",
+      "section": "execution",
+      "group": "execution",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "spa:executionPlace",
+      "label": "Place of execution",
+      "section": "execution",
+      "group": "execution",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "spa:principalEntries",
+      "label": "Principals",
+      "section": "principal",
+      "group": "principal",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "spa:principalEntries.*.title",
+          "label": "Salutation",
+          "section": "principal",
+          "group": "principal",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "spa:principalEntries.*.name",
+          "label": "Full name",
+          "section": "principal",
+          "group": "principal",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "spa:principalEntries.*.relationType",
+          "label": "Relation type",
+          "section": "principal",
+          "group": "principal",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "S/o",
+              "label": "S/o"
+            },
+            {
+              "value": "D/o",
+              "label": "D/o"
+            },
+            {
+              "value": "W/o",
+              "label": "W/o"
+            },
+            {
+              "value": "C/o",
+              "label": "C/o"
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "spa:principalEntries.*.relationName",
+          "label": "Relative's name",
+          "section": "principal",
+          "group": "principal",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "spa:principalEntries.*.age",
+          "label": "Age",
+          "section": "principal",
+          "group": "principal",
+          "type": "number",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "min": 1,
+            "max": 120,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "spa:principalEntries.*.addressLine1",
+          "label": "Address — line 1",
+          "section": "principal",
+          "group": "principal",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "spa:principalEntries.*.addressLine2",
+          "label": "Address — line 2",
+          "section": "principal",
+          "group": "principal",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "spa:attorneyEntries",
+      "label": "Attorney holders",
+      "section": "attorney",
+      "group": "attorney",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "spa:attorneyEntries.*.title",
+          "label": "Salutation",
+          "section": "attorney",
+          "group": "attorney",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "spa:attorneyEntries.*.name",
+          "label": "Full name",
+          "section": "attorney",
+          "group": "attorney",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "spa:attorneyEntries.*.relationType",
+          "label": "Relation type",
+          "section": "attorney",
+          "group": "attorney",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "S/o",
+              "label": "S/o"
+            },
+            {
+              "value": "D/o",
+              "label": "D/o"
+            },
+            {
+              "value": "W/o",
+              "label": "W/o"
+            },
+            {
+              "value": "C/o",
+              "label": "C/o"
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "spa:attorneyEntries.*.relationName",
+          "label": "Relative's name",
+          "section": "attorney",
+          "group": "attorney",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "spa:attorneyEntries.*.age",
+          "label": "Age",
+          "section": "attorney",
+          "group": "attorney",
+          "type": "number",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "min": 1,
+            "max": 120,
+            "integer": true
+          },
+          "children": []
+        },
+        {
+          "id": "spa:attorneyEntries.*.addressLine1",
+          "label": "Address — line 1",
+          "section": "attorney",
+          "group": "attorney",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "spa:attorneyEntries.*.addressLine2",
+          "label": "Address — line 2",
+          "section": "attorney",
+          "group": "attorney",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "spa:appellantName",
+      "label": "Appellant name",
+      "section": "case",
+      "group": "case",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "spa:appealNumber",
+      "label": "Appeal number",
+      "section": "case",
+      "group": "case",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "spa:authorityName",
+      "label": "Full authority name",
+      "section": "case",
+      "group": "case",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "spa:authorityShortName",
+      "label": "Approved short authority name",
+      "section": "case",
+      "group": "case",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "helpText": "Enter the exact short name approved for use in clause 9; it is not inferred from the full name.",
+      "children": []
+    },
+    {
+      "id": "spa:authorityLocation",
+      "label": "Authority location",
+      "section": "case",
+      "group": "case",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "helpText": "Enter the location exactly as approved for clause 9.",
+      "children": []
+    },
+    {
+      "id": "spa:respondentOrdinal",
+      "label": "Respondent number",
+      "section": "case",
+      "group": "case",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "helpText": "For example: 1st or 2nd.",
+      "children": []
+    },
+    {
+      "id": "spa:absenceReason",
+      "label": "Reason the principal cannot attend",
+      "section": "case",
+      "group": "case",
+      "type": "multiline",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "spa:propertyNumber",
+      "label": "Property number or identifier",
+      "section": "property",
+      "group": "property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "spa:measurement",
+      "label": "Property measurement",
+      "section": "property",
+      "group": "property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "spa:boundaryEast",
+      "label": "East boundary",
+      "section": "property",
+      "group": "property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "spa:boundaryWest",
+      "label": "West boundary",
+      "section": "property",
+      "group": "property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "spa:boundarySouth",
+      "label": "South boundary",
+      "section": "property",
+      "group": "property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "spa:boundaryNorth",
+      "label": "North boundary",
+      "section": "property",
+      "group": "property",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "spa:witnessEntries",
+      "label": "Witnesses",
+      "section": "witnesses",
+      "group": "witnesses",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 2,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "spa:witnessEntries.*.name",
+          "label": "Name",
+          "section": "witnesses",
+          "group": "witnesses",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 70
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "answers": {
+    "spa:executionDate": "2026-10-21",
+    "spa:executionPlace": "Synthetic value",
+    "spa:principalEntries": [
+      {
+        "spa:principalEntries.*.title": "Sri.",
+        "spa:principalEntries.*.name": "Synthetic value",
+        "spa:principalEntries.*.relationType": "S/o",
+        "spa:principalEntries.*.relationName": "Synthetic value",
+        "spa:principalEntries.*.age": 42,
+        "spa:principalEntries.*.addressLine1": "Synthetic value",
+        "spa:principalEntries.*.addressLine2": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "spa:attorneyEntries": [
+      {
+        "spa:attorneyEntries.*.title": "Sri.",
+        "spa:attorneyEntries.*.name": "Synthetic value",
+        "spa:attorneyEntries.*.relationType": "S/o",
+        "spa:attorneyEntries.*.relationName": "Synthetic value",
+        "spa:attorneyEntries.*.age": 42,
+        "spa:attorneyEntries.*.addressLine1": "Synthetic value",
+        "spa:attorneyEntries.*.addressLine2": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "spa:appellantName": "Synthetic value",
+    "spa:appealNumber": "Synthetic value",
+    "spa:authorityName": "Synthetic value",
+    "spa:authorityShortName": "Synthetic value",
+    "spa:authorityLocation": "Synthetic value",
+    "spa:respondentOrdinal": "Synthetic value",
+    "spa:absenceReason": "Synthetic value",
+    "spa:propertyNumber": "Synthetic value",
+    "spa:measurement": "Synthetic value",
+    "spa:boundaryEast": "Synthetic value",
+    "spa:boundaryWest": "Synthetic value",
+    "spa:boundarySouth": "Synthetic value",
+    "spa:boundaryNorth": "Synthetic value",
+    "spa:witnessEntries": [
+      {
+        "spa:witnessEntries.*.name": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "spa:witnessEntries.*.name": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000002"
+      }
+    ]
+  }
+}

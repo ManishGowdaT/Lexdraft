@@ -41,6 +41,7 @@ const envSchema = z.object({
   // non-UUID identifiers even though newly created records default to UUIDs.
   CLIENT_SIGNUP_ORGANIZATION_ID: z.string().trim().min(1).max(100).optional(),
   CLIENT_REQUESTS_ENABLED: z.enum(['true', 'false']).default('false'),
+  CLIENT_INTAKE_ENABLED: z.enum(['true', 'false']).default('false'),
   CLIENT_DOCUMENTS_ENABLED: z.enum(['true', 'false']).default('false'),
   STORAGE_DRIVER: z.enum(['local', 'persistent_disk', 'database', 's3']).default('local'),
   STORAGE_PATH: z.string().optional(),

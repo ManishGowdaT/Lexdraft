@@ -1,5 +1,6 @@
 import { HouseWizardState, WizardQuestion } from '../types/houseWizardTypes';
 import { validatePhone, validateEmailSyntax } from './validation';
+import { validateAgreementInputs } from '../../shared/clientIntake/agreementInputValidation';
 
 export function validateTabFields(
   state: HouseWizardState,
@@ -77,5 +78,10 @@ export function validateTabFields(
     }
   }
 
+  for (const issue of validateAgreementInputs('house-rental', state)) {
+    if (questions.some(question => question.id === issue.sourceId || issue.path.startsWith(question.id + '.'))) {
+      errors[issue.sourceId] ||= issue.message; isValid = false;
+    }
+  }
   return { isValid, errors };
 }

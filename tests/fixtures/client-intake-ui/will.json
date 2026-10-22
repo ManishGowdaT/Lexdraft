@@ -1,0 +1,492 @@
+{
+  "agreement": "will",
+  "templateId": "tpl_will",
+  "fields": [
+    {
+      "id": "will:execution-date",
+      "label": "Execution date",
+      "section": "Execution Details",
+      "group": "Execution details",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "helpText": "One date supplies all written and numeric date occurrences.",
+      "children": []
+    },
+    {
+      "id": "will:execution-place",
+      "label": "Place of execution",
+      "section": "Execution Details",
+      "group": "Execution details",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "will:testator-title",
+      "label": "Salutation",
+      "section": "Testator",
+      "group": "Testator identity",
+      "type": "select",
+      "required": true,
+      "options": [
+        {
+          "value": "Sri.",
+          "label": "Sri."
+        },
+        {
+          "value": "Smt.",
+          "label": "Smt."
+        },
+        {
+          "value": "Mr.",
+          "label": "Mr."
+        },
+        {
+          "value": "Mrs.",
+          "label": "Mrs."
+        },
+        {
+          "value": "Ms.",
+          "label": "Ms."
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "will:testator-name",
+      "label": "Full name",
+      "section": "Testator",
+      "group": "Testator identity",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "will:testator-relationship-type",
+      "label": "Relation type",
+      "section": "Testator",
+      "group": "Testator identity",
+      "type": "select",
+      "required": true,
+      "options": [
+        {
+          "value": "S/o",
+          "label": "S/o"
+        },
+        {
+          "value": "W/o",
+          "label": "W/o"
+        },
+        {
+          "value": "D/o",
+          "label": "D/o"
+        },
+        {
+          "value": "C/o",
+          "label": "C/o"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "will:testator-relationship-name",
+      "label": "Relative's name",
+      "section": "Testator",
+      "group": "Testator identity",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "will:testator-age",
+      "label": "Age in years",
+      "section": "Testator",
+      "group": "Testator identity",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "will:testator-address",
+      "label": "Full address",
+      "section": "Testator",
+      "group": "Testator identity",
+      "type": "multiline",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "will:beneficiaries",
+      "label": "Beneficiaries",
+      "section": "Beneficiary / Guardian",
+      "group": "Beneficiary details",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "helpText": "Add each beneficiary. Guardian details apply only to a beneficiary marked as a minor.",
+      "children": [
+        {
+          "id": "will:beneficiaries.*.fullName",
+          "label": "Full name",
+          "section": "Beneficiary / Guardian",
+          "group": "Beneficiary details",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "will:beneficiaries.*.relationshipLine",
+          "label": "Relationship to the testator",
+          "section": "Beneficiary / Guardian",
+          "group": "Beneficiary details",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "will:beneficiaries.*.ageYears",
+          "label": "Age in years",
+          "section": "Beneficiary / Guardian",
+          "group": "Beneficiary details",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "will:beneficiaries.*.isMinor",
+          "label": "Is this beneficiary a minor?",
+          "section": "Beneficiary / Guardian",
+          "group": "Beneficiary details",
+          "type": "boolean",
+          "required": false,
+          "options": [],
+          "constraints": {},
+          "helpText": "Enter minor status explicitly; it is not inferred from age.",
+          "children": []
+        },
+        {
+          "id": "will:beneficiaries.*.guardian.title",
+          "label": "Salutation",
+          "section": "Beneficiary / Guardian",
+          "group": "Beneficiary details",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "condition": {
+            "op": "truthy",
+            "scope": "row",
+            "fieldId": "will:beneficiaries.*.isMinor"
+          },
+          "children": []
+        },
+        {
+          "id": "will:beneficiaries.*.guardian.fullName",
+          "label": "Guardian full name",
+          "section": "Beneficiary / Guardian",
+          "group": "Beneficiary details",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "condition": {
+            "op": "truthy",
+            "scope": "row",
+            "fieldId": "will:beneficiaries.*.isMinor"
+          },
+          "children": []
+        },
+        {
+          "id": "will:beneficiaries.*.guardian.relationshipType",
+          "label": "Relation type",
+          "section": "Beneficiary / Guardian",
+          "group": "Beneficiary details",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "S/o",
+              "label": "S/o"
+            },
+            {
+              "value": "W/o",
+              "label": "W/o"
+            },
+            {
+              "value": "D/o",
+              "label": "D/o"
+            },
+            {
+              "value": "C/o",
+              "label": "C/o"
+            }
+          ],
+          "constraints": {},
+          "condition": {
+            "op": "truthy",
+            "scope": "row",
+            "fieldId": "will:beneficiaries.*.isMinor"
+          },
+          "children": []
+        },
+        {
+          "id": "will:beneficiaries.*.guardian.relationshipName",
+          "label": "Relative's name",
+          "section": "Beneficiary / Guardian",
+          "group": "Beneficiary details",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "condition": {
+            "op": "truthy",
+            "scope": "row",
+            "fieldId": "will:beneficiaries.*.isMinor"
+          },
+          "children": []
+        },
+        {
+          "id": "will:beneficiaries.*.guardian.address",
+          "label": "Guardian address",
+          "section": "Beneficiary / Guardian",
+          "group": "Beneficiary details",
+          "type": "multiline",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "condition": {
+            "op": "truthy",
+            "scope": "row",
+            "fieldId": "will:beneficiaries.*.isMinor"
+          },
+          "children": []
+        },
+        {
+          "id": "will:beneficiaries.*.guardian.relationshipToTestator",
+          "label": "Guardian relationship to the testator",
+          "section": "Beneficiary / Guardian",
+          "group": "Beneficiary details",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "condition": {
+            "op": "truthy",
+            "scope": "row",
+            "fieldId": "will:beneficiaries.*.isMinor"
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "will:property-description",
+      "label": "Property description",
+      "section": "Schedule Property",
+      "group": "Schedule property description",
+      "type": "multiline",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "helpText": "The fixed SCHEDULE heading is not editable.",
+      "children": []
+    },
+    {
+      "id": "will:boundary-east",
+      "label": "East boundary",
+      "section": "Schedule Property",
+      "group": "Property boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "will:boundary-west",
+      "label": "West boundary",
+      "section": "Schedule Property",
+      "group": "Property boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "will:boundary-north",
+      "label": "North boundary",
+      "section": "Schedule Property",
+      "group": "Property boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "will:boundary-south",
+      "label": "South boundary",
+      "section": "Schedule Property",
+      "group": "Property boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 2000
+      },
+      "children": []
+    },
+    {
+      "id": "will:witnessEntries",
+      "label": "Witnesses",
+      "section": "Witnesses",
+      "group": "Attesting witnesses",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 2,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "will:witnessEntries.*.name",
+          "label": "Name",
+          "section": "Witnesses",
+          "group": "Attesting witnesses",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "answers": {
+    "will:execution-date": "2026-10-21",
+    "will:execution-place": "Synthetic value",
+    "will:testator-title": "Sri.",
+    "will:testator-name": "Synthetic value",
+    "will:testator-relationship-type": "S/o",
+    "will:testator-relationship-name": "Synthetic value",
+    "will:testator-age": "35",
+    "will:testator-address": "Synthetic value",
+    "will:beneficiaries": [
+      {
+        "will:beneficiaries.*.fullName": "Synthetic value",
+        "will:beneficiaries.*.relationshipLine": "Synthetic value",
+        "will:beneficiaries.*.ageYears": "35",
+        "will:beneficiaries.*.isMinor": true,
+        "will:beneficiaries.*.guardian.title": "Sri.",
+        "will:beneficiaries.*.guardian.fullName": "Synthetic value",
+        "will:beneficiaries.*.guardian.relationshipType": "S/o",
+        "will:beneficiaries.*.guardian.relationshipName": "Synthetic value",
+        "will:beneficiaries.*.guardian.address": "Synthetic value",
+        "will:beneficiaries.*.guardian.relationshipToTestator": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "will:property-description": "Synthetic value",
+    "will:boundary-east": "Synthetic value",
+    "will:boundary-west": "Synthetic value",
+    "will:boundary-north": "Synthetic value",
+    "will:boundary-south": "Synthetic value",
+    "will:witnessEntries": [
+      {
+        "will:witnessEntries.*.name": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "will:witnessEntries.*.name": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000002"
+      }
+    ]
+  }
+}

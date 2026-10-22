@@ -3,6 +3,8 @@ import { prisma } from '../lib/prisma';
 import { env } from '../config/env';
 import { storage } from '../services/storage.service';
 import { storageKeys } from '../services/storageKeys.service';
+import { recordIntakePrefill, authorizedTaskIntake } from '../services/client-intake.service';
+import { AppError } from '../middlewares/errorHandler';
 
 // ─── Include Shapes ───────────────────────────────────────────────────────────
 
@@ -216,6 +218,8 @@ export const findDocumentById = async (
 // ─── Transactional Operations ─────────────────────────────────────────────────
 
 export interface GenerateDocumentTxData {
+  intakePrefill?: import('../schemas/client-intake.schemas').IntakePrefillInput;
+  intakeActorRole?: string;
   templateId: string;
   templateVersion: string;
   templateName: string;
@@ -241,6 +245,10 @@ export interface GenerateDocumentTxData {
  */
 export const generateDocumentTx = async (data: GenerateDocumentTxData) => {
   return prisma.$transaction(async (tx) => {
+    if (data.intakePrefill) {
+      const source = await authorizedTaskIntake(tx, { userId: data.authorId, organizationId: data.organizationId, role: data.intakeActorRole! }, data.intakePrefill.taskId);
+      if (source.task.documentId || data.taskId !== source.task.id || data.intakePrefill.expectedDocumentVersion !== 0) throw new AppError('The task already has a document or the autofill target changed. Reload the task.', 409);
+    }
     // 1. Create LegalDocument
     const doc = await tx.legalDocument.create({
       data: {
@@ -306,7 +314,10 @@ export const generateDocumentTx = async (data: GenerateDocumentTxData) => {
 
       if (task) {
         const shouldAdvance = task.status === 'assigned' || task.status === 'in_progress';
-        await tx.workflowTask.update({
+        if (data.intakePrefill) {
+          const linked = await tx.workflowTask.updateMany({ where: { id: data.taskId, organizationId: data.organizationId, documentId: null, acceptedIntakeSubmissionId: data.intakePrefill.submissionId, ...(data.intakeActorRole === 'EMPLOYEE' ? { assigneeId: data.authorId } : {}) }, data: { documentId: doc.id, ...(shouldAdvance ? { status: 'draft_ready' } : {}) } });
+          if (!linked.count) throw new AppError('The assigned task changed while saving. Reload before trying again.', 409);
+        } else await tx.workflowTask.update({
           where: { id: data.taskId },
           data: {
             documentId: doc.id,
@@ -315,6 +326,8 @@ export const generateDocumentTx = async (data: GenerateDocumentTxData) => {
         });
       }
     }
+
+    if (data.intakePrefill) await recordIntakePrefill(tx, { userId: data.authorId, organizationId: data.organizationId, role: data.intakeActorRole! }, doc, data.intakePrefill);
 
     // 5. Activity Log
     await tx.activityLog.create({
@@ -344,6 +357,8 @@ export const generateDocumentTx = async (data: GenerateDocumentTxData) => {
 };
 
 export interface SaveDraftTxData {
+  intakePrefill?: import('../schemas/client-intake.schemas').IntakePrefillInput;
+  intakeActorRole?: string;
   documentId: string;
   content: string;
   variables: Record<string, string>;
@@ -366,6 +381,14 @@ export const saveDraftTx = async (data: SaveDraftTxData) => {
     });
 
     const nextVersionNumber = currentDoc.currentVersion + 1;
+
+    if (data.intakePrefill) {
+      const claimed = await tx.legalDocument.updateMany({
+        where: { id: data.documentId, organizationId: data.organizationId, currentVersion: data.intakePrefill.expectedDocumentVersion, lockedAt: null, status: { not: DocumentStatus.approved } },
+        data: { currentVersion: nextVersionNumber }
+      });
+      if (!claimed.count) throw new AppError('Document changed. Reload before applying client intake.', 409);
+    }
 
     // 2. Update document
     const updatedDoc = await tx.legalDocument.update({
@@ -390,6 +413,8 @@ export const saveDraftTx = async (data: SaveDraftTxData) => {
         pageSetup: data.pageSetup
       }
     });
+
+    if (data.intakePrefill) await recordIntakePrefill(tx, { userId: data.authorId, organizationId: data.organizationId, role: data.intakeActorRole! }, updatedDoc, data.intakePrefill);
 
     // 4. Activity Log
     await tx.activityLog.create({

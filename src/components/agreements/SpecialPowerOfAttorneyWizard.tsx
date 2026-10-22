@@ -1,3 +1,6 @@
+import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
+import { agreementInputErrors } from '../../utils/agreementInputErrors';
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Eye, FileText, Plus, Save, Send, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -104,12 +107,15 @@ const previewFieldKeys: Record<FormKey, string> = {
 export const SpecialPowerOfAttorneyWizard: React.FC = () => {
   const {
     templates, clients, matters, tasks, selectedTaskId, setSelectedTaskId, currentUser, theme,
-    setActiveTab, generateDocument, submitDocumentForReview, setSelectedDocumentId, showToast,
+    setActiveTab, generateDocument: generateBaseDocument, submitDocumentForReview, setSelectedDocumentId, showToast,
   } = useApp();
   const assignedTask = selectedTaskId ? tasks.find(task => task.id === selectedTaskId) : undefined;
-  const template = templates.find(item => item.documentType === 'special_power_of_attorney' && item.status === 'active' && item.processingStatus === 'active');
+  const template = templates.find(item => (!assignedTask || item.id === assignedTask.templateId) && item.documentType === 'special_power_of_attorney' && item.status === 'active' && item.processingStatus === 'active');
   const [state, setState] = useState<SpecialPowerOfAttorneyFormState>({ ...DEFAULT_SPECIAL_POWER_OF_ATTORNEY_STATE });
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { stateRef.current = next; setState(next); setErrors({}); }, templateId: (tasks.find(item => item.id === selectedTaskId)?.templateId || template?.id || ''), taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   const pendingClauseFocus = useRef<string | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -270,7 +276,7 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
   };
   const validateThrough = (lastIndex: number) => {
     const keys = new Set(steps.slice(0, lastIndex + 1).flatMap(item => fields[item.id].map(field => field.key)));
-    const all = validateSpecialPowerOfAttorneyState(state);
+    const all = { ...validateSpecialPowerOfAttorneyState(state), ...agreementInputErrors('spa', state) };
     const includesDynamic = (key: string) => (lastIndex >= 1 && key.startsWith('principalEntries.'))
       || (lastIndex >= 2 && key.startsWith('attorneyEntries.'))
       || (lastIndex >= 5 && key.startsWith('witnessEntries.'));
@@ -385,7 +391,8 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
   };
 
   const activeFields = fields[step.id];
-  return <div className={`flex h-full max-h-full flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+  return <div onBlurCapture={agreementBlurValidation('spa', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {clientPrefill.control}
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-6 py-3 dark:border-slate-800">
         <div className="flex items-center gap-2"><FileText size={16} className="text-blue-600"/><span className="text-xs font-bold uppercase tracking-widest text-blue-700">Special Power of Attorney</span></div>
@@ -415,7 +422,7 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
                 return <fieldset key={witness.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
                   <legend className="px-2 text-sm font-bold">Witness {index + 1}</legend>
                   <label htmlFor={control} className="mb-1 block text-sm font-semibold">Witness {index + 1} name <span className="text-rose-500">*</span></label>
-                  <input id={control} maxLength={70} value={witness.name} onFocus={() => scrollToPreviewKey(previewKey)} onChange={event => updateWitness(index, event.target.value)} className={`${inputClass} ${errors[issueKey] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[issueKey])} />
+                  <input data-input-path={issueKey} id={control} maxLength={70} value={witness.name} onFocus={() => scrollToPreviewKey(previewKey)} onChange={event => updateWitness(index, event.target.value)} className={`${inputClass} ${errors[issueKey] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[issueKey])} />
                   {errors[issueKey] && <p role="alert" className="mt-1 text-xs text-rose-500">{errors[issueKey]}</p>}
                   {index >= 2 && <button type="button" onClick={() => removeWitness(index)} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline"><Trash2 size={13} /> Remove witness {index + 1}</button>}
                 </fieldset>;

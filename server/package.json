@@ -20,7 +20,9 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "ts-node prisma/seed.ts",
     "storage:probe:s3": "ts-node --transpile-only src/scripts/probe_s3_storage.ts",
-    "storage:migrate:s3": "ts-node --transpile-only src/scripts/migrate_file_storage_to_s3.ts"
+    "storage:migrate:s3": "ts-node --transpile-only src/scripts/migrate_file_storage_to_s3.ts",
+    "intake:migration:inspect": "node scripts/recover-intake-prerequisite.cjs",
+    "intake:migration:repair": "node scripts/recover-intake-prerequisite.cjs --apply"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

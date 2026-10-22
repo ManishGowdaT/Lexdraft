@@ -1,0 +1,89 @@
+{
+  "house-rental": [
+    "pets",
+    "smoking",
+    "subletting",
+    "terminationNotice",
+    "noticeNumber",
+    "noticePeriodUnit",
+    "noticeToEnter",
+    "terminationNoticeTime",
+    "terminationNoticeTimeUnit",
+    "landlordImprovements",
+    "listLandlordImprovements",
+    "tenantAddressNotices",
+    "inspectionReport",
+    "additionalClauses",
+    "additionalClausesList",
+    "signingDateType"
+  ],
+  "sale": [
+    "includePropertyOwnershipNarrative",
+    "includeTitleAcquisitionNarrative",
+    "titleAcquisitionNarrative",
+    "includePriorAgreementNarrative",
+    "priorAgreementNarrative",
+    "includeExtendedAgreementNarrative",
+    "extendedAgreementNarrative",
+    "includeFamilyAgreementNarrative",
+    "familyAgreementNarrative",
+    "includeSuccessionNarrative",
+    "successionNarrative",
+    "includeFreshAgreementNarrative",
+    "freshAgreementNarrative",
+    "includeAdditionalPaymentNarrative",
+    "additionalPaymentNarrative"
+  ],
+  "gift": [
+    "includeRelationshipRecital",
+    "includePropertyNatureRecital",
+    "propertyNatureRecital"
+  ],
+  "release": [
+    "hasPriorOwnershipChain",
+    "hasOriginalOwnerDeceased",
+    "modeOfDeath",
+    "khataMutationBasis",
+    "familyRelationshipNote",
+    "hasLitigation",
+    "priorInstrumentChallenged",
+    "trialCourtName",
+    "suitNumber",
+    "suitDismissalDate",
+    "appealNumber",
+    "appellateCourtName",
+    "mediationReferred",
+    "hasPropertyExchange",
+    "exchangePropertyDescription",
+    "lifeInterestGrantee",
+    "lifeInterestDuration",
+    "remainderBeneficiaries",
+    "hasMonetaryConsideration",
+    "monetaryAmount",
+    "monthlyMaintenance",
+    "maintenanceBeneficiary",
+    "maintenanceDuration"
+  ],
+  "mortgage": [
+    "property.acquisition_mode"
+  ],
+  "trust": [
+    "governance.minTrustees",
+    "governance.maxTrustees",
+    "governance.meetingIntervalMonths",
+    "governance.noticeDays",
+    "governance.quorumNumber"
+  ],
+  "will": [
+    "child-background",
+    "guardian-appointment",
+    "property-acquisition",
+    "child-enjoyment"
+  ],
+  "lease": [
+    "utilities.useStandardUtilitiesClause",
+    "utilities.additionalClauses",
+    "utilities.additionalClauses.*.text"
+  ],
+  "spa": []
+}

@@ -1,0 +1,745 @@
+{
+  "agreement": "gift",
+  "templateId": "tpl_gift_deed",
+  "fields": [
+    {
+      "id": "gift:executionDate",
+      "label": "Execution date",
+      "section": "Parties",
+      "group": "Execution details",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "gift:executionCity",
+      "label": "Place of execution",
+      "section": "Parties",
+      "group": "Execution details",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:donors",
+      "label": "Donors",
+      "section": "Parties",
+      "group": "Donor",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "gift:donors.*.salutation",
+          "label": "Salutation",
+          "section": "Parties",
+          "group": "Donor",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "gift:donors.*.name",
+          "label": "Full name",
+          "section": "Parties",
+          "group": "Donor",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "gift:donors.*.relationPrefix",
+          "label": "Relation type",
+          "section": "Parties",
+          "group": "Donor",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "S/o",
+              "label": "S/o"
+            },
+            {
+              "value": "D/o",
+              "label": "D/o"
+            },
+            {
+              "value": "W/o",
+              "label": "W/o"
+            },
+            {
+              "value": "C/o",
+              "label": "C/o"
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "gift:donors.*.relativeName",
+          "label": "Relative's name",
+          "section": "Parties",
+          "group": "Donor",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        },
+        {
+          "id": "gift:donors.*.age",
+          "label": "Age",
+          "section": "Parties",
+          "group": "Donor",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        },
+        {
+          "id": "gift:donors.*.address",
+          "label": "Full address",
+          "section": "Parties",
+          "group": "Donor",
+          "type": "multiline",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "gift:donees",
+      "label": "Donees",
+      "section": "Parties",
+      "group": "Donee",
+      "type": "repeater",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "minItems": 1,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "gift:donees.*.salutation",
+          "label": "Salutation",
+          "section": "Parties",
+          "group": "Donee",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "Sri.",
+              "label": "Sri."
+            },
+            {
+              "value": "Smt.",
+              "label": "Smt."
+            },
+            {
+              "value": "Mr.",
+              "label": "Mr."
+            },
+            {
+              "value": "Mrs.",
+              "label": "Mrs."
+            },
+            {
+              "value": "Ms.",
+              "label": "Ms."
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "gift:donees.*.name",
+          "label": "Full name",
+          "section": "Parties",
+          "group": "Donee",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "gift:donees.*.relationPrefix",
+          "label": "Relation type",
+          "section": "Parties",
+          "group": "Donee",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "S/o",
+              "label": "S/o"
+            },
+            {
+              "value": "D/o",
+              "label": "D/o"
+            },
+            {
+              "value": "W/o",
+              "label": "W/o"
+            },
+            {
+              "value": "C/o",
+              "label": "C/o"
+            },
+            {
+              "value": "H/o",
+              "label": "H/o"
+            }
+          ],
+          "constraints": {},
+          "children": []
+        },
+        {
+          "id": "gift:donees.*.relativeName",
+          "label": "Relative's name",
+          "section": "Parties",
+          "group": "Donee",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        },
+        {
+          "id": "gift:donees.*.age",
+          "label": "Age",
+          "section": "Parties",
+          "group": "Donee",
+          "type": "text",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        },
+        {
+          "id": "gift:donees.*.address",
+          "label": "Full address",
+          "section": "Parties",
+          "group": "Donee",
+          "type": "multiline",
+          "required": true,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "gift:priorSaleDeedDate",
+      "label": "Sale deed date",
+      "section": "Title history",
+      "group": "Prior title instrument",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "gift:priorRegistrationDate",
+      "label": "Registration date",
+      "section": "Title history",
+      "group": "Prior title instrument",
+      "type": "date",
+      "required": true,
+      "options": [],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "gift:priorDocumentNumber",
+      "label": "Document number",
+      "section": "Title history",
+      "group": "Prior title instrument",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:priorBookNumber",
+      "label": "Book number",
+      "section": "Title history",
+      "group": "Prior title instrument",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:priorPageNumbers",
+      "label": "Page number(s) / range",
+      "section": "Title history",
+      "group": "Prior title instrument",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:priorVolumeNumber",
+      "label": "Volume number",
+      "section": "Title history",
+      "group": "Prior title instrument",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:priorSubRegistrarOffice",
+      "label": "Sub-Registrar office",
+      "section": "Title history",
+      "group": "Prior title instrument",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:houseListNumber",
+      "label": "House-list number (if applicable)",
+      "section": "Title history",
+      "group": "Property identity and location",
+      "type": "text",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:siteNumbers",
+      "label": "Site number(s)",
+      "section": "Title history",
+      "group": "Property identity and location",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:propertyVillage",
+      "label": "Village",
+      "section": "Title history",
+      "group": "Property identity and location",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:propertyHobli",
+      "label": "Hobli",
+      "section": "Title history",
+      "group": "Property identity and location",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:propertyTaluk",
+      "label": "Taluk",
+      "section": "Title history",
+      "group": "Property identity and location",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:propertyDistrictCity",
+      "label": "District / city",
+      "section": "Title history",
+      "group": "Property identity and location",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:possessionHandedOver",
+      "label": "Physical possession handed over under this deed?",
+      "section": "Gift terms",
+      "group": "Transaction-specific recitals",
+      "type": "select",
+      "required": true,
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes"
+        },
+        {
+          "value": "no",
+          "label": "No"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "gift:originalDocumentsHandedOver",
+      "label": "Original title documents handed over?",
+      "section": "Gift terms",
+      "group": "Transaction-specific recitals",
+      "type": "select",
+      "required": true,
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes"
+        },
+        {
+          "value": "no",
+          "label": "No"
+        }
+      ],
+      "constraints": {},
+      "children": []
+    },
+    {
+      "id": "gift:eastWestMeasurement",
+      "label": "East-to-West dimension",
+      "section": "Schedule property",
+      "group": "Measurements and improvements",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:northSouthMeasurement",
+      "label": "North-to-South dimension",
+      "section": "Schedule property",
+      "group": "Measurements and improvements",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:totalArea",
+      "label": "Total area",
+      "section": "Schedule property",
+      "group": "Measurements and improvements",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:builtDescription",
+      "label": "Built-structure description",
+      "section": "Schedule property",
+      "group": "Measurements and improvements",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:waterFacility",
+      "label": "Water facility / condition",
+      "section": "Schedule property",
+      "group": "Measurements and improvements",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:electricityFacility",
+      "label": "Electricity facility / condition",
+      "section": "Schedule property",
+      "group": "Measurements and improvements",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:sanitaryFacility",
+      "label": "Sanitary facility / condition",
+      "section": "Schedule property",
+      "group": "Measurements and improvements",
+      "type": "multiline",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:boundaryEast",
+      "label": "East boundary",
+      "section": "Schedule property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:boundaryWest",
+      "label": "West boundary",
+      "section": "Schedule property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:boundaryNorth",
+      "label": "North boundary",
+      "section": "Schedule property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:boundarySouth",
+      "label": "South boundary",
+      "section": "Schedule property",
+      "group": "Boundaries",
+      "type": "text",
+      "required": true,
+      "options": [],
+      "constraints": {
+        "maxLength": 3000
+      },
+      "children": []
+    },
+    {
+      "id": "gift:witnesses",
+      "label": "Witnesses",
+      "section": "Witnesses & signing",
+      "group": "Witnesses",
+      "type": "repeater",
+      "required": false,
+      "options": [],
+      "constraints": {
+        "minItems": 0,
+        "maxItems": 100
+      },
+      "collection": {
+        "kind": "object"
+      },
+      "children": [
+        {
+          "id": "gift:witnesses.*.name",
+          "label": "Full name",
+          "section": "Witnesses & signing",
+          "group": "Witnesses",
+          "type": "text",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 2000
+          },
+          "children": []
+        },
+        {
+          "id": "gift:witnesses.*.address",
+          "label": "Full address",
+          "section": "Witnesses & signing",
+          "group": "Witnesses",
+          "type": "multiline",
+          "required": false,
+          "options": [],
+          "constraints": {
+            "maxLength": 3000
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "answers": {
+    "gift:executionDate": "2026-10-21",
+    "gift:executionCity": "Synthetic value",
+    "gift:donors": [
+      {
+        "gift:donors.*.salutation": "Sri.",
+        "gift:donors.*.name": "Synthetic value",
+        "gift:donors.*.relationPrefix": "S/o",
+        "gift:donors.*.relativeName": "Synthetic value",
+        "gift:donors.*.age": "35",
+        "gift:donors.*.address": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "gift:donees": [
+      {
+        "gift:donees.*.salutation": "Sri.",
+        "gift:donees.*.name": "Synthetic value",
+        "gift:donees.*.relationPrefix": "S/o",
+        "gift:donees.*.relativeName": "Synthetic value",
+        "gift:donees.*.age": "35",
+        "gift:donees.*.address": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "gift:priorSaleDeedDate": "2026-10-21",
+    "gift:priorRegistrationDate": "2026-10-21",
+    "gift:priorDocumentNumber": "Synthetic value",
+    "gift:priorBookNumber": "Synthetic value",
+    "gift:priorPageNumbers": "Synthetic value",
+    "gift:priorVolumeNumber": "Synthetic value",
+    "gift:priorSubRegistrarOffice": "Synthetic value",
+    "gift:houseListNumber": "Synthetic value",
+    "gift:siteNumbers": "Synthetic value",
+    "gift:propertyVillage": "Synthetic value",
+    "gift:propertyHobli": "Synthetic value",
+    "gift:propertyTaluk": "Synthetic value",
+    "gift:propertyDistrictCity": "Synthetic value",
+    "gift:possessionHandedOver": "yes",
+    "gift:originalDocumentsHandedOver": "yes",
+    "gift:eastWestMeasurement": "Synthetic value",
+    "gift:northSouthMeasurement": "Synthetic value",
+    "gift:totalArea": "Synthetic value",
+    "gift:builtDescription": "Synthetic value",
+    "gift:waterFacility": "Synthetic value",
+    "gift:electricityFacility": "Synthetic value",
+    "gift:sanitaryFacility": "Synthetic value",
+    "gift:boundaryEast": "Synthetic value",
+    "gift:boundaryWest": "Synthetic value",
+    "gift:boundaryNorth": "Synthetic value",
+    "gift:boundarySouth": "Synthetic value",
+    "gift:witnesses": [
+      {
+        "gift:witnesses.*.name": "Synthetic value",
+        "gift:witnesses.*.address": "Synthetic value",
+        "_rowId": "00000000-0000-4000-8000-000000000001"
+      }
+    ]
+  }
+}

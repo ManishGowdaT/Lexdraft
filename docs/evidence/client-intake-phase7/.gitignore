@@ -1,0 +1,2 @@
+# Completed operational attestations may contain restricted environment IDs.
+*.local.json

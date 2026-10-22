@@ -1,12 +1,12 @@
 /* Client-only design contract. Staff and public authentication keep their current styles until their phase. */
 .client-ui {
- --canvas:#fafaf9; --surface:#ffffff; --surface-subtle:#f5f5f4; --border:#e7e5e4; --border-strong:#d6d3d1;
- --ink:#0c0a09; --text:#292524; --text-muted:#57534e; --text-subtle:#78716c; --accent:#1e3a5f; --accent-soft:#eef2f7;
+ --canvas:#f7f6f2; --surface:#ffffff; --surface-subtle:#efede7; --border:#d9d8d1; --border-strong:#b8bcb9;
+ --ink:#151718; --text:#292d2e; --text-muted:#5e6465; --text-subtle:#626868; --accent:#196f9f; --accent-soft:#e8f2f8;
  --success-text:#166534; --success-bg:#f0fdf4; --success-border:#bbf7d0;
  --warning-text:#92400e; --warning-bg:#fffbeb; --warning-border:#fde68a;
  --danger-text:#b91c1c; --danger-bg:#fef2f2; --danger-border:#fecaca;
  --neutral-text:#44403c; --neutral-bg:#f5f5f4; --neutral-border:#e7e5e4;
- --primary-bg:var(--ink); --primary-text:#ffffff;
+ --primary-bg:#196f9f; --primary-text:#ffffff;
  --color-stone-canvas:var(--canvas); --color-pure-white:var(--surface); --color-paper-mist:var(--surface-subtle);
  --color-stone-border:var(--border); --color-stone-muted:var(--border-strong); --color-ink-black:var(--ink);
  --color-warm-gray:var(--text-muted); --color-ash-gray:var(--text-subtle); --color-soot:var(--canvas);
@@ -410,35 +410,7 @@
 }
 
 /* Phase 1 representative page compositions: overview, service catalogue, document review. */
-.client-ui .client-overview-banner {
-  --ink:#fff; --text:#f3f5f8; --text-muted:#d1d8e1; --text-subtle:#d1d8e1;
-  --border:rgb(255 255 255 / 19%); --border-strong:rgb(255 255 255 / 32%);
-  --surface:#1e3a5f; --surface-subtle:rgb(255 255 255 / 9%);
-  --primary-bg:#fff; --primary-text:#172b43; --accent:#d3e2f3;
-  position:relative; display:flex; min-height:204px; align-items:center; justify-content:space-between; gap:32px;
-  overflow:hidden; border:1px solid #294768; border-radius:14px; background:#1e3a5f; padding:30px 34px;
-  color:#fff; box-shadow:0 12px 30px rgb(21 41 65 / 10%);
-}
-.client-ui .client-overview-banner::after { position:absolute; right:23%; bottom:-118px; width:280px; height:280px; border:1px solid rgb(255 255 255 / 10%); border-radius:50%; content:""; pointer-events:none; }
-.client-ui .client-overview-banner-copy { position:relative; z-index:1; min-width:0; flex:1; }
-.client-ui .client-overview-banner-kicker { margin:0 0 10px; color:#d3e2f3; font-size:11px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; }
-.client-ui .client-overview-banner .client-premium-page-header { align-items:flex-end; gap:24px; border:0; padding:0; }
-.client-ui .client-overview-banner .client-page-eyebrow { display:none; }
-.client-ui .client-overview-banner .client-premium-page-header h1 { color:#fff!important; font-size:clamp(27px,3vw,36px)!important; font-weight:600; letter-spacing:-.035em; }
-.client-ui .client-overview-banner .client-premium-page-header h1 + p { max-width:520px; margin-top:8px; color:#d1d8e1!important; font-size:14px; }
-.client-ui .client-overview-banner .client-refresh-context { color:#d1d8e1; }
-.client-ui .client-overview-banner .client-button-ghost,
-.client-ui .client-overview-banner .client-button-ghost:hover { color:#fff; }
-.client-ui .client-overview-banner .client-button.client-action-primary { background:#fff; border-color:#fff; color:#172b43; }
-.client-ui .client-overview-banner .client-button.client-action-primary:hover { background:#edf2f8; color:#172b43; }
-.client-ui .client-overview-banner-note { position:relative; z-index:1; display:flex; align-items:center; gap:14px; max-width:245px; border-left:1px solid rgb(255 255 255 / 22%); padding:8px 0 8px 22px; color:#d1d8e1; font-size:11px; line-height:1.7; }
-.client-ui .client-overview-banner-note p { margin:0; }
-.client-ui .client-overview-banner-note strong { color:#fff; font-size:12px; font-weight:500; }
-.client-ui .client-overview-banner-mark { display:grid; width:40px; height:40px; flex:0 0 40px; place-items:center; border:1px solid rgb(255 255 255 / 32%); border-radius:10px; color:#fff; font-size:12px; font-weight:600; letter-spacing:-.04em; }
-.client-ui .client-overview > section[aria-label="Workspace summary"] { gap:12px; }
-.client-ui .client-overview .client-overview-metric { min-height:106px; border-radius:10px; padding:17px 18px; transition:border-color 160ms ease,box-shadow 160ms ease,transform 160ms ease; }
-.client-ui .client-overview .client-overview-metric:hover { transform:translateY(-2px); border-color:var(--border-strong); box-shadow:0 6px 16px rgb(12 10 9 / 5%); }
-
+/* Legacy overview banner and metric composition retired in favor of the personal folio. */
 .client-ui .client-services-catalog .client-service-grid { align-items:stretch; }
 .client-ui .client-services-catalog .client-service-card { min-height:224px; border-radius:12px; padding:20px 22px; transition:border-color 160ms ease,box-shadow 160ms ease,transform 160ms ease; }
 .client-ui .client-services-catalog .client-service-card:hover { transform:translateY(-2px); border-color:var(--border-strong); box-shadow:0 8px 22px rgb(12 10 9 / 6%); }
@@ -503,3 +475,286 @@
   .client-ui .client-overview .client-overview-metric:hover,
   .client-ui .client-services-catalog .client-service-card:hover { transform:none; }
 }
+
+/* Personal legal folio: portal-only composition and design contract. */
+.client-ui.client-workspace-shell { --folio-serif:Newsreader,Georgia,'Times New Roman',serif; height:100dvh; min-height:0; font-size:16px; }
+.client-ui.client-workspace-shell .client-app-sidebar { display:none; }
+.client-ui.client-workspace-shell .client-app-header { flex-basis:72px; height:72px; padding-inline:clamp(20px,4vw,64px); background:var(--canvas); }
+.client-ui.client-workspace-shell .client-app-brand { font-family:var(--folio-serif); font-size:24px; }
+.client-ui.client-workspace-shell .client-app-brand-context { font-family:Inter,sans-serif; font-size:10px; }
+.client-ui .client-folio-navigation { display:flex; align-items:center; gap:28px; padding:0 clamp(20px,4vw,64px); min-height:52px; flex-shrink:0; border-bottom:1px solid var(--border); }
+.client-folio-navigation a { display:inline-flex; align-items:center; gap:8px; min-height:52px; color:var(--text-muted); font-size:14px; border-bottom:2px solid transparent; text-decoration:none; }
+.client-folio-navigation a.is-active { border-color:var(--accent); color:var(--ink); }
+.client-folio-navigation .client-folio-help { margin-left:auto; }
+.client-ui.client-workspace-shell .client-workspace-main { padding:36px clamp(20px,4vw,64px) 24px; scroll-padding-top:24px; }
+.client-ui.client-workspace-shell #client-main .client-route-content > :is(div,section) { max-width:1560px; }
+.client-ui.client-workspace-shell #client-main h1:not(.prose *) { font-family:var(--folio-serif); font-size:clamp(34px,3.6vw,48px); font-weight:400; line-height:1.12; letter-spacing:-.035em; }
+.client-ui.client-workspace-shell .client-premium-page-header { padding-bottom:28px; align-items:flex-end; }
+.client-ui.client-workspace-shell .client-premium-page-header h1 + p { max-width:65ch; font-size:16px; line-height:1.6; }
+.client-ui.client-workspace-shell .client-page-eyebrow { color:var(--accent); font-size:11px; letter-spacing:.13em; line-height:1.6; }
+.client-ui.client-workspace-shell :is(a,button,input,select,textarea,summary):focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+.client-ui.client-workspace-shell #client-main :is(.client-button,.client-action-primary) { min-height:44px; border-radius:5px; font-size:14px; }
+.client-ui.client-workspace-shell .client-app-icon-button { min-width:40px; min-height:40px; }
+.client-ui.client-workspace-shell .client-app-footer { margin-top:48px; font-size:13px; }
+.client-ui.client-workspace-shell .client-folio-home { display:grid; gap:32px; }
+.client-folio-introduction { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(240px,1fr); gap:48px; align-items:center; padding:12px 0 32px; border-bottom:1px solid var(--border); }
+.client-folio-introduction h1 { max-width:19ch; margin:8px 0 16px; }
+.client-folio-introduction p:not(.client-page-eyebrow) { max-width:55ch; color:var(--text-muted); line-height:1.65; }
+.client-folio-primary { display:flex; flex-direction:column; align-items:flex-start; gap:16px; padding-left:32px; border-left:1px solid var(--border); }
+.client-folio-primary > span { font-size:15px; line-height:1.6; color:var(--text-muted); }
+.client-folio-primary .client-button { padding:13px 22px!important; }
+.client-folio-utility { display:flex; align-items:center; flex-wrap:wrap; gap:16px; color:var(--text-muted); font-size:13px; margin-top:-18px; }
+.client-folio-utility button { display:inline-flex; align-items:center; gap:7px; min-height:44px; }
+.client-folio-utility > a { margin-left:auto; }
+.client-folio-home a:not(.client-button), .client-folio-text-link { color:var(--accent); }
+.client-folio-home a:not(.client-button):hover { text-decoration:underline; text-underline-offset:4px; }
+.client-folio-home :is(h2,h3) { color:var(--ink); }
+.client-folio-home h2 { font-family:var(--folio-serif); font-weight:400; font-size:30px; line-height:1.2; }
+.client-folio-home h3 { font-size:18px; font-weight:500; line-height:1.4; }
+.client-folio-attention { display:grid; grid-template-columns:minmax(220px,.7fr) minmax(0,1.6fr); gap:32px; padding:24px 28px; background:var(--accent-soft); border-left:3px solid var(--accent); }
+.client-folio-attention ul { min-width:0; }
+.client-folio-attention li { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:14px 0; border-top:1px solid var(--border); }
+.client-folio-attention li:first-child { border-top:0; padding-top:0; }
+.client-folio-attention li p { color:var(--text-muted); font-size:14px; line-height:1.6; margin-top:4px; }
+.client-folio-attention li > a { flex-shrink:0; }
+.client-folio-home a { display:inline-flex; align-items:center; gap:8px; min-height:44px; }
+.client-folio-section-title { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:16px; }
+.client-folio-record { display:flex; align-items:center; justify-content:space-between; gap:32px; padding:26px 0; border-top:1px solid var(--border); }
+.client-folio-record > div:first-child { min-width:0; }
+.client-folio-record h3 { font-family:var(--folio-serif); font-size:28px; margin:6px 0; }
+.client-folio-record p:not(.client-page-eyebrow) { color:var(--text-muted); font-size:15px; line-height:1.6; max-width:70ch; }
+.client-folio-record-note { margin-top:6px; font-size:13px!important; }
+.client-folio-record > a { flex-shrink:0; }
+.client-folio-record-end { display:flex; align-items:flex-end; flex-direction:column; gap:10px; flex-shrink:0; }
+.client-folio-onboarding { padding:16px 0; }
+.client-folio-onboarding ol { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:40px; margin:28px 0 16px; }
+.client-folio-onboarding li > span { display:block; font-family:var(--folio-serif); font-size:32px; color:var(--accent); border-top:1px solid var(--border); padding-top:16px; margin-bottom:12px; }
+.client-folio-onboarding p { font-size:15px; line-height:1.7; color:var(--text-muted); margin-top:8px; }
+.client-folio-saved { display:grid; gap:24px; padding:28px; background:var(--surface-subtle); }
+.client-folio-saved li { display:flex; align-items:center; justify-content:space-between; gap:20px; border-top:1px solid var(--border); padding:14px 0; }
+.client-folio-home small { display:block; font-size:13px; line-height:1.6; color:var(--text-muted); margin-top:4px; }
+.client-folio-document { display:flex!important; justify-content:space-between; gap:24px; width:100%; padding:20px 0; border-top:1px solid var(--border); color:var(--ink)!important; }
+.client-folio-document > span:last-child { display:flex; align-items:center; gap:8px; color:var(--accent); font-size:14px; }
+.client-folio-closing { display:flex; gap:64px; border-top:1px solid var(--border); padding-top:32px; }
+.client-folio-closing > section { flex:1; min-width:0; }
+.client-folio-closing p { margin:10px 0; color:var(--text-muted); line-height:1.6; }
+.client-folio-closing a { display:block!important; }
+.client-folio-notice { padding:16px; border:1px solid var(--warning-border); background:var(--warning-bg); color:var(--warning-text); }
+.client-folio-notice :is(a,button) { text-decoration:underline; min-height:44px; }
+.client-ui.client-workspace-shell .client-service-card::before { display:none; }
+.client-ui.client-workspace-shell #client-main .client-services-page > section[aria-label="Available legal documents"] { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 40px; }
+.client-ui.client-workspace-shell #client-main .client-services-page .client-service-card { border:0; border-top:1px solid var(--border); border-radius:0; padding:28px 0; background:transparent; box-shadow:none; transform:none; min-height:0; }
+.client-ui.client-workspace-shell #client-main .client-service-card h2 { font-family:var(--folio-serif); font-size:28px; font-weight:400; min-height:0; line-height:1.25; }
+.client-ui.client-workspace-shell .client-service-card-top { display:none; }
+.client-ui.client-workspace-shell #client-main .client-service-card .client-action-primary { color:var(--accent); background:transparent; border:0; border-bottom:1px solid var(--accent); border-radius:0; padding-inline:0; }
+.client-ui.client-workspace-shell #client-main .client-service-card .client-action-primary:hover { color:var(--ink); background:transparent; opacity:1; }
+.client-ui.client-workspace-shell .client-list-tools { border-radius:5px; }
+.client-ui.client-workspace-shell :is(.client-matter-list-row,.client-document-list-row) { border-radius:0; border:0; border-top:1px solid var(--border); background:transparent; padding:24px 0; box-shadow:none; }
+.client-ui.client-workspace-shell .client-case-section { border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; padding:28px 0; scroll-margin-top:24px; }
+.client-detail-navigation { display:flex; flex-wrap:wrap; gap:8px 24px; padding:8px 0; border-bottom:1px solid var(--border); }
+.client-detail-navigation a { display:inline-flex; align-items:center; min-height:44px; font-size:14px; color:var(--accent); text-decoration:underline; text-underline-offset:5px; }
+.client-collection-navigation { display:flex; gap:24px; border-bottom:1px solid var(--border); }
+.client-collection-navigation a { display:inline-flex; align-items:center; min-height:44px; color:var(--text-muted); border-bottom:2px solid transparent; }
+.client-collection-navigation a[aria-current=page] { color:var(--accent); border-color:var(--accent); }
+.client-ui.client-workspace-shell .client-review-actions { box-shadow:none; border-radius:5px; top:20px; }
+.client-ui.client-workspace-shell .client-review-preview { box-shadow:none; border-radius:5px; }
+.client-ui.client-workspace-shell :is(.client-account-profile,.client-account-security) { border-radius:5px; box-shadow:none; }
+.client-ui.client-workspace-shell :is(.client-help-page,.client-claim-page,.client-signing-page,.client-account-page) { line-height:1.65; }
+.client-ui.client-workspace-shell .client-request-list { border:0; background:transparent; }
+.client-ui.client-workspace-shell .client-request-list-row { padding:24px 0; border-top:1px solid var(--border); }
+.client-ui.client-workspace-shell .client-request-list-row:first-child { border-top:1px solid var(--border); }
+.client-request-detail-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; border-top:1px solid var(--border); padding-top:24px; }
+.client-request-detail-heading button { min-height:44px; color:var(--accent); text-decoration:underline; }
+.client-ui.client-workspace-shell .client-signing-actions { border-radius:5px; }
+@media(max-width:1050px) {
+ .client-ui .client-folio-navigation { gap:20px; }
+ .client-ui.client-workspace-shell .client-app-header { padding-inline:24px; }
+ .client-ui.client-workspace-shell .client-workspace-main { padding-inline:24px; }
+ .client-folio-introduction { gap:28px; }
+ .client-folio-attention { grid-template-columns:1fr; gap:20px; }
+}
+@media(max-width:767px) {
+ .client-ui .client-folio-navigation { display:none; }
+ .client-ui.client-workspace-shell .client-app-header { padding-inline:16px; flex-basis:64px; height:64px; }
+ .client-ui.client-workspace-shell .client-workspace-main { padding:24px 18px; }
+ .client-ui.client-workspace-shell #client-main h1:not(.prose *) { font-size:34px; }
+ .client-folio-introduction { grid-template-columns:1fr; gap:24px; padding-top:0; padding-bottom:24px; }
+ .client-folio-primary { border-left:0; padding-left:0; }
+ .client-folio-primary > span { font-size:14px; }
+ .client-folio-utility { gap:8px 12px; }
+ .client-folio-utility > span { flex:1; }
+ .client-folio-utility > a { margin-left:0; }
+ .client-folio-home h2 { font-size:27px; }
+ .client-folio-attention { padding:20px; }
+ .client-folio-attention li, .client-folio-record, .client-folio-saved li { align-items:flex-start; flex-direction:column; gap:12px; }
+ .client-folio-record-end { align-items:flex-start; }
+ .client-folio-section-title { align-items:flex-start; flex-direction:column; gap:8px; }
+ .client-folio-onboarding ol { grid-template-columns:1fr; gap:24px; }
+ .client-folio-onboarding li { display:grid; grid-template-columns:40px minmax(0,1fr); gap:4px 16px; }
+ .client-folio-onboarding li > span { grid-row:span 2; border:0; padding:0; margin:0; }
+ .client-folio-onboarding li p { margin-top:0; }
+ .client-folio-closing { flex-direction:column; gap:32px; }
+ .client-folio-document { flex-direction:column; gap:8px; }
+ .client-ui.client-workspace-shell #client-main .client-services-page > section[aria-label="Available legal documents"] { grid-template-columns:1fr; }
+ .client-ui.client-workspace-shell .client-premium-page-header { align-items:flex-start; gap:20px; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .client-ui.client-workspace-shell *, .client-ui.client-workspace-shell *::before, .client-ui.client-workspace-shell *::after { scroll-behavior:auto!important; animation:none!important; transition:none!important; }
+}
+.client-ui.client-workspace-shell .client-agreement-collection .client-matter-list-card { border:0; border-top:1px solid var(--border); border-radius:0; padding:24px 0; background:transparent; box-shadow:none; }
+.client-ui.client-workspace-shell .client-agreement-collection h2 { font:400 28px/1.25 var(--folio-serif); }
+.client-agreement-collection-meta { margin-top:16px; font-size:14px; color:var(--text-muted); }
+.client-ui.client-workspace-shell .client-agreement-collection .client-matter-list-card > span:last-child { border:0; padding-top:10px; }
+.client-request-message { margin-top:16px; padding:12px 16px; background:var(--surface-subtle); border-left:2px solid var(--accent); }
+.client-request-message summary, .client-team-task-details summary { min-height:44px; padding-block:10px; cursor:pointer; font-size:14px; color:var(--accent); }
+.client-team-task-details { margin-top:12px; }
+.client-ui.client-workspace-shell :is(#case-documents,#case-tasks,#case-fulfillment,#case-updates,#client-document-actions,#client-document-reader):focus { outline:2px solid var(--accent); outline-offset:5px; }
+.client-ui.client-workspace-shell .client-signing-layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:28px; align-items:start; }
+.client-ui.client-workspace-shell .client-signing-document { min-width:0; border:0; border-top:1px solid var(--border); border-radius:0; background:var(--surface); padding:24px; }
+.client-ui.client-workspace-shell .client-signing-actions { min-width:0; border:0; border-top:2px solid var(--accent); border-radius:0; background:transparent; padding:24px 0; }
+.client-signing-decline summary { cursor:pointer; min-height:44px; color:var(--text-muted); font-size:14px; margin-bottom:12px; }
+.client-ui.client-workspace-shell .client-fulfillment-panel { border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; padding:28px 0; }
+.client-ui.client-workspace-shell .client-help-page > section { border:0; border-radius:0; background:transparent; }
+.client-ui.client-workspace-shell .client-help-topic { padding-inline:0; }
+.client-ui.client-workspace-shell .client-help-topic > div { flex:1; }
+.client-ui.client-workspace-shell .client-help-disclosure summary { min-height:44px; font-size:17px; }
+.client-ui.client-workspace-shell .client-help-privacy-note { border-radius:0; border:0; border-left:2px solid var(--accent); }
+.client-ui.client-workspace-shell :is(.client-account-profile,.client-account-security) { border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; }
+.client-ui.client-workspace-shell .client-account-profile > div:first-child { padding-left:0; }
+.client-ui.client-workspace-shell .client-account-profile dl > div { padding-left:0; }
+.client-ui.client-workspace-shell .client-account-security { padding:20px 0; }
+.client-ui.client-workspace-shell .client-claim-page { border-radius:0; border:0; border-top:2px solid var(--accent); padding:32px 0; background:transparent; }
+@media(max-width:1050px) { .client-ui.client-workspace-shell .client-signing-layout { grid-template-columns:1fr; } }
+@media(max-width:359px) {
+ .client-ui.client-workspace-shell .client-app-header { padding-inline:10px; gap:4px; }
+ .client-ui.client-workspace-shell .client-app-brand { font-size:20px; }
+ .client-ui.client-workspace-shell .client-app-brand-mark { display:none; }
+ .client-ui.client-workspace-shell .client-app-header-actions { gap:0; }
+ .client-ui.client-workspace-shell .client-app-icon-button { min-width:36px; min-height:40px; }
+}
+
+
+/* The Legal Desk — service-first client experience. Replaces the cover-gallery direction. */
+.client-ui.client-workspace-shell { --canvas:#f8f9f6; --surface:#fff; --surface-subtle:#e9efe8; --ink:#142b25; --text:#283b34; --text-muted:#52635b; --text-subtle:#58685e; --border:#d2dcd2; --border-strong:#97aa9c; --accent:#245743; --accent-soft:#e9efe8; --primary-bg:#173d32; --primary-text:#fff; --desk-signal:#aa3b29; }
+.client-ui.client-workspace-shell.dark { --canvas:#101c18; --surface:#172820; --surface-subtle:#20382c; --ink:#edf4e9; --text:#dde8dc; --text-muted:#b1c4b5; --text-subtle:#b1c4b5; --border:#375142; --border-strong:#688975; --accent:#c4d9ac; --accent-soft:#20382c; --primary-bg:#d8e6cb; --primary-text:#142b25; --desk-signal:#f3a38c; }
+.client-ui.client-workspace-shell .client-ui { --canvas:inherit; --surface:inherit; --surface-subtle:inherit; --border:inherit; --border-strong:inherit; --ink:inherit; --text:inherit; --text-muted:inherit; --text-subtle:inherit; --accent:inherit; --accent-soft:inherit; --primary-bg:inherit; --primary-text:inherit; }
+.client-ui.client-workspace-shell .client-app-header { border-bottom:0; background:var(--canvas); height:64px; flex-basis:64px; }
+.client-ui.client-workspace-shell .client-app-brand { font-family:Inter,sans-serif; letter-spacing:-.05em; font-weight:600; font-size:23px; }
+.client-ui.client-workspace-shell .client-app-brand-mark { background:var(--primary-bg); color:var(--primary-text); border-radius:50%; width:30px; height:30px; }
+.client-ui.client-workspace-shell .client-folio-navigation { background:var(--canvas); min-height:48px; }
+.client-ui.client-workspace-shell .client-folio-navigation a { min-height:48px; font-size:13px; }
+.client-ui.client-workspace-shell .client-folio-navigation a.is-active { color:var(--accent); }
+.client-ui.client-workspace-shell .client-workspace-main { padding-top:28px; }
+.client-ui.client-workspace-shell .client-page-eyebrow { font-size:11px; color:var(--desk-signal); letter-spacing:.1em; }
+.client-ui.client-workspace-shell #client-main h1:not(.prose *) { font-size:clamp(34px,3.9vw,56px); line-height:1.05; }
+.client-ui.client-workspace-shell .client-premium-page-header { padding:4px 0 24px; border:0; }
+.client-ui.client-workspace-shell #client-main :is(.client-button,.client-action-primary) { border-radius:4px; }
+.client-ui.client-workspace-shell .client-desk-home { gap:28px; }
+.client-desk-introduction { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(250px,.7fr); gap:48px; align-items:center; padding:4px 0 28px; border-bottom:1px solid var(--border); }
+.client-desk-introduction h1 { max-width:18ch; margin:10px 0 16px; }
+.client-desk-introduction > div > p:last-child { max-width:55ch; font-size:16px; line-height:1.65; color:var(--text-muted); }
+.client-ui.client-workspace-shell .client-desk-introduction .client-folio-primary { padding-left:24px; border-left:1px solid var(--border); gap:14px; }
+.client-desk-introduction .client-folio-primary > span { color:var(--text-muted); font-size:14px; max-width:35ch; }
+.client-ui.client-workspace-shell .client-desk-introduction .client-folio-primary .client-button { padding:13px 20px!important; }
+.client-ui.client-workspace-shell .client-folio-utility { margin-top:-18px; }
+.client-ui.client-workspace-shell .client-folio-home h2 { font-size:30px; }
+.desk-section-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; margin-bottom:20px; }
+.desk-section-heading > a { font-size:14px; flex-shrink:0; }
+.desk-service-explorer { display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr); border:1px solid var(--border); background:var(--surface); min-height:400px; }
+.desk-service-selector { min-width:0; padding:24px; }
+.desk-service-search { display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border-strong); min-height:46px; }
+.desk-service-search input { min-width:0; width:100%; min-height:46px; background:transparent; font-size:15px; color:var(--text); }
+.desk-service-search input:focus-visible { outline-offset:0!important; }
+.desk-service-category { display:flex; align-items:center; gap:12px; padding:12px 0; font-size:12px; color:var(--text-muted); }
+.desk-service-category > span { flex-shrink:0; }
+.desk-service-category select { width:100%; min-width:0; min-height:44px; background:var(--surface); color:var(--ink); font-size:13px; padding:4px 12px; border:1px solid var(--border); }
+.desk-result-count { font-size:12px; color:var(--text-muted); margin-bottom:8px; }
+.desk-service-options { max-height:250px; overflow:auto; scrollbar-width:thin; }
+.desk-service-options li + li { border-top:1px solid var(--border); }
+.desk-service-options button { display:flex; align-items:center; gap:16px; width:100%; min-height:76px; padding:12px; text-align:left; color:var(--text); background:transparent; transition:background-color 150ms; }
+.desk-service-options button:hover { background:var(--surface-subtle); }
+.desk-service-options button[aria-pressed=true] { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent); }
+.desk-service-options button > span:first-child { font-size:12px; color:var(--text-muted); font-variant-numeric:tabular-nums; }
+.desk-service-options button > span:nth-child(2) { flex:1; font-size:16px; font-weight:500; }
+.desk-service-options small { font-size:12px; font-weight:400; }
+.client-ui.client-workspace-shell .desk-service-stage { display:flex; flex-direction:column; justify-content:space-between; min-width:0; padding:28px 32px; background:#e9efe8; color:#142b25; border-left:1px solid var(--border); }
+.desk-stage-top { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:10px; text-transform:uppercase; letter-spacing:.1em; color:#40594a; }
+.desk-stage-content { margin:24px 0 28px; }
+.desk-stage-overline { font-size:13px; color:#40594a; margin-bottom:10px; }
+.client-ui.client-workspace-shell .desk-service-stage h3 { font:400 clamp(32px,3.1vw,48px)/1.05 var(--folio-serif); color:#142b25; max-width:17ch; overflow-wrap:break-word; }
+.desk-stage-content > p:last-child { font-size:15px; line-height:1.65; color:#40594a; margin-top:20px; max-width:50ch; }
+.client-ui.client-workspace-shell .desk-stage-bottom a { display:flex; width:100%; justify-content:space-between; border-top:1px solid #a8bca9; border-bottom:1px solid #a8bca9; padding:12px 0; color:#173d32; font-size:15px; font-weight:500; text-decoration:none; }
+.desk-stage-bottom a:hover { background:#dbe6da; }
+.desk-stage-bottom > p { font-size:12px; color:#40594a; line-height:1.6; margin-top:16px; }
+.client-ui.client-workspace-shell.dark .desk-service-stage { background:#233e30; color:var(--ink); }
+.client-ui.client-workspace-shell.dark .desk-service-stage :is(h3,p,a,.desk-stage-top) { color:var(--ink); }
+.client-ui.client-workspace-shell.dark .desk-stage-bottom a:hover { background:#34513e; }
+.desk-catalog-status { padding:28px; border:1px solid var(--border); background:var(--surface); }
+.desk-catalog-status h3 { margin-bottom:8px; }
+.desk-catalog-status p { color:var(--text-muted); font-size:14px; line-height:1.6; }
+.desk-catalog-status button, .desk-no-services button { min-height:44px; color:var(--accent); text-decoration:underline; }
+.desk-no-services { padding:16px 0; font-size:14px; }
+.client-ui.client-workspace-shell .desk-how-it-works { padding:26px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+.client-ui.client-workspace-shell .desk-how-it-works h2 { font-size:27px; }
+.client-ui.client-workspace-shell .desk-how-it-works ol { gap:24px; margin-top:22px; }
+.client-ui.client-workspace-shell .desk-how-it-works li > span { font:500 12px/1 Inter,sans-serif; color:var(--desk-signal); border:0; padding:0; margin-bottom:14px; }
+.client-ui.client-workspace-shell .desk-how-it-works h3 { font-size:16px; }
+.client-ui.client-workspace-shell .desk-how-it-works p { font-size:14px; }
+.client-ui.client-workspace-shell .client-folio-attention { background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--desk-signal); padding:22px 24px; }
+.client-ui.client-workspace-shell .client-folio-attention h2 { font-size:27px; }
+.client-showcase-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.client-showcase-grid.is-single { grid-template-columns:1fr; }
+.client-ui.client-workspace-shell .client-showcase-grid .client-folio-record { display:flex; flex-direction:column; align-items:stretch; gap:20px; border:1px solid var(--border); border-top:3px solid var(--accent); padding:24px; background:var(--surface); }
+.client-ui.client-workspace-shell .client-showcase-grid.is-single .client-folio-record { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+.client-showcase-copy { min-width:0; }
+.client-ui.client-workspace-shell .client-folio-record h3 { font-size:28px; margin:8px 0 14px; }
+.client-ui.client-workspace-shell .client-folio-record > a { justify-content:space-between; }
+.client-ui.client-workspace-shell .client-folio-record-end { align-items:flex-start; }
+.client-ui.client-workspace-shell .client-folio-saved { padding:24px; border:1px solid var(--border); border-left:3px solid var(--desk-signal); background:var(--surface); }
+.client-ui.client-workspace-shell .client-folio-closing { padding-top:24px; }
+.client-ui.client-workspace-shell #client-main .client-services-page > section[aria-label="Available legal documents"] { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 32px; }
+.client-ui.client-workspace-shell #client-main .client-services-page .client-service-card { position:relative; padding:24px 0 24px 54px; border:0; border-top:1px solid var(--border); background:transparent; border-radius:0; box-shadow:none; transform:none; }
+.desk-service-index { position:absolute; left:0; top:28px; width:32px; font:500 12px/1 Inter,sans-serif; color:var(--desk-signal); }
+.client-ui.client-workspace-shell #client-main .client-services-page .client-service-card h2 { font:400 30px/1.15 var(--folio-serif); margin-top:12px; }
+.client-ui.client-workspace-shell #client-main .client-service-card .client-action-primary { background:transparent; color:var(--accent); border:0; border-bottom:1px solid var(--border-strong); border-radius:0; padding-inline:0; }
+.client-ui.client-workspace-shell #client-main .client-service-card .client-action-primary:hover { background:transparent; color:var(--ink); }
+.client-ui.client-workspace-shell .client-agreement-collection { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+.client-ui.client-workspace-shell .client-agreement-collection .client-matter-list-card { padding:24px; border:1px solid var(--border); border-top:3px solid var(--accent); background:var(--surface); border-radius:0; }
+.client-ui.client-workspace-shell .client-agreement-collection:has(> :only-child) { grid-template-columns:1fr; }
+.client-ui.client-workspace-shell .client-agreement-collection h2 { font-size:30px; }
+.client-ui.client-workspace-shell .client-documents-page .client-document-list-row { background:var(--surface); padding:20px; border:1px solid var(--border); border-left:3px solid var(--accent); }
+.client-ui.client-workspace-shell :is(.client-account-profile,.client-account-security,.client-review-actions,.client-signing-actions) { padding:24px; border:1px solid var(--border); border-top:2px solid var(--accent); background:var(--surface); border-radius:0; }
+.client-ui.client-workspace-shell .client-review-preview { border-radius:0; box-shadow:none; }
+@media(max-width:1050px) {
+ .client-desk-introduction { gap:28px; grid-template-columns:minmax(0,1.3fr) minmax(230px,.8fr); }
+ .desk-service-selector { padding:20px; }
+ .client-ui.client-workspace-shell .desk-service-stage { padding:24px; }
+}
+@media(max-width:767px) {
+ .client-ui.client-workspace-shell .client-workspace-main { padding:24px 18px; }
+ .client-desk-introduction { grid-template-columns:1fr; gap:22px; padding-bottom:24px; }
+ .client-ui.client-workspace-shell .client-desk-introduction .client-folio-primary { border:0; padding-left:0; }
+ .client-ui.client-workspace-shell #client-main .client-desk-introduction h1 { font-size:40px; max-width:15ch; }
+ .desk-section-heading { align-items:flex-start; flex-direction:column; gap:4px; margin-bottom:16px; }
+ .desk-service-explorer { grid-template-columns:1fr; }
+ .desk-service-options { max-height:228px; }
+ .client-ui.client-workspace-shell .desk-service-stage { border-left:0; border-top:1px solid var(--border); padding:24px; }
+ .client-ui.client-workspace-shell .desk-service-stage h3 { font-size:36px; }
+ .desk-service-stage .desk-stage-top > span:last-child { display:none; }
+ .client-showcase-grid, .client-ui.client-workspace-shell .client-agreement-collection, .client-ui.client-workspace-shell #client-main .client-services-page > section[aria-label="Available legal documents"] { grid-template-columns:1fr; }
+ .client-ui.client-workspace-shell .client-showcase-grid.is-single .client-folio-record { display:flex; }
+ .client-ui.client-workspace-shell #client-main .client-list-tools :is(.client-search,.client-filter) { flex:1 1 100%; width:100%; min-width:0; max-width:none; }
+ .client-ui.client-workspace-shell #client-main .client-list-tools .client-filter select { width:100%; min-width:0; }
+ .client-ui.client-workspace-shell #client-main .client-list-tools .client-result-count { margin-left:0; }
+}
+.client-desk-introduction h1 em { display:block; font-weight:400; color:var(--accent); }
+.client-ui.client-workspace-shell #client-main .desk-service-options button { border:0; border-radius:0; background:transparent; }
+.client-ui.client-workspace-shell #client-main .desk-service-options button[aria-pressed=true] { background:var(--accent-soft); }
+.client-ui.client-workspace-shell #client-main .desk-service-options button:hover { background:var(--surface-subtle); }
+.client-ui.client-workspace-shell .desk-service-stage { background:#173d32; }
+.client-ui.client-workspace-shell .desk-service-stage :is(h3,p,a,.desk-stage-top) { color:#eff5e9; }
+.client-ui.client-workspace-shell .desk-stage-top { color:#b9cdbb; }
+.client-ui.client-workspace-shell .desk-stage-bottom a { border-color:#6b8e79; }
+.client-ui.client-workspace-shell .desk-stage-bottom a:hover { background:#254f3e; }
+.client-ui.client-workspace-shell #client-main .desk-service-stage h3 { color:#eff5e9; }
+.client-ui.client-workspace-shell.dark #client-main .client-service-card .client-action-primary { color:#c4d9ac; border-bottom-color:#688975; }

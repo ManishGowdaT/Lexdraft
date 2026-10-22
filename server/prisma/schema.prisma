@@ -182,6 +182,11 @@ enum PaymentStatus {
 }
 
 model Organization {
+  intakeConfigurations ClientIntakeConfiguration[]
+  intakeDefinitions ClientIntakeDefinition[]
+  intakeDrafts ClientIntakeDraft[]
+  intakeSubmissions ClientIntakeSubmission[]
+  intakePrefills DocumentIntakePrefill[]
   id                  String                  @id @default(uuid())
   name                String
   plan                String // 'Enterprise' | 'Pro' | 'Starter'
@@ -213,6 +218,11 @@ model Organization {
 }
 
 model User {
+  intakeConfigurations ClientIntakeConfiguration[]
+  intakeDefinitions ClientIntakeDefinition[]
+  intakeDrafts ClientIntakeDraft[]
+  intakeSubmissions ClientIntakeSubmission[]
+  intakePrefills DocumentIntakePrefill[]
   id                       String                    @id @default(uuid())
   email                    String                    @unique
   passwordHash             String
@@ -341,6 +351,8 @@ model Matter {
 }
 
 model LegalTemplate {
+  intakeConfiguration ClientIntakeConfiguration?
+  intakeDefinitions ClientIntakeDefinition[]
   id                      String                  @id @default(uuid())
   name                    String
   category                String // e.g., 'Real Estate' | 'Corporate' | 'IP & Tech' | 'Employment' | 'Litigation' | 'General'
@@ -404,7 +416,114 @@ model ClientServiceOffering {
   @@index([organizationId, published])
 }
 
+// Mutable builder state. Published snapshots and submissions below are append-only.
+model ClientIntakeConfiguration {
+  id String @id @default(uuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  templateId String @unique
+  template LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  selection Json
+  sourceHash String
+  revision Int @default(1)
+  editedById String
+  editedBy User @relation(fields: [editedById], references: [id], onDelete: Restrict)
+  publishedDefinitionId String? @unique
+  publishedDefinition ClientIntakeDefinition? @relation("PublishedIntake", fields: [publishedDefinitionId], references: [id], onDelete: Restrict)
+  updatedAt DateTime @updatedAt
+  @@index([organizationId, templateId])
+}
+
+model ClientIntakeDefinition {
+  id String @id @default(uuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  templateId String
+  template LegalTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  version Int
+  templateVersion String
+  sourceHash String
+  adapterVersion String
+  discovery Json
+  selection Json
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  publishedBy ClientIntakeConfiguration? @relation("PublishedIntake")
+  drafts ClientIntakeDraft[]
+  requests ClientRequest[]
+  submissions ClientIntakeSubmission[]
+  @@unique([organizationId, templateId, version])
+}
+
+model ClientIntakeDraft {
+  id String @id @default(uuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  definitionId String
+  definition ClientIntakeDefinition @relation(fields: [definitionId], references: [id], onDelete: Restrict)
+  answers Json
+  contactPhone String @default("")
+  revision Int @default(1)
+  submittedRequestId String? @unique
+  submittedRequest ClientRequest? @relation(fields: [submittedRequestId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([organizationId, ownerId, updatedAt])
+}
+
+model ClientIntakeSubmission {
+  id String @id @default(uuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  requestId String
+  request ClientRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  definitionId String?
+  definition ClientIntakeDefinition? @relation(fields: [definitionId], references: [id], onDelete: Restrict)
+  revision Int
+  answers Json
+  answersHash String
+  legacyBaseline Boolean @default(false)
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  tasks WorkflowTask[]
+  prefills DocumentIntakePrefill[]
+  @@unique([requestId, revision])
+  @@index([organizationId, requestId])
+}
+
+model DocumentIntakePrefill {
+  id String @id @default(uuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  taskId String
+  task WorkflowTask @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  documentId String
+  document LegalDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  documentVersion Int
+  submissionId String
+  submission ClientIntakeSubmission @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  sourceHash String
+  mappingVersion String
+  appliedFieldIds Json
+  appliedPaths Json?
+  actorId String
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@unique([documentId, documentVersion])
+  @@index([organizationId, taskId])
+}
+
 model ClientRequest {
+  intakeDefinitionId String?
+  intakeDefinition ClientIntakeDefinition? @relation(fields: [intakeDefinitionId], references: [id], onDelete: Restrict)
+  intakeRevision Int @default(0)
+  intakeSubmissionHash String?
+  intakeSubmissions ClientIntakeSubmission[]
+  intakeDraft ClientIntakeDraft?
   id                    String                 @id @default(uuid())
   requesterUserId       String?
   requester             User?                  @relation(fields: [requesterUserId], references: [id], onDelete: Restrict)
@@ -617,6 +736,7 @@ model CustomizationRequest {
 }
 
 model LegalDocument {
+  intakePrefills DocumentIntakePrefill[]
   id                          String                    @id @default(uuid())
   templateId                  String
   template                    LegalTemplate             @relation(fields: [templateId], references: [id])
@@ -724,6 +844,9 @@ model DocumentReview {
 }
 
 model WorkflowTask {
+  acceptedIntakeSubmissionId String?
+  acceptedIntakeSubmission ClientIntakeSubmission? @relation(fields: [acceptedIntakeSubmissionId], references: [id], onDelete: Restrict)
+  intakePrefills DocumentIntakePrefill[]
   id                  String                    @id @default(uuid())
   documentId          String?
   document            LegalDocument?            @relation(fields: [documentId], references: [id], onDelete: SetNull)

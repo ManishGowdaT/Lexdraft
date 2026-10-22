@@ -1,3 +1,6 @@
+import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
+import { agreementInputErrors } from '../../utils/agreementInputErrors';
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -58,13 +61,13 @@ const GiftPartyRepeater: React.FC<{
         <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-slate-500">{title} {index + 1}</span>{values.length > 1 && <button type="button" aria-label={`Remove ${title.toLowerCase()} ${index + 1}`} onClick={() => removeRow(index)} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div>
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
           <label className="min-w-0 text-xs font-semibold">Salutation *<select value={row.salutation} onFocus={() => onFocusField(field('salutation'))} onChange={event => updateRow(index, { salutation: event.target.value })} className={`${inputClass} mt-1 ${errors[field('salutation')] ? 'border-rose-500' : ''}`}><option value="">Select...</option>{HONORIFICS.map(option => <option key={option} value={option}>{option}</option>)}</select></label>
-          <label className="min-w-0 text-xs font-semibold">{title} full name *<input value={row.name} onFocus={() => onFocusField(field('name'))} onChange={event => updateRow(index, { name: event.target.value })} className={`${inputClass} mt-1 ${errors[field('name')] ? 'border-rose-500' : ''}`} /></label>
+          <label className="min-w-0 text-xs font-semibold">{title} full name *<input data-input-path={field('name')} value={row.name} onFocus={() => onFocusField(field('name'))} onChange={event => updateRow(index, { name: event.target.value })} className={`${inputClass} mt-1 ${errors[field('name')] ? 'border-rose-500' : ''}`} /></label>
         </div>
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
           <label className="min-w-0 text-xs font-semibold">Relation type{role === 'donor' ? ' *' : ''}<select value={row.relationPrefix} onFocus={() => onFocusField(field('relationPrefix'))} onChange={event => updateRow(index, { relationPrefix: event.target.value })} className={`${inputClass} mt-1 ${errors[field('relationPrefix')] ? 'border-rose-500' : ''}`}><option value="">Select...</option>{relations.map(option => <option key={option} value={option}>{option}</option>)}</select></label>
-          <label className="min-w-0 text-xs font-semibold">{role === 'donor' ? 'Donor parent / relation-person name *' : 'Donee relation-person name'}<input value={row.relativeName} onFocus={() => onFocusField(field('relativeName'))} onChange={event => updateRow(index, { relativeName: event.target.value })} className={`${inputClass} mt-1 ${errors[field('relativeName')] ? 'border-rose-500' : ''}`} /></label>
+          <label className="min-w-0 text-xs font-semibold">{role === 'donor' ? 'Donor parent / relation-person name *' : 'Donee relation-person name'}<input data-input-path={field('relativeName')} value={row.relativeName} onFocus={() => onFocusField(field('relativeName'))} onChange={event => updateRow(index, { relativeName: event.target.value })} className={`${inputClass} mt-1 ${errors[field('relativeName')] ? 'border-rose-500' : ''}`} /></label>
         </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2"><label className="text-xs font-semibold">{title} age *<input value={row.age} onFocus={() => onFocusField(field('age'))} onChange={event => updateRow(index, { age: event.target.value })} className={`${inputClass} mt-1 ${errors[field('age')] ? 'border-rose-500' : ''}`} /></label><label className="text-xs font-semibold">{title} full address *<textarea rows={3} value={row.address} onFocus={() => onFocusField(field('address'))} onChange={event => updateRow(index, { address: event.target.value })} className={`${inputClass} mt-1 resize-y ${errors[field('address')] ? 'border-rose-500' : ''}`} /></label></div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2"><label className="text-xs font-semibold">{title} age *<input data-input-path={field('age')} value={row.age} onFocus={() => onFocusField(field('age'))} onChange={event => updateRow(index, { age: event.target.value })} className={`${inputClass} mt-1 ${errors[field('age')] ? 'border-rose-500' : ''}`} /></label><label className="text-xs font-semibold">{title} full address *<textarea data-input-path={field('address')} rows={3} value={row.address} onFocus={() => onFocusField(field('address'))} onChange={event => updateRow(index, { address: event.target.value })} className={`${inputClass} mt-1 resize-y ${errors[field('address')] ? 'border-rose-500' : ''}`} /></label></div>
         {Object.entries(errors).filter(([key]) => key.startsWith(`${path}.`)).map(([key, message]) => <p key={key} className="text-xs text-rose-600">{message}</p>)}
       </div>;
     })}
@@ -113,10 +116,13 @@ const tabPreviewTarget = (tabIndex: number): { fieldKey: string; targetText?: st
 
 /** Guided Gift Deed follows the Release Deed authoring and save/review workflow. */
 export const GiftDeedWizard: React.FC = () => {
-  const { clients, matters, tasks, selectedTaskId, currentUser, theme, setActiveTab, generateDocument, submitDocumentForReview, showToast, setSelectedDocumentId, setSelectedTaskId } = useApp();
+  const { clients, matters, tasks, selectedTaskId, currentUser, theme, setActiveTab, generateDocument: generateBaseDocument, submitDocumentForReview, showToast, setSelectedDocumentId, setSelectedTaskId } = useApp();
   const assignedTask = selectedTaskId ? tasks.find(item => item.id === selectedTaskId) : undefined;
   const [state, setState] = useState<GiftDeedWizardState>({ ...DEFAULT_GIFT_DEED_WIZARD_STATE, clauseLayout: { order: [], inserted: [], deleted: [] } });
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { stateRef.current = next; setState(next); setErrors({}); }, templateId: "tpl_gift_deed", taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   const pendingClauseFocusRef = useRef<string | null>(null);
   const [tabIndex, setTabIndex] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -235,6 +241,7 @@ export const GiftDeedWizard: React.FC = () => {
         }
       });
     });
+    Object.assign(found, agreementInputErrors('gift', state, tabs.slice(0, end + 1).map(tab => tab.label)));
     setErrors(found); return found;
   };
   const goTo = (index: number) => { flushClauseEdits(); if (index <= tabIndex || Object.keys(validateTo(index - 1)).length === 0) setTabIndex(index); else { const found = validateTo(index - 1); const first = tabs.slice(0, index).flatMap(item => item.groups.flatMap(group => group.questions)).find(question => found[String(question.id)]); if (first) focusInvalidField(String(first.id)); } };
@@ -261,7 +268,8 @@ export const GiftDeedWizard: React.FC = () => {
     finally { setSaving(false); }
   };
 
-  return <div className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+  return <div onBlurCapture={agreementBlurValidation('gift', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {clientPrefill.control}
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 dark:border-slate-800">
         <div><p className="text-xs font-bold uppercase tracking-widest text-blue-700">Guided Legal Template</p><h1 className="text-xl font-bold">Gift Deed</h1><p className="text-xs text-slate-500">Complete transaction facts; review the live deed before saving.</p></div>

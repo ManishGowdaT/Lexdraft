@@ -1,0 +1,73 @@
+/* Original LexDraft refinement. Client scope only; legal document content retains its own type. */
+.client-ui.client-workspace-shell { --canvas:#f8f7f2; --surface-subtle:#eeefe7; --client-control-radius:6px; --client-panel-radius:12px; --client-motion:140ms; --client-ease:cubic-bezier(.2,.7,.2,1); }
+.client-ui.client-workspace-shell.dark { --canvas:#101c18; --surface-subtle:#20382c; }
+.client-ui.client-workspace-shell .client-app-header { border-bottom:1px solid var(--border); }
+.client-ui.client-workspace-shell .client-folio-navigation a.is-active { box-shadow:inset 0 -2px var(--accent); }
+.client-ui .client-category-filter, .client-public-services .client-category-filter { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.client-ui .client-category-filter button, .client-public-services .client-category-filter button { min-height:44px; max-width:100%; padding:9px 14px; border:1px solid var(--border,#d2dcd2); border-radius:6px; background:var(--surface,#fff); color:var(--text,#283b34); overflow-wrap:anywhere; font:500 13px/1.4 Inter,sans-serif; transition:background-color 140ms ease-out,border-color 140ms ease-out,color 140ms ease-out; }
+.client-ui .client-category-filter button[aria-pressed=true], .client-public-services .client-category-filter button[aria-pressed=true] { background:var(--primary-bg,#173d32); color:var(--primary-text,#fff); border-color:var(--primary-bg,#173d32); }
+.client-ui .client-category-filter button:hover:not([aria-pressed=true]), .client-public-services .client-category-filter button:hover:not([aria-pressed=true]) { background:var(--surface-subtle,#eeefe7); border-color:var(--border-strong,#97aa9c); }
+.client-ui .client-category-filter button:focus-visible, .client-public-services .client-category-filter button:focus-visible { outline:2px solid var(--accent,#245743); outline-offset:3px; }
+.client-ui.client-workspace-shell #client-main .client-list-tools:has(.client-category-filter) { flex-wrap:wrap; align-items:center; gap:16px; }
+.client-ui.client-workspace-shell .client-list-tools .client-category-filter { flex:1 1 100%; order:3; }
+.client-ui.client-workspace-shell .desk-service-category { display:block; margin-block:12px; }
+.client-ui.client-workspace-shell .desk-service-category > span { display:block; margin-bottom:8px; font-size:12px; color:var(--text-muted); }
+.client-ui.client-workspace-shell #client-main .client-category-filter button { border-radius:6px; }
+.client-ui.client-workspace-shell #client-main .client-category-filter button[aria-pressed=true] { background:var(--primary-bg); color:var(--primary-text); border-color:var(--primary-bg); }
+@media(prefers-reduced-motion:reduce) { .client-ui .client-category-filter button, .client-public-services .client-category-filter button { transition:none; } }
+.client-ui.client-workspace-shell .client-desk-introduction { gap:32px; padding-bottom:20px; }
+.client-ui.client-workspace-shell .client-compact-status { width:100%; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:0; border:0; font-size:12px; }
+.client-ui.client-workspace-shell .client-compact-status > span { margin:0; }
+.client-ui.client-workspace-shell .client-compact-status button { padding:4px 10px; min-height:36px; border-radius:6px; }
+.client-ui.client-workspace-shell .client-compact-status > a { margin-left:auto; }
+.client-ui.client-workspace-shell .client-folio-attention { border:1px solid var(--border); border-left:3px solid var(--desk-signal); border-radius:12px; padding:24px; background:var(--surface); }
+.client-ui.client-workspace-shell .client-folio-attention h2 { font-size:30px; }
+.client-ui.client-workspace-shell .client-showcase-copy .client-stage-guide { margin-top:20px; text-align:left; }
+.client-ui.client-workspace-shell .client-showcase-copy .client-stage-guide p { max-width:none; font-size:12px; }
+.client-ui.client-workspace-shell .client-showcase-copy .client-stage-guide .client-stage-disclosure { font-size:11px; }
+.client-ui.client-workspace-shell .client-showcase-copy .client-stage-guide li { font-size:12px; line-height:1.4; }
+.client-ui.client-workspace-shell .desk-how-it-works { padding:32px; border:1px solid var(--border); border-radius:12px; background:var(--surface-subtle); }
+.client-ui.client-workspace-shell .desk-how-it-works h2 { max-width:24ch; }
+.client-ui.client-workspace-shell #client-main :is(.client-service-card,.client-folio-record) { transition:border-color 140ms ease-out,background-color 140ms ease-out; }
+.client-public-services { --canvas:#f8f7f2; --surface:#fff; --surface-subtle:#eeefe7; --ink:#142b25; --text:#283b34; --text-muted:#52635b; --border:#d2dcd2; --accent:#245743; --primary-bg:#173d32; --primary-text:#fff; color:var(--text); background:var(--canvas); border-radius:12px; }
+.client-public-services { --color-stone-canvas:var(--canvas); --color-pure-white:var(--surface); --color-paper-mist:var(--surface-subtle); --color-ink-black:var(--ink); --color-warm-gray:var(--text-muted); --color-stone-border:var(--border); --color-cyan-edge:var(--accent); }
+.dark .client-public-services { --canvas:#101c18; --surface:#172820; --surface-subtle:#20382c; --ink:#edf4e9; --text:#dde8dc; --text-muted:#b1c4b5; --border:#688975; --accent:#c4d9ac; --primary-bg:#d8e6cb; --primary-text:#142b25; }
+.client-public-services h1, .client-public-services h2 { color:var(--ink); font-family:Georgia,'Times New Roman',serif; font-weight:400; }
+.client-public-services h1 { font-size:clamp(34px,4vw,56px); line-height:1.08; }
+.client-public-services .client-service-card { border-color:var(--border); border-radius:12px; box-shadow:none; }
+.client-public-services .client-service-card h2 { font-size:27px; }
+.client-public-services .client-list-tools { display:flex; flex-wrap:wrap; gap:16px; align-items:center; }
+.client-public-services .client-search { display:flex; flex:1 1 240px; align-items:center; gap:10px; min-height:44px; border:1px solid var(--border); border-radius:6px; padding:8px 12px; background:var(--surface); }
+.client-public-services .client-search input { width:100%; min-width:0; outline:none; }
+.client-public-services .client-search:focus-within { outline:2px solid var(--accent); outline-offset:3px; }
+.client-public-services .client-category-filter { flex-basis:100%; order:3; }
+.client-public-services .client-action-primary { color:var(--primary-text); background:var(--primary-bg); border-radius:6px; }
+@media(max-width:767px) { .client-ui.client-workspace-shell .client-desk-introduction { gap:18px; } .client-ui.client-workspace-shell .desk-how-it-works { padding:24px 18px; } .client-ui.client-workspace-shell .client-folio-attention { padding:20px 18px; } }
+@media(prefers-reduced-motion:no-preference) { .client-ui.client-workspace-shell :is(.client-desk-introduction,.client-service-discovery) { animation:client-desk-enter 220ms cubic-bezier(.2,.7,.2,1); } }
+@keyframes client-desk-enter { from { transform:translateY(5px); } to { transform:translateY(0); } }
+.client-ui.client-workspace-shell #client-main :is(.client-request-list,.client-matter-list-card,.client-case-section) { border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+.client-ui.client-workspace-shell #client-main .client-request-list-row { padding:20px 24px; }
+.client-ui.client-workspace-shell #client-main .client-matter-list-card { padding:24px; }
+.client-ui.client-workspace-shell #client-main .client-case-section { padding:24px; }
+.client-ui.client-workspace-shell #client-main .client-case-section h2 { font-family:Inter,sans-serif; font-size:19px; font-weight:600; }
+@media(max-width:600px) { .client-ui.client-workspace-shell #client-main :is(.client-request-list-row,.client-matter-list-card,.client-case-section) { padding:20px 18px; } }
+.client-ui.client-workspace-shell #client-main :is(.client-review-preview,.client-review-actions,.client-signing-document,.client-signing-actions,.client-fulfillment-panel) { border:1px solid var(--border); border-radius:12px; background:var(--surface); box-shadow:none; }
+.client-ui.client-workspace-shell #client-main :is(.client-review-actions,.client-signing-actions,.client-fulfillment-panel) { padding:24px; }
+.client-ui.client-workspace-shell #client-main :is(.client-review-actions,.client-signing-actions) h2 { font-family:Inter,sans-serif; font-size:20px; font-weight:600; }
+.client-ui.client-workspace-shell .client-review-actions > p, .client-ui.client-workspace-shell .client-signing-actions > p { line-height:1.65; }
+.client-ui.client-workspace-shell .client-signature-pad { border:1px solid var(--border-strong); border-radius:6px; }
+.client-ui.client-workspace-shell .client-test-service-note { border-width:1px; border-radius:6px; }
+.client-ui.client-workspace-shell :is(.client-review-page,.client-signing-page,.client-fulfillment-panel) { animation:none; }
+@media(max-width:600px) { .client-ui.client-workspace-shell #client-main :is(.client-review-actions,.client-signing-actions,.client-fulfillment-panel) { padding:20px 18px; } }
+.client-ui.client-workspace-shell #client-main :is(.client-account-profile,.client-account-security,.client-help-page > section,.client-claim-page) { border:1px solid var(--border); border-radius:12px; background:var(--surface); overflow-wrap:anywhere; }
+.client-ui.client-workspace-shell #client-main .client-account-security { padding:24px; }
+.client-ui.client-workspace-shell #client-main .client-help-topic { padding:20px 24px; }
+.client-ui.client-workspace-shell #client-main :is(.client-account-profile,.client-account-security,.client-help-topic) h2 { font-family:Inter,sans-serif; font-size:19px; font-weight:600; }
+.client-ui.client-workspace-shell .client-help-disclosure summary { min-height:44px; align-content:center; }
+.client-ui.client-workspace-shell .client-help-privacy-note { border:1px solid var(--border); border-radius:12px; background:var(--surface-subtle); }
+@media(max-width:600px) { .client-ui.client-workspace-shell #client-main :is(.client-account-security,.client-help-topic) { padding:20px 18px; } }
+/* Distinguishable control boundaries: 3.87:1 on white. Decorative borders stay quiet. */
+.client-ui.client-workspace-shell #client-main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea),
+.client-ui.client-workspace-shell #client-main :is(.client-search,.desk-service-search),
+.client-public-services :is(input:not([type=checkbox]):not([type=radio]),select,textarea,.client-search) { border-color:#688975; }
+.client-ui.client-workspace-shell #client-main .client-category-filter button:not([aria-pressed=true]), .client-public-services .client-category-filter button:not([aria-pressed=true]) { border-color:#688975; }

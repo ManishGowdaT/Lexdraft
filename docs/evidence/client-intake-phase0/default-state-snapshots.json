@@ -1,0 +1,586 @@
+{
+  "house-rental": {
+    "defaults": {
+      "governingLaw": "",
+      "governingLawLabel": "",
+      "leaseTermType": "fixedTerm",
+      "leaseStartDate": "2026-10-20",
+      "fixedEndDateEnd": "2027-09-15",
+      "possessionDate": "2026-10-20",
+      "renewalTermType": "11months",
+      "renewalTermOther": "",
+      "propertyAddress": "",
+      "propertyType": "",
+      "bhkType": "",
+      "propertyPhoto": "no",
+      "furtherDescribe": "no",
+      "describeProperty": "",
+      "furnished": "unfurnished",
+      "furnishedList": "",
+      "showFurnishedList": "no",
+      "furnishingDetails": {},
+      "landlordType": "individual",
+      "landlords": [
+        ""
+      ],
+      "propertyManager": "no",
+      "propertyManagerName": "",
+      "landlordPhone": "",
+      "landlordEmail": "",
+      "landlordAddress": "",
+      "rentAddressSameLandlord": "yes",
+      "rentAddress": "",
+      "tenants": [
+        ""
+      ],
+      "otherOccupants": "dns",
+      "otherOccupantsList": "",
+      "tenantPhone": "",
+      "tenantEmail": "",
+      "tenantCurrentAddress": "",
+      "guarantorRequired": "no",
+      "guarantorType": "individual",
+      "guarantorName": "",
+      "guarantorAddress": "",
+      "rent": 0,
+      "rentPaymentPeriod": "monthly",
+      "rentPayDay": "5",
+      "rentPaidByCheque": true,
+      "rentPaidByCash": true,
+      "rentPaidByBank": false,
+      "bankAccountName": "",
+      "bankAccountNumber": "",
+      "rentPaidByOnline": false,
+      "rentPaidByOther": false,
+      "rentPaidByOtherDescription": "",
+      "securityDeposit": "no",
+      "securityDepositAmount": 0,
+      "specifyDepositDeadline": "no",
+      "specifySecurityDepositDeadline": "",
+      "pets": "withconsent",
+      "smoking": "no",
+      "subletting": "no",
+      "terminationNotice": "dns",
+      "noticeNumber": 1,
+      "noticePeriodUnit": "months",
+      "noticeToEnter": "dns",
+      "terminationNoticeTime": 24,
+      "terminationNoticeTimeUnit": "hours",
+      "utilElectricity": "tenant",
+      "utilWater": "tenant",
+      "utilSanitation": "tenant",
+      "utilDrainage": "tenant",
+      "utilAC": "tenant",
+      "utilPropertyTax": "tenant",
+      "utilStorage": "tenant",
+      "utilOther": "dns",
+      "listUtilOther": "",
+      "landlordImprovements": "no",
+      "listLandlordImprovements": "",
+      "tenantAddressNotices": "no",
+      "tenantNoticeAddress": "",
+      "landlordNoticeAddress": "",
+      "inspectionReport": "dns",
+      "stampPaperSpace": "no",
+      "additionalClauses": "no",
+      "additionalClausesList": [
+        ""
+      ],
+      "signingDateType": "specific",
+      "longformDate": "2026-10-20",
+      "signingCity": "",
+      "requiresEsign": false,
+      "esignMethod": "manual"
+    },
+    "configRows": 83,
+    "compiler": "HouseAgreement",
+    "fn": "compileHouseAgreement"
+  },
+  "sale": {
+    "defaults": {
+      "executionDate": "",
+      "executionCity": "Bangalore",
+      "vendorSalutation": "",
+      "vendorName": "",
+      "vendorRelationPrefix": "",
+      "vendorRelativeName": "",
+      "vendorAge": 0,
+      "vendorPronoun": "",
+      "vendorAddress": "",
+      "purchaserSalutation": "",
+      "purchaserName": "",
+      "purchaserRelationPrefix": "",
+      "purchaserRelativeName": "",
+      "purchaserAge": 0,
+      "purchaserPronoun": "",
+      "purchaserAddress": "",
+      "includePropertyOwnershipNarrative": true,
+      "propertyOwnershipNarrative": "",
+      "includeTitleAcquisitionNarrative": true,
+      "titleAcquisitionNarrative": "",
+      "includePriorAgreementNarrative": true,
+      "priorAgreementNarrative": "",
+      "includeExtendedAgreementNarrative": false,
+      "extendedAgreementNarrative": "",
+      "includeFamilyAgreementNarrative": false,
+      "familyAgreementNarrative": "",
+      "includeSuccessionNarrative": true,
+      "successionNarrative": "",
+      "includeFreshAgreementNarrative": false,
+      "freshAgreementNarrative": "",
+      "includeAdditionalPaymentNarrative": false,
+      "additionalPaymentNarrative": "",
+      "totalSaleConsideration": 0,
+      "totalSaleConsiderationInWords": "",
+      "advanceReceivedToDate": 0,
+      "advanceReceivedInWords": "",
+      "paymentInstallments": [
+        {
+          "id": "payment-1",
+          "paymentMethod": "cheque",
+          "amount": 0,
+          "amountInWords": "",
+          "instrumentNumber": "",
+          "date": "",
+          "bank": ""
+        }
+      ],
+      "surveyNumber": "",
+      "extentDescription": "",
+      "village": "",
+      "hobli": "",
+      "taluk": "",
+      "district": "",
+      "boundaryEast": "",
+      "boundaryWest": "",
+      "boundaryNorth": "",
+      "boundarySouth": "",
+      "witness1Name": "",
+      "witness1Address": "",
+      "witness2Name": "",
+      "witness2Address": "",
+      "witnesses": [
+        {
+          "id": "witness-1",
+          "name": "",
+          "address": ""
+        },
+        {
+          "id": "witness-2",
+          "name": "",
+          "address": ""
+        }
+      ],
+      "stampPaperSpace": "no",
+      "requiresEsign": false,
+      "esignMethod": "manual"
+    },
+    "configRows": 49,
+    "compiler": "AgreementOfSale",
+    "fn": "compileAgreementOfSale"
+  },
+  "gift": {
+    "defaults": {
+      "executionDate": "",
+      "executionCity": "",
+      "donorSalutation": "",
+      "donorName": "",
+      "donorGender": "",
+      "donorParentRelation": "",
+      "donorParentName": "",
+      "donorAge": "",
+      "donorAddress": "",
+      "doneeSalutation": "",
+      "doneeName": "",
+      "doneeGender": "",
+      "doneeRelationPrefix": "",
+      "doneeRelationPersonName": "",
+      "doneeAge": "",
+      "doneeAddress": "",
+      "includeRelationshipRecital": false,
+      "relationshipToDonor": "",
+      "includePropertyNatureRecital": false,
+      "propertyNatureRecital": "",
+      "priorSaleDeedDate": "",
+      "priorRegistrationDate": "",
+      "priorDocumentNumber": "",
+      "priorBookNumber": "",
+      "priorPageNumbers": "",
+      "priorVolumeNumber": "",
+      "priorSubRegistrarOffice": "",
+      "houseListNumber": "",
+      "siteNumbers": "",
+      "propertyVillage": "",
+      "propertyHobli": "",
+      "propertyTaluk": "",
+      "propertyDistrictCity": "",
+      "eastWestMeasurement": "",
+      "northSouthMeasurement": "",
+      "totalArea": "",
+      "builtDescription": "",
+      "waterFacility": "",
+      "electricityFacility": "",
+      "sanitaryFacility": "",
+      "boundaryEast": "",
+      "boundaryWest": "",
+      "boundaryNorth": "",
+      "boundarySouth": "",
+      "possessionHandedOver": "",
+      "originalDocumentsHandedOver": "",
+      "witnessCount": "2",
+      "witness1Name": "",
+      "witness1Address": "",
+      "witness2Name": "",
+      "witness2Address": "",
+      "draftedBy": "",
+      "stampPaperSpace": "no"
+    },
+    "configRows": 46,
+    "compiler": "GiftDeed",
+    "fn": "compileGiftDeed"
+  },
+  "release": {
+    "defaults": {
+      "executionDate": "",
+      "executionCity": "Bengaluru",
+      "releasors": [
+        {
+          "id": "releasor-1",
+          "salutation": "",
+          "name": "",
+          "relationPrefix": "",
+          "relativeName": "",
+          "secondaryRelation": "",
+          "age": "",
+          "address": "",
+          "relationshipToReleasee": ""
+        }
+      ],
+      "releaseeSalutation": "",
+      "releaseeName": "",
+      "releaseeRelationPrefix": "",
+      "releaseeRelativeName": "",
+      "releaseeAge": "",
+      "releaseeAddress": "",
+      "originalOwnerName": "",
+      "hasPriorOwnershipChain": false,
+      "acquisitionType": "",
+      "acquisitionDate": "",
+      "executingAuthority": "",
+      "docNumber": "",
+      "bookNumber": "",
+      "volumeNumber": "",
+      "pageNumbers": "",
+      "registrationDate": "",
+      "subRegistrarOffice": "",
+      "hasOriginalOwnerDeceased": false,
+      "deceasedOwnerName": "",
+      "dateOfDeath": "",
+      "modeOfDeath": "",
+      "khatadharName": "",
+      "khataMutationBasis": "",
+      "familyRelationshipNote": "",
+      "hasLitigation": false,
+      "priorInstrumentChallenged": "",
+      "trialCourtName": "",
+      "suitNumber": "",
+      "suitDismissalDate": "",
+      "appealNumber": "",
+      "appellateCourtName": "Hon'ble High Court of Karnataka",
+      "mediationReferred": false,
+      "hasPropertyExchange": false,
+      "exchangePropertyDescription": "",
+      "lifeInterestGrantee": "",
+      "lifeInterestDuration": "till her death",
+      "remainderBeneficiaries": "",
+      "hasMonetaryConsideration": false,
+      "monetaryAmount": "",
+      "monthlyMaintenance": "",
+      "maintenanceBeneficiary": "",
+      "maintenanceDuration": "",
+      "siteNumber": "",
+      "stageBlock": "",
+      "layoutExtension": "",
+      "scheduleCity": "",
+      "propertyDescription": "",
+      "eastWestMeasure": "",
+      "northSouthMeasure": "",
+      "totalBuiltUpArea": "",
+      "boundaryEast": "",
+      "boundaryWest": "",
+      "boundaryNorth": "",
+      "boundarySouth": "",
+      "includeStampPaper": "no",
+      "witnesses": [
+        {
+          "id": "witness-1",
+          "name": ""
+        },
+        {
+          "id": "witness-2",
+          "name": ""
+        }
+      ],
+      "requiresEsign": false,
+      "esignMethod": "manual"
+    },
+    "configRows": 59,
+    "compiler": "ReleaseDeed",
+    "fn": "compileReleaseDeed"
+  },
+  "mortgage": {
+    "defaults": {
+      "execution": {
+        "day": "",
+        "month": "",
+        "year": ""
+      },
+      "mortgagor": {
+        "title": "",
+        "fullName": "",
+        "relationType": "",
+        "relationName": "",
+        "occupation": "",
+        "ageYears": null,
+        "address": ""
+      },
+      "mortgagee": {
+        "title": "",
+        "fullName": "",
+        "relationType": "",
+        "relationName": "",
+        "occupation": "",
+        "ageYears": null,
+        "address": ""
+      },
+      "property": {
+        "number": "",
+        "name": "",
+        "location": "",
+        "acquisitionMode": "",
+        "measurement": "",
+        "boundaryEast": "",
+        "boundaryWest": "",
+        "boundarySouth": "",
+        "boundaryNorth": "",
+        "marketValueNumeric": null,
+        "marketValueWords": ""
+      },
+      "loan": {
+        "purpose": "",
+        "amountNumeric": null,
+        "amountWords": ""
+      },
+      "repayment": {
+        "dueDate": "",
+        "installmentDay": ""
+      },
+      "interest": {
+        "rate": "",
+        "day": "",
+        "month": ""
+      },
+      "insurance": {
+        "coverAmount": null
+      },
+      "witnesses": {
+        "witness1Name": "",
+        "witness2Name": "",
+        "stampPaperSpace": "no"
+      }
+    },
+    "configRows": 38,
+    "compiler": "MortgageDeed",
+    "fn": "compileMortgageDeed"
+  },
+  "trust": {
+    "defaults": {
+      "stampPaperSpace": "no",
+      "execution": {
+        "executionDate": ""
+      },
+      "author1": {
+        "title": "",
+        "fullName": "",
+        "relationType": "",
+        "relationName": "",
+        "address": ""
+      },
+      "author2": {
+        "title": "",
+        "fullName": "",
+        "relationType": "",
+        "relationName": "",
+        "address": ""
+      },
+      "corpus": {
+        "amountNumeric": 0,
+        "amountWords": ""
+      },
+      "trust": {
+        "name": "",
+        "officeAddress": ""
+      },
+      "governance": {
+        "minTrustees": 0,
+        "maxTrustees": 0,
+        "meetingIntervalMonths": 0,
+        "noticeDays": 0,
+        "quorumNumber": 0
+      },
+      "accountingPeriod": {
+        "useStandardPeriod": true
+      },
+      "trusteeSignatures": [],
+      "witnesses": [
+        {
+          "slot": 1,
+          "name": ""
+        },
+        {
+          "slot": 2,
+          "name": ""
+        }
+      ]
+    },
+    "configRows": 29,
+    "compiler": "TrustDeed",
+    "fn": "compileTrustDeed"
+  },
+  "will": {
+    "defaults": {
+      "execution": {
+        "date": "",
+        "place": ""
+      },
+      "testator": {
+        "title": "",
+        "fullName": "",
+        "relationshipType": "",
+        "relationshipName": "",
+        "ageYears": "",
+        "address": "",
+        "pronounProfile": ""
+      },
+      "beneficiaries": [],
+      "recitals": {
+        "childBackground": "",
+        "guardianAppointment": "",
+        "propertyAcquisition": "",
+        "childEnjoyment": ""
+      },
+      "schedule": {
+        "propertyDescription": "",
+        "boundaryEast": "",
+        "boundaryWest": "",
+        "boundaryNorth": "",
+        "boundarySouth": ""
+      },
+      "witnesses": {
+        "witness1Name": "",
+        "witness2Name": "",
+        "stampPaperSpace": "no"
+      }
+    },
+    "configRows": 21,
+    "compiler": "Will",
+    "fn": "compileWill"
+  },
+  "lease": {
+    "defaults": {
+      "execution": {
+        "executionDate": "",
+        "stampPaperSpace": "no"
+      },
+      "lessor": {
+        "salutation": "",
+        "fullName": "",
+        "relationLine": "",
+        "relationType": "",
+        "relationName": "",
+        "age": "",
+        "address": "",
+        "mobile": ""
+      },
+      "lessee": {
+        "salutation": "",
+        "fullName": "",
+        "relationLine": "",
+        "relationType": "",
+        "relationName": "",
+        "age": "",
+        "address": "",
+        "mobile": ""
+      },
+      "premises": {
+        "premisesAddress": "",
+        "premisesComposition": ""
+      },
+      "term": {
+        "termYears": "",
+        "occupationDate": ""
+      },
+      "financials": {
+        "totalLeaseAmount": "",
+        "totalLeaseAmountWords": "",
+        "payments": []
+      },
+      "utilities": {
+        "useStandardUtilitiesClause": false,
+        "additionalClauses": []
+      },
+      "schedule": {
+        "buildingDescription": "",
+        "eastWestMeasurement": "",
+        "northSouthMeasurement": "",
+        "boundaryEast": "",
+        "boundaryWest": "",
+        "boundaryNorth": "",
+        "boundarySouth": ""
+      },
+      "witnesses": []
+    },
+    "configRows": 33,
+    "compiler": "LeaseAgreement",
+    "fn": "compileLeaseAgreement"
+  },
+  "spa": {
+    "defaults": {
+      "executionDate": "",
+      "executionPlace": "",
+      "principalTitle": "",
+      "principalName": "",
+      "principalRelationType": "S/o",
+      "principalRelationName": "",
+      "principalAge": "",
+      "principalAddressLine1": "",
+      "principalAddressLine2": "",
+      "attorneyTitle": "",
+      "attorneyName": "",
+      "attorneyRelationType": "S/o",
+      "attorneyRelationName": "",
+      "attorneyAge": "",
+      "attorneyAddressLine1": "",
+      "attorneyAddressLine2": "",
+      "appellantName": "",
+      "appealNumber": "",
+      "authorityName": "",
+      "authorityShortName": "",
+      "authorityLocation": "",
+      "respondentOrdinal": "",
+      "absenceReason": "",
+      "propertyNumber": "",
+      "measurement": "",
+      "boundaryEast": "",
+      "boundaryWest": "",
+      "boundarySouth": "",
+      "boundaryNorth": "",
+      "witness1Name": "",
+      "witness2Name": "",
+      "stampPaperSpace": "no"
+    },
+    "configRows": 32,
+    "compiler": null,
+    "fn": "compileSpecialPowerOfAttorney"
+  }
+}

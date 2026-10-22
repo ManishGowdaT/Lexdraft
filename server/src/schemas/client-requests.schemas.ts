@@ -51,11 +51,13 @@ export const updateClientAnswersSchema = z.object({
 }).strict();
 
 export const reviewRequestSchema = z.object({
+  expectedIntakeRevision: z.number().int().min(1).max(2147483646).optional(),
   action: z.enum(['needs_information', 'reject']),
   response: z.string().trim().min(2).max(2000)
 }).strict();
 
 export const convertRequestSchema = z.object({
+  expectedIntakeRevision: z.number().int().min(1).max(2147483646).optional(),
   clientId: databaseRecordId.optional(),
   clientName: z.string().trim().min(2).max(100).optional(),
   matterTitle: z.string().trim().min(2).max(150),

@@ -1,4 +1,5 @@
 import { AppError } from '../middlewares/errorHandler';
+import { legacyIntakeError } from '../../../shared/legacyIntakeValidation';
 
 export type ClientIntakeField = {
   id: string;
@@ -33,12 +34,14 @@ export function validateClientRequestAnswers(
       throw new AppError(`${field.label} is required.`, 422);
     }
     if (value === undefined) continue;
+    const formatError = legacyIntakeError({ ...field, required: requireRequiredFields && field.required }, value);
+    if (formatError) throw new AppError(`${field.label}: ${formatError}`, 422);
 
     if (['text', 'multiline', 'textarea', 'address', 'email', 'phone', 'date', 'currency'].includes(field.type)) {
       if (typeof value !== 'string' || value.length > 2000) throw new AppError(`Invalid value for ${field.label}.`, 422);
       if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new AppError(`Invalid email for ${field.label}.`, 422);
       if (field.type === 'phone' && !/^\+?[0-9\s().-]{7,24}$/.test(value)) throw new AppError(`Invalid phone for ${field.label}.`, 422);
-      if (field.type === 'date' && Number.isNaN(Date.parse(value))) throw new AppError(`Invalid date for ${field.label}.`, 422);
+      // Calendar/date and numeric formats are checked by the shared frontend/server rule above.
     } else if (field.type === 'number') {
       const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
       if (!Number.isFinite(number)) throw new AppError(`Invalid number for ${field.label}.`, 422);

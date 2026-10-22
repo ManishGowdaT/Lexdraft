@@ -32,7 +32,7 @@ export const partnerRequests = async (req: Request, res: Response, next: NextFun
   try { res.json({ status: 'success', data: { requests: await service.listPartnerRequests(req.user!.organizationId) } }); } catch (e) { next(e); }
 };
 export const reviewRequest = async (req: Request, res: Response, next: NextFunction) => {
-  try { await service.reviewPartnerRequest(req.params.id, req.user!.organizationId, req.user!.userId, req.body.action, req.body.response); res.json({ status: 'success' }); } catch (e) { next(e); }
+  try { await service.reviewPartnerRequest(req.params.id, req.user!.organizationId, req.user!.userId, req.body.action, req.body.response, req.body.expectedIntakeRevision); res.json({ status: 'success' }); } catch (e) { next(e); }
 };
 export const convertRequest = async (req: Request, res: Response, next: NextFunction) => {
   try { res.json({ status: 'success', data: await service.convertPartnerRequest(req.params.id, req.user!.organizationId, req.user!.userId, req.body) }); } catch (e) { next(e); }

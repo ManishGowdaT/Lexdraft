@@ -25,7 +25,7 @@ export const ClientAccountPage: React.FC = () => {
   };
 
   return <div className="client-account-page mx-auto w-full space-y-6">
-    <ClientPageHeader eyebrow="Your account" title="Account" subtitle="Review the identity and security details linked to your Client sign-in." />
+    <ClientPageHeader eyebrow="Your account" title="Your details. Your peace of mind." subtitle="Review the identity and security details linked to your Client sign-in." />
 
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
     <section className="client-account-profile overflow-hidden rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)]" aria-labelledby="profile-title">

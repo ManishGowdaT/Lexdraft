@@ -32,7 +32,7 @@ import { PaymentsDeliveryPage } from './components/delivery/PaymentsDeliveryPage
 import { TemplatePartnerReview } from './components/templates/TemplatePartnerReview';
 
 const MainContent: React.FC = () => {
-  const { activeTab, theme, currentUser } = useApp();
+  const { activeTab, theme, currentUser, selectedTaskId } = useApp();
   const isDark = theme === 'dark';
 
   const renderView = () => {
@@ -48,25 +48,25 @@ const MainContent: React.FC = () => {
       case 'template_studio':
         return <TemplateStudio />;
       case 'document_generator':
-        return <DocumentGenerator />;
+        return <DocumentGenerator key={selectedTaskId || 'unassigned'} />;
       case 'house_rental_wizard':
-        return <HouseRentalWizard />;
+        return <HouseRentalWizard key={selectedTaskId || 'unassigned'} />;
       case 'agreement_of_sale_wizard':
-        return <AgreementOfSaleWizard />;
+        return <AgreementOfSaleWizard key={selectedTaskId || 'unassigned'} />;
       case 'release_deed_wizard':
-        return <ReleaseDeedWizard />;
+        return <ReleaseDeedWizard key={selectedTaskId || 'unassigned'} />;
       case 'gift_deed_wizard':
-        return <GiftDeedWizard />;
+        return <GiftDeedWizard key={selectedTaskId || 'unassigned'} />;
       case 'mortgage_deed_wizard':
-        return <MortgageDeedWizard />;
+        return <MortgageDeedWizard key={selectedTaskId || 'unassigned'} />;
       case 'trust_deed_wizard':
-        return <TrustDeedWizard />;
+        return <TrustDeedWizard key={selectedTaskId || 'unassigned'} />;
       case 'will_wizard':
-        return <WillWizard />;
+        return <WillWizard key={selectedTaskId || 'unassigned'} />;
       case 'lease_agreement_wizard':
-        return <LeaseAgreementWizard />;
+        return <LeaseAgreementWizard key={selectedTaskId || 'unassigned'} />;
       case 'special_power_of_attorney_wizard':
-        return <SpecialPowerOfAttorneyWizard />;
+        return <SpecialPowerOfAttorneyWizard key={selectedTaskId || 'unassigned'} />;
       case 'template_partner_review':
         return <TemplatePartnerReview />;
       case 'documents':

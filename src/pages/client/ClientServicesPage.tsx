@@ -4,14 +4,19 @@ import { api, ApiError } from '../../services/api';
 import { PageLoading } from '../../components/common/PageLoading';
 import { PageHeader } from '../../components/common/PageHeader';
 import { useApp } from '../../context/AppContext';
-import { ArrowUpRight, FileText } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import '../../components/client/client-ui.css';
 import { ClientListTools, ClientNoMatches } from '../../components/client/ClientListTools';
 import { ClientPageHeader } from '../../components/client/ClientPrimitives';
+import { ClientAgreementIntakeForm } from '../../components/client-intake/ClientAgreementIntakeForm';
+import { ClientIntakeDrafts } from '../../components/client-intake/ClientIntakeDrafts';
+import { clientServiceDescription } from '../../components/client/clientFormatting';
+import '../../components/client/client-refinement.css';
 
 type ServiceItem = {
   id: string;
   catalogTemplateId?: string;
+  intakeTemplateId?: string;
   title: string;
   description: string;
   category: string;
@@ -28,6 +33,9 @@ export const ClientServicesPage: React.FC = () => {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
   const [selected, setSelected] = React.useState<ServiceItem | null>(null);
+  const [legacyIntake, setLegacyIntake] = React.useState(false);
+  const [resumeDraftId, setResumeDraftId] = React.useState('');
+  const useLegacyIntake = React.useCallback(() => setLegacyIntake(true), []);
   const [contactName, setContactName] = React.useState('');
   const [contactEmail, setContactEmail] = React.useState('');
   const [contactPhone, setContactPhone] = React.useState('');
@@ -45,9 +53,17 @@ export const ClientServicesPage: React.FC = () => {
   React.useEffect(() => { if (selected) phoneRef.current?.focus(); }, [selected]);
   const { currentUser, isAuthenticated, isAuthChecking } = useApp();
   const location = useLocation();
+  const resumedFromHome = React.useRef('');
   const navigate = useNavigate();
   const isPortalClient = isAuthenticated && currentUser.role === 'client';
   const isPublicServicesRoute = location.pathname === '/services';
+  React.useEffect(() => {
+    const id = location.state?.resumeDraftId;
+    if (!isPortalClient || typeof id !== 'string' || !id || resumedFromHome.current === id) return;
+    resumedFromHome.current = id;
+    setSelected(null);
+    setResumeDraftId(id);
+  }, [location.state, isPortalClient]);
 
   // `/services` also supports genuine guest requests. Wait for refresh-token
   // session restoration before allowing its guest form to be used; otherwise a
@@ -73,10 +89,24 @@ export const ClientServicesPage: React.FC = () => {
   React.useEffect(() => { void loadServices(); }, [loadServices]);
 
   const chooseService = (item: ServiceItem) => {
+    setLegacyIntake(false);
+    setResumeDraftId('');
     setSelected(item);
     setSubmissionKey(crypto.randomUUID());
     setError('');
   };
+  const selectedFromDesk = React.useRef('');
+  React.useEffect(() => {
+    const id = location.state?.serviceId;
+    if (!isPortalClient || loading || location.state?.resumeDraftId || resumeDraftId || selected || reference || typeof id !== 'string' || selectedFromDesk.current === id) return;
+    const item = items.find(offering => offering.id === id);
+    if (!item) return;
+    selectedFromDesk.current = id;
+    setLegacyIntake(false);
+    setSelected(item);
+    setSubmissionKey(crypto.randomUUID());
+    setError('');
+  }, [location.state, isPortalClient, loading, items, resumeDraftId, selected, reference]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -106,6 +136,8 @@ export const ClientServicesPage: React.FC = () => {
   };
 
   const startAnotherRequest = () => {
+    setResumeDraftId('');
+    setLegacyIntake(false);
     setSelected(null);
     setReference('');
     setRequestId('');
@@ -121,11 +153,14 @@ export const ClientServicesPage: React.FC = () => {
   if (isPublicServicesRoute && isPortalClient) return <PageLoading message="Opening your Client workspace…" fullScreen />;
 
   return <div className={`${scopeClass} client-services-page ${isPortalClient ? 'client-services-catalog w-full space-y-6' : 'mx-auto max-w-5xl space-y-8 px-4 py-7 sm:px-6 lg:py-10'}`} aria-busy={loading || saving}>
+    {isPortalClient && (selected || resumeDraftId) && <h1 className="sr-only">{selected?.title || 'Continue your agreement draft'}</h1>}
     {isPortalClient
-      ? <ClientPageHeader eyebrow="Legal services" title="Available documents" subtitle="Choose an agreement and send a request to your legal team." />
+      ? !selected && !resumeDraftId && <ClientPageHeader eyebrow="Legal services" title="What would you like to prepare?" subtitle="Choose an agreement. Share the details at your own pace. Your legal team will take it forward." />
       : <PageHeader eyebrow="LEGAL SERVICES" title="Available documents" subtitle="Choose the agreement you need. Share your contact details and a Partner will review your request." />}
 
     {loading && <PageLoading message="Loading available documents…" />}
+    {isPortalClient && !selected && !resumeDraftId && !reference && <ClientIntakeDrafts onResume={setResumeDraftId} />}
+    {isPortalClient && (resumeDraftId || selected && !legacyIntake && (selected.catalogTemplateId || selected.intakeTemplateId)) && <ClientAgreementIntakeForm key={resumeDraftId || selected!.id} draftId={resumeDraftId || undefined} templateId={selected?.catalogTemplateId || selected?.intakeTemplateId} title={selected?.title || 'Resume agreement draft'} onUnavailable={resumeDraftId ? undefined : useLegacyIntake} onClose={() => { setSelected(null); setResumeDraftId(''); }} onDone={id => navigate('/client/requests', { state: { submitted: true, requestId: id } })} />}
     {error && <div ref={errorRef} tabIndex={-1} role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900">{error}<button type="button" disabled={saving} onClick={() => selected ? formRef.current?.requestSubmit() : void loadServices()} className="client-action-quiet ml-3 font-semibold underline underline-offset-2">Try again</button></div>}
 
     {!loading && !error && reference && <section ref={confirmationRef} tabIndex={-1} className={`client-service-confirmation rounded-xl border border-emerald-200 bg-emerald-50 p-6 sm:p-8 ${isPortalClient ? 'client-request-success' : ''}`} role="status">
@@ -139,15 +174,15 @@ export const ClientServicesPage: React.FC = () => {
       </div>
     </section>}
 
-    {isPortalClient && !loading && !error && !reference && !selected && items.length > 0 && <ClientListTools query={query} onQuery={setQuery} filter={category} onFilter={setCategory} label="services" count={visibleItems.length} total={items.length} options={[{ value: '', label: 'All categories' }, ...categories.map(value => ({ value, label: value }))]} />}
-    {!loading && !error && !reference && !selected && (items.length ? <>
-    {isPortalClient && !visibleItems.length && <ClientNoMatches />}
+    {!loading && !error && !reference && !selected && !resumeDraftId && items.length > 0 && <ClientListTools categoryButtons query={query} onQuery={setQuery} filter={category} onFilter={setCategory} label="services" count={visibleItems.length} total={items.length} options={[{ value: '', label: 'All categories' }, ...categories.map(value => ({ value, label: value }))]} />}
+    {!loading && !error && !reference && !selected && !resumeDraftId && (items.length ? <>
+    {!visibleItems.length && <ClientNoMatches />}
     <section aria-label="Available legal documents" className={`grid gap-4 ${isPortalClient ? 'client-service-grid sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2'}`}>
-      {(isPortalClient ? visibleItems : items).map(item => <article key={item.id} className={`client-service-card flex ${isPortalClient ? 'min-h-0' : 'min-h-56'} flex-col rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-6`}>
-        {isPortalClient && <div className="client-service-card-top" aria-hidden="true"><span className="client-service-icon"><FileText size={30} strokeWidth={1.3} /></span></div>}
+      {visibleItems.map((item, index) => <article key={item.id} className={`client-service-card flex ${isPortalClient ? 'min-h-0' : 'min-h-56'} flex-col rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-6`}>
+        {isPortalClient && <span className="desk-service-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>}
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-cyan-edge)]">{item.category}</p>
         <h2 className="mt-3 text-xl font-semibold tracking-tight">{item.title}</h2>
-        <p className="mt-2 flex-1 text-sm leading-6 text-[var(--color-warm-gray)]">{item.description}</p>
+        <p className="mt-2 flex-1 text-sm leading-6 text-[var(--color-warm-gray)]">{clientServiceDescription(item.description)}</p>
         <button type="button" onClick={() => chooseService(item)} className="mt-5 inline-flex min-h-11 items-center gap-3 self-start client-action-primary px-5 text-sm font-semibold"><span>Request this document</span><ArrowUpRight size={17} aria-hidden="true" /></button>
       </article>)}
     </section></> : <div className="rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-8 text-center">
@@ -155,7 +190,7 @@ export const ClientServicesPage: React.FC = () => {
       <p className="mt-2 text-sm leading-6 text-[var(--color-warm-gray)]">Please check again later or contact support.</p>
     </div>)}
 
-    {!loading && !reference && selected && <form ref={formRef} onSubmit={event => void submit(event)} aria-busy={saving} className={`client-service-intake space-y-6 rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-7 ${isPortalClient ? 'client-request-form' : ''}`}>
+    {!loading && !reference && selected && (!isPortalClient || legacyIntake || !(selected.catalogTemplateId || selected.intakeTemplateId)) && <form ref={formRef} onSubmit={event => void submit(event)} aria-busy={saving} className={`client-service-intake space-y-6 rounded-xl border border-[var(--color-stone-border)] bg-[var(--color-pure-white)] p-5 sm:p-7 ${isPortalClient ? 'client-request-form' : ''}`}>
       <button type="button" disabled={saving} onClick={() => { setSelected(null); setError(''); }} className="client-action-quiet min-h-0 border-0 bg-transparent px-0 text-sm font-semibold text-[var(--color-cyan-edge)] hover:underline">← All documents</button>
       <div className="border-b border-[var(--color-stone-border)] pb-5">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-cyan-edge)]">Request a legal service</p>

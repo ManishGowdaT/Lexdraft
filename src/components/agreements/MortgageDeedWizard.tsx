@@ -1,3 +1,7 @@
+import { NumericInput } from '../common/NumericInput';
+import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
+import { agreementInputErrors } from '../../utils/agreementInputErrors';
+import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -7,7 +11,7 @@ import type { MortgageParty, MortgageWitness, MortgageWizardFieldId, MortgageWiz
 import { compileMortgageDeed, getMortgageDeedClauseOrder } from '../../utils/MortgageDeedCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
 import { createMortgageWizardState, readMortgageStatePath, updateMortgageStatePath } from '../../utils/mortgageDeedWizardState';
-import { amountToWords } from '../../../shared/amountToWords';
+import { updateAmountWords } from '../../../shared/amountToWords';
 import { formatLongLegalDate } from '../../../shared/legalDate';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
@@ -88,19 +92,7 @@ function MortgageField({
   } else if (question.controlType === 'date') {
     control = <input {...common} type="date" onChange={event => stringChange(event.target.value)} />;
   } else if (question.controlType === 'number' || question.controlType === 'currency') {
-    control = <input
-      {...common}
-      type="number"
-      step={question.controlType === 'number' ? '1' : 'any'}
-      inputMode="decimal"
-      onChange={event => {
-        if (event.target.value === '') onChange(question, null);
-        else {
-          const numeric = Number(event.target.value);
-          onChange(question, Number.isFinite(numeric) ? numeric : null);
-        }
-      }}
-    />;
+    control = <NumericInput id={id} value={(stateValue(state, question) as number | string | null) ?? ''} className={className} onFocus={() => onFocusField(question.id)} onChange={next => onChange(question, next === '' ? null : next)} />;
   } else {
     control = <input {...common} type="text" onChange={event => stringChange(event.target.value)} />;
   }
@@ -146,6 +138,7 @@ function mortgageValidationErrors(state: MortgageWizardState): Record<string, st
   witnesses.slice(2).forEach((witness, index) => {
     if (!witness.name.trim()) errors[`witnessEntries.${index + 2}.name`] = `Witness ${index + 3} name is required.`;
   });
+  Object.assign(errors, agreementInputErrors('mortgage', state));
   return errors;
 }
 
@@ -176,8 +169,8 @@ function MortgagePartyRepeater({
       const canonicalRoot = role;
       const errorFor = (key: keyof MortgageParty) => errors[field(String(key))] || (index === 0 ? errors[`${canonicalRoot}.${({ fullName: 'full_name', relationType: 'relation_type', relationName: 'relation_name', ageYears: 'age_years' } as Record<string, string>)[String(key)] || String(key)}`] : undefined);
       const text = (key: keyof MortgageParty, title: string, multiline = false) => <label className="block text-xs font-semibold">{title} *{multiline
-        ? <textarea rows={3} value={String(party[key] ?? '')} onFocus={() => onFocusField(field(String(key)))} onChange={event => update(index, { [key]: event.target.value })} className={`${inputClass} mt-1 resize-y ${errorFor(key) ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errorFor(key))} />
-        : <input value={String(party[key] ?? '')} onFocus={() => onFocusField(field(String(key)))} onChange={event => update(index, { [key]: event.target.value })} className={`${inputClass} mt-1 ${errorFor(key) ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errorFor(key))} />}{errorFor(key) && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor(key)}</span>}</label>;
+        ? <textarea data-input-path={field(String(key))} rows={3} value={String(party[key] ?? '')} onFocus={() => onFocusField(field(String(key)))} onChange={event => update(index, { [key]: event.target.value })} className={`${inputClass} mt-1 resize-y ${errorFor(key) ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errorFor(key))} />
+        : <input data-input-path={field(String(key))} value={String(party[key] ?? '')} onFocus={() => onFocusField(field(String(key)))} onChange={event => update(index, { [key]: event.target.value })} className={`${inputClass} mt-1 ${errorFor(key) ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errorFor(key))} />}{errorFor(key) && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor(key)}</span>}</label>;
       return <fieldset key={party.id || `${role}-${index}`} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
         <legend className="sr-only">{label} {index + 1}</legend>
         <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-slate-500">{label} {index + 1}</span>{values.length > 1 && <button type="button" aria-label={`Remove ${label.toLowerCase()} ${index + 1}`} onClick={() => remove(index)} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div>
@@ -241,10 +234,13 @@ function sectionPreviewTarget(sectionId: MortgageWizardSection['id']): { fieldKe
 }
 
 export const MortgageDeedWizard: React.FC = () => {
-  const { clients, matters, tasks, selectedTaskId, theme, setActiveTab, generateDocument, showToast, setSelectedDocumentId, setSelectedTaskId } = useApp();
+  const { clients, matters, tasks, selectedTaskId, theme, setActiveTab, generateDocument: generateBaseDocument, showToast, setSelectedDocumentId, setSelectedTaskId } = useApp();
   const assignedTask = selectedTaskId ? tasks.find(item => item.id === selectedTaskId) : undefined;
   const [state, setState] = useState<MortgageWizardState>(createMortgageWizardState);
   const stateRef = useRef(state);
+  const clientPrefill = useClientSubmissionPrefill({ state, getState: () => stateRef.current, onApply: next => { stateRef.current = next; setState(next); setErrors({}); }, templateId: "tpl_simple_mortgage_deed", taskId: selectedTaskId, generateBaseDocument });
+  const generateDocument = clientPrefill.generateDocument;
+
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
   const formScrollRef = useRef<HTMLElement>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
@@ -372,8 +368,8 @@ export const MortgageDeedWizard: React.FC = () => {
       return;
     }
     let next = updateMortgageStatePath(stateRef.current, question.statePath as MortgageWizardStatePath, value);
-    if (question.statePath === 'loan.amountNumeric') next = updateMortgageStatePath(next, 'loan.amountWords', amountToWords(value));
-    if (question.statePath === 'property.marketValueNumeric') next = updateMortgageStatePath(next, 'property.marketValueWords', amountToWords(value));
+    if (question.statePath === 'loan.amountNumeric') next = updateMortgageStatePath(next, 'loan.amountWords', updateAmountWords(stateRef.current.loan.amountNumeric, stateRef.current.loan.amountWords, value));
+    if (question.statePath === 'property.marketValueNumeric') next = updateMortgageStatePath(next, 'property.marketValueWords', updateAmountWords(stateRef.current.property.marketValueNumeric, stateRef.current.property.marketValueWords, value));
     stateRef.current = next;
     setState(next);
     setErrors(previous => {
@@ -468,7 +464,8 @@ export const MortgageDeedWizard: React.FC = () => {
     element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [activeSection, errors]);
 
-  return <div className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+  return <div onBlurCapture={agreementBlurValidation('mortgage', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      {clientPrefill.control}
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3 dark:border-slate-800 lg:px-6">
         <div>
