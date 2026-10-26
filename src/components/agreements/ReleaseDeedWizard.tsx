@@ -1,6 +1,7 @@
 import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
 import { agreementInputErrors } from '../../utils/agreementInputErrors';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
+import { useStaffPartyAutofill } from '../document-autofill/PartnerPartyAutofill';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -114,11 +115,12 @@ const ReleaseeRepeater: React.FC<{
   errors: Record<string, string>;
   onChange: (values: ReleaseeMember[]) => void;
   onFocusField: (field: string) => void;
-}> = ({ values, errors, onChange, onFocusField }) => {
+  renderPartyAction: (scopeId: string, instanceId: string, label: string) => React.ReactNode;
+}> = ({ values, errors, onChange, onFocusField, renderPartyAction }) => {
   const update = (index: number, updates: Partial<ReleaseeMember>) => onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, ...updates } : row));
   return <div className="space-y-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
     {values.map((row, index) => <div key={row.id} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
-      <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-slate-500">Releasee {index + 1}</span>{values.length > 1 && <button type="button" aria-label={`Remove releasee ${index + 1}`} onClick={() => onChange(values.filter((_, rowIndex) => rowIndex !== index))} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div>
+      <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold uppercase tracking-wide text-slate-500">Releasee {index + 1}</span><div className="flex items-center gap-2">{renderPartyAction('releasees', row.id, `Releasee ${index + 1}`)}{values.length > 1 && <button type="button" aria-label={`Remove releasee ${index + 1}`} onClick={() => onChange(values.filter((_, rowIndex) => rowIndex !== index))} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div></div>
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
         <label className="min-w-0 text-xs font-semibold">Salutation<select aria-label={`Releasee ${index + 1} salutation`} value={row.salutation} onFocus={() => onFocusField(`releasees.${index}.salutation`)} onChange={event => update(index, { salutation: event.target.value })} className={`${inputClass} mt-1`}><option value="">Select...</option>{RELEASE_DEED_HONORIFIC_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}</select></label>
         <label className="min-w-0 text-xs font-semibold">Full name *<input data-input-path={`releasees.${index}.name`} value={row.name} onFocus={() => onFocusField(`releasees.${index}.name`)} onChange={event => update(index, { name: event.target.value })} className={`${inputClass} mt-1 ${errors[`releasees.${index}.name`] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`releasees.${index}.name`])} /></label>
@@ -155,15 +157,16 @@ const ReleasorRepeater: React.FC<{
   values: ReleasorMember[];
   onChange: (values: ReleasorMember[]) => void;
   onFocusField: (field: string) => void;
-}> = ({ values, onChange, onFocusField }) => {
+  renderPartyAction: (scopeId: string, instanceId: string, label: string) => React.ReactNode;
+}> = ({ values, onChange, onFocusField, renderPartyAction }) => {
   const update = (index: number, updates: Partial<ReleasorMember>) => onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, ...updates } : row));
   return (
     <div className="space-y-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       {values.map((row, index) => (
         <div key={row.id} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Releasor {index + 1}</span>
-            {values.length > 1 && <button type="button" aria-label={`Remove releasor ${index + 1}`} onClick={() => onChange(values.filter((_, rowIndex) => rowIndex !== index))} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}
+            <div className="flex items-center gap-2">{renderPartyAction('releasors', row.id, `Releasor ${index + 1}`)}{values.length > 1 && <button type="button" aria-label={`Remove releasor ${index + 1}`} onClick={() => onChange(values.filter((_, rowIndex) => rowIndex !== index))} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div>
           </div>
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
@@ -192,7 +195,8 @@ const WitnessRepeater: React.FC<{
   values: ReleaseDeedWitness[];
   onChange: (values: ReleaseDeedWitness[]) => void;
   onFocusField: (field: string) => void;
-}> = ({ values, onChange, onFocusField }) => {
+  renderPartyAction: (scopeId: string, instanceId: string, label: string) => React.ReactNode;
+}> = ({ values, onChange, onFocusField, renderPartyAction }) => {
   const update = (index: number, name: string) => onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, name } : row));
   const addWitness = () => {
     const nextIndex = values.length;
@@ -203,6 +207,7 @@ const WitnessRepeater: React.FC<{
     <p className="text-xs text-slate-500">Witnesses are optional. Add as many witnesses as required for this deed.</p>
     {values.map((witness, index) => <div key={witness.id} className="flex items-end gap-2">
       <label className="min-w-0 flex-1 text-xs font-semibold">Witness {index + 1} name<input aria-label={`Witness ${index + 1} name`} value={witness.name} onFocus={() => onFocusField(`witnesses.${index}.name`)} onChange={event => update(index, event.target.value)} className={`${inputClass} mt-1`} /></label>
+      {renderPartyAction('witnesses', witness.id, `Witness ${index + 1}`)}
       <button type="button" aria-label={`Remove witness ${index + 1}`} onClick={() => onChange(values.filter((_, rowIndex) => rowIndex !== index))} className="mb-0.5 rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-rose-600"><Trash2 size={16} /></button>
     </div>)}
     <button type="button" onClick={addWitness} className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"><Plus size={15} /> Add witness</button>
@@ -215,12 +220,13 @@ const Field: React.FC<{
   error?: string;
   onUpdate: (updates: Partial<ReleaseDeedWizardState>) => void;
   onFocusField: (field: string) => void;
-}> = ({ question, state, error, onUpdate, onFocusField }) => {
+  renderPartyAction: (scopeId: string, instanceId: string, label: string) => React.ReactNode;
+}> = ({ question, state, error, onUpdate, onFocusField, renderPartyAction }) => {
   const key = question.id as keyof ReleaseDeedWizardState;
   const rawValue = state[key];
   const value = typeof rawValue === 'string' ? rawValue : '';
   const textareaRef = useAutoGrow(value);
-  if (question.id === 'releasors') return <ReleasorRepeater values={state.releasors} onChange={releasors => onUpdate({ releasors })} onFocusField={onFocusField} />;
+  if (question.id === 'releasors') return <ReleasorRepeater values={state.releasors} onChange={releasors => onUpdate({ releasors })} onFocusField={onFocusField} renderPartyAction={renderPartyAction} />;
   if (question.type === 'checkbox') {
     const checked = rawValue === true;
     return <button type="button" role="switch" aria-checked={checked} onFocus={() => onFocusField(String(question.id))} onClick={() => onUpdate({ [key]: !checked } as Partial<ReleaseDeedWizardState>)} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${checked ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-500'}`}><span className={`h-4 w-4 rounded border ${checked ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300'}`} />{checked ? 'Included in document' : 'Excluded from document'}</button>;
@@ -246,6 +252,10 @@ export const ReleaseDeedWizard: React.FC = () => {
   const pendingClauseFocusRef = useRef<string | null>(null);
   const [currentTabIndex, setCurrentTabIndex] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const staffAutofill = useStaffPartyAutofill({ agreement: 'release', templateId: 'tpl_release_deed',
+    state: { ...state, releasees: state.releasees?.length ? state.releasees : [legacyReleasee(state)], witnesses: state.witnesses ?? DEFAULT_RELEASE_DEED_WITNESSES },
+    getState: () => ({ ...stateRef.current, releasees: stateRef.current.releasees?.length ? stateRef.current.releasees : [legacyReleasee(stateRef.current)], witnesses: stateRef.current.witnesses ?? DEFAULT_RELEASE_DEED_WITNESSES }),
+    onApply: next => { stateRef.current = next; setState(next); setErrors({}); } });
   const [showPreview, setShowPreview] = useState(true);
   const [language, setLanguage] = useState<DocumentLanguage>(DocumentLanguage.EN);
   const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || '');
@@ -521,6 +531,7 @@ export const ReleaseDeedWizard: React.FC = () => {
   return (
     <div onBlurCapture={agreementBlurValidation('release', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       {clientPrefill.control}
+      {staffAutofill.status && <div role="status" className="mx-4 my-2 rounded-lg border border-sky-100 bg-sky-50/70 px-3 py-2 text-xs text-slate-600 sm:mx-6 dark:border-sky-900/60 dark:bg-sky-950/20 dark:text-slate-300">{staffAutofill.status}</div>}
       <div className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 dark:border-slate-800"><div className="flex items-center gap-2"><FileText size={16} className="text-blue-600" /><span className="text-xs font-bold uppercase tracking-widest text-blue-700">Release Deed</span></div><div className="flex items-center gap-3"><label className="flex items-center gap-2 text-xs font-semibold text-slate-600">Language<select value={language} onChange={event => { flushClauseEdits(); setLanguage(event.target.value as DocumentLanguage); }} className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-800"><option value={DocumentLanguage.EN}>{LANGUAGE_LABELS[DocumentLanguage.EN]}</option><option value={DocumentLanguage.KN}>{LANGUAGE_LABELS[DocumentLanguage.KN]}</option></select></label><button type="button" onClick={() => { flushClauseEdits(); setShowPreview(value => !value); }} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium"><Eye size={13} />{showPreview ? 'Hide Preview' : 'Show Preview'}</button><button type="button" onClick={() => setActiveTab('document_generator')} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium"><X size={13} /> Exit Wizard</button></div></div>
         <div className="flex items-stretch overflow-x-auto px-6">{RELEASE_DEED_WIZARD_TABS.map((tab, index) => <button type="button" key={tab.id} onClick={() => navigateToTab(index)} className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-5 py-3 text-sm font-semibold ${index === currentTabIndex ? 'border-blue-600 text-blue-700' : index < currentTabIndex ? 'border-transparent text-blue-600' : 'border-transparent text-slate-500'}`}>{index < currentTabIndex && <CheckCircle2 size={14} />}{tab.label}</button>)}</div>
@@ -541,7 +552,7 @@ export const ReleaseDeedWizard: React.FC = () => {
             {language === DocumentLanguage.KN && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Kannada generation is blocked until approved static legal text is available.{statusMessage && <span className="mt-1 block">{statusMessage}</span>}<button type="button" onClick={() => { if (kannadaStaticTextReady) retranslate(); }} disabled={!kannadaStaticTextReady} className="mt-2 font-semibold underline disabled:cursor-not-allowed disabled:opacity-50">Retry translation</button></div>}
           </div>
           {(currentTab.id === 'parties' || currentTabIndex === 0) && <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950"><p className="mb-2 text-sm font-bold">Client + Matter</p>{selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} /> : <><select value={selectedClientId} onChange={e => { setSelectedClientId(e.target.value); setSelectedMatterId(''); }} className={`${inputClass} mb-2`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select><select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={e => setSelectedMatterId(e.target.value)} className={inputClass}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></>}</div>}
-          {currentTab.groups.map(currentGroup => <div key={currentGroup.id} className="mb-8"><h3 className="mb-4 border-b border-slate-200 pb-2 text-base font-bold dark:border-slate-800">{currentGroup.title}</h3>{currentGroup.id === 'releasee' ? <ReleaseeRepeater values={state.releasees?.length ? state.releasees : [legacyReleasee(state)]} errors={errors} onChange={releasees => updateState({ releasees })} onFocusField={scrollToFieldInPreview} /> : currentGroup.questions.map(question => {
+          {currentTab.groups.map(currentGroup => <div key={currentGroup.id} className="mb-8"><h3 className="mb-4 border-b border-slate-200 pb-2 text-base font-bold dark:border-slate-800">{currentGroup.title}</h3>{currentGroup.id === 'releasee' ? <ReleaseeRepeater values={state.releasees?.length ? state.releasees : [legacyReleasee(state)]} errors={errors} onChange={releasees => updateState({ releasees })} onFocusField={scrollToFieldInPreview} renderPartyAction={staffAutofill.renderAction} /> : currentGroup.questions.map(question => {
             if (question.showIf && !question.showIf(state)) return null;
             const questionKey = String(question.id);
             if (questionKey === 'releaseeName' || questionKey === 'releaseeRelativeName') return null;
@@ -556,15 +567,15 @@ export const ReleaseDeedWizard: React.FC = () => {
                   const pairedFieldKey = String(pairedField.id);
                   return <div key={pairedFieldKey} className="min-w-0">
                     <label htmlFor={`release-deed-${pairedFieldKey}`} className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{pairedField.label}{pairedField.required && <span className="ml-1 text-rose-500">*</span>}</label>
-                    <Field question={pairedField} state={state} error={errors[pairedFieldKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />
+                    <Field question={pairedField} state={state} error={errors[pairedFieldKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} renderPartyAction={staffAutofill.renderAction} />
                     {errors[pairedFieldKey] && <p className="mt-1 text-xs text-rose-500">{errors[pairedFieldKey]}</p>}
                   </div>;
                 })}
               </div>;
             }
-            if (question.type === 'checkbox') return <div key={questionKey} data-question-id={questionKey} className="mb-5"><p className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}</p><Field question={question} state={state} error={errors[questionKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} /></div>;
-            return <div key={questionKey} data-question-id={questionKey} className="mb-5"><label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}{question.required && <span className="ml-1 text-rose-500">*</span>}</label>{question.helpText && <p className="mb-2 text-xs text-slate-500">{question.helpText}</p>}<Field question={question} state={state} error={errors[questionKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} />{errors[questionKey] && <p className="mt-1 text-xs text-rose-500">{errors[questionKey]}</p>}</div>;
-          })}{currentGroup.id === 'witnesses' && <WitnessRepeater values={state.witnesses ?? DEFAULT_RELEASE_DEED_WITNESSES} onChange={witnesses => updateState({ witnesses })} onFocusField={scrollToFieldInPreview} />}</div>)}
+            if (question.type === 'checkbox') return <div key={questionKey} data-question-id={questionKey} className="mb-5"><p className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}</p><Field question={question} state={state} error={errors[questionKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} renderPartyAction={staffAutofill.renderAction} /></div>;
+            return <div key={questionKey} data-question-id={questionKey} className="mb-5"><label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{question.label}{question.required && <span className="ml-1 text-rose-500">*</span>}</label>{question.helpText && <p className="mb-2 text-xs text-slate-500">{question.helpText}</p>}<Field question={question} state={state} error={errors[questionKey]} onUpdate={updateState} onFocusField={scrollToFieldInPreview} renderPartyAction={staffAutofill.renderAction} />{errors[questionKey] && <p className="mt-1 text-xs text-rose-500">{errors[questionKey]}</p>}</div>;
+          })}{currentGroup.id === 'witnesses' && <WitnessRepeater values={state.witnesses ?? DEFAULT_RELEASE_DEED_WITNESSES} onChange={witnesses => updateState({ witnesses })} onFocusField={scrollToFieldInPreview} renderPartyAction={staffAutofill.renderAction} />}</div>)}
           {currentTabIndex === RELEASE_DEED_WIZARD_TABS.length - 1 && <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/70 p-6 dark:border-blue-900/50 dark:bg-slate-900/80"><h3 className="mb-4 flex items-center gap-2 text-base font-bold"><FileText size={16} className="text-blue-600" /> Save to Document Vault</h3>{selectedTaskId ? <AssignedTaskClientMatterSummary taskId={selectedTaskId} task={assignedTask} clients={clients} matters={matters} className="mb-4" /> : <><label className="mb-4 block text-sm font-semibold">Client<select value={selectedClientId} onChange={event => { setSelectedClientId(event.target.value); setSelectedMatterId(''); }} className={`${inputClass} mt-1`}><option value="">Select client...</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label><div className="mb-4 flex justify-end"><button type="button" onClick={() => setIsCreateModalOpen(true)} disabled={!canInviteClients(currentUser)} className="text-xs font-bold text-blue-600 disabled:opacity-40">+ Create New Client</button></div><label className="block text-sm font-semibold">Matter<select value={selectedMatterId || availableMatters[0]?.id || ''} onChange={event => setSelectedMatterId(event.target.value)} className={`${inputClass} mt-1`}><option value="">Select matter...</option>{availableMatters.map(matter => <option key={matter.id} value={matter.id}>{matter.title} ({matter.matterCode})</option>)}</select></label></>}<div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => handleSaveToVault(false)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Save size={14} /> Save Draft to Vault</button><button type="button" onClick={() => handleSaveToVault(true)} disabled={isSubmitting || isKannadaGenerationBlocked || Boolean(selectedTaskId && !assignedTask)} title={isKannadaGenerationBlocked ? 'Approved Kannada legal text and a complete translation snapshot are required.' : undefined} className="flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"><Send size={14} /> {isSubmitting ? 'Saving...' : 'Save & Submit for Partner Review'}</button></div></div>}
           <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-6 dark:border-slate-800"><button type="button" onClick={() => { flushClauseEdits(); setCurrentTabIndex(index => Math.max(0, index - 1)); }} disabled={currentTabIndex === 0} className="flex items-center gap-2 rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold disabled:opacity-40"><ChevronLeft size={16} /> Back</button>{currentTabIndex < RELEASE_DEED_WIZARD_TABS.length - 1 && <button type="button" onClick={goNext} className="flex items-center gap-2 rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white">Save and Continue <ChevronRight size={16} /></button>}</div>
         </div></div>

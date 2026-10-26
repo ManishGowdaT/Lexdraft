@@ -1,6 +1,7 @@
 import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
 import { agreementInputErrors } from '../../utils/agreementInputErrors';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
+import { StaffPartyAutofillProvider, PartyUploadButton } from '../document-autofill/PartnerPartyAutofill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -8,7 +9,7 @@ import { AssignedTaskClientMatterSummary } from './AssignedTaskClientMatterSumma
 import { CreateClientModal } from '../common/CreateClientModal';
 import { canInviteClients } from '../../utils/permissions';
 import { LEASE_AGREEMENT_TEMPLATE_ID, LEASE_AGREEMENT_WIZARD_TABS, validateLeaseAgreementState } from '../../config/agreements/leaseAgreementConfig';
-import { DEFAULT_LEASE_STATE, type LeaseAdditionalClause, type LeaseParty, type LeaseWizardState, type PaymentInstallment, type LeaseWitness } from '../../types/leaseAgreementWizardTypes';
+import { DEFAULT_LEASE_STATE, type LeaseAdditionalClause, type LeaseParty as LegacyLeaseParty, type LeaseWizardState, type PaymentInstallment, type LeaseWitness } from '../../types/leaseAgreementWizardTypes';
 import type { WizardQuestion } from '../../types/houseWizardTypes';
 import { compileLeaseAgreement, getLeaseClauseOrder } from '../../utils/LeaseAgreementCompiler';
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
@@ -16,6 +17,7 @@ import { updateAmountWords } from '../../../shared/amountToWords';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
 const errorClass = 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/20';
+type LeaseParty = LegacyLeaseParty & { id?: string };
 const LEASE_PARTY_IDENTITY_PAIRS: Record<string, string> = {
   'lessor.salutation': 'lessor.fullName',
   'lessor.relationType': 'lessor.relationName',
@@ -355,7 +357,7 @@ export const LeaseAgreementWizard: React.FC = () => {
 
   const partyRows = (role: 'lessor' | 'lessee'): LeaseParty[] => {
     const rows = role === 'lessor' ? state.lessors : state.lessees;
-    return rows?.length ? rows : [role === 'lessor' ? state.lessor : state.lessee];
+    return (rows?.length ? rows : [role === 'lessor' ? state.lessor : state.lessee]).map((row, index) => ({ ...row, id: (row as LeaseParty).id || `${role}-${index + 1}` }));
   };
 
   const updatePartyRows = (role: 'lessor' | 'lessee', rows: LeaseParty[]) => {
@@ -375,7 +377,7 @@ export const LeaseAgreementWizard: React.FC = () => {
     const pathFor = (index: number, key: string): string => index === 0 ? `${role}.${key}` : `${role}s.${index}.${key}`;
     return <div className="space-y-4">
       {rows.map((party, index) => <fieldset key={`${role}-${index}`} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
-        <legend className="px-2 text-sm font-bold">{roleLabel} {index + 1}</legend>
+        <legend className="flex w-full items-center justify-between gap-2 px-2 text-sm font-bold"><span>{roleLabel} {index + 1}</span><PartyUploadButton scopeId={`${role}s`} instanceId={party.id || `${role}-${index + 1}`} label={`${roleLabel} ${index + 1}`} /></legend>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {questions.map(question => {
             const sourcePath = String(question.id);
@@ -403,7 +405,7 @@ export const LeaseAgreementWizard: React.FC = () => {
         </div>
         {rows.length > 1 && <button type="button" onClick={() => updatePartyRows(role, rows.filter((_, rowIndex) => rowIndex !== index))} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline"><Trash2 size={13} /> Remove {roleLabel.toLowerCase()} {index + 1}</button>}
       </fieldset>)}
-      <button type="button" onClick={() => updatePartyRows(role, [...rows, { salutation: '', fullName: '', relationLine: '', relationType: '', relationName: '', age: '', address: '', mobile: '' }])} className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300"><Plus size={15} /> Add {roleLabel.toLowerCase()}</button>
+      <button type="button" onClick={() => updatePartyRows(role, [...rows, { id: `lease-party-${crypto.randomUUID()}`, salutation: '', fullName: '', relationLine: '', relationType: '', relationName: '', age: '', address: '', mobile: '' }])} className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300"><Plus size={15} /> Add {roleLabel.toLowerCase()}</button>
     </div>;
   };
 
@@ -624,7 +626,7 @@ export const LeaseAgreementWizard: React.FC = () => {
               const warning = repeatedNameWarning(witness.name);
               return (
                 <fieldset key={witness.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800" data-lease-field-path={issueKey}>
-                  <legend className="px-2 text-sm font-bold">Witness {index + 1}</legend>
+                  <legend className="flex w-full items-center justify-between gap-2 px-2 text-sm font-bold"><span>Witness {index + 1}</span><PartyUploadButton scopeId="witnesses" instanceId={witness.id} label={`Witness ${index + 1}`} /></legend>
                   <label htmlFor={id} className="mb-1 block text-sm font-semibold">Witness {index + 1} name</label>
                   <input id={id} type="text" value={witness.name} onFocus={() => scrollPreviewTo(leaseFieldPreviewTarget(issueKey))} onChange={event => updateWitness(witness.id, event.target.value)} className={`${inputClass} ${error ? errorClass : ''}`} aria-invalid={Boolean(error)} aria-describedby={[error ? `${id}-error` : '', warning ? `${id}-warning` : ''].filter(Boolean).join(' ') || undefined} />
                   {error && <p id={`${id}-error`} className="mt-1 text-xs text-rose-600">{error}</p>}
@@ -673,6 +675,8 @@ export const LeaseAgreementWizard: React.FC = () => {
   return (
     <div onBlurCapture={agreementBlurValidation('lease', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       {clientPrefill.control}
+      <StaffPartyAutofillProvider agreement="lease" templateId="tpl_lease_agreement" state={{ ...state, lessors: partyRows('lessor'), lessees: partyRows('lessee') }}
+        onApply={next => { setState(next); setErrors({}); }} >
       <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
         <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 sm:px-6 dark:border-slate-800">
           <div>
@@ -754,6 +758,7 @@ export const LeaseAgreementWizard: React.FC = () => {
         </aside>
       </div>
       <CreateClientModal isOpen={createClientOpen && !selectedTaskId} onClose={() => setCreateClientOpen(false)} onCreated={(client, matter) => { setClientId(client.id); setMatterId(matter.id); }} />
+    </StaffPartyAutofillProvider>
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
 import { agreementInputErrors } from '../../utils/agreementInputErrors';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
+import { StaffPartyAutofillProvider, PartyUploadButton } from '../document-autofill/PartnerPartyAutofill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Eye, FileText, Plus, Save, Send, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -11,7 +12,7 @@ import {
   DEFAULT_SPECIAL_POWER_OF_ATTORNEY_STATE,
   composeSpecialPowerOfAttorneyValues,
   validateSpecialPowerOfAttorneyState,
-  type SpecialPowerParty,
+  type SpecialPowerParty as LegacySpecialPowerParty,
   type SpecialPowerWitness,
   type SpecialPowerOfAttorneyFormState,
 } from '../../../shared/specialPowerOfAttorney';
@@ -19,17 +20,18 @@ import { compileSpecialPowerOfAttorney, getSpecialPowerOfAttorneyClauseOrder } f
 import { reducePreviewClauseLayout } from '../../utils/previewClauseState';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
+type SpecialPowerParty = LegacySpecialPowerParty & { id?: string };
 type FormKey = Exclude<keyof SpecialPowerOfAttorneyFormState, 'clauseLayout' | 'principalEntries' | 'attorneyEntries' | 'witnessEntries'>;
 type Field = { key: FormKey; label: string; required?: boolean; type?: 'textarea' | 'date' | 'select' | 'number' | 'yesno'; options?: string[]; hint?: string; maxLength?: number };
 type StepId = 'execution' | 'principal' | 'attorney' | 'case' | 'property' | 'witnesses';
 type PartyRole = 'principal' | 'attorney';
-const createParty = (): SpecialPowerParty => ({ title: '', name: '', relationType: 'S/o', relationName: '', age: '', addressLine1: '', addressLine2: '' });
+const createParty = (): SpecialPowerParty => ({ id: `spa-party-${crypto.randomUUID()}`, title: '', name: '', relationType: 'S/o', relationName: '', age: '', addressLine1: '', addressLine2: '' });
 const flatParty = (state: SpecialPowerOfAttorneyFormState, role: PartyRole): SpecialPowerParty => role === 'principal'
   ? { title: state.principalTitle, name: state.principalName, relationType: state.principalRelationType, relationName: state.principalRelationName, age: state.principalAge, addressLine1: state.principalAddressLine1, addressLine2: state.principalAddressLine2 }
   : { title: state.attorneyTitle, name: state.attorneyName, relationType: state.attorneyRelationType, relationName: state.attorneyRelationName, age: state.attorneyAge, addressLine1: state.attorneyAddressLine1, addressLine2: state.attorneyAddressLine2 };
 const partyEntries = (state: SpecialPowerOfAttorneyFormState, role: PartyRole): SpecialPowerParty[] => {
   const entries = role === 'principal' ? state.principalEntries : state.attorneyEntries;
-  return entries?.length ? entries : [flatParty(state, role)];
+  return (entries?.length ? entries : [flatParty(state, role)]).map((row, index) => ({ ...row, id: (row as SpecialPowerParty).id || `${role}-${index + 1}` }));
 };
 const witnessEntries = (state: SpecialPowerOfAttorneyFormState): SpecialPowerWitness[] => state.witnessEntries?.length
   ? state.witnessEntries
@@ -393,6 +395,8 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
   const activeFields = fields[step.id];
   return <div onBlurCapture={agreementBlurValidation('spa', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       {clientPrefill.control}
+      <StaffPartyAutofillProvider agreement="spa" templateId={selectedTaskId ? tasks.find(item => item.id === selectedTaskId)?.templateId || template?.id || '' : template?.id || ''}
+        state={{ ...state, principalEntries: partyEntries(state, 'principal'), attorneyEntries: partyEntries(state, 'attorney'), witnessEntries: witnessEntries(state) }} getState={() => ({ ...stateRef.current, principalEntries: partyEntries(stateRef.current, 'principal'), attorneyEntries: partyEntries(stateRef.current, 'attorney'), witnessEntries: witnessEntries(stateRef.current) })} onApply={next => { stateRef.current = next; setState(next); setErrors({}); }} >
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-6 py-3 dark:border-slate-800">
         <div className="flex items-center gap-2"><FileText size={16} className="text-blue-600"/><span className="text-xs font-bold uppercase tracking-widest text-blue-700">Special Power of Attorney</span></div>
@@ -420,7 +424,7 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
                 const previewKey = state.witnessEntries?.length ? `witnessEntries.${index}.name` : index === 0 ? 'witnesses.witness_1_name' : 'witnesses.witness_2_name';
                 const control = `spa-witness-${index}`;
                 return <fieldset key={witness.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
-                  <legend className="px-2 text-sm font-bold">Witness {index + 1}</legend>
+                  <legend className="flex w-full items-center justify-between gap-2 px-2 text-sm font-bold"><span>Witness {index + 1}</span><PartyUploadButton scopeId="witnesses" instanceId={witness.id} label={`Witness ${index + 1}`} /></legend>
                   <label htmlFor={control} className="mb-1 block text-sm font-semibold">Witness {index + 1} name <span className="text-rose-500">*</span></label>
                   <input data-input-path={issueKey} id={control} maxLength={70} value={witness.name} onFocus={() => scrollToPreviewKey(previewKey)} onChange={event => updateWitness(index, event.target.value)} className={`${inputClass} ${errors[issueKey] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[issueKey])} />
                   {errors[issueKey] && <p role="alert" className="mt-1 text-xs text-rose-500">{errors[issueKey]}</p>}
@@ -430,7 +434,7 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
               <p className="text-xs text-slate-500">At least two witnesses are required by this agreement. You can add more witness name lines as needed.</p>
               <button type="button" onClick={addWitness} className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-200"><Plus size={15}/>Add witness</button>
             </div>}
-            {activeFields.map(field => {
+            {(step.id === 'principal' || step.id === 'attorney') && <div className="mb-4 flex items-center justify-between gap-2"><span className="font-semibold">{step.id === 'principal' ? 'Principal 1' : 'Attorney Holder 1'}</span><PartyUploadButton scopeId={step.id === 'principal' ? 'principals' : 'attorneys'} instanceId={partyEntries(state, step.id)[0].id || `${step.id}-1`} label={step.id === 'principal' ? 'Principal 1' : 'Attorney Holder 1'} /></div>}{activeFields.map(field => {
               if (step.id === 'witnesses' && (field.key === 'witness1Name' || field.key === 'witness2Name')) return null;
               if (Object.values(pairedFields).includes(field.key)) return null;
               const pairedKey = pairedFields[field.key];
@@ -467,7 +471,7 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
               {entries.slice(1).map((party, offset) => {
                 const index = offset + 1;
                 return <fieldset key={`${role}-${index}`} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
-                  <legend className="px-2 text-sm font-bold">{roleLabel} {index + 1}</legend>
+                  <legend className="flex w-full items-center justify-between gap-2 px-2 text-sm font-bold"><span>{roleLabel} {index + 1}</span><PartyUploadButton scopeId={role === 'principal' ? 'principals' : 'attorneys'} instanceId={party.id || `${role}-${index + 1}`} label={`${roleLabel} ${index + 1}`} /></legend>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {defs.map(def => {
                       const errorKey = `${pathRole}.${index}.${def.key}`;
@@ -507,5 +511,6 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
       </aside>
     </div>
     <CreateClientModal isOpen={createClientOpen && !selectedTaskId} onClose={() => setCreateClientOpen(false)} onCreated={(client, matter) => { setClientId(client.id); setMatterId(matter.id); }}/>
-  </div>;
+  </StaffPartyAutofillProvider>
+    </div>;
 };

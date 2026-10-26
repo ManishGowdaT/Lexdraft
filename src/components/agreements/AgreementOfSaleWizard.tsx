@@ -1,6 +1,7 @@
 import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
 import { agreementInputErrors } from '../../utils/agreementInputErrors';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
+import { StaffPartyAutofillProvider, PartyUploadButton } from '../document-autofill/PartnerPartyAutofill';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
@@ -188,7 +189,7 @@ const AgreementPartyRepeater: React.FC<{
   };
   return <div className="space-y-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
     {values.map((party, index) => <fieldset key={party.id} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
-      <legend className="px-1 text-xs font-bold uppercase tracking-wide text-slate-500">{label} {index + 1}</legend>
+      <legend className="flex w-full items-center justify-between gap-2 px-1 text-xs font-bold uppercase tracking-wide text-slate-500"><span>{label} {index + 1}</span><PartyUploadButton scopeId={rolePath} instanceId={party.id} label={`${label} ${index + 1}`} /></legend>
       {values.length > 1 && <div className="flex justify-end"><button type="button" onClick={() => remove(index)} aria-label={`Remove ${label.toLowerCase()} ${index + 1}`} className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline"><Trash2 size={13} /> Remove</button></div>}
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(8rem,0.8fr)_minmax(0,2fr)]">{renderField(party, index, fields[0])}{renderField(party, index, fields[1])}</div>
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(8rem,0.8fr)_minmax(0,2fr)]">{renderField(party, index, fields[2])}{renderField(party, index, fields[3])}</div>
@@ -831,6 +832,8 @@ export const AgreementOfSaleWizard: React.FC = () => {
   return (
     <div onBlurCapture={agreementBlurValidation('sale', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       {clientPrefill.control}
+      <StaffPartyAutofillProvider agreement="sale" templateId="tpl_agreement_of_sale" state={{ ...state, vendors: agreementParties('vendor'), purchasers: agreementParties('purchaser'), witnesses: witnessRows() }} getState={() => ({ ...stateRef.current, vendors: agreementParties('vendor'), purchasers: agreementParties('purchaser'), witnesses: witnessRows() })}
+        onApply={next => { stateRef.current = next; setState(next); setErrors({}); }} >
       <div className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
           <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 dark:border-slate-800">
           <div className="flex items-center gap-2"><FileText size={16} className="text-blue-600" /><span className="text-xs font-bold uppercase tracking-widest text-blue-700">Agreement of Sale</span></div>
@@ -941,7 +944,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
               {group.id === 'witnesses' && <div className="mb-5" data-question-id="witness1Name">
                 <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">Witnesses are optional. Add as many witnesses as required for this agreement.</p>
                 {witnessRows().map((witness, index) => <fieldset key={witness.id} className="mb-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
-                  <legend className="px-1 text-sm font-bold">Witness {index + 1}</legend>
+                  <legend className="flex w-full items-center justify-between gap-2 px-1 text-sm font-bold"><span>Witness {index + 1}</span><PartyUploadButton scopeId="witnesses" instanceId={witness.id} label={`Witness ${index + 1}`} /></legend>
                   <label className="mb-3 block text-sm font-semibold" htmlFor={`agreement-of-sale-witness-${witness.id}-name`}>Full name<input id={`agreement-of-sale-witness-${witness.id}-name`} value={witness.name} onFocus={() => scrollToFieldInPreview(`witness${index + 1}Name`)} onChange={event => changeWitness(witness.id, 'name', event.target.value)} className={`${inputClass} mt-1`} /></label>
                   <label className="block text-sm font-semibold" htmlFor={`agreement-of-sale-witness-${witness.id}-address`}>Full residential address<textarea id={`agreement-of-sale-witness-${witness.id}-address`} value={witness.address} onFocus={() => scrollToFieldInPreview(`witness${index + 1}Address`)} onChange={event => changeWitness(witness.id, 'address', event.target.value)} rows={2} className={`${inputClass} mt-1 resize-y`} /></label>
                   <button type="button" onClick={() => removeWitness(witness.id)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 hover:underline dark:text-rose-300"><Trash2 size={13} /> Remove witness {index + 1}</button>
@@ -977,6 +980,7 @@ export const AgreementOfSaleWizard: React.FC = () => {
         </div>}
       </div>
       <CreateClientModal isOpen={isCreateModalOpen && !selectedTaskId} onClose={() => setIsCreateModalOpen(false)} onCreated={(client, matter) => { setSelectedClientId(client.id); setSelectedMatterId(matter.id); }} />
+    </StaffPartyAutofillProvider>
     </div>
   );
 };

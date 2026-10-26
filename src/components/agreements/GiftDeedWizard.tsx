@@ -1,6 +1,7 @@
 import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
 import { agreementInputErrors } from '../../utils/agreementInputErrors';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
+import { StaffPartyAutofillProvider, PartyUploadButton } from '../document-autofill/PartnerPartyAutofill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -58,7 +59,7 @@ const GiftPartyRepeater: React.FC<{
       const path = `${role}s.${index}`;
       const field = (name: string) => `${path}.${name}`;
       return <div key={row.id} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
-        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-slate-500">{title} {index + 1}</span>{values.length > 1 && <button type="button" aria-label={`Remove ${title.toLowerCase()} ${index + 1}`} onClick={() => removeRow(index)} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div>
+        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-slate-500">{title} {index + 1}</span><PartyUploadButton scopeId={`${role}s`} instanceId={row.id} label={`${title} ${index + 1}`} />{values.length > 1 && <button type="button" aria-label={`Remove ${title.toLowerCase()} ${index + 1}`} onClick={() => removeRow(index)} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div>
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
           <label className="min-w-0 text-xs font-semibold">Salutation *<select value={row.salutation} onFocus={() => onFocusField(field('salutation'))} onChange={event => updateRow(index, { salutation: event.target.value })} className={`${inputClass} mt-1 ${errors[field('salutation')] ? 'border-rose-500' : ''}`}><option value="">Select...</option>{HONORIFICS.map(option => <option key={option} value={option}>{option}</option>)}</select></label>
           <label className="min-w-0 text-xs font-semibold">{title} full name *<input data-input-path={field('name')} value={row.name} onFocus={() => onFocusField(field('name'))} onChange={event => updateRow(index, { name: event.target.value })} className={`${inputClass} mt-1 ${errors[field('name')] ? 'border-rose-500' : ''}`} /></label>
@@ -98,7 +99,7 @@ const GiftWitnessRepeater: React.FC<{
 }> = ({ values, onChange, onFocusField }) => <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
   <p className="text-xs text-slate-500 dark:text-slate-400">Witnesses are optional. Add as many witnesses as required for this deed.</p>
   {values.map((witness, index) => <fieldset key={witness.id} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
-    <legend className="px-1 text-xs font-bold uppercase tracking-wide text-slate-500">Witness {index + 1}</legend>
+    <legend className="flex w-full items-center justify-between gap-2 px-1 text-xs font-bold uppercase tracking-wide text-slate-500"><span>Witness {index + 1}</span><PartyUploadButton scopeId="witnesses" instanceId={witness.id} label={`Witness ${index + 1}`} /></legend>
     <label className="block text-sm font-semibold">Full name<input value={witness.name} onFocus={() => onFocusField(index === 0 ? 'witness1Name' : index === 1 ? 'witness2Name' : `witnesses.${index}.name`)} onChange={event => onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row))} className={`${inputClass} mt-1`} /></label>
     <label className="block text-sm font-semibold">Full residential address<textarea rows={2} value={witness.address} onFocus={() => onFocusField(index === 0 ? 'witness1Address' : index === 1 ? 'witness2Address' : `witnesses.${index}.address`)} onChange={event => onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, address: event.target.value } : row))} className={`${inputClass} mt-1 resize-y`} /></label>
     <button type="button" aria-label={`Remove witness ${index + 1}`} onClick={() => onChange(values.filter((_, rowIndex) => rowIndex !== index))} className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 hover:underline dark:text-rose-300"><Trash2 size={13} /> Remove witness {index + 1}</button>
@@ -270,6 +271,8 @@ export const GiftDeedWizard: React.FC = () => {
 
   return <div onBlurCapture={agreementBlurValidation('gift', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       {clientPrefill.control}
+      <StaffPartyAutofillProvider agreement="gift" templateId="tpl_gift_deed" state={{ ...state, donors: state.donors?.length ? state.donors : [partyFromLegacy(state, 'donor')], donees: state.donees?.length ? state.donees : [partyFromLegacy(state, 'donee')], witnesses: giftWitnessRows(state) }} getState={() => ({ ...stateRef.current, donors: stateRef.current.donors?.length ? stateRef.current.donors : [partyFromLegacy(stateRef.current, 'donor')], donees: stateRef.current.donees?.length ? stateRef.current.donees : [partyFromLegacy(stateRef.current, 'donee')], witnesses: giftWitnessRows(stateRef.current) })}
+        onApply={next => { stateRef.current = next; setState(next); setErrors({}); }} >
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 dark:border-slate-800">
         <div><p className="text-xs font-bold uppercase tracking-widest text-blue-700">Guided Legal Template</p><h1 className="text-xl font-bold">Gift Deed</h1><p className="text-xs text-slate-500">Complete transaction facts; review the live deed before saving.</p></div>
@@ -312,7 +315,8 @@ export const GiftDeedWizard: React.FC = () => {
       </aside>}
     </div>
     <CreateClientModal isOpen={createClientOpen && !selectedTaskId} onClose={() => setCreateClientOpen(false)} onCreated={(client, matter) => { setClientId(client.id); setMatterId(matter.id); }}/>
-  </div>;
+  </StaffPartyAutofillProvider>
+    </div>;
 };
 
 export default GiftDeedWizard;

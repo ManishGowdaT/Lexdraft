@@ -1,0 +1,3867 @@
+[
+  {
+    "agreement": "house-rental",
+    "source": "src/types/houseWizardTypes.ts",
+    "name": "HouseWizardState",
+    "members": [
+      {
+        "name": "clauseLayout",
+        "optional": true,
+        "type": "import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }> & {\r\n    subclauses?: import('./previewClauses').PreviewClauseLayout<{ id: string; text: string; parentId: string }>;\r\n  }",
+        "line": 37
+      },
+      {
+        "name": "governingLaw",
+        "optional": false,
+        "type": "string",
+        "line": 41
+      },
+      {
+        "name": "governingLawLabel",
+        "optional": false,
+        "type": "string",
+        "line": 42
+      },
+      {
+        "name": "leaseTermType",
+        "optional": false,
+        "type": "LeaseTermType",
+        "line": 43
+      },
+      {
+        "name": "leaseStartDate",
+        "optional": false,
+        "type": "string",
+        "line": 44
+      },
+      {
+        "name": "fixedEndDateEnd",
+        "optional": false,
+        "type": "string",
+        "line": 45
+      },
+      {
+        "name": "possessionDate",
+        "optional": false,
+        "type": "string",
+        "line": 46
+      },
+      {
+        "name": "renewalTermType",
+        "optional": false,
+        "type": "string",
+        "line": 47
+      },
+      {
+        "name": "renewalTermOther",
+        "optional": false,
+        "type": "string",
+        "line": 48
+      },
+      {
+        "name": "propertyAddress",
+        "optional": false,
+        "type": "string",
+        "line": 51
+      },
+      {
+        "name": "propertyType",
+        "optional": false,
+        "type": "PropertyType | ''",
+        "line": 52
+      },
+      {
+        "name": "bhkType",
+        "optional": false,
+        "type": "BhkType | ''",
+        "line": 53
+      },
+      {
+        "name": "propertyPhoto",
+        "optional": false,
+        "type": "YesNo",
+        "line": 54
+      },
+      {
+        "name": "furtherDescribe",
+        "optional": false,
+        "type": "YesNo",
+        "line": 55
+      },
+      {
+        "name": "describeProperty",
+        "optional": false,
+        "type": "string",
+        "line": 56
+      },
+      {
+        "name": "furnished",
+        "optional": false,
+        "type": "FurnishedLevel",
+        "line": 57
+      },
+      {
+        "name": "furnishedList",
+        "optional": false,
+        "type": "string",
+        "line": 58
+      },
+      {
+        "name": "showFurnishedList",
+        "optional": false,
+        "type": "YesNo",
+        "line": 59
+      },
+      {
+        "name": "furnishingDetails",
+        "optional": false,
+        "type": "FurnishingDetails",
+        "line": 60
+      },
+      {
+        "name": "landlordType",
+        "optional": false,
+        "type": "LandlordType",
+        "line": 64
+      },
+      {
+        "name": "landlords",
+        "optional": false,
+        "type": "string[]",
+        "line": 65
+      },
+      {
+        "name": "propertyManager",
+        "optional": false,
+        "type": "YesNo",
+        "line": 66
+      },
+      {
+        "name": "propertyManagerName",
+        "optional": false,
+        "type": "string",
+        "line": 67
+      },
+      {
+        "name": "landlordPhone",
+        "optional": false,
+        "type": "string",
+        "line": 68
+      },
+      {
+        "name": "landlordEmail",
+        "optional": false,
+        "type": "string",
+        "line": 69
+      },
+      {
+        "name": "landlordAddress",
+        "optional": false,
+        "type": "string",
+        "line": 70
+      },
+      {
+        "name": "rentAddressSameLandlord",
+        "optional": false,
+        "type": "YesNo",
+        "line": 71
+      },
+      {
+        "name": "rentAddress",
+        "optional": false,
+        "type": "string",
+        "line": 72
+      },
+      {
+        "name": "tenants",
+        "optional": false,
+        "type": "string[]",
+        "line": 75
+      },
+      {
+        "name": "otherOccupants",
+        "optional": false,
+        "type": "YesNoDns",
+        "line": 76
+      },
+      {
+        "name": "otherOccupantsList",
+        "optional": false,
+        "type": "string",
+        "line": 77
+      },
+      {
+        "name": "tenantPhone",
+        "optional": false,
+        "type": "string",
+        "line": 78
+      },
+      {
+        "name": "tenantEmail",
+        "optional": false,
+        "type": "string",
+        "line": 79
+      },
+      {
+        "name": "tenantCurrentAddress",
+        "optional": false,
+        "type": "string",
+        "line": 80
+      },
+      {
+        "name": "guarantorRequired",
+        "optional": false,
+        "type": "YesNo",
+        "line": 83
+      },
+      {
+        "name": "guarantorType",
+        "optional": false,
+        "type": "LandlordType",
+        "line": 84
+      },
+      {
+        "name": "guarantorName",
+        "optional": false,
+        "type": "string",
+        "line": 85
+      },
+      {
+        "name": "guarantorAddress",
+        "optional": false,
+        "type": "string",
+        "line": 86
+      },
+      {
+        "name": "rent",
+        "optional": false,
+        "type": "number",
+        "line": 90
+      },
+      {
+        "name": "rentPaymentPeriod",
+        "optional": false,
+        "type": "RentPeriod",
+        "line": 91
+      },
+      {
+        "name": "rentPayDay",
+        "optional": false,
+        "type": "string",
+        "line": 92
+      },
+      {
+        "name": "rentPaidByCheque",
+        "optional": false,
+        "type": "boolean",
+        "line": 93
+      },
+      {
+        "name": "rentPaidByCash",
+        "optional": false,
+        "type": "boolean",
+        "line": 94
+      },
+      {
+        "name": "rentPaidByBank",
+        "optional": false,
+        "type": "boolean",
+        "line": 95
+      },
+      {
+        "name": "bankAccountName",
+        "optional": false,
+        "type": "string",
+        "line": 96
+      },
+      {
+        "name": "bankAccountNumber",
+        "optional": false,
+        "type": "string",
+        "line": 97
+      },
+      {
+        "name": "rentPaidByOnline",
+        "optional": false,
+        "type": "boolean",
+        "line": 98
+      },
+      {
+        "name": "rentPaidByOther",
+        "optional": false,
+        "type": "boolean",
+        "line": 99
+      },
+      {
+        "name": "rentPaidByOtherDescription",
+        "optional": false,
+        "type": "string",
+        "line": 100
+      },
+      {
+        "name": "securityDeposit",
+        "optional": false,
+        "type": "YesNo",
+        "line": 103
+      },
+      {
+        "name": "securityDepositAmount",
+        "optional": false,
+        "type": "number",
+        "line": 104
+      },
+      {
+        "name": "specifyDepositDeadline",
+        "optional": false,
+        "type": "YesNo",
+        "line": 105
+      },
+      {
+        "name": "specifySecurityDepositDeadline",
+        "optional": false,
+        "type": "string",
+        "line": 106
+      },
+      {
+        "name": "pets",
+        "optional": false,
+        "type": "PetsPolicy",
+        "line": 109
+      },
+      {
+        "name": "smoking",
+        "optional": false,
+        "type": "YesNo",
+        "line": 110
+      },
+      {
+        "name": "subletting",
+        "optional": false,
+        "type": "YesNo",
+        "line": 111
+      },
+      {
+        "name": "terminationNotice",
+        "optional": false,
+        "type": "YesNoDns",
+        "line": 114
+      },
+      {
+        "name": "noticeNumber",
+        "optional": false,
+        "type": "number",
+        "line": 115
+      },
+      {
+        "name": "noticePeriodUnit",
+        "optional": false,
+        "type": "NoticePeriodUnit",
+        "line": 116
+      },
+      {
+        "name": "noticeToEnter",
+        "optional": false,
+        "type": "YesNoDns",
+        "line": 117
+      },
+      {
+        "name": "terminationNoticeTime",
+        "optional": false,
+        "type": "number",
+        "line": 118
+      },
+      {
+        "name": "terminationNoticeTimeUnit",
+        "optional": false,
+        "type": "EntryNoticeUnit",
+        "line": 119
+      },
+      {
+        "name": "utilElectricity",
+        "optional": false,
+        "type": "UtilityResponsibility",
+        "line": 122
+      },
+      {
+        "name": "utilWater",
+        "optional": false,
+        "type": "UtilityResponsibility",
+        "line": 123
+      },
+      {
+        "name": "utilSanitation",
+        "optional": false,
+        "type": "UtilityResponsibility",
+        "line": 124
+      },
+      {
+        "name": "utilDrainage",
+        "optional": false,
+        "type": "UtilityResponsibility",
+        "line": 125
+      },
+      {
+        "name": "utilAC",
+        "optional": false,
+        "type": "UtilityResponsibility",
+        "line": 126
+      },
+      {
+        "name": "utilPropertyTax",
+        "optional": false,
+        "type": "UtilityResponsibility",
+        "line": 127
+      },
+      {
+        "name": "utilStorage",
+        "optional": false,
+        "type": "UtilityResponsibility",
+        "line": 128
+      },
+      {
+        "name": "utilOther",
+        "optional": false,
+        "type": "UtilityResponsibility",
+        "line": 129
+      },
+      {
+        "name": "listUtilOther",
+        "optional": false,
+        "type": "string",
+        "line": 130
+      },
+      {
+        "name": "landlordImprovements",
+        "optional": false,
+        "type": "YesNo",
+        "line": 133
+      },
+      {
+        "name": "listLandlordImprovements",
+        "optional": false,
+        "type": "string",
+        "line": 134
+      },
+      {
+        "name": "tenantAddressNotices",
+        "optional": false,
+        "type": "YesNo",
+        "line": 136
+      },
+      {
+        "name": "tenantNoticeAddress",
+        "optional": false,
+        "type": "string",
+        "line": 137
+      },
+      {
+        "name": "landlordNoticeAddress",
+        "optional": false,
+        "type": "string",
+        "line": 138
+      },
+      {
+        "name": "inspectionReport",
+        "optional": false,
+        "type": "YesNoDns",
+        "line": 140
+      },
+      {
+        "name": "stampPaperSpace",
+        "optional": false,
+        "type": "YesNo",
+        "line": 141
+      },
+      {
+        "name": "additionalClauses",
+        "optional": false,
+        "type": "YesNo",
+        "line": 143
+      },
+      {
+        "name": "additionalClausesList",
+        "optional": false,
+        "type": "string[]",
+        "line": 144
+      },
+      {
+        "name": "signingDateType",
+        "optional": false,
+        "type": "'specific' | 'undetermined'",
+        "line": 147
+      },
+      {
+        "name": "longformDate",
+        "optional": false,
+        "type": "string",
+        "line": 148
+      },
+      {
+        "name": "signingCity",
+        "optional": false,
+        "type": "string",
+        "line": 149
+      },
+      {
+        "name": "requiresEsign",
+        "optional": false,
+        "type": "boolean",
+        "line": 150
+      },
+      {
+        "name": "esignMethod",
+        "optional": false,
+        "type": "'aadhaar_mock' | 'manual'",
+        "line": 151
+      }
+    ]
+  },
+  {
+    "agreement": "house-rental",
+    "source": "src/types/houseWizardTypes.ts",
+    "name": "WizardQuestion",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "keyof TState | string",
+        "line": 158
+      },
+      {
+        "name": "label",
+        "optional": false,
+        "type": "string",
+        "line": 159
+      },
+      {
+        "name": "type",
+        "optional": false,
+        "type": "| 'text'\r\n    | 'number'\r\n    | 'date'\r\n    | 'radio'\r\n    | 'checkbox'\r\n    | 'yesno'\r\n    | 'dns'\r\n    | 'yesnodns'\r\n    | 'textarea'\r\n    | 'repeater'\r\n    | 'utility_grid'\r\n    | 'readonly'\r\n    | 'select'\r\n    | 'furnishing_grid'",
+        "line": 160
+      },
+      {
+        "name": "options",
+        "optional": true,
+        "type": "{ value: string; label: string }[]",
+        "line": 175
+      },
+      {
+        "name": "required",
+        "optional": true,
+        "type": "boolean",
+        "line": 176
+      },
+      {
+        "name": "placeholder",
+        "optional": true,
+        "type": "string",
+        "line": 177
+      },
+      {
+        "name": "showIf",
+        "optional": true,
+        "type": "(state: TState) => boolean",
+        "line": 178
+      },
+      {
+        "name": "helpText",
+        "optional": true,
+        "type": "string",
+        "line": 179
+      }
+    ]
+  },
+  {
+    "agreement": "house-rental",
+    "source": "src/types/houseWizardTypes.ts",
+    "name": "WizardGroup",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 183
+      },
+      {
+        "name": "title",
+        "optional": false,
+        "type": "string",
+        "line": 184
+      },
+      {
+        "name": "faqKey",
+        "optional": true,
+        "type": "string",
+        "line": 185
+      },
+      {
+        "name": "questions",
+        "optional": false,
+        "type": "WizardQuestion<TState>[]",
+        "line": 186
+      }
+    ]
+  },
+  {
+    "agreement": "house-rental",
+    "source": "src/types/houseWizardTypes.ts",
+    "name": "WizardTab",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "TTabId",
+        "line": 190
+      },
+      {
+        "name": "label",
+        "optional": false,
+        "type": "string",
+        "line": 191
+      },
+      {
+        "name": "groups",
+        "optional": false,
+        "type": "WizardGroup<TState>[]",
+        "line": 192
+      }
+    ]
+  },
+  {
+    "agreement": "house-rental",
+    "source": "src/types/houseWizardTypes.ts",
+    "name": "DocumentClause",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 196
+      },
+      {
+        "name": "sectionNumber",
+        "optional": true,
+        "type": "number",
+        "line": 197
+      },
+      {
+        "name": "heading",
+        "optional": true,
+        "type": "string",
+        "line": 198
+      },
+      {
+        "name": "showIf",
+        "optional": true,
+        "type": "(state: TState) => boolean",
+        "line": 199
+      },
+      {
+        "name": "compile",
+        "optional": false,
+        "type": "(state: TState) => string",
+        "line": 200
+      }
+    ]
+  },
+  {
+    "agreement": "sale",
+    "source": "src/types/agreementOfSaleWizardTypes.ts",
+    "name": "PaymentInstallment",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 24
+      },
+      {
+        "name": "paymentMethod",
+        "optional": false,
+        "type": "PaymentMethod",
+        "line": 25
+      },
+      {
+        "name": "amount",
+        "optional": false,
+        "type": "number",
+        "line": 26
+      },
+      {
+        "name": "amountInWords",
+        "optional": false,
+        "type": "string",
+        "line": 27
+      },
+      {
+        "name": "amountInWordsByLanguage",
+        "optional": true,
+        "type": "Partial<Record<'en' | 'kn', string>>",
+        "line": 28
+      },
+      {
+        "name": "instrumentNumber",
+        "optional": false,
+        "type": "string",
+        "line": 30
+      },
+      {
+        "name": "date",
+        "optional": false,
+        "type": "string",
+        "line": 31
+      },
+      {
+        "name": "bank",
+        "optional": false,
+        "type": "string",
+        "line": 32
+      }
+    ]
+  },
+  {
+    "agreement": "sale",
+    "source": "src/types/agreementOfSaleWizardTypes.ts",
+    "name": "AgreementOfSaleWitness",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 36
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 37
+      },
+      {
+        "name": "address",
+        "optional": false,
+        "type": "string",
+        "line": 38
+      }
+    ]
+  },
+  {
+    "agreement": "sale",
+    "source": "src/types/agreementOfSaleWizardTypes.ts",
+    "name": "AgreementOfSaleParty",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 42
+      },
+      {
+        "name": "salutation",
+        "optional": false,
+        "type": "string",
+        "line": 43
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 44
+      },
+      {
+        "name": "relationPrefix",
+        "optional": false,
+        "type": "string",
+        "line": 45
+      },
+      {
+        "name": "relativeName",
+        "optional": false,
+        "type": "string",
+        "line": 46
+      },
+      {
+        "name": "age",
+        "optional": false,
+        "type": "number",
+        "line": 47
+      },
+      {
+        "name": "pronoun",
+        "optional": false,
+        "type": "string",
+        "line": 48
+      },
+      {
+        "name": "address",
+        "optional": false,
+        "type": "string",
+        "line": 49
+      }
+    ]
+  },
+  {
+    "agreement": "sale",
+    "source": "src/types/agreementOfSaleWizardTypes.ts",
+    "name": "AgreementOfSaleWizardState",
+    "members": [
+      {
+        "name": "clauseLayout",
+        "optional": true,
+        "type": "AgreementOfSaleClauseLayout",
+        "line": 64
+      },
+      {
+        "name": "executionDate",
+        "optional": false,
+        "type": "string",
+        "line": 66
+      },
+      {
+        "name": "executionCity",
+        "optional": false,
+        "type": "string",
+        "line": 67
+      },
+      {
+        "name": "vendorSalutation",
+        "optional": false,
+        "type": "string",
+        "line": 68
+      },
+      {
+        "name": "vendorName",
+        "optional": false,
+        "type": "string",
+        "line": 69
+      },
+      {
+        "name": "vendorRelationPrefix",
+        "optional": false,
+        "type": "string",
+        "line": 70
+      },
+      {
+        "name": "vendorRelativeName",
+        "optional": false,
+        "type": "string",
+        "line": 71
+      },
+      {
+        "name": "vendorAge",
+        "optional": false,
+        "type": "number",
+        "line": 72
+      },
+      {
+        "name": "vendorPronoun",
+        "optional": false,
+        "type": "string",
+        "line": 73
+      },
+      {
+        "name": "vendorAddress",
+        "optional": false,
+        "type": "string",
+        "line": 74
+      },
+      {
+        "name": "vendors",
+        "optional": true,
+        "type": "AgreementOfSaleParty[]",
+        "line": 76
+      },
+      {
+        "name": "purchaserSalutation",
+        "optional": false,
+        "type": "string",
+        "line": 77
+      },
+      {
+        "name": "purchaserName",
+        "optional": false,
+        "type": "string",
+        "line": 78
+      },
+      {
+        "name": "purchaserRelationPrefix",
+        "optional": false,
+        "type": "string",
+        "line": 79
+      },
+      {
+        "name": "purchaserRelativeName",
+        "optional": false,
+        "type": "string",
+        "line": 80
+      },
+      {
+        "name": "purchaserAge",
+        "optional": false,
+        "type": "number",
+        "line": 81
+      },
+      {
+        "name": "purchaserPronoun",
+        "optional": false,
+        "type": "string",
+        "line": 82
+      },
+      {
+        "name": "purchaserAddress",
+        "optional": false,
+        "type": "string",
+        "line": 83
+      },
+      {
+        "name": "purchasers",
+        "optional": true,
+        "type": "AgreementOfSaleParty[]",
+        "line": 85
+      },
+      {
+        "name": "includePropertyOwnershipNarrative",
+        "optional": false,
+        "type": "boolean",
+        "line": 89
+      },
+      {
+        "name": "propertyOwnershipNarrative",
+        "optional": false,
+        "type": "string",
+        "line": 90
+      },
+      {
+        "name": "includeTitleAcquisitionNarrative",
+        "optional": false,
+        "type": "boolean",
+        "line": 91
+      },
+      {
+        "name": "titleAcquisitionNarrative",
+        "optional": false,
+        "type": "string",
+        "line": 92
+      },
+      {
+        "name": "includePriorAgreementNarrative",
+        "optional": false,
+        "type": "boolean",
+        "line": 93
+      },
+      {
+        "name": "priorAgreementNarrative",
+        "optional": false,
+        "type": "string",
+        "line": 94
+      },
+      {
+        "name": "includeExtendedAgreementNarrative",
+        "optional": false,
+        "type": "boolean",
+        "line": 95
+      },
+      {
+        "name": "extendedAgreementNarrative",
+        "optional": false,
+        "type": "string",
+        "line": 96
+      },
+      {
+        "name": "includeFamilyAgreementNarrative",
+        "optional": false,
+        "type": "boolean",
+        "line": 97
+      },
+      {
+        "name": "familyAgreementNarrative",
+        "optional": false,
+        "type": "string",
+        "line": 98
+      },
+      {
+        "name": "includeSuccessionNarrative",
+        "optional": false,
+        "type": "boolean",
+        "line": 99
+      },
+      {
+        "name": "successionNarrative",
+        "optional": false,
+        "type": "string",
+        "line": 100
+      },
+      {
+        "name": "includeFreshAgreementNarrative",
+        "optional": false,
+        "type": "boolean",
+        "line": 101
+      },
+      {
+        "name": "freshAgreementNarrative",
+        "optional": false,
+        "type": "string",
+        "line": 102
+      },
+      {
+        "name": "includeAdditionalPaymentNarrative",
+        "optional": false,
+        "type": "boolean",
+        "line": 103
+      },
+      {
+        "name": "additionalPaymentNarrative",
+        "optional": false,
+        "type": "string",
+        "line": 104
+      },
+      {
+        "name": "totalSaleConsideration",
+        "optional": false,
+        "type": "number",
+        "line": 107
+      },
+      {
+        "name": "totalSaleConsiderationInWords",
+        "optional": false,
+        "type": "string",
+        "line": 108
+      },
+      {
+        "name": "totalSaleConsiderationInWordsByLanguage",
+        "optional": true,
+        "type": "Partial<Record<'en' | 'kn', string>>",
+        "line": 109
+      },
+      {
+        "name": "advanceReceivedToDate",
+        "optional": false,
+        "type": "number",
+        "line": 110
+      },
+      {
+        "name": "advanceReceivedInWords",
+        "optional": false,
+        "type": "string",
+        "line": 111
+      },
+      {
+        "name": "advanceReceivedInWordsByLanguage",
+        "optional": true,
+        "type": "Partial<Record<'en' | 'kn', string>>",
+        "line": 112
+      },
+      {
+        "name": "paymentInstallments",
+        "optional": false,
+        "type": "PaymentInstallment[]",
+        "line": 113
+      },
+      {
+        "name": "surveyNumber",
+        "optional": false,
+        "type": "string",
+        "line": 116
+      },
+      {
+        "name": "extentDescription",
+        "optional": false,
+        "type": "string",
+        "line": 117
+      },
+      {
+        "name": "village",
+        "optional": false,
+        "type": "string",
+        "line": 118
+      },
+      {
+        "name": "hobli",
+        "optional": false,
+        "type": "string",
+        "line": 119
+      },
+      {
+        "name": "taluk",
+        "optional": false,
+        "type": "string",
+        "line": 120
+      },
+      {
+        "name": "district",
+        "optional": false,
+        "type": "string",
+        "line": 121
+      },
+      {
+        "name": "boundaryEast",
+        "optional": false,
+        "type": "string",
+        "line": 122
+      },
+      {
+        "name": "boundaryWest",
+        "optional": false,
+        "type": "string",
+        "line": 123
+      },
+      {
+        "name": "boundaryNorth",
+        "optional": false,
+        "type": "string",
+        "line": 124
+      },
+      {
+        "name": "boundarySouth",
+        "optional": false,
+        "type": "string",
+        "line": 125
+      },
+      {
+        "name": "witness1Name",
+        "optional": false,
+        "type": "string",
+        "line": 128
+      },
+      {
+        "name": "witness1Address",
+        "optional": false,
+        "type": "string",
+        "line": 129
+      },
+      {
+        "name": "witness2Name",
+        "optional": false,
+        "type": "string",
+        "line": 130
+      },
+      {
+        "name": "witness2Address",
+        "optional": false,
+        "type": "string",
+        "line": 131
+      },
+      {
+        "name": "witnesses",
+        "optional": true,
+        "type": "AgreementOfSaleWitness[]",
+        "line": 133
+      },
+      {
+        "name": "stampPaperSpace",
+        "optional": false,
+        "type": "'yes' | 'no'",
+        "line": 134
+      },
+      {
+        "name": "requiresEsign",
+        "optional": false,
+        "type": "boolean",
+        "line": 135
+      },
+      {
+        "name": "esignMethod",
+        "optional": false,
+        "type": "'aadhaar_mock' | 'manual'",
+        "line": 136
+      }
+    ]
+  },
+  {
+    "agreement": "gift",
+    "source": "src/types/giftDeedWizardTypes.ts",
+    "name": "GiftDeedWitness",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 9
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 10
+      },
+      {
+        "name": "address",
+        "optional": false,
+        "type": "string",
+        "line": 11
+      }
+    ]
+  },
+  {
+    "agreement": "gift",
+    "source": "src/types/giftDeedWizardTypes.ts",
+    "name": "GiftDeedPartyMember",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 15
+      },
+      {
+        "name": "salutation",
+        "optional": false,
+        "type": "string",
+        "line": 16
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 17
+      },
+      {
+        "name": "gender",
+        "optional": false,
+        "type": "GiftDeedGenderProfile",
+        "line": 18
+      },
+      {
+        "name": "relationPrefix",
+        "optional": false,
+        "type": "string",
+        "line": 19
+      },
+      {
+        "name": "relativeName",
+        "optional": false,
+        "type": "string",
+        "line": 20
+      },
+      {
+        "name": "age",
+        "optional": false,
+        "type": "string",
+        "line": 21
+      },
+      {
+        "name": "address",
+        "optional": false,
+        "type": "string",
+        "line": 22
+      }
+    ]
+  },
+  {
+    "agreement": "gift",
+    "source": "src/types/giftDeedWizardTypes.ts",
+    "name": "GiftDeedWizardState",
+    "members": [
+      {
+        "name": "clauseLayout",
+        "optional": true,
+        "type": "GiftDeedClauseLayout",
+        "line": 27
+      },
+      {
+        "name": "executionDate",
+        "optional": false,
+        "type": "string",
+        "line": 28
+      },
+      {
+        "name": "executionCity",
+        "optional": false,
+        "type": "string",
+        "line": 29
+      },
+      {
+        "name": "donorSalutation",
+        "optional": false,
+        "type": "string",
+        "line": 30
+      },
+      {
+        "name": "donorName",
+        "optional": false,
+        "type": "string",
+        "line": 31
+      },
+      {
+        "name": "donorGender",
+        "optional": false,
+        "type": "GiftDeedGenderProfile",
+        "line": 32
+      },
+      {
+        "name": "donorParentRelation",
+        "optional": false,
+        "type": "string",
+        "line": 33
+      },
+      {
+        "name": "donorParentName",
+        "optional": false,
+        "type": "string",
+        "line": 34
+      },
+      {
+        "name": "donorAge",
+        "optional": false,
+        "type": "string",
+        "line": 35
+      },
+      {
+        "name": "donorAddress",
+        "optional": false,
+        "type": "string",
+        "line": 36
+      },
+      {
+        "name": "donors",
+        "optional": true,
+        "type": "GiftDeedPartyMember[]",
+        "line": 38
+      },
+      {
+        "name": "doneeSalutation",
+        "optional": false,
+        "type": "string",
+        "line": 39
+      },
+      {
+        "name": "doneeName",
+        "optional": false,
+        "type": "string",
+        "line": 40
+      },
+      {
+        "name": "doneeGender",
+        "optional": false,
+        "type": "GiftDeedGenderProfile",
+        "line": 41
+      },
+      {
+        "name": "doneeRelationPrefix",
+        "optional": false,
+        "type": "string",
+        "line": 42
+      },
+      {
+        "name": "doneeRelationPersonName",
+        "optional": false,
+        "type": "string",
+        "line": 43
+      },
+      {
+        "name": "doneeAge",
+        "optional": false,
+        "type": "string",
+        "line": 44
+      },
+      {
+        "name": "doneeAddress",
+        "optional": false,
+        "type": "string",
+        "line": 45
+      },
+      {
+        "name": "donees",
+        "optional": true,
+        "type": "GiftDeedPartyMember[]",
+        "line": 47
+      },
+      {
+        "name": "includeRelationshipRecital",
+        "optional": false,
+        "type": "boolean",
+        "line": 48
+      },
+      {
+        "name": "relationshipToDonor",
+        "optional": false,
+        "type": "string",
+        "line": 49
+      },
+      {
+        "name": "includePropertyNatureRecital",
+        "optional": false,
+        "type": "boolean",
+        "line": 50
+      },
+      {
+        "name": "propertyNatureRecital",
+        "optional": false,
+        "type": "string",
+        "line": 51
+      },
+      {
+        "name": "priorSaleDeedDate",
+        "optional": false,
+        "type": "string",
+        "line": 52
+      },
+      {
+        "name": "priorRegistrationDate",
+        "optional": false,
+        "type": "string",
+        "line": 53
+      },
+      {
+        "name": "priorDocumentNumber",
+        "optional": false,
+        "type": "string",
+        "line": 54
+      },
+      {
+        "name": "priorBookNumber",
+        "optional": false,
+        "type": "string",
+        "line": 55
+      },
+      {
+        "name": "priorPageNumbers",
+        "optional": false,
+        "type": "string",
+        "line": 56
+      },
+      {
+        "name": "priorVolumeNumber",
+        "optional": false,
+        "type": "string",
+        "line": 57
+      },
+      {
+        "name": "priorSubRegistrarOffice",
+        "optional": false,
+        "type": "string",
+        "line": 58
+      },
+      {
+        "name": "houseListNumber",
+        "optional": false,
+        "type": "string",
+        "line": 59
+      },
+      {
+        "name": "siteNumbers",
+        "optional": false,
+        "type": "string",
+        "line": 60
+      },
+      {
+        "name": "propertyVillage",
+        "optional": false,
+        "type": "string",
+        "line": 61
+      },
+      {
+        "name": "propertyHobli",
+        "optional": false,
+        "type": "string",
+        "line": 62
+      },
+      {
+        "name": "propertyTaluk",
+        "optional": false,
+        "type": "string",
+        "line": 63
+      },
+      {
+        "name": "propertyDistrictCity",
+        "optional": false,
+        "type": "string",
+        "line": 64
+      },
+      {
+        "name": "eastWestMeasurement",
+        "optional": false,
+        "type": "string",
+        "line": 65
+      },
+      {
+        "name": "northSouthMeasurement",
+        "optional": false,
+        "type": "string",
+        "line": 66
+      },
+      {
+        "name": "totalArea",
+        "optional": false,
+        "type": "string",
+        "line": 67
+      },
+      {
+        "name": "builtDescription",
+        "optional": false,
+        "type": "string",
+        "line": 68
+      },
+      {
+        "name": "waterFacility",
+        "optional": false,
+        "type": "string",
+        "line": 69
+      },
+      {
+        "name": "electricityFacility",
+        "optional": false,
+        "type": "string",
+        "line": 70
+      },
+      {
+        "name": "sanitaryFacility",
+        "optional": false,
+        "type": "string",
+        "line": 71
+      },
+      {
+        "name": "boundaryEast",
+        "optional": false,
+        "type": "string",
+        "line": 72
+      },
+      {
+        "name": "boundaryWest",
+        "optional": false,
+        "type": "string",
+        "line": 73
+      },
+      {
+        "name": "boundaryNorth",
+        "optional": false,
+        "type": "string",
+        "line": 74
+      },
+      {
+        "name": "boundarySouth",
+        "optional": false,
+        "type": "string",
+        "line": 75
+      },
+      {
+        "name": "possessionHandedOver",
+        "optional": false,
+        "type": "GiftDeedYesNo",
+        "line": 76
+      },
+      {
+        "name": "originalDocumentsHandedOver",
+        "optional": false,
+        "type": "GiftDeedYesNo",
+        "line": 77
+      },
+      {
+        "name": "witnessCount",
+        "optional": false,
+        "type": "GiftDeedWitnessCount",
+        "line": 78
+      },
+      {
+        "name": "witness1Name",
+        "optional": false,
+        "type": "string",
+        "line": 79
+      },
+      {
+        "name": "witness1Address",
+        "optional": false,
+        "type": "string",
+        "line": 80
+      },
+      {
+        "name": "witness2Name",
+        "optional": false,
+        "type": "string",
+        "line": 81
+      },
+      {
+        "name": "witness2Address",
+        "optional": false,
+        "type": "string",
+        "line": 82
+      },
+      {
+        "name": "witnesses",
+        "optional": true,
+        "type": "GiftDeedWitness[]",
+        "line": 84
+      },
+      {
+        "name": "draftedBy",
+        "optional": false,
+        "type": "string",
+        "line": 85
+      },
+      {
+        "name": "stampPaperSpace",
+        "optional": false,
+        "type": "GiftDeedYesNo",
+        "line": 86
+      }
+    ]
+  },
+  {
+    "agreement": "release",
+    "source": "src/types/releaseDeedWizardTypes.ts",
+    "name": "ReleasorMember",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 24
+      },
+      {
+        "name": "salutation",
+        "optional": false,
+        "type": "string",
+        "line": 25
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 26
+      },
+      {
+        "name": "relationPrefix",
+        "optional": false,
+        "type": "string",
+        "line": 27
+      },
+      {
+        "name": "relativeName",
+        "optional": false,
+        "type": "string",
+        "line": 28
+      },
+      {
+        "name": "secondaryRelation",
+        "optional": false,
+        "type": "string",
+        "line": 29
+      },
+      {
+        "name": "age",
+        "optional": false,
+        "type": "string",
+        "line": 30
+      },
+      {
+        "name": "address",
+        "optional": false,
+        "type": "string",
+        "line": 31
+      },
+      {
+        "name": "relationshipToReleasee",
+        "optional": false,
+        "type": "string",
+        "line": 32
+      }
+    ]
+  },
+  {
+    "agreement": "release",
+    "source": "src/types/releaseDeedWizardTypes.ts",
+    "name": "ReleaseeMember",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 36
+      },
+      {
+        "name": "salutation",
+        "optional": false,
+        "type": "string",
+        "line": 37
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 38
+      },
+      {
+        "name": "relationPrefix",
+        "optional": false,
+        "type": "string",
+        "line": 39
+      },
+      {
+        "name": "relativeName",
+        "optional": false,
+        "type": "string",
+        "line": 40
+      },
+      {
+        "name": "age",
+        "optional": false,
+        "type": "string",
+        "line": 41
+      },
+      {
+        "name": "address",
+        "optional": false,
+        "type": "string",
+        "line": 42
+      }
+    ]
+  },
+  {
+    "agreement": "release",
+    "source": "src/types/releaseDeedWizardTypes.ts",
+    "name": "ReleaseDeedWitness",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 56
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 57
+      }
+    ]
+  },
+  {
+    "agreement": "release",
+    "source": "src/types/releaseDeedWizardTypes.ts",
+    "name": "ReleaseDeedWizardState",
+    "members": [
+      {
+        "name": "clauseLayout",
+        "optional": true,
+        "type": "ReleaseDeedClauseLayout",
+        "line": 79
+      },
+      {
+        "name": "executionDate",
+        "optional": false,
+        "type": "string",
+        "line": 81
+      },
+      {
+        "name": "executionCity",
+        "optional": false,
+        "type": "string",
+        "line": 82
+      },
+      {
+        "name": "releasors",
+        "optional": false,
+        "type": "ReleasorMember[]",
+        "line": 83
+      },
+      {
+        "name": "releaseeSalutation",
+        "optional": false,
+        "type": "string",
+        "line": 84
+      },
+      {
+        "name": "releaseeName",
+        "optional": false,
+        "type": "string",
+        "line": 85
+      },
+      {
+        "name": "releaseeRelationPrefix",
+        "optional": false,
+        "type": "string",
+        "line": 86
+      },
+      {
+        "name": "releaseeRelativeName",
+        "optional": false,
+        "type": "string",
+        "line": 87
+      },
+      {
+        "name": "releaseeAge",
+        "optional": false,
+        "type": "string",
+        "line": 88
+      },
+      {
+        "name": "releaseeAddress",
+        "optional": false,
+        "type": "string",
+        "line": 89
+      },
+      {
+        "name": "releasees",
+        "optional": true,
+        "type": "ReleaseeMember[]",
+        "line": 91
+      },
+      {
+        "name": "originalOwnerName",
+        "optional": false,
+        "type": "string",
+        "line": 94
+      },
+      {
+        "name": "hasPriorOwnershipChain",
+        "optional": false,
+        "type": "boolean",
+        "line": 95
+      },
+      {
+        "name": "acquisitionType",
+        "optional": false,
+        "type": "ReleaseDeedAcquisitionType | ''",
+        "line": 96
+      },
+      {
+        "name": "acquisitionDate",
+        "optional": false,
+        "type": "string",
+        "line": 97
+      },
+      {
+        "name": "executingAuthority",
+        "optional": false,
+        "type": "string",
+        "line": 98
+      },
+      {
+        "name": "docNumber",
+        "optional": false,
+        "type": "string",
+        "line": 99
+      },
+      {
+        "name": "bookNumber",
+        "optional": false,
+        "type": "string",
+        "line": 100
+      },
+      {
+        "name": "volumeNumber",
+        "optional": false,
+        "type": "string",
+        "line": 101
+      },
+      {
+        "name": "pageNumbers",
+        "optional": false,
+        "type": "string",
+        "line": 102
+      },
+      {
+        "name": "registrationDate",
+        "optional": false,
+        "type": "string",
+        "line": 103
+      },
+      {
+        "name": "subRegistrarOffice",
+        "optional": false,
+        "type": "string",
+        "line": 104
+      },
+      {
+        "name": "hasOriginalOwnerDeceased",
+        "optional": false,
+        "type": "boolean",
+        "line": 105
+      },
+      {
+        "name": "deceasedOwnerName",
+        "optional": false,
+        "type": "string",
+        "line": 106
+      },
+      {
+        "name": "dateOfDeath",
+        "optional": false,
+        "type": "string",
+        "line": 107
+      },
+      {
+        "name": "modeOfDeath",
+        "optional": false,
+        "type": "ReleaseDeedModeOfDeath | ''",
+        "line": 108
+      },
+      {
+        "name": "khatadharName",
+        "optional": false,
+        "type": "string",
+        "line": 109
+      },
+      {
+        "name": "khataMutationBasis",
+        "optional": false,
+        "type": "string",
+        "line": 110
+      },
+      {
+        "name": "familyRelationshipNote",
+        "optional": false,
+        "type": "string",
+        "line": 113
+      },
+      {
+        "name": "hasLitigation",
+        "optional": false,
+        "type": "boolean",
+        "line": 114
+      },
+      {
+        "name": "priorInstrumentChallenged",
+        "optional": false,
+        "type": "string",
+        "line": 115
+      },
+      {
+        "name": "trialCourtName",
+        "optional": false,
+        "type": "string",
+        "line": 116
+      },
+      {
+        "name": "suitNumber",
+        "optional": false,
+        "type": "string",
+        "line": 117
+      },
+      {
+        "name": "suitDismissalDate",
+        "optional": false,
+        "type": "string",
+        "line": 118
+      },
+      {
+        "name": "appealNumber",
+        "optional": false,
+        "type": "string",
+        "line": 119
+      },
+      {
+        "name": "appellateCourtName",
+        "optional": false,
+        "type": "string",
+        "line": 120
+      },
+      {
+        "name": "mediationReferred",
+        "optional": false,
+        "type": "boolean",
+        "line": 121
+      },
+      {
+        "name": "hasPropertyExchange",
+        "optional": false,
+        "type": "boolean",
+        "line": 122
+      },
+      {
+        "name": "exchangePropertyDescription",
+        "optional": false,
+        "type": "string",
+        "line": 123
+      },
+      {
+        "name": "lifeInterestGrantee",
+        "optional": false,
+        "type": "string",
+        "line": 124
+      },
+      {
+        "name": "lifeInterestDuration",
+        "optional": false,
+        "type": "string",
+        "line": 125
+      },
+      {
+        "name": "remainderBeneficiaries",
+        "optional": false,
+        "type": "string",
+        "line": 126
+      },
+      {
+        "name": "hasMonetaryConsideration",
+        "optional": false,
+        "type": "boolean",
+        "line": 127
+      },
+      {
+        "name": "monetaryAmount",
+        "optional": false,
+        "type": "string",
+        "line": 128
+      },
+      {
+        "name": "monthlyMaintenance",
+        "optional": false,
+        "type": "string",
+        "line": 129
+      },
+      {
+        "name": "maintenanceBeneficiary",
+        "optional": false,
+        "type": "string",
+        "line": 130
+      },
+      {
+        "name": "maintenanceDuration",
+        "optional": false,
+        "type": "string",
+        "line": 131
+      },
+      {
+        "name": "siteNumber",
+        "optional": false,
+        "type": "string",
+        "line": 134
+      },
+      {
+        "name": "stageBlock",
+        "optional": false,
+        "type": "string",
+        "line": 135
+      },
+      {
+        "name": "layoutExtension",
+        "optional": false,
+        "type": "string",
+        "line": 136
+      },
+      {
+        "name": "scheduleCity",
+        "optional": false,
+        "type": "string",
+        "line": 137
+      },
+      {
+        "name": "propertyDescription",
+        "optional": false,
+        "type": "string",
+        "line": 138
+      },
+      {
+        "name": "eastWestMeasure",
+        "optional": false,
+        "type": "string",
+        "line": 139
+      },
+      {
+        "name": "northSouthMeasure",
+        "optional": false,
+        "type": "string",
+        "line": 140
+      },
+      {
+        "name": "totalBuiltUpArea",
+        "optional": false,
+        "type": "string",
+        "line": 141
+      },
+      {
+        "name": "boundaryEast",
+        "optional": false,
+        "type": "string",
+        "line": 142
+      },
+      {
+        "name": "boundaryWest",
+        "optional": false,
+        "type": "string",
+        "line": 143
+      },
+      {
+        "name": "boundaryNorth",
+        "optional": false,
+        "type": "string",
+        "line": 144
+      },
+      {
+        "name": "boundarySouth",
+        "optional": false,
+        "type": "string",
+        "line": 145
+      },
+      {
+        "name": "witnesses",
+        "optional": true,
+        "type": "ReleaseDeedWitness[]",
+        "line": 149
+      },
+      {
+        "name": "includeStampPaper",
+        "optional": false,
+        "type": "ReleaseDeedYesNo",
+        "line": 150
+      },
+      {
+        "name": "requiresEsign",
+        "optional": false,
+        "type": "boolean",
+        "line": 151
+      },
+      {
+        "name": "esignMethod",
+        "optional": false,
+        "type": "'aadhaar_mock' | 'manual'",
+        "line": 152
+      }
+    ]
+  },
+  {
+    "agreement": "mortgage",
+    "source": "src/types/mortgageDeedWizardTypes.ts",
+    "name": "MortgageExecution",
+    "members": [
+      {
+        "name": "day",
+        "optional": false,
+        "type": "string",
+        "line": 3
+      },
+      {
+        "name": "month",
+        "optional": false,
+        "type": "string",
+        "line": 4
+      },
+      {
+        "name": "year",
+        "optional": false,
+        "type": "string",
+        "line": 5
+      }
+    ]
+  },
+  {
+    "agreement": "mortgage",
+    "source": "src/types/mortgageDeedWizardTypes.ts",
+    "name": "MortgageParty",
+    "members": [
+      {
+        "name": "id",
+        "optional": true,
+        "type": "string",
+        "line": 9
+      },
+      {
+        "name": "title",
+        "optional": false,
+        "type": "string",
+        "line": 10
+      },
+      {
+        "name": "fullName",
+        "optional": false,
+        "type": "string",
+        "line": 11
+      },
+      {
+        "name": "relationType",
+        "optional": false,
+        "type": "string",
+        "line": 12
+      },
+      {
+        "name": "relationName",
+        "optional": false,
+        "type": "string",
+        "line": 13
+      },
+      {
+        "name": "occupation",
+        "optional": false,
+        "type": "string",
+        "line": 14
+      },
+      {
+        "name": "ageYears",
+        "optional": false,
+        "type": "number | null",
+        "line": 15
+      },
+      {
+        "name": "address",
+        "optional": false,
+        "type": "string",
+        "line": 16
+      }
+    ]
+  },
+  {
+    "agreement": "mortgage",
+    "source": "src/types/mortgageDeedWizardTypes.ts",
+    "name": "MortgageWitness",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 20
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 21
+      }
+    ]
+  },
+  {
+    "agreement": "mortgage",
+    "source": "src/types/mortgageDeedWizardTypes.ts",
+    "name": "MortgageProperty",
+    "members": [
+      {
+        "name": "number",
+        "optional": false,
+        "type": "string",
+        "line": 25
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 26
+      },
+      {
+        "name": "location",
+        "optional": false,
+        "type": "string",
+        "line": 27
+      },
+      {
+        "name": "acquisitionMode",
+        "optional": false,
+        "type": "string",
+        "line": 28
+      },
+      {
+        "name": "measurement",
+        "optional": false,
+        "type": "string",
+        "line": 29
+      },
+      {
+        "name": "boundaryEast",
+        "optional": false,
+        "type": "string",
+        "line": 30
+      },
+      {
+        "name": "boundaryWest",
+        "optional": false,
+        "type": "string",
+        "line": 31
+      },
+      {
+        "name": "boundarySouth",
+        "optional": false,
+        "type": "string",
+        "line": 32
+      },
+      {
+        "name": "boundaryNorth",
+        "optional": false,
+        "type": "string",
+        "line": 33
+      },
+      {
+        "name": "marketValueNumeric",
+        "optional": false,
+        "type": "number | null",
+        "line": 34
+      },
+      {
+        "name": "marketValueWords",
+        "optional": false,
+        "type": "string",
+        "line": 35
+      }
+    ]
+  },
+  {
+    "agreement": "mortgage",
+    "source": "src/types/mortgageDeedWizardTypes.ts",
+    "name": "MortgageLoan",
+    "members": [
+      {
+        "name": "purpose",
+        "optional": false,
+        "type": "string",
+        "line": 39
+      },
+      {
+        "name": "amountNumeric",
+        "optional": false,
+        "type": "number | null",
+        "line": 40
+      },
+      {
+        "name": "amountWords",
+        "optional": false,
+        "type": "string",
+        "line": 41
+      }
+    ]
+  },
+  {
+    "agreement": "mortgage",
+    "source": "src/types/mortgageDeedWizardTypes.ts",
+    "name": "MortgageRepayment",
+    "members": [
+      {
+        "name": "dueDate",
+        "optional": false,
+        "type": "string",
+        "line": 45
+      },
+      {
+        "name": "installmentDay",
+        "optional": false,
+        "type": "string",
+        "line": 46
+      }
+    ]
+  },
+  {
+    "agreement": "mortgage",
+    "source": "src/types/mortgageDeedWizardTypes.ts",
+    "name": "MortgageInterest",
+    "members": [
+      {
+        "name": "rate",
+        "optional": false,
+        "type": "string",
+        "line": 50
+      },
+      {
+        "name": "day",
+        "optional": false,
+        "type": "string",
+        "line": 51
+      },
+      {
+        "name": "month",
+        "optional": false,
+        "type": "string",
+        "line": 52
+      }
+    ]
+  },
+  {
+    "agreement": "mortgage",
+    "source": "src/types/mortgageDeedWizardTypes.ts",
+    "name": "MortgageInsurance",
+    "members": [
+      {
+        "name": "coverAmount",
+        "optional": false,
+        "type": "number | null",
+        "line": 56
+      }
+    ]
+  },
+  {
+    "agreement": "mortgage",
+    "source": "src/types/mortgageDeedWizardTypes.ts",
+    "name": "MortgageWitnesses",
+    "members": [
+      {
+        "name": "witness1Name",
+        "optional": false,
+        "type": "string",
+        "line": 60
+      },
+      {
+        "name": "witness2Name",
+        "optional": false,
+        "type": "string",
+        "line": 61
+      },
+      {
+        "name": "stampPaperSpace",
+        "optional": false,
+        "type": "'yes' | 'no'",
+        "line": 62
+      }
+    ]
+  },
+  {
+    "agreement": "mortgage",
+    "source": "src/types/mortgageDeedWizardTypes.ts",
+    "name": "MortgageWizardState",
+    "members": [
+      {
+        "name": "clauseLayout",
+        "optional": true,
+        "type": "import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>",
+        "line": 67
+      },
+      {
+        "name": "execution",
+        "optional": false,
+        "type": "MortgageExecution",
+        "line": 68
+      },
+      {
+        "name": "mortgagor",
+        "optional": false,
+        "type": "MortgageParty",
+        "line": 69
+      },
+      {
+        "name": "mortgagors",
+        "optional": true,
+        "type": "MortgageParty[]",
+        "line": 71
+      },
+      {
+        "name": "mortgagee",
+        "optional": false,
+        "type": "MortgageParty",
+        "line": 72
+      },
+      {
+        "name": "mortgagees",
+        "optional": true,
+        "type": "MortgageParty[]",
+        "line": 73
+      },
+      {
+        "name": "property",
+        "optional": false,
+        "type": "MortgageProperty",
+        "line": 74
+      },
+      {
+        "name": "loan",
+        "optional": false,
+        "type": "MortgageLoan",
+        "line": 75
+      },
+      {
+        "name": "repayment",
+        "optional": false,
+        "type": "MortgageRepayment",
+        "line": 76
+      },
+      {
+        "name": "interest",
+        "optional": false,
+        "type": "MortgageInterest",
+        "line": 77
+      },
+      {
+        "name": "insurance",
+        "optional": false,
+        "type": "MortgageInsurance",
+        "line": 78
+      },
+      {
+        "name": "witnesses",
+        "optional": false,
+        "type": "MortgageWitnesses",
+        "line": 79
+      },
+      {
+        "name": "witnessEntries",
+        "optional": true,
+        "type": "MortgageWitness[]",
+        "line": 81
+      }
+    ]
+  },
+  {
+    "agreement": "trust",
+    "source": "src/types/trustDeedWizardTypes.ts",
+    "name": "TrustExecution",
+    "members": [
+      {
+        "name": "executionDate",
+        "optional": false,
+        "type": "string",
+        "line": 3
+      }
+    ]
+  },
+  {
+    "agreement": "trust",
+    "source": "src/types/trustDeedWizardTypes.ts",
+    "name": "TrustAuthor",
+    "members": [
+      {
+        "name": "id",
+        "optional": true,
+        "type": "string",
+        "line": 8
+      },
+      {
+        "name": "title",
+        "optional": false,
+        "type": "string",
+        "line": 9
+      },
+      {
+        "name": "fullName",
+        "optional": false,
+        "type": "string",
+        "line": 10
+      },
+      {
+        "name": "relationType",
+        "optional": false,
+        "type": "string",
+        "line": 11
+      },
+      {
+        "name": "relationName",
+        "optional": false,
+        "type": "string",
+        "line": 12
+      },
+      {
+        "name": "address",
+        "optional": false,
+        "type": "string",
+        "line": 13
+      }
+    ]
+  },
+  {
+    "agreement": "trust",
+    "source": "src/types/trustDeedWizardTypes.ts",
+    "name": "TrustCorpus",
+    "members": [
+      {
+        "name": "amountNumeric",
+        "optional": false,
+        "type": "number",
+        "line": 17
+      },
+      {
+        "name": "amountWords",
+        "optional": false,
+        "type": "string",
+        "line": 18
+      }
+    ]
+  },
+  {
+    "agreement": "trust",
+    "source": "src/types/trustDeedWizardTypes.ts",
+    "name": "TrustSetup",
+    "members": [
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 22
+      },
+      {
+        "name": "officeAddress",
+        "optional": false,
+        "type": "string",
+        "line": 23
+      }
+    ]
+  },
+  {
+    "agreement": "trust",
+    "source": "src/types/trustDeedWizardTypes.ts",
+    "name": "TrustGovernance",
+    "members": [
+      {
+        "name": "minTrustees",
+        "optional": false,
+        "type": "number",
+        "line": 27
+      },
+      {
+        "name": "maxTrustees",
+        "optional": false,
+        "type": "number",
+        "line": 28
+      },
+      {
+        "name": "meetingIntervalMonths",
+        "optional": false,
+        "type": "number",
+        "line": 29
+      },
+      {
+        "name": "noticeDays",
+        "optional": false,
+        "type": "number",
+        "line": 30
+      },
+      {
+        "name": "quorumNumber",
+        "optional": false,
+        "type": "number",
+        "line": 31
+      }
+    ]
+  },
+  {
+    "agreement": "trust",
+    "source": "src/types/trustDeedWizardTypes.ts",
+    "name": "TrustAccountingPeriod",
+    "members": [
+      {
+        "name": "useStandardPeriod",
+        "optional": false,
+        "type": "boolean",
+        "line": 36
+      }
+    ]
+  },
+  {
+    "agreement": "trust",
+    "source": "src/types/trustDeedWizardTypes.ts",
+    "name": "TrustTrusteeSignature",
+    "members": [
+      {
+        "name": "slot",
+        "optional": false,
+        "type": "1 | 2 | 3 | 4 | 5",
+        "line": 41
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 42
+      }
+    ]
+  },
+  {
+    "agreement": "trust",
+    "source": "src/types/trustDeedWizardTypes.ts",
+    "name": "TrustNamedSigner",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 46
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 47
+      }
+    ]
+  },
+  {
+    "agreement": "trust",
+    "source": "src/types/trustDeedWizardTypes.ts",
+    "name": "TrustWitness",
+    "members": [
+      {
+        "name": "slot",
+        "optional": false,
+        "type": "number",
+        "line": 51
+      },
+      {
+        "name": "id",
+        "optional": true,
+        "type": "string",
+        "line": 52
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 53
+      }
+    ]
+  },
+  {
+    "agreement": "trust",
+    "source": "src/types/trustDeedWizardTypes.ts",
+    "name": "TrustWizardState",
+    "members": [
+      {
+        "name": "clauseLayout",
+        "optional": true,
+        "type": "import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>",
+        "line": 58
+      },
+      {
+        "name": "stampPaperSpace",
+        "optional": false,
+        "type": "'yes' | 'no'",
+        "line": 59
+      },
+      {
+        "name": "execution",
+        "optional": false,
+        "type": "TrustExecution",
+        "line": 60
+      },
+      {
+        "name": "author1",
+        "optional": false,
+        "type": "TrustAuthor",
+        "line": 61
+      },
+      {
+        "name": "author2",
+        "optional": false,
+        "type": "TrustAuthor",
+        "line": 62
+      },
+      {
+        "name": "authors",
+        "optional": true,
+        "type": "TrustAuthor[]",
+        "line": 64
+      },
+      {
+        "name": "corpus",
+        "optional": false,
+        "type": "TrustCorpus",
+        "line": 65
+      },
+      {
+        "name": "trust",
+        "optional": false,
+        "type": "TrustSetup",
+        "line": 66
+      },
+      {
+        "name": "governance",
+        "optional": false,
+        "type": "TrustGovernance",
+        "line": 67
+      },
+      {
+        "name": "accountingPeriod",
+        "optional": false,
+        "type": "TrustAccountingPeriod",
+        "line": 68
+      },
+      {
+        "name": "trusteeSignatures",
+        "optional": false,
+        "type": "TrustTrusteeSignature[]",
+        "line": 70
+      },
+      {
+        "name": "trustees",
+        "optional": true,
+        "type": "TrustNamedSigner[]",
+        "line": 72
+      },
+      {
+        "name": "witnesses",
+        "optional": false,
+        "type": "TrustWitness[]",
+        "line": 74
+      },
+      {
+        "name": "witnessEntries",
+        "optional": true,
+        "type": "TrustNamedSigner[]",
+        "line": 76
+      }
+    ]
+  },
+  {
+    "agreement": "will",
+    "source": "src/types/willWizardTypes.ts",
+    "name": "WillExecution",
+    "members": [
+      {
+        "name": "date",
+        "optional": false,
+        "type": "string",
+        "line": 14
+      },
+      {
+        "name": "place",
+        "optional": false,
+        "type": "string",
+        "line": 15
+      }
+    ]
+  },
+  {
+    "agreement": "will",
+    "source": "src/types/willWizardTypes.ts",
+    "name": "WillTestator",
+    "members": [
+      {
+        "name": "title",
+        "optional": false,
+        "type": "string",
+        "line": 19
+      },
+      {
+        "name": "fullName",
+        "optional": false,
+        "type": "string",
+        "line": 20
+      },
+      {
+        "name": "relationshipType",
+        "optional": false,
+        "type": "string",
+        "line": 21
+      },
+      {
+        "name": "relationshipName",
+        "optional": false,
+        "type": "string",
+        "line": 22
+      },
+      {
+        "name": "ageYears",
+        "optional": false,
+        "type": "string",
+        "line": 23
+      },
+      {
+        "name": "address",
+        "optional": false,
+        "type": "string",
+        "line": 24
+      },
+      {
+        "name": "pronounProfile",
+        "optional": false,
+        "type": "WillPronounProfile",
+        "line": 26
+      }
+    ]
+  },
+  {
+    "agreement": "will",
+    "source": "src/types/willWizardTypes.ts",
+    "name": "WillGuardian",
+    "members": [
+      {
+        "name": "title",
+        "optional": false,
+        "type": "string",
+        "line": 30
+      },
+      {
+        "name": "fullName",
+        "optional": false,
+        "type": "string",
+        "line": 31
+      },
+      {
+        "name": "relationshipType",
+        "optional": false,
+        "type": "string",
+        "line": 32
+      },
+      {
+        "name": "relationshipName",
+        "optional": false,
+        "type": "string",
+        "line": 33
+      },
+      {
+        "name": "address",
+        "optional": false,
+        "type": "string",
+        "line": 34
+      },
+      {
+        "name": "relationshipToTestator",
+        "optional": false,
+        "type": "string",
+        "line": 35
+      }
+    ]
+  },
+  {
+    "agreement": "will",
+    "source": "src/types/willWizardTypes.ts",
+    "name": "WillBeneficiary",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 40
+      },
+      {
+        "name": "fullName",
+        "optional": false,
+        "type": "string",
+        "line": 41
+      },
+      {
+        "name": "relationshipLine",
+        "optional": false,
+        "type": "string",
+        "line": 42
+      },
+      {
+        "name": "ageYears",
+        "optional": false,
+        "type": "string",
+        "line": 43
+      },
+      {
+        "name": "isMinor",
+        "optional": false,
+        "type": "boolean",
+        "line": 45
+      },
+      {
+        "name": "guardian",
+        "optional": true,
+        "type": "WillGuardian",
+        "line": 46
+      }
+    ]
+  },
+  {
+    "agreement": "will",
+    "source": "src/types/willWizardTypes.ts",
+    "name": "WillRecitals",
+    "members": [
+      {
+        "name": "childBackground",
+        "optional": false,
+        "type": "string",
+        "line": 51
+      },
+      {
+        "name": "guardianAppointment",
+        "optional": false,
+        "type": "string",
+        "line": 52
+      },
+      {
+        "name": "propertyAcquisition",
+        "optional": false,
+        "type": "string",
+        "line": 53
+      },
+      {
+        "name": "childEnjoyment",
+        "optional": false,
+        "type": "string",
+        "line": 54
+      }
+    ]
+  },
+  {
+    "agreement": "will",
+    "source": "src/types/willWizardTypes.ts",
+    "name": "WillSchedule",
+    "members": [
+      {
+        "name": "propertyDescription",
+        "optional": false,
+        "type": "string",
+        "line": 58
+      },
+      {
+        "name": "boundaryEast",
+        "optional": false,
+        "type": "string",
+        "line": 59
+      },
+      {
+        "name": "boundaryWest",
+        "optional": false,
+        "type": "string",
+        "line": 60
+      },
+      {
+        "name": "boundaryNorth",
+        "optional": false,
+        "type": "string",
+        "line": 61
+      },
+      {
+        "name": "boundarySouth",
+        "optional": false,
+        "type": "string",
+        "line": 62
+      }
+    ]
+  },
+  {
+    "agreement": "will",
+    "source": "src/types/willWizardTypes.ts",
+    "name": "WillWitnesses",
+    "members": [
+      {
+        "name": "witness1Name",
+        "optional": false,
+        "type": "string",
+        "line": 66
+      },
+      {
+        "name": "witness2Name",
+        "optional": false,
+        "type": "string",
+        "line": 67
+      },
+      {
+        "name": "stampPaperSpace",
+        "optional": false,
+        "type": "'yes' | 'no'",
+        "line": 68
+      }
+    ]
+  },
+  {
+    "agreement": "will",
+    "source": "src/types/willWizardTypes.ts",
+    "name": "WillWitnessEntry",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 72
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 73
+      }
+    ]
+  },
+  {
+    "agreement": "will",
+    "source": "src/types/willWizardTypes.ts",
+    "name": "WillWizardState",
+    "members": [
+      {
+        "name": "clauseLayout",
+        "optional": true,
+        "type": "import('./previewClauses').PreviewClauseLayout<{ id: string; text: string }>",
+        "line": 78
+      },
+      {
+        "name": "execution",
+        "optional": false,
+        "type": "WillExecution",
+        "line": 79
+      },
+      {
+        "name": "testator",
+        "optional": false,
+        "type": "WillTestator",
+        "line": 80
+      },
+      {
+        "name": "beneficiaries",
+        "optional": false,
+        "type": "WillBeneficiary[]",
+        "line": 81
+      },
+      {
+        "name": "recitals",
+        "optional": false,
+        "type": "WillRecitals",
+        "line": 82
+      },
+      {
+        "name": "schedule",
+        "optional": false,
+        "type": "WillSchedule",
+        "line": 83
+      },
+      {
+        "name": "witnesses",
+        "optional": false,
+        "type": "WillWitnesses",
+        "line": 84
+      },
+      {
+        "name": "witnessEntries",
+        "optional": true,
+        "type": "WillWitnessEntry[]",
+        "line": 86
+      }
+    ]
+  },
+  {
+    "agreement": "lease",
+    "source": "src/types/leaseAgreementWizardTypes.ts",
+    "name": "LeaseExecution",
+    "members": [
+      {
+        "name": "executionDate",
+        "optional": false,
+        "type": "string",
+        "line": 12
+      },
+      {
+        "name": "stampPaperSpace",
+        "optional": false,
+        "type": "'yes' | 'no'",
+        "line": 13
+      }
+    ]
+  },
+  {
+    "agreement": "lease",
+    "source": "src/types/leaseAgreementWizardTypes.ts",
+    "name": "LeaseParty",
+    "members": [
+      {
+        "name": "salutation",
+        "optional": true,
+        "type": "string",
+        "line": 18
+      },
+      {
+        "name": "fullName",
+        "optional": false,
+        "type": "string",
+        "line": 19
+      },
+      {
+        "name": "relationLine",
+        "optional": true,
+        "type": "string",
+        "line": 21
+      },
+      {
+        "name": "relationType",
+        "optional": true,
+        "type": "string",
+        "line": 22
+      },
+      {
+        "name": "relationName",
+        "optional": true,
+        "type": "string",
+        "line": 23
+      },
+      {
+        "name": "age",
+        "optional": false,
+        "type": "string",
+        "line": 24
+      },
+      {
+        "name": "address",
+        "optional": false,
+        "type": "string",
+        "line": 25
+      },
+      {
+        "name": "mobile",
+        "optional": true,
+        "type": "string",
+        "line": 26
+      }
+    ]
+  },
+  {
+    "agreement": "lease",
+    "source": "src/types/leaseAgreementWizardTypes.ts",
+    "name": "LeasePremises",
+    "members": [
+      {
+        "name": "premisesAddress",
+        "optional": false,
+        "type": "string",
+        "line": 30
+      },
+      {
+        "name": "premisesComposition",
+        "optional": false,
+        "type": "string",
+        "line": 31
+      }
+    ]
+  },
+  {
+    "agreement": "lease",
+    "source": "src/types/leaseAgreementWizardTypes.ts",
+    "name": "LeaseTerm",
+    "members": [
+      {
+        "name": "termYears",
+        "optional": false,
+        "type": "string",
+        "line": 35
+      },
+      {
+        "name": "occupationDate",
+        "optional": false,
+        "type": "string",
+        "line": 36
+      }
+    ]
+  },
+  {
+    "agreement": "lease",
+    "source": "src/types/leaseAgreementWizardTypes.ts",
+    "name": "PaymentInstallment",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 40
+      },
+      {
+        "name": "amount",
+        "optional": false,
+        "type": "number | ''",
+        "line": 41
+      },
+      {
+        "name": "method",
+        "optional": false,
+        "type": "string",
+        "line": 43
+      },
+      {
+        "name": "date",
+        "optional": false,
+        "type": "string",
+        "line": 44
+      }
+    ]
+  },
+  {
+    "agreement": "lease",
+    "source": "src/types/leaseAgreementWizardTypes.ts",
+    "name": "LeaseFinancials",
+    "members": [
+      {
+        "name": "totalLeaseAmount",
+        "optional": false,
+        "type": "number | ''",
+        "line": 49
+      },
+      {
+        "name": "totalLeaseAmountWords",
+        "optional": false,
+        "type": "string",
+        "line": 50
+      },
+      {
+        "name": "payments",
+        "optional": false,
+        "type": "PaymentInstallment[]",
+        "line": 51
+      }
+    ]
+  },
+  {
+    "agreement": "lease",
+    "source": "src/types/leaseAgreementWizardTypes.ts",
+    "name": "LeaseUtilitiesClause",
+    "members": [
+      {
+        "name": "useStandardUtilitiesClause",
+        "optional": false,
+        "type": "boolean",
+        "line": 56
+      },
+      {
+        "name": "additionalClauses",
+        "optional": false,
+        "type": "LeaseAdditionalClause[]",
+        "line": 58
+      }
+    ]
+  },
+  {
+    "agreement": "lease",
+    "source": "src/types/leaseAgreementWizardTypes.ts",
+    "name": "LeaseAdditionalClause",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 62
+      },
+      {
+        "name": "text",
+        "optional": false,
+        "type": "string",
+        "line": 63
+      }
+    ]
+  },
+  {
+    "agreement": "lease",
+    "source": "src/types/leaseAgreementWizardTypes.ts",
+    "name": "LeaseSchedule",
+    "members": [
+      {
+        "name": "buildingDescription",
+        "optional": false,
+        "type": "string",
+        "line": 67
+      },
+      {
+        "name": "eastWestMeasurement",
+        "optional": false,
+        "type": "string",
+        "line": 68
+      },
+      {
+        "name": "northSouthMeasurement",
+        "optional": false,
+        "type": "string",
+        "line": 69
+      },
+      {
+        "name": "boundaryEast",
+        "optional": false,
+        "type": "string",
+        "line": 70
+      },
+      {
+        "name": "boundaryWest",
+        "optional": false,
+        "type": "string",
+        "line": 71
+      },
+      {
+        "name": "boundaryNorth",
+        "optional": false,
+        "type": "string",
+        "line": 72
+      },
+      {
+        "name": "boundarySouth",
+        "optional": false,
+        "type": "string",
+        "line": 73
+      }
+    ]
+  },
+  {
+    "agreement": "lease",
+    "source": "src/types/leaseAgreementWizardTypes.ts",
+    "name": "LeaseWitness",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 77
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 78
+      }
+    ]
+  },
+  {
+    "agreement": "lease",
+    "source": "src/types/leaseAgreementWizardTypes.ts",
+    "name": "LeaseWizardState",
+    "members": [
+      {
+        "name": "execution",
+        "optional": false,
+        "type": "LeaseExecution",
+        "line": 85
+      },
+      {
+        "name": "lessor",
+        "optional": false,
+        "type": "LeaseParty",
+        "line": 87
+      },
+      {
+        "name": "lessee",
+        "optional": false,
+        "type": "LeaseParty",
+        "line": 88
+      },
+      {
+        "name": "lessors",
+        "optional": true,
+        "type": "LeaseParty[]",
+        "line": 90
+      },
+      {
+        "name": "lessees",
+        "optional": true,
+        "type": "LeaseParty[]",
+        "line": 91
+      },
+      {
+        "name": "premises",
+        "optional": false,
+        "type": "LeasePremises",
+        "line": 92
+      },
+      {
+        "name": "term",
+        "optional": false,
+        "type": "LeaseTerm",
+        "line": 93
+      },
+      {
+        "name": "financials",
+        "optional": false,
+        "type": "LeaseFinancials",
+        "line": 94
+      },
+      {
+        "name": "utilities",
+        "optional": false,
+        "type": "LeaseUtilitiesClause",
+        "line": 95
+      },
+      {
+        "name": "schedule",
+        "optional": false,
+        "type": "LeaseSchedule",
+        "line": 96
+      },
+      {
+        "name": "witnesses",
+        "optional": false,
+        "type": "LeaseWitness[]",
+        "line": 98
+      },
+      {
+        "name": "clauseLayout",
+        "optional": true,
+        "type": "LeaseClauseLayout",
+        "line": 100
+      }
+    ]
+  },
+  {
+    "agreement": "spa",
+    "source": "shared/specialPowerOfAttorney.ts",
+    "name": "SpecialPowerOfAttorneyOccurrence",
+    "members": [
+      {
+        "name": "page",
+        "optional": false,
+        "type": "number",
+        "line": 16
+      },
+      {
+        "name": "x",
+        "optional": false,
+        "type": "number",
+        "line": 17
+      },
+      {
+        "name": "y",
+        "optional": false,
+        "type": "number",
+        "line": 18
+      },
+      {
+        "name": "width",
+        "optional": false,
+        "type": "number",
+        "line": 19
+      },
+      {
+        "name": "height",
+        "optional": false,
+        "type": "number",
+        "line": 20
+      },
+      {
+        "name": "sourceText",
+        "optional": false,
+        "type": "string",
+        "line": 22
+      },
+      {
+        "name": "fontFamily",
+        "optional": false,
+        "type": "string",
+        "line": 23
+      },
+      {
+        "name": "fontName",
+        "optional": false,
+        "type": "string",
+        "line": 24
+      },
+      {
+        "name": "fontSize",
+        "optional": false,
+        "type": "number",
+        "line": 25
+      },
+      {
+        "name": "lineHeight",
+        "optional": false,
+        "type": "number",
+        "line": 26
+      },
+      {
+        "name": "baselineY",
+        "optional": false,
+        "type": "number",
+        "line": 27
+      }
+    ]
+  },
+  {
+    "agreement": "spa",
+    "source": "shared/specialPowerOfAttorney.ts",
+    "name": "SpecialPowerOfAttorneyFillField",
+    "members": [
+      {
+        "name": "key",
+        "optional": false,
+        "type": "string",
+        "line": 31
+      },
+      {
+        "name": "label",
+        "optional": false,
+        "type": "string",
+        "line": 32
+      },
+      {
+        "name": "type",
+        "optional": false,
+        "type": "'text' | 'multiline'",
+        "line": 33
+      },
+      {
+        "name": "section",
+        "optional": false,
+        "type": "string",
+        "line": 34
+      },
+      {
+        "name": "stepOrder",
+        "optional": false,
+        "type": "number",
+        "line": 35
+      },
+      {
+        "name": "required",
+        "optional": false,
+        "type": "boolean",
+        "line": 36
+      },
+      {
+        "name": "maxLength",
+        "optional": false,
+        "type": "number",
+        "line": 37
+      },
+      {
+        "name": "occurrences",
+        "optional": false,
+        "type": "SpecialPowerOfAttorneyOccurrence[]",
+        "line": 38
+      }
+    ]
+  },
+  {
+    "agreement": "spa",
+    "source": "shared/specialPowerOfAttorney.ts",
+    "name": "SpecialPowerOfAttorneyFormState",
+    "members": [
+      {
+        "name": "clauseLayout",
+        "optional": true,
+        "type": "PreviewClauseLayout<{ id: string; text: string }>",
+        "line": 88
+      },
+      {
+        "name": "principalEntries",
+        "optional": true,
+        "type": "SpecialPowerParty[]",
+        "line": 90
+      },
+      {
+        "name": "attorneyEntries",
+        "optional": true,
+        "type": "SpecialPowerParty[]",
+        "line": 91
+      },
+      {
+        "name": "witnessEntries",
+        "optional": true,
+        "type": "SpecialPowerWitness[]",
+        "line": 93
+      },
+      {
+        "name": "executionDate",
+        "optional": false,
+        "type": "string",
+        "line": 94
+      },
+      {
+        "name": "executionPlace",
+        "optional": false,
+        "type": "string",
+        "line": 95
+      },
+      {
+        "name": "principalTitle",
+        "optional": false,
+        "type": "string",
+        "line": 96
+      },
+      {
+        "name": "principalName",
+        "optional": false,
+        "type": "string",
+        "line": 97
+      },
+      {
+        "name": "principalRelationType",
+        "optional": false,
+        "type": "string",
+        "line": 98
+      },
+      {
+        "name": "principalRelationName",
+        "optional": false,
+        "type": "string",
+        "line": 99
+      },
+      {
+        "name": "principalAge",
+        "optional": false,
+        "type": "string",
+        "line": 100
+      },
+      {
+        "name": "principalAddressLine1",
+        "optional": false,
+        "type": "string",
+        "line": 101
+      },
+      {
+        "name": "principalAddressLine2",
+        "optional": false,
+        "type": "string",
+        "line": 102
+      },
+      {
+        "name": "attorneyTitle",
+        "optional": false,
+        "type": "string",
+        "line": 103
+      },
+      {
+        "name": "attorneyName",
+        "optional": false,
+        "type": "string",
+        "line": 104
+      },
+      {
+        "name": "attorneyRelationType",
+        "optional": false,
+        "type": "string",
+        "line": 105
+      },
+      {
+        "name": "attorneyRelationName",
+        "optional": false,
+        "type": "string",
+        "line": 106
+      },
+      {
+        "name": "attorneyAge",
+        "optional": false,
+        "type": "string",
+        "line": 107
+      },
+      {
+        "name": "attorneyAddressLine1",
+        "optional": false,
+        "type": "string",
+        "line": 108
+      },
+      {
+        "name": "attorneyAddressLine2",
+        "optional": false,
+        "type": "string",
+        "line": 109
+      },
+      {
+        "name": "appellantName",
+        "optional": false,
+        "type": "string",
+        "line": 110
+      },
+      {
+        "name": "appealNumber",
+        "optional": false,
+        "type": "string",
+        "line": 111
+      },
+      {
+        "name": "authorityName",
+        "optional": false,
+        "type": "string",
+        "line": 112
+      },
+      {
+        "name": "authorityShortName",
+        "optional": false,
+        "type": "string",
+        "line": 113
+      },
+      {
+        "name": "authorityLocation",
+        "optional": false,
+        "type": "string",
+        "line": 114
+      },
+      {
+        "name": "respondentOrdinal",
+        "optional": false,
+        "type": "string",
+        "line": 115
+      },
+      {
+        "name": "absenceReason",
+        "optional": false,
+        "type": "string",
+        "line": 116
+      },
+      {
+        "name": "propertyNumber",
+        "optional": false,
+        "type": "string",
+        "line": 117
+      },
+      {
+        "name": "measurement",
+        "optional": false,
+        "type": "string",
+        "line": 118
+      },
+      {
+        "name": "boundaryEast",
+        "optional": false,
+        "type": "string",
+        "line": 119
+      },
+      {
+        "name": "boundaryWest",
+        "optional": false,
+        "type": "string",
+        "line": 120
+      },
+      {
+        "name": "boundarySouth",
+        "optional": false,
+        "type": "string",
+        "line": 121
+      },
+      {
+        "name": "boundaryNorth",
+        "optional": false,
+        "type": "string",
+        "line": 122
+      },
+      {
+        "name": "witness1Name",
+        "optional": false,
+        "type": "string",
+        "line": 123
+      },
+      {
+        "name": "witness2Name",
+        "optional": false,
+        "type": "string",
+        "line": 124
+      },
+      {
+        "name": "stampPaperSpace",
+        "optional": false,
+        "type": "'yes' | 'no'",
+        "line": 125
+      }
+    ]
+  },
+  {
+    "agreement": "spa",
+    "source": "shared/specialPowerOfAttorney.ts",
+    "name": "SpecialPowerParty",
+    "members": [
+      {
+        "name": "title",
+        "optional": false,
+        "type": "string",
+        "line": 129
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 130
+      },
+      {
+        "name": "relationType",
+        "optional": false,
+        "type": "string",
+        "line": 131
+      },
+      {
+        "name": "relationName",
+        "optional": false,
+        "type": "string",
+        "line": 132
+      },
+      {
+        "name": "age",
+        "optional": false,
+        "type": "string",
+        "line": 133
+      },
+      {
+        "name": "addressLine1",
+        "optional": false,
+        "type": "string",
+        "line": 134
+      },
+      {
+        "name": "addressLine2",
+        "optional": false,
+        "type": "string",
+        "line": 135
+      }
+    ]
+  },
+  {
+    "agreement": "spa",
+    "source": "shared/specialPowerOfAttorney.ts",
+    "name": "SpecialPowerWitness",
+    "members": [
+      {
+        "name": "id",
+        "optional": false,
+        "type": "string",
+        "line": 137
+      },
+      {
+        "name": "name",
+        "optional": false,
+        "type": "string",
+        "line": 137
+      }
+    ]
+  }
+]

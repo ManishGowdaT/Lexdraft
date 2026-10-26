@@ -1,0 +1,49 @@
+{
+  "stampPaperSpace": "no",
+  "execution": {
+    "executionDate": "2026-10-20"
+  },
+  "author1": {
+    "title": "Sri.",
+    "fullName": "Synthetic Audit Person",
+    "relationType": "S/o.",
+    "relationName": "Synthetic Audit Person",
+    "address": "Synthetic audit address, Bengaluru, Karnataka"
+  },
+  "author2": {
+    "title": "Sri.",
+    "fullName": "Synthetic Audit Person",
+    "relationType": "S/o.",
+    "relationName": "Synthetic Audit Person",
+    "address": "Synthetic audit address, Bengaluru, Karnataka"
+  },
+  "corpus": {
+    "amountNumeric": 1000,
+    "amountWords": "1000"
+  },
+  "trust": {
+    "name": "Synthetic Audit Person",
+    "officeAddress": "Synthetic audit address, Bengaluru, Karnataka"
+  },
+  "governance": {
+    "minTrustees": 2,
+    "maxTrustees": 5,
+    "meetingIntervalMonths": 3,
+    "noticeDays": 7,
+    "quorumNumber": 2
+  },
+  "accountingPeriod": {
+    "useStandardPeriod": true
+  },
+  "trusteeSignatures": [],
+  "witnesses": [
+    {
+      "slot": 1000,
+      "name": "Synthetic Audit Person"
+    },
+    {
+      "slot": 1000,
+      "name": "Synthetic Audit Person"
+    }
+  ]
+}

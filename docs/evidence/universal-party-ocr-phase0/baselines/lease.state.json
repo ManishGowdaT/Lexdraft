@@ -1,0 +1,53 @@
+{
+  "execution": {
+    "executionDate": "2026-10-20",
+    "stampPaperSpace": "no"
+  },
+  "lessor": {
+    "salutation": "Sri.",
+    "fullName": "Synthetic Audit Person",
+    "relationLine": "Audit example",
+    "relationType": "S/o",
+    "relationName": "Synthetic Audit Person",
+    "age": "35",
+    "address": "Synthetic audit address, Bengaluru, Karnataka",
+    "mobile": "9000000000"
+  },
+  "lessee": {
+    "salutation": "Sri.",
+    "fullName": "Synthetic Audit Person",
+    "relationLine": "Audit example",
+    "relationType": "S/o",
+    "relationName": "Synthetic Audit Person",
+    "age": "35",
+    "address": "Synthetic audit address, Bengaluru, Karnataka",
+    "mobile": "9000000000"
+  },
+  "premises": {
+    "premisesAddress": "Synthetic audit address, Bengaluru, Karnataka",
+    "premisesComposition": "Audit example"
+  },
+  "term": {
+    "termYears": "Audit example",
+    "occupationDate": "2026-10-20"
+  },
+  "financials": {
+    "totalLeaseAmount": "1000",
+    "totalLeaseAmountWords": "1000",
+    "payments": []
+  },
+  "utilities": {
+    "useStandardUtilitiesClause": false,
+    "additionalClauses": []
+  },
+  "schedule": {
+    "buildingDescription": "Synthetic audit address, Bengaluru, Karnataka",
+    "eastWestMeasurement": "Audit example",
+    "northSouthMeasurement": "Audit example",
+    "boundaryEast": "Audit example",
+    "boundaryWest": "Audit example",
+    "boundaryNorth": "Audit example",
+    "boundarySouth": "Audit example"
+  },
+  "witnesses": []
+}

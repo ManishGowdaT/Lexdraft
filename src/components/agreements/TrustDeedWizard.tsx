@@ -2,6 +2,7 @@ import { NumericInput } from '../common/NumericInput';
 import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
 import { agreementInputErrors } from '../../utils/agreementInputErrors';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
+import { StaffPartyAutofillProvider, PartyUploadButton } from '../document-autofill/PartnerPartyAutofill';
 import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -38,7 +39,7 @@ const trustFieldPreviewTarget = (path: TrustFieldPath): { fieldKey?: string; tar
 
 const cloneDefaultState = (): TrustWizardState => structuredClone(DEFAULT_TRUST_STATE);
 
-const trustAuthorRows = (state: TrustWizardState): TrustAuthor[] => state.authors?.length ? state.authors : [state.author1, state.author2];
+const trustAuthorRows = (state: TrustWizardState): TrustAuthor[] => (state.authors?.length ? state.authors : [state.author1, state.author2]).map((row, index) => ({ ...row, id: row.id || `author-${index + 1}` }));
 const trustTrusteeRows = (state: TrustWizardState): TrustNamedSigner[] => state.trustees ?? [1, 2, 3, 4, 5].map(slot => ({ id: `trustee-${slot}`, name: state.trusteeSignatures.find(item => item.slot === slot)?.name ?? '' }));
 const trustWitnessRows = (state: TrustWizardState): TrustNamedSigner[] => state.witnessEntries ?? [1, 2].map(slot => ({ id: `witness-${slot}`, name: state.witnesses.find(item => item.slot === slot)?.name ?? '' }));
 
@@ -64,7 +65,7 @@ const TrustAuthorsRepeater: React.FC<{
         : <input data-trust-path={field(key)} value={author[key]} onFocus={() => onFocusField(field(key === 'fullName' ? 'full_name' : 'relation_name'))} onChange={event => update(index, { [key]: event.target.value })} className={`${inputClass} mt-1`} />}</label>;
       return <fieldset key={author.id || `author-${index}`} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
         <legend className="sr-only">Author {index + 1}</legend>
-        <div className="flex items-center justify-between"><h4 className="font-semibold">Author {index + 1}</h4>{values.length > 1 && <button type="button" aria-label={`Remove Author ${index + 1}`} onClick={() => remove(index)} className="rounded-md p-2 text-slate-500 hover:text-rose-600"><Trash2 size={16} /></button>}</div>
+        <div className="flex items-center justify-between"><h4 className="font-semibold">Author {index + 1}</h4><PartyUploadButton scopeId="authors" instanceId={author.id || `author-${index + 1}`} label={`Author ${index + 1}`} />{values.length > 1 && <button type="button" aria-label={`Remove Author ${index + 1}`} onClick={() => remove(index)} className="rounded-md p-2 text-slate-500 hover:text-rose-600"><Trash2 size={16} /></button>}</div>
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
           <label className="block text-sm font-semibold">Salutation *<select data-trust-path={field('title')} value={author.title} onFocus={() => onFocusField(field('title'))} onChange={event => update(index, { title: event.target.value })} className={`${inputClass} mt-1`}><option value="">Select...</option>{['Sri.', 'Smt.', 'Mr.', 'Mrs.', 'Ms.'].map(title => <option key={title}>{title}</option>)}</select></label>
           {text('fullName', 'Full name')}
@@ -99,7 +100,7 @@ const TrustNamesRepeater: React.FC<{
       const path = `${root}.${index}.name`;
       return <div key={row.id} className="flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-3">
         <label className="min-w-0 flex-1 text-sm font-semibold">{noun} {index + 1} name{noun === 'Witness' && index < 2 ? ' *' : ''}<input data-trust-path={path} value={row.name} onFocus={() => onFocusField(noun === 'Trustee' ? `trustees.${index}.name` : index < 2 ? `witness_${index + 1}.name` : path)} onChange={event => onChange(values.map((item, rowIndex) => rowIndex === index ? { ...item, name: event.target.value } : item))} className={`${inputClass} mt-1`} />{errors[path] && <span role="alert" className="mt-1 block text-xs text-rose-700">{errors[path]}</span>}{noun === 'Witness' && index < 2 && errors[`witnesses.${index + 1}.name`] && <span role="alert" className="mt-1 block text-xs text-rose-700">{errors[`witnesses.${index + 1}.name`]}</span>}</label>
-        {values.length > minRows && <button type="button" aria-label={`Remove ${noun.toLowerCase()} ${index + 1}`} onClick={() => { if (row.name.trim() && !window.confirm(`Remove ${noun.toLowerCase()} ${index + 1} and its name?`)) return; onChange(values.filter((_, rowIndex) => rowIndex !== index)); }} className="rounded-md p-2 text-slate-500 hover:text-rose-600"><Trash2 size={16} /></button>}
+        <PartyUploadButton scopeId={noun === 'Trustee' ? 'trustees' : 'witnesses'} instanceId={row.id} label={`${noun} ${index + 1}`} />{values.length > minRows && <button type="button" aria-label={`Remove ${noun.toLowerCase()} ${index + 1}`} onClick={() => { if (row.name.trim() && !window.confirm(`Remove ${noun.toLowerCase()} ${index + 1} and its name?`)) return; onChange(values.filter((_, rowIndex) => rowIndex !== index)); }} className="rounded-md p-2 text-slate-500 hover:text-rose-600"><Trash2 size={16} /></button>}
       </div>;
     })}
     {(!maxRows || values.length < maxRows) && <button type="button" onClick={() => onChange([...values, { id: `${noun.toLowerCase()}-${crypto.randomUUID?.() ?? Date.now()}`, name: '' }])} className="inline-flex items-center gap-2 rounded-lg border border-emerald-600 px-3 py-2 text-sm font-semibold text-emerald-700"><Plus size={15} /> Add {noun}</button>}
@@ -546,6 +547,8 @@ export const TrustDeedWizard: React.FC = () => {
 
   return <div onBlurCapture={agreementBlurValidation('trust', state, setErrors)} className="flex h-full max-h-full flex-col overflow-hidden bg-slate-50 text-slate-900">
       {clientPrefill.control}
+      <StaffPartyAutofillProvider agreement="trust" templateId="tpl_trust_deed" state={{ ...state, authors: trustAuthorRows(state), trustees: trustTrusteeRows(state), witnessEntries: trustWitnessRows(state) }} getState={() => ({ ...stateRef.current, authors: trustAuthorRows(stateRef.current), trustees: trustTrusteeRows(stateRef.current), witnessEntries: trustWitnessRows(stateRef.current) })}
+        onApply={next => { stateRef.current = next; setState(next); setErrors({}); }} >
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2]">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3 sm:px-6">
         <div><p className="text-xs font-bold uppercase tracking-widest text-blue-700">Guided Legal Template</p><h1 className="text-xl font-bold">Trust Deed</h1><p className="mt-1 text-sm text-slate-600">Enter the trust details and review the live deed as you work.</p></div>
@@ -649,7 +652,8 @@ export const TrustDeedWizard: React.FC = () => {
         </div>}
       </aside>
     </div>
-  </div>;
+  </StaffPartyAutofillProvider>
+    </div>;
 };
 
 export default TrustDeedWizard;

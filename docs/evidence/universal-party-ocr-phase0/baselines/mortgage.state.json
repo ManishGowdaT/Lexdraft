@@ -1,0 +1,60 @@
+{
+  "execution": {
+    "day": "20",
+    "month": "10",
+    "year": "2026"
+  },
+  "mortgagor": {
+    "title": "Sri.",
+    "fullName": "Synthetic Audit Person",
+    "relationType": "S/o.",
+    "relationName": "Synthetic Audit Person",
+    "occupation": "Audit example",
+    "ageYears": 35,
+    "address": "Synthetic audit address, Bengaluru, Karnataka"
+  },
+  "mortgagee": {
+    "title": "Sri.",
+    "fullName": "Synthetic Audit Person",
+    "relationType": "S/o.",
+    "relationName": "Synthetic Audit Person",
+    "occupation": "Audit example",
+    "ageYears": 35,
+    "address": "Synthetic audit address, Bengaluru, Karnataka"
+  },
+  "property": {
+    "number": "Audit example",
+    "name": "Synthetic Audit Person",
+    "location": "Audit example",
+    "acquisitionMode": "Audit example",
+    "measurement": "Audit example",
+    "boundaryEast": "Audit example",
+    "boundaryWest": "Audit example",
+    "boundarySouth": "Audit example",
+    "boundaryNorth": "Audit example",
+    "marketValueNumeric": 1000,
+    "marketValueWords": "Audit example"
+  },
+  "loan": {
+    "purpose": "Audit example",
+    "amountNumeric": 1000,
+    "amountWords": "1000"
+  },
+  "repayment": {
+    "dueDate": "2026-10-20",
+    "installmentDay": "Audit example"
+  },
+  "interest": {
+    "rate": "Audit example",
+    "day": "Audit example",
+    "month": "Audit example"
+  },
+  "insurance": {
+    "coverAmount": 1000
+  },
+  "witnesses": {
+    "witness1Name": "Synthetic Audit Person",
+    "witness2Name": "Synthetic Audit Person",
+    "stampPaperSpace": "no"
+  }
+}
