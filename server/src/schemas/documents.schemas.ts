@@ -1,17 +1,18 @@
 import { z } from 'zod';
+import { requiredTypeError } from './zod-compat';
 import { DocumentLanguage } from '../../../shared/localization/types';
 import { intakePrefillSchema } from './client-intake.schemas';
 
 export const generateDocumentSchema = z.object({
   intakePrefill: intakePrefillSchema.optional(),
   templateId: z
-    .string({ required_error: 'Template ID is required.' })
+    .string(requiredTypeError('string', 'Template ID is required.'))
     .min(1, 'Template ID is required.'),
   clientId: z
-    .string({ required_error: 'Client ID is required.' })
+    .string(requiredTypeError('string', 'Client ID is required.'))
     .min(1, 'Client ID is required.'),
   matterId: z
-    .string({ required_error: 'Matter ID is required.' })
+    .string(requiredTypeError('string', 'Matter ID is required.'))
     .min(1, 'Matter ID is required.'),
   taskId: z
     .string()
@@ -56,7 +57,7 @@ export type GenerateDocumentInput = z.infer<typeof generateDocumentSchema>;
 export const saveDraftSchema = z.object({
   intakePrefill: intakePrefillSchema.optional(),
   content: z
-    .string({ required_error: 'Document content is required.' })
+    .string(requiredTypeError('string', 'Document content is required.'))
     .min(1, 'Document content cannot be empty.'),
   variables: z
     .record(z.string(), z.string())

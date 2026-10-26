@@ -28,9 +28,7 @@ export const rewriteRequestSchema = z.object({
     .min(5, 'Selected text must be at least 5 characters')
     .max(10000, 'Selected text must be under 10,000 characters'),
   action: z.enum(REWRITE_ACTIONS, {
-    errorMap: () => ({
-      message: `action must be one of: ${REWRITE_ACTIONS.join(', ')}`,
-    }),
+    error: `action must be one of: ${REWRITE_ACTIONS.join(', ')}`,
   }),
   context: z.string().max(2000).optional(),
   documentType: z.string().max(200).optional(),

@@ -3,7 +3,7 @@ import { assertAnswerEnvelope } from '../../../shared/clientIntake/submission';
 
 const id = z.string().trim().min(1).max(150);
 const revision = z.number().int().min(0).max(2147483646);
-export const intakeAnswersSchema = z.record(z.unknown()).superRefine((value, ctx) => {
+export const intakeAnswersSchema = z.record(z.string(), z.unknown()).superRefine((value, ctx) => {
   try { assertAnswerEnvelope(value); } catch (e) { ctx.addIssue({ code: 'custom', message: (e as Error).message }); }
 });
 export const intakeBuilderSchema = z.object({

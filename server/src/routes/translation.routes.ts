@@ -78,7 +78,7 @@ const TranslateRequestSchema = z.object({
   templateId:      z.string().min(1).max(64),
   templateVersion: z.string().min(1).max(32).default('latest'),
   fields: z
-    .record(z.string().max(MAX_VALUE_LENGTH))
+    .record(z.string(), z.string().max(MAX_VALUE_LENGTH))
     .refine(
       (f) => Object.keys(f).length <= MAX_FIELD_COUNT,
       { message: `A maximum of ${MAX_FIELD_COUNT} fields may be translated per request.` }
@@ -121,7 +121,7 @@ router.post(
       const parsed = TranslateRequestSchema.safeParse(req.body);
       if (!parsed.success) {
         throw new AppError(
-          `Validation error: ${parsed.error.errors.map((e) => e.message).join('; ')}`,
+          `Validation error: ${parsed.error.issues.map((e) => e.message).join('; ')}`,
           400
         );
       }

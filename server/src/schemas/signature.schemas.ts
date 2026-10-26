@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { enumError } from './zod-compat';
 
 export const submitSignatureSchema = z.object({
   params: z.object({
@@ -6,7 +7,9 @@ export const submitSignatureSchema = z.object({
   }),
   body: z.object({
     signatureType: z.enum(['DRAWN', 'UPLOADED', 'DIGITAL_CERTIFICATE'], {
-      required_error: 'Valid signatureType is required (DRAWN, UPLOADED, or DIGITAL_CERTIFICATE).'
+      error: enumError(['DRAWN', 'UPLOADED', 'DIGITAL_CERTIFICATE'], {
+        required: 'Valid signatureType is required (DRAWN, UPLOADED, or DIGITAL_CERTIFICATE).'
+      })
     }),
     signatureData: z.string().optional()
   }).refine((data) => {
