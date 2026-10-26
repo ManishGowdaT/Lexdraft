@@ -1,3 +1,4 @@
+import { assertTemplateAccess } from '../services/template-access.service';
 import { WorkflowTask, TaskStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { CreateTaskInput } from '../schemas/clients-matters-tasks.schemas';
@@ -83,7 +84,9 @@ export const createTask = async (
   assignedById: string,
   organizationId: string
 ): Promise<WorkflowTask> => {
-  return prisma.workflowTask.create({
+  return prisma.$transaction(async tx => {
+    if (!data.documentId) await assertTemplateAccess(data.assigneeId, organizationId, data.templateId, tx, true);
+    return tx.workflowTask.create({
     data: {
       templateId: data.templateId,
       documentId: data.documentId || null,
@@ -106,6 +109,7 @@ export const createTask = async (
       matter: { select: { id: true, title: true, matterCode: true } },
       template: { select: { id: true, name: true, category: true } }
     }
+  });
   });
 };
 

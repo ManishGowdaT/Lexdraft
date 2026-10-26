@@ -7,6 +7,12 @@ generator client {
   provider = "prisma-client-js"
 }
 
+enum TemplateAccessMode {
+  ALL
+  SELECTED
+  NONE
+}
+
 enum UserRole {
   BOSS
   EMPLOYEE
@@ -233,6 +239,9 @@ model User {
   status                   String                    @default("online") // "online" | "offline"
   canInviteClients         Boolean                   @default(true)
   canDownloadDocuments     Boolean                   @default(true)
+  templateAccessMode       TemplateAccessMode        @default(NONE)
+  templateCategoryKeys     String[]                  @default([])
+  templateAccessRevision   Int                       @default(0)
   organizationId           String
   organization             Organization              @relation(fields: [organizationId], references: [id])
   refreshTokens            RefreshToken[]

@@ -30,6 +30,7 @@ export const initializeSessionOnce = (boundary: AuthSessionBoundaryRequest = AUT
           avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
           status: 'online',
           canInviteClients: role === 'client' ? false : user.canInviteClients !== false,
+          templateAccessMode: user.templateAccessMode, templateCategoryKeys: user.templateCategoryKeys, templateAccessRevision: user.templateAccessRevision,
           canDownloadDocuments: role === 'client' ? false : user.canDownloadDocuments !== false
         };
       } catch (error) {

@@ -1,3 +1,5 @@
+import { templateIsAllowed } from '../../../shared/templateCategories';
+import { generatorCategory, generatorCategoryTabs, compareGeneratorCards } from '../../utils/generatorCategories';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { legacyIntakeError } from '../../../shared/legacyIntakeValidation';
@@ -115,7 +117,6 @@ export const DocumentGenerator: React.FC = () => {
     setActiveTab('lease_agreement_wizard');
   };
 
-  const generatorCategories = ['All', 'Real Estate', 'Corporate', 'IP & Tech', 'Employment', 'Litigation', 'General'];
   const staticGuidedCards = [
     { id: 'tpl_house_rental', title: 'Residential House Rental Agreement (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step interactive wizard for House Rental Agreements in India with live side-by-side preview and auto-scroll alignment.', onOpen: () => setActiveTab('house_rental_wizard') },
     { id: 'tpl_agreement_of_sale', title: 'Agreement of Sale (Guided Wizard)', category: 'Real Estate', description: 'Step-by-step wizard for Indian Agreements of Sale with title history, payment schedule, property schedule, and live preview.', onOpen: () => setActiveTab('agreement_of_sale_wizard') },
@@ -130,12 +131,12 @@ export const DocumentGenerator: React.FC = () => {
   const generatorSelectionCards: GeneratorSelectionCard[] = [
     ...staticGuidedCards.map(card => {
       const template = templates.find(item => item.id === card.id);
-      return { ...card, category: template?.category || card.category, version: template?.version || '1.0', guided: true, actionLabel: 'Start Guided Wizard' };
+      return { ...card, category: generatorCategory({ id: card.id, category: template?.category || card.category }), version: template?.version || '1.0', guided: true, actionLabel: 'Start Guided Wizard' };
     }),
     ...(spaTemplate ? [{
       id: spaTemplate.id,
       title: 'Special Power of Attorney',
-      category: spaTemplate.category,
+      category: generatorCategory(spaTemplate),
       version: spaTemplate.version,
       description: 'Guided execution, party, case, and property details with a live document preview.',
       guided: true,
@@ -145,7 +146,7 @@ export const DocumentGenerator: React.FC = () => {
     ...templates.filter(template => isGeneratorTemplate(template) && !isGuidedWizardTemplate(template)).map(template => ({
       id: template.id,
       title: template.name,
-      category: template.category,
+      category: generatorCategory(template),
       version: template.version,
       description: template.description,
       guided: false,
@@ -153,8 +154,17 @@ export const DocumentGenerator: React.FC = () => {
       onOpen: () => { setActiveTemplateId(template.id); setSelectedTemplateId(template.id); setStep(2); },
     })),
   ];
+  if (currentUser.role === 'employee') {
+    for (let i = generatorSelectionCards.length - 1; i >= 0; i--) {
+      const card = generatorSelectionCards[i];
+      if (!templateIsAllowed(currentUser, { id: card.id, name: card.title, category: card.category })) generatorSelectionCards.splice(i, 1);
+    }
+  }
+  generatorSelectionCards.sort(compareGeneratorCards);
+  const generatorCategories = generatorCategoryTabs(generatorSelectionCards).filter(category => currentUser.role !== 'employee' || category === 'All' || generatorSelectionCards.some(card => card.category === category));
+  const effectiveCategory = generatorCategories.includes(selectedCategory) ? selectedCategory : 'All';
   const filteredGeneratorCards = generatorSelectionCards.filter(card => {
-    const matchesCategory = selectedCategory === 'All' || card.category === selectedCategory;
+    const matchesCategory = effectiveCategory === 'All' || card.category === effectiveCategory;
     const query = searchFilter.trim().toLowerCase();
     const matchesSearch = !query || card.title.toLowerCase().includes(query) || card.description.toLowerCase().includes(query);
     return matchesCategory && matchesSearch;
@@ -635,7 +645,7 @@ export const DocumentGenerator: React.FC = () => {
               Select Legal Template
             </h2>
             <span className="text-xs text-slate-400 font-normal">
-              {templates.filter(t => isGeneratorTemplate(t) && !isGuidedWizardTemplate(t)).length + guidedWizardTemplateIds.length + templates.filter(t => t.documentType === 'special_power_of_attorney' && isGeneratorTemplate(t)).length} templates available
+              {generatorSelectionCards.length} templates available
             </span>
           </div>
 
@@ -646,7 +656,8 @@ export const DocumentGenerator: React.FC = () => {
                   key={category}
                   type="button"
                   onClick={() => setSelectedCategory(category)}
-                  className={`shrink-0 cursor-pointer font-sohne text-xs uppercase tracking-wider transition-colors ${selectedCategory === category
+                  aria-pressed={effectiveCategory === category}
+                  className={`shrink-0 cursor-pointer font-sohne text-xs uppercase tracking-wider transition-colors ${effectiveCategory === category
                     ? 'font-semibold text-ink-black underline underline-offset-4 dark:text-white'
                     : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
                 >{category}</button>

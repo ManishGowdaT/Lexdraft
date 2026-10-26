@@ -492,7 +492,7 @@ export const findAllCustomizationRequests = async (
       template: { organizationId }
     },
     include: {
-      template: { select: { id: true, name: true, version: true } },
+      template: { select: { id: true, name: true, version: true, category: true, documentType: true } },
       requestedBy: { select: { id: true, name: true } }
     },
     orderBy: { timestamp: 'desc' }

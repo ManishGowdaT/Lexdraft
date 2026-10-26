@@ -1,3 +1,4 @@
+import { assertTemplateAccess } from './template-access.service';
 import { AppError } from '../middlewares/errorHandler';
 import {
   findAllTemplates,
@@ -151,6 +152,7 @@ export const submitCustomizationRequest = async (
   requestedById: string,
   organizationId: string
 ) => {
+  await assertTemplateAccess(requestedById, organizationId, data.templateId);
   // 1. Verify template exists and is active
   const template = await prisma.legalTemplate.findFirst({
     where: { id: data.templateId, organizationId },

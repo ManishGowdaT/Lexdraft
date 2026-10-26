@@ -30,7 +30,8 @@ const mapUser = (u: any): User => ({
   avatar: u.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name)}&background=0F172A&color=fff`,
   status: (u.status || 'online') as 'online' | 'offline',
   canInviteClients: u.canInviteClients !== false,
-  canDownloadDocuments: u.canDownloadDocuments !== false
+  templateAccessMode: u.templateAccessMode, templateCategoryKeys: u.templateCategoryKeys, templateAccessRevision: u.templateAccessRevision,
+        canDownloadDocuments: u.canDownloadDocuments !== false
 });
 
 const mapTemplate = (t: any): LegalTemplate => ({

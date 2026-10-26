@@ -1,3 +1,4 @@
+import { LawyerAgreementAccess } from './LawyerAgreementAccess';
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
@@ -546,6 +547,7 @@ export const SettingsView: React.FC = () => {
                       <div className="flex flex-wrap items-center justify-start gap-3 sm:justify-end">
                         {member.role === 'employee' && currentUser.role === 'boss' && (
                           <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-500">
+                            <LawyerAgreementAccess userId={member.id} name={member.name} />
                             {(['canInviteClients', 'canDownloadDocuments'] as const).map((permission) => {
                               const enabled = member[permission] !== false;
                               const label = permission === 'canInviteClients' ? 'Client invitations' : 'Document downloads';

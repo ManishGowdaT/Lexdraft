@@ -1,3 +1,4 @@
+import { templateIsAllowed } from '../../shared/templateCategories';
 import type { IntakePrefillReceipt } from '../../shared/clientIntake/types';
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useLocation, useNavigate, type NavigateOptions } from 'react-router';
@@ -313,6 +314,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (sessionGeneration === authSessionGenerationRef.current) setDocuments(fetchedDocuments);
   };
 
+  // Revalidate mutable agreement grants across tabs without changing auth/session boundaries.
+  useEffect(() => {
+    if (!isAuthenticated || currentUser.role !== 'employee') return;
+    let active = true;
+    let pending = false;
+    const generation = authSessionGenerationRef.current;
+    const refreshScope = async () => {
+      if (pending || document.visibilityState === 'hidden') return;
+      pending = true;
+      try {
+        const response = await api.get('/auth/me/template-access');
+        if (!active || generation !== authSessionGenerationRef.current) return;
+        const access = response.data;
+        if (!['ALL', 'SELECTED', 'NONE'].includes(access?.templateAccessMode) || !Array.isArray(access.templateCategoryKeys)) throw new Error('Agreement access is unavailable.');
+        setCurrentUser(previous => ({ ...previous, ...access }));
+        setTemplatesState(previous => previous.filter(template => templateIsAllowed(access, template)));
+        const fresh = await dataRepository.getTemplates();
+        if (active && generation === authSessionGenerationRef.current) setTemplatesState(fresh.filter(template => templateIsAllowed(access, template)));
+      } catch {
+        if (active && generation === authSessionGenerationRef.current) {
+          setCurrentUser(previous => ({ ...previous, templateAccessMode: 'NONE', templateCategoryKeys: [] }));
+          setTemplatesState([]);
+        }
+      } finally { pending = false; }
+    };
+    const onFocus = () => { void refreshScope(); };
+    void refreshScope();
+    window.addEventListener('focus', onFocus);
+    const interval = window.setInterval(onFocus, 30000);
+    return () => { active = false; window.clearInterval(interval); window.removeEventListener('focus', onFocus); };
+  }, [isAuthenticated, currentUser.id, currentUser.role]);
+
   // Sync theme
   useEffect(() => {
     localStorage.setItem('lexdraft_theme', JSON.stringify(theme));
@@ -548,6 +581,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         avatar: user.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=0F172A&color=fff`,
         status: 'online',
         canInviteClients: user.role === 'CLIENT' ? false : user.canInviteClients !== false,
+        templateAccessMode: user.templateAccessMode, templateCategoryKeys: user.templateCategoryKeys, templateAccessRevision: user.templateAccessRevision,
         canDownloadDocuments: user.role === 'CLIENT' ? false : user.canDownloadDocuments !== false
       };
 
