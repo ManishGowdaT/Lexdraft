@@ -1,3 +1,4 @@
+import { ownTemplateAccess, readLawyerTemplateAccess, writeLawyerTemplateAccess } from '../controllers/template-access.controller';
 import { Router } from 'express';
 import { login, refresh, logout, me, getUsers, patchUserActionPermissions, patchOrganizationLawyerLimit, getOrganizationPickupLocation, patchOrganizationPickupLocation, deleteOrganizationLawyer } from '../controllers/auth.controller';
 import { forgotPassword, validateResetTokenHandler, resetPasswordHandler } from '../controllers/password-reset.controller';
@@ -42,6 +43,9 @@ router.post('/client/resend-verification', emailVerificationRateLimiter, validat
  * Protected. Returns current user profile from the database.
  */
 router.get('/me', authenticate, me);
+router.get('/me/template-access', authenticate, authorize('BOSS', 'EMPLOYEE'), ownTemplateAccess);
+router.get('/users/:id/template-access', authenticate, authorize('BOSS'), readLawyerTemplateAccess);
+router.patch('/users/:id/template-access', authenticate, authorize('BOSS'), writeLawyerTemplateAccess);
 
 /**
  * GET /api/auth/users

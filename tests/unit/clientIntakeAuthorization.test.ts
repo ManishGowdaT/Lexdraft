@@ -21,7 +21,7 @@ describe('Phase 6 staff authority and tampered provenance', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     db.$transaction.mockImplementation(fn => fn(db));
-    db.user.findFirst.mockImplementation(({ where }) => ({ id: where.id, role: where.id === 'partner' ? 'BOSS' : 'EMPLOYEE' }));
+    db.user.findFirst.mockImplementation(({ where }) => ({ id: where.id, role: where.id === 'partner' ? 'BOSS' : 'EMPLOYEE', templateAccessMode: 'ALL', templateCategoryKeys: [] }));
     db.legalTemplate.findFirst.mockResolvedValue({ id: 'tpl_house_rental', organizationId: 'org', status: 'active', version: '1.0', contentTemplate: '<p>Fixture</p>', variables: [] });
     db.clientIntakeConfiguration.findFirst.mockResolvedValue(null);
     const d = (await getIntakeBuilder(partner, 'tpl_house_rental')).discovery;

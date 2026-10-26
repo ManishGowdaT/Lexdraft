@@ -92,7 +92,8 @@ export const loginUser = async (
       ...(user.role === UserRole.CLIENT ? {} : {
         organizationId: user.organizationId,
         canInviteClients: user.canInviteClients,
-        canDownloadDocuments: user.canDownloadDocuments
+        templateAccessMode: user.templateAccessMode, templateCategoryKeys: user.templateCategoryKeys, templateAccessRevision: user.templateAccessRevision,
+    canDownloadDocuments: user.canDownloadDocuments
       })
     }
   };
@@ -312,6 +313,7 @@ export const getCurrentUser = async (userId: string): Promise<Record<string, unk
     status: user.status,
     organizationId: user.organizationId,
     canInviteClients: user.canInviteClients,
+    templateAccessMode: user.templateAccessMode, templateCategoryKeys: user.templateCategoryKeys, templateAccessRevision: user.templateAccessRevision,
     canDownloadDocuments: user.canDownloadDocuments,
     organization: {
       id: org.id,
@@ -348,6 +350,7 @@ export const listOrganizationUsers = async (organizationId: string): Promise<Rec
     avatarUrl: user.avatarUrl,
     status: user.status,
     canInviteClients: user.canInviteClients,
+    templateAccessMode: user.templateAccessMode, templateCategoryKeys: user.templateCategoryKeys, templateAccessRevision: user.templateAccessRevision,
     canDownloadDocuments: user.canDownloadDocuments
   }));
 };
@@ -363,6 +366,7 @@ export const updateUserActionPermissions = async (
     id: user.id, name: user.name, email: user.email, role: user.role,
     title: user.title, avatarUrl: user.avatarUrl, status: user.status,
     canInviteClients: user.canInviteClients,
+    templateAccessMode: user.templateAccessMode, templateCategoryKeys: user.templateCategoryKeys, templateAccessRevision: user.templateAccessRevision,
     canDownloadDocuments: user.canDownloadDocuments
   };
 };

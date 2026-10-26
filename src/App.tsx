@@ -1,3 +1,4 @@
+import { TemplateAccessBoundary } from './components/common/TemplateAccessBoundary';
 import React from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router';
 import { AppProvider, useApp } from './context/AppContext';
@@ -32,7 +33,7 @@ import { PaymentsDeliveryPage } from './components/delivery/PaymentsDeliveryPage
 import { TemplatePartnerReview } from './components/templates/TemplatePartnerReview';
 
 const MainContent: React.FC = () => {
-  const { activeTab, theme, currentUser, selectedTaskId } = useApp();
+  const { activeTab, theme, currentUser, selectedTaskId, selectedTemplateId, templates } = useApp();
   const isDark = theme === 'dark';
 
   const renderView = () => {
@@ -50,23 +51,23 @@ const MainContent: React.FC = () => {
       case 'document_generator':
         return <DocumentGenerator key={selectedTaskId || 'unassigned'} />;
       case 'house_rental_wizard':
-        return <HouseRentalWizard key={selectedTaskId || 'unassigned'} />;
+        return <TemplateAccessBoundary key={currentUser.id + ':' + (selectedTaskId || 'unassigned') + ':tpl_house_rental'} templateId="tpl_house_rental"><HouseRentalWizard key={selectedTaskId || 'unassigned'} /></TemplateAccessBoundary>;
       case 'agreement_of_sale_wizard':
-        return <AgreementOfSaleWizard key={selectedTaskId || 'unassigned'} />;
+        return <TemplateAccessBoundary key={currentUser.id + ':' + (selectedTaskId || 'unassigned') + ':tpl_agreement_of_sale'} templateId="tpl_agreement_of_sale"><AgreementOfSaleWizard key={selectedTaskId || 'unassigned'} /></TemplateAccessBoundary>;
       case 'release_deed_wizard':
-        return <ReleaseDeedWizard key={selectedTaskId || 'unassigned'} />;
+        return <TemplateAccessBoundary key={currentUser.id + ':' + (selectedTaskId || 'unassigned') + ':tpl_release_deed'} templateId="tpl_release_deed"><ReleaseDeedWizard key={selectedTaskId || 'unassigned'} /></TemplateAccessBoundary>;
       case 'gift_deed_wizard':
-        return <GiftDeedWizard key={selectedTaskId || 'unassigned'} />;
+        return <TemplateAccessBoundary key={currentUser.id + ':' + (selectedTaskId || 'unassigned') + ':tpl_gift_deed'} templateId="tpl_gift_deed"><GiftDeedWizard key={selectedTaskId || 'unassigned'} /></TemplateAccessBoundary>;
       case 'mortgage_deed_wizard':
-        return <MortgageDeedWizard key={selectedTaskId || 'unassigned'} />;
+        return <TemplateAccessBoundary key={currentUser.id + ':' + (selectedTaskId || 'unassigned') + ':tpl_simple_mortgage_deed'} templateId="tpl_simple_mortgage_deed"><MortgageDeedWizard key={selectedTaskId || 'unassigned'} /></TemplateAccessBoundary>;
       case 'trust_deed_wizard':
-        return <TrustDeedWizard key={selectedTaskId || 'unassigned'} />;
+        return <TemplateAccessBoundary key={currentUser.id + ':' + (selectedTaskId || 'unassigned') + ':tpl_trust_deed'} templateId="tpl_trust_deed"><TrustDeedWizard key={selectedTaskId || 'unassigned'} /></TemplateAccessBoundary>;
       case 'will_wizard':
-        return <WillWizard key={selectedTaskId || 'unassigned'} />;
+        return <TemplateAccessBoundary key={currentUser.id + ':' + (selectedTaskId || 'unassigned') + ':tpl_will'} templateId="tpl_will"><WillWizard key={selectedTaskId || 'unassigned'} /></TemplateAccessBoundary>;
       case 'lease_agreement_wizard':
-        return <LeaseAgreementWizard key={selectedTaskId || 'unassigned'} />;
+        return <TemplateAccessBoundary key={currentUser.id + ':' + (selectedTaskId || 'unassigned') + ':tpl_lease_agreement'} templateId="tpl_lease_agreement"><LeaseAgreementWizard key={selectedTaskId || 'unassigned'} /></TemplateAccessBoundary>;
       case 'special_power_of_attorney_wizard':
-        return <SpecialPowerOfAttorneyWizard key={selectedTaskId || 'unassigned'} />;
+        return <TemplateAccessBoundary key={currentUser.id + ':' + (selectedTaskId || 'unassigned') + ':spa'} templateId={selectedTemplateId || templates.find(template => template.documentType === 'special_power_of_attorney')?.id || null}><SpecialPowerOfAttorneyWizard key={selectedTaskId || 'unassigned'} /></TemplateAccessBoundary>;
       case 'template_partner_review':
         return <TemplatePartnerReview />;
       case 'documents':

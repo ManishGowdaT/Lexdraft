@@ -18,6 +18,9 @@ export interface User {
   status: 'online' | 'offline';
   canInviteClients?: boolean;
   canDownloadDocuments?: boolean;
+  templateAccessMode?: 'ALL' | 'SELECTED' | 'NONE';
+  templateCategoryKeys?: string[];
+  templateAccessRevision?: number;
 }
 
 export interface Client {

@@ -1,3 +1,4 @@
+import { filterTemplatesForActor } from '../services/template-access.service';
 import { DOCX_MIME, boundedWordExport } from '../services/wordExport.service';
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
@@ -67,7 +68,7 @@ export const getTemplates = async (
     await ensureWillTemplate(req.user!.organizationId);
     await ensureMortgageDeedTemplate(req.user!.organizationId);
     await ensureSpecialPowerOfAttorneyTemplate(req.user!.organizationId);
-    const templates = await listTemplates(req.user!.organizationId, status);
+    const templates = await filterTemplatesForActor(req.user!, await listTemplates(req.user!.organizationId, status));
     res.status(200).json({ status: 'success', data: { templates } });
   } catch (err) {
     next(err);
@@ -177,7 +178,9 @@ export const getCustomizationRequests = async (
         ? all
         : all.filter((r) => r.requestedBy.id === req.user!.userId);
 
-    res.status(200).json({ status: 'success', data: { requests } });
+    const visibleTemplates = await filterTemplatesForActor(req.user!, requests.map(request => request.template));
+    const allowedIds = new Set(visibleTemplates.map(template => template.id));
+    res.status(200).json({ status: 'success', data: { requests: requests.filter(request => allowedIds.has(request.template.id)) } });
   } catch (err) {
     next(err);
   }

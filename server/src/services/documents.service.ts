@@ -1,3 +1,4 @@
+import { assertTemplateAccess } from './template-access.service';
 import { DocumentStatus, TaskPriority } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { normalizeManualDocxModel, renderManualDocxHtml } from './manualDocxPersistence.service';
@@ -471,6 +472,7 @@ export const generateDocument = async (
   organizationId: string
 ) => {
   assertStaffRole(role);
+  if (role === 'EMPLOYEE') await assertTemplateAccess(userId, organizationId, data.templateId);
   // 1. Verify template exists, belongs to org, and is active
   if (data.templateId === AGREEMENT_OF_SALE_TEMPLATE_ID) {
     await ensureAgreementOfSaleTemplate(organizationId);

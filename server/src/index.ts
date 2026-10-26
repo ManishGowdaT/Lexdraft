@@ -25,6 +25,7 @@ export async function startServer(options: StartupOptions = {}) {
     // apply the additive self-pickup migration. This avoids serving document
     // queries whose generated Prisma client expects columns the DB lacks.
     try {
+      await prisma.$queryRaw`SELECT "templateAccessMode", "templateCategoryKeys", "templateAccessRevision" FROM "User" LIMIT 0`;
       await prisma.$queryRaw`SELECT "pickupAddress", "pickupContactName", "pickupContactPhone", "pickupInstructions" FROM "DocumentDelivery" LIMIT 0`;
       await prisma.$queryRaw`SELECT "pickupAddress", "pickupContactName", "pickupContactPhone", "pickupInstructions" FROM "Organization" LIMIT 0`;
       await prisma.$queryRaw`SELECT "signingMode" FROM "SignatureRequest" LIMIT 0`;

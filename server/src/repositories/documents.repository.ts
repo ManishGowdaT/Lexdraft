@@ -1,3 +1,4 @@
+import { assertTemplateAccess } from '../services/template-access.service';
 import { DocumentStatus, TaskPriority, EntityType } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { env } from '../config/env';
@@ -245,6 +246,7 @@ export interface GenerateDocumentTxData {
  */
 export const generateDocumentTx = async (data: GenerateDocumentTxData) => {
   return prisma.$transaction(async (tx) => {
+    await assertTemplateAccess(data.authorId, data.organizationId, data.templateId, tx, true);
     if (data.intakePrefill) {
       const source = await authorizedTaskIntake(tx, { userId: data.authorId, organizationId: data.organizationId, role: data.intakeActorRole! }, data.intakePrefill.taskId);
       if (source.task.documentId || data.taskId !== source.task.id || data.intakePrefill.expectedDocumentVersion !== 0) throw new AppError('The task already has a document or the autofill target changed. Reload the task.', 409);

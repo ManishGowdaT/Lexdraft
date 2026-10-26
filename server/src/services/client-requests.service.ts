@@ -1,3 +1,4 @@
+import { assertTemplateAccess } from './template-access.service';
 import crypto from 'crypto';
 import { ClientRequestStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
@@ -300,6 +301,7 @@ export async function convertPartnerRequest(id: string, organizationId: string, 
       const fields = request.intakeSnapshot as unknown as IntakeField[];
       const handoff = request.intakeDefinitionId ? { requirements: '{}', intakeNotes: 'Structured client answers are available through this task’s accepted intake submission.' } : buildClientRequestTaskHandoff(fields, answers);
       const taskNotes = [`Created from Client request ${request.id}`, ...(handoff.intakeNotes ? [handoff.intakeNotes] : [])].join('\n');
+      await assertTemplateAccess(assignee.id, organizationId, sourceTemplate.id, tx, true);
       const task = await tx.workflowTask.create({ data: { templateId: sourceTemplate.id, title: request.serviceTitleSnapshot, clientId: client.id, matterId: matter.id, assigneeId: assignee.id, assignedById: partnerId, dueDate: new Date(input.dueDate), organizationId, status: 'assigned', priority: 'medium', requirements: handoff.requirements, notes: taskNotes, ...(acceptedIntakeSubmissionId ? { acceptedIntakeSubmissionId } : {}) } });
       await tx.clientRequest.update({ where: { id }, data: { convertedClientId: client.id, convertedMatterId: matter.id, convertedTaskId: task.id, portalCanDecide: input.canDecide === true, portalCanPay: input.canPay === true, ...(claimToken ? { claimTokenHash: hashCapability(claimToken), claimExpiresAt: new Date(Date.now() + 7 * 86400_000) } : {}) } });
       if (handlingMode === 'LAWYER') await tx.notification.create({ data: { userId: assignee.id, title: 'New Client request assigned', message: `${client.name} requested ${request.serviceTitleSnapshot}.`, type: 'task', linkId: task.id } });

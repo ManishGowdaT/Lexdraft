@@ -1,3 +1,4 @@
+import { assertTemplateAccess } from './template-access.service';
 import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
@@ -263,6 +264,7 @@ export async function previewTaskIntake(a: IntakeActor, taskId: string) {
   return transaction(async db => {
     const { task, submission, definition } = await authorizedTaskIntake(db, a, taskId);
     const { d, s } = snapshot(definition);
+    if (a.role === 'EMPLOYEE') await assertTemplateAccess(a.userId, a.organizationId, task.templateId, db);
     if (task.documentId) throw new AppError('This task already has a saved document. Revise it in the existing editor; automatic regeneration is unavailable.', 409);
     return { taskId: task.id, clientId: task.clientId, matterId: task.matterId, templateId: task.templateId, submissionId: submission.id, revision: submission.revision, sourceHash: definition.sourceHash,
       mappingVersion: definition.adapterVersion, answers: submission.answers, selection: s, discovery: d,

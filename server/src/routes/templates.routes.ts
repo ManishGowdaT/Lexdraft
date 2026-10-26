@@ -1,3 +1,4 @@
+import { requireTemplateAccess } from '../middlewares/templateAccess';
 import { Router } from 'express';
 import {
   getTemplates,
@@ -175,15 +176,15 @@ router.use(authenticate, authorizeStaff);
  */
 router.get('/', getTemplates);
 
-router.get('/:id/master-pdf', getTemplateMasterPdf);
-router.get('/:id/pdf-asset', getTemplatePdfAsset);
-router.get('/:id/review', getTemplateReview);
+router.get('/:id/master-pdf', requireTemplateAccess, getTemplateMasterPdf);
+router.get('/:id/pdf-asset', requireTemplateAccess, getTemplatePdfAsset);
+router.get('/:id/review', requireTemplateAccess, getTemplateReview);
 
 /**
  * GET /api/templates/:id
  * Both roles can retrieve a single template's full detail.
  */
-router.get('/:id', getTemplateById);
+router.get('/:id', requireTemplateAccess, getTemplateById);
 
 /**
  * POST /api/templates
@@ -202,7 +203,7 @@ router.post('/upload-extract', authorize('BOSS'), upload.single('file'), validat
 router.post('/manual-docx/generate', authorize('BOSS'), upload.single('file'), validateUploadedFile, validateDocxUpload, generateManualDocx);
 router.post('/manual-docx/save', authorize('BOSS'), upload.single('file'), validateUploadedFile, validateDocxUpload, saveManualDocxTemplate);
 router.post('/:id/manual-docx/generate', authorize('BOSS'), generateSavedManualDocx);
-router.get('/:id/manual-docx-source', getManualDocxSource);
+router.get('/:id/manual-docx-source', requireTemplateAccess, getManualDocxSource);
 
 /**
  * POST /api/templates/upload-pdf
@@ -228,7 +229,7 @@ router.patch('/:id', authorize('BOSS'), validate(updateTemplateSchema), patchTem
  * GET /api/templates/:id/versions
  * Both roles can view full version history.
  */
-router.get('/:id/versions', getVersionHistory);
+router.get('/:id/versions', requireTemplateAccess, getVersionHistory);
 
 /**
  * DELETE /api/templates/:id
