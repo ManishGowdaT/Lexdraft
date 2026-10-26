@@ -549,7 +549,7 @@ export async function postSubmitSignature(req: Request, res: Response, next: Nex
     });
 
     if (!parsed.success) {
-      const message = parsed.error.errors
+      const message = parsed.error.issues
         .map((e) => `${e.path.join('.')}: ${e.message}`)
         .join('; ');
       return res.status(400).json({ status: 'error', message: `Validation error — ${message}` });
@@ -593,7 +593,7 @@ export async function postDeclineSignature(req: Request, res: Response, next: Ne
     });
 
     if (!parsed.success) {
-      const message = parsed.error.errors
+      const message = parsed.error.issues
         .map((e) => `${e.path.join('.')}: ${e.message}`)
         .join('; ');
       return res.status(400).json({ status: 'error', message: `Validation error — ${message}` });

@@ -20,7 +20,7 @@ export const submitClientRequestSchema = z.object({
   catalogTemplateId: databaseRecordId.optional(),
   idempotencyKey: z.string().uuid(),
   contactPhone: z.string().trim().transform(v => v.replace(/[\s\-()]/g, '')).refine(v => /^\+?[0-9]{7,15}$/.test(v)),
-  answers: z.record(z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(30)])).refine(a => Object.keys(a).length <= 30)
+  answers: z.record(z.string(), z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(30)])).refine(a => Object.keys(a).length <= 30)
 }).strict().refine(value => Boolean(value.offeringId) !== Boolean(value.catalogTemplateId), { message: 'Select exactly one available service.', path: ['catalogTemplateId'] });
 
 export const submitPublicClientRequestSchema = z.object({
@@ -47,7 +47,7 @@ export const updateClientCatalogSchema = z.object({
   .refine(value => !value.fields || value.fields.every(field => field.source !== 'intake_only' || field.type !== 'select' || field.options.length > 0), { message: 'Client-created select fields need at least one option.', path: ['fields'] });
 
 export const updateClientAnswersSchema = z.object({
-  answers: z.record(z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(30)])).refine(a => Object.keys(a).length <= 30)
+  answers: z.record(z.string(), z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(30)])).refine(a => Object.keys(a).length <= 30)
 }).strict();
 
 export const reviewRequestSchema = z.object({

@@ -1,8 +1,0 @@
-{
-  "name": "lexdraft-product-demo",
-  "private": true,
-  "type": "module",
-  "scripts": {"studio": "remotion studio src/index.tsx", "render": "remotion render src/index.tsx LexDraftDemo out/lexdraft-product-demo.mp4"},
-  "dependencies": {"@remotion/cli": "^4.0.0", "@remotion/player": "^4.0.0", "@remotion/renderer": "^4.0.0", "remotion": "^4.0.0", "react": "^19.2.8", "react-dom": "^19.2.8"},
-  "devDependencies": {"@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", "typescript": "^6.0.0"}
-}

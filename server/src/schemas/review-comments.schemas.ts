@@ -1,8 +1,11 @@
 import { z } from 'zod';
+import { enumError, requiredTypeError } from './zod-compat';
 
 export const reviewDecisionSchema = z.object({
   decision: z.enum(['approved', 'rejected'], {
-    required_error: 'Decision is required and must be either "approved" or "rejected".'
+    error: enumError(['approved', 'rejected'], {
+      required: 'Decision is required and must be either "approved" or "rejected".'
+    })
   }),
   notes: z
     .string()
@@ -15,7 +18,7 @@ export type ReviewDecisionInput = z.infer<typeof reviewDecisionSchema>;
 
 export const createCommentSchema = z.object({
   commentText: z
-    .string({ required_error: 'Comment text is required.' })
+    .string(requiredTypeError('string', 'Comment text is required.'))
     .min(1, 'Comment text cannot be empty.')
     .max(2000, 'Comment cannot exceed 2000 characters.')
     .trim(),

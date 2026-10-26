@@ -17,7 +17,7 @@ if (envFile) dotenv.config({ path: envFile });
 
 const envSchema = z.object({
   DATABASE_URL: z.string().url("DATABASE_URL must be a valid PostgreSQL connection URL"),
-  PORT: z.string().transform((val) => parseInt(val, 10)).default('5001'),
+  PORT: z.string().transform((val) => parseInt(val, 10)).prefault('5001'),
   JWT_ACCESS_SECRET: z.string().min(8, "JWT_ACCESS_SECRET must be at least 8 characters long"),
   JWT_REFRESH_SECRET: z.string().min(8, "JWT_REFRESH_SECRET must be at least 8 characters long"),
   ALLOWED_ORIGIN: z.string().default('http://localhost:5173'),
@@ -33,8 +33,8 @@ const envSchema = z.object({
   SMTP_USER: z.string().trim().min(1, 'SMTP_USER is required'),
   SMTP_PASS: z.string().refine((value) => value.trim().length > 0, 'SMTP_PASS must not be blank'),
   TRUST_PROXY: z.string().optional().default('false'),
-  RATE_LIMIT_MAX: z.string().transform((val) => parseInt(val, 10)).default('500'),
-  RATE_LIMIT_WINDOW_MS: z.string().transform((val) => parseInt(val, 10)).default('900000'), // 15 mins
+  RATE_LIMIT_MAX: z.string().transform((val) => parseInt(val, 10)).prefault('500'),
+  RATE_LIMIT_WINDOW_MS: z.string().transform((val) => parseInt(val, 10)).prefault('900000'), // 15 mins
   FRONTEND_URL: z.string().optional(),
   // Public Client signup is closed unless a trusted receiving organization is configured.
   // Organization IDs are Prisma strings; seeded legacy tenants may use

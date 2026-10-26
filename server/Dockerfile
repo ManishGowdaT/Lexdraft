@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim
+FROM node:22.23.4-bookworm-slim
 
 # Manual DOCX generation uses LibreOffice to preserve the source document's
 # pagination and formatting when converting the generated DOCX to PDF.

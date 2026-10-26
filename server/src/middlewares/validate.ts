@@ -15,7 +15,7 @@ export const validate =
       next();
     } catch (err) {
       if (err instanceof ZodError) {
-        const message = err.errors
+        const message = err.issues
           .map((e) => `${e.path.join('.')}: ${e.message}`)
           .join('; ');
         next(new AppError(`Validation error — ${message}`, 400));
