@@ -8,9 +8,9 @@ export class OCRClientService {
     } = {}
   ) {}
 
-  async performOCR(page: number, image: Buffer, imageScale = 1): Promise<{ candidates: ExtractedCandidate[]; manualMappingRequired: boolean }> {
+  async performOCR(page: number, image: Buffer, imageScale = 1, requestTimeoutMs?: number): Promise<{ candidates: ExtractedCandidate[]; manualMappingRequired: boolean }> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), this.config.timeoutMs ?? 30_000);
+    const timeout = setTimeout(() => controller.abort(), requestTimeoutMs ?? this.config.timeoutMs ?? 30_000);
     try {
       const form = new FormData();
       form.append('page', String(page));
@@ -26,10 +26,11 @@ export class OCRClientService {
         signal: controller.signal,
       });
       if (!response.ok) throw new Error(`OCR service returned HTTP ${response.status}`);
-      const payload = await response.json() as OCRPageResponse;
+      const payload = await readBoundedJson(response, 2 * 1024 * 1024) as OCRPageResponse;
       // Confidence policy belongs to the OCR service. The Node client is a
       // transport boundary and must not introduce a second drifting threshold.
-      if (payload.manualMappingRequired || !payload.runs?.length) {
+      if (payload.page !== page || payload.manualMappingRequired || !Array.isArray(payload.runs) || !payload.runs.length
+        || payload.runs.length > 500 || payload.runs.some(run => !validRun(run))) {
         return { candidates: [], manualMappingRequired: true };
       }
       return {
@@ -48,7 +49,9 @@ export class OCRClientService {
     const timeout = setTimeout(() => controller.abort(), this.config.timeoutMs ?? 5_000);
     try {
       const response = await fetch(`${this.baseUrl()}/health`, { signal: controller.signal });
-      return response.ok;
+      if (!response.ok) return false;
+      const payload = await readBoundedJson(response, 8 * 1024) as { status?: unknown; primary?: unknown; loaded?: unknown };
+      return payload.status === 'ok' && payload.loaded === true && (payload.primary === 'rapidocr' || payload.primary === 'paddleocr');
     } catch {
       return false;
     } finally {
@@ -73,6 +76,37 @@ export class OCRClientService {
       surroundingContext: run.text.trim(),
     };
   }
+}
+
+function validRun(value: unknown): value is OCRDetectedRun {
+  if (!value || typeof value !== 'object') return false;
+  const run = value as Partial<OCRDetectedRun>;
+  return typeof run.text === 'string' && run.text.trim().length > 0 && run.text.length <= 2_000
+    && Array.isArray(run.bbox) && run.bbox.length === 4 && run.bbox.every(part => typeof part === 'number' && Number.isFinite(part) && Math.abs(part) <= 100_000)
+    && (run.bbox[2] as number) >= 0 && (run.bbox[3] as number) >= 0
+    && typeof run.confidence === 'number' && Number.isFinite(run.confidence) && run.confidence >= 0 && run.confidence <= 1;
+}
+
+async function readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) throw new Error('OCR response exceeds the safe processing limit.');
+  if (!response.body) throw new Error('OCR response is empty.');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) { await reader.cancel(); throw new Error('OCR response exceeds the safe processing limit.'); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return JSON.parse(new TextDecoder().decode(bytes));
 }
 
 export const ocrClient = new OCRClientService();

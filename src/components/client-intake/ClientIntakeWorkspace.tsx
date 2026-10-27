@@ -1,17 +1,18 @@
 import React from 'react';
 import { Check, ChevronLeft, ChevronRight, ClipboardCheck } from 'lucide-react';
 import type { IntakeAnswers } from '../../../shared/clientIntake/submission';
-import { IntakeFormFields, type IntakeFormField } from './IntakeFormFields';
+import { IntakeFormFields, type IntakeFormField, type IntakePartyUploadTarget } from './IntakeFormFields';
 import { intakeSections, sectionProgress } from './intakePresentation';
 import { validatePublicIntake } from './intakeFormPolicy';
 import { IntakeActionBar } from './IntakeActionBar';
 
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-sky-700 disabled:opacity-50 dark:border-slate-600';
-export function ClientIntakeWorkspace({ fields, answers, onChange, phone, onPhone, request, disabled, showErrors, onReview, onSave, saveDisabled, dirty, jump }: {
+export function ClientIntakeWorkspace({ fields, answers, onChange, phone, onPhone, request, disabled, showErrors, onReview, onSave, saveDisabled, dirty, jump, renderPartyUpload }: {
   fields: IntakeFormField[]; answers: IntakeAnswers; onChange: (v: IntakeAnswers) => void;
   phone: string; onPhone: (v: string) => void; request: boolean; disabled: boolean; showErrors: boolean;
   onReview: () => void; onSave: () => void; saveDisabled: boolean; dirty: boolean;
   jump?: { id: string };
+  renderPartyUpload?: (target: IntakePartyUploadTarget) => React.ReactNode;
 }) {
   const sections = intakeSections(fields, answers);
   const steps = [...sections.map(s => ({ id: s.id, title: s.title })), ...(!request ? [{ id: '__contact', title: 'Contact details' }] : [])];
@@ -48,7 +49,7 @@ export function ClientIntakeWorkspace({ fields, answers, onChange, phone, onPhon
         {index < steps.length - 1 && <p className="mb-3 text-xs text-slate-500">Next section: {steps[index + 1].title}</p>}
         <h3 ref={heading} tabIndex={-1} className="mb-5 text-lg font-semibold outline-none">{active?.title ?? 'Agreement details'}</h3>
         <fieldset disabled={disabled} className="min-w-0"><legend className="sr-only">{active?.title ?? 'Agreement details'}</legend>
-          {section ? <IntakeFormFields key={section.id} fields={section.fields} answers={answers} root={answers} onChange={onChange} compact errors={errors} /> : !request ? <div><p className="mb-4 text-sm text-slate-500 dark:text-slate-400">Your legal team will use this number to contact you about your request.</p><label className="block text-sm font-medium">Contact phone <span aria-hidden="true">*</span><span className="sr-only"> (required)</span><input aria-required="true" aria-invalid={contactInvalid || undefined} aria-describedby={contactInvalid ? 'intake-phone-error' : 'intake-phone-help'} type="tel" autoComplete="tel" maxLength={30} value={phone} onChange={e => onPhone(e.target.value)} className="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-transparent px-3 focus-visible:outline-2 focus-visible:outline-sky-700 dark:border-slate-600" /></label><p id="intake-phone-help" className="mt-2 text-xs text-slate-500">Include the country code if needed.</p>{contactInvalid && <p id="intake-phone-error" className="mt-2 text-sm text-rose-700 dark:text-rose-300">Enter 7 to 15 digits.</p>}</div> : <p className="text-sm text-slate-500">No active fields in this selection. Continue to review your answers.</p>}
+          {section ? <IntakeFormFields key={section.id} fields={section.fields} answers={answers} root={answers} onChange={onChange} compact errors={errors} renderPartyUpload={renderPartyUpload} /> : !request ? <div><p className="mb-4 text-sm text-slate-500 dark:text-slate-400">Your legal team will use this number to contact you about your request.</p><label className="block text-sm font-medium">Contact phone <span aria-hidden="true">*</span><span className="sr-only"> (required)</span><input aria-required="true" aria-invalid={contactInvalid || undefined} aria-describedby={contactInvalid ? 'intake-phone-error' : 'intake-phone-help'} type="tel" autoComplete="tel" maxLength={30} value={phone} onChange={e => onPhone(e.target.value)} className="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-transparent px-3 focus-visible:outline-2 focus-visible:outline-sky-700 dark:border-slate-600" /></label><p id="intake-phone-help" className="mt-2 text-xs text-slate-500">Include the country code if needed.</p>{contactInvalid && <p id="intake-phone-error" className="mt-2 text-sm text-rose-700 dark:text-rose-300">Enter 7 to 15 digits.</p>}</div> : <p className="text-sm text-slate-500">No active fields in this selection. Continue to review your answers.</p>}
         </fieldset>
       </div>
     </div>

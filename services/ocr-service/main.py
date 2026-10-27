@@ -18,7 +18,8 @@ async def lifespan(_app: FastAPI):
     # loaded only if RapidOCR cannot produce usable text, so a native Paddle
     # runtime failure cannot prevent the OCR service from starting.
     from rapidocr_onnxruntime import RapidOCR
-    rapid_engine = RapidOCR()
+    # Bound each model's CPU pool to avoid oversubscription and OCR timeouts.
+    rapid_engine = RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
     yield
 
 

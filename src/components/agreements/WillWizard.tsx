@@ -1,5 +1,6 @@
 import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
+import { StaffPartyAutofillProvider, PartyUploadButton } from '../document-autofill/PartnerPartyAutofill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -416,7 +417,7 @@ export const WillWizard: React.FC = () => {
       onFocus: () => scrollPreviewTo({ ...willFieldPreviewTarget(question.path, question.sourceFields[0]), smooth: true, flash: true }),
     };
 
-    return <div key={question.id} data-will-input={question.path} className={`${paired ? 'min-w-0' : 'mb-5'}`}>
+    return <div key={question.id} data-will-input={question.path} className={`${paired ? 'min-w-0' : 'mb-5'} ${/\bage\b/i.test(question.label) ? 'max-w-36' : ''}`}>
       {question.control === 'checkbox' ? (
         <label className="flex cursor-pointer items-start gap-3 text-sm font-medium">
           <input {...common} type="checkbox" checked={Boolean(value)} onChange={(event) => updateField(question.path, event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-500" />
@@ -460,7 +461,7 @@ export const WillWizard: React.FC = () => {
       onFocus: () => scrollPreviewTo({ ...willFieldPreviewTarget(path, question.sourceFields[0], state.beneficiaries.findIndex((item) => item.id === beneficiary.id)), smooth: true, flash: true }),
     };
 
-    return <div key={question.id} data-will-input={path} className={`${paired ? 'min-w-0' : 'mb-4'}`}>
+    return <div key={question.id} data-will-input={path} className={`${paired ? 'min-w-0' : 'mb-4'} ${/\bage\b/i.test(question.label) ? 'max-w-36' : ''}`}>
       {question.control === 'checkbox' ? (
         <label className="flex cursor-pointer items-start gap-3 text-sm font-medium">
           <input {...common} type="checkbox" checked={Boolean(value)} onChange={(event) => updateRowField(beneficiary, question, event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-500" />
@@ -488,7 +489,7 @@ export const WillWizard: React.FC = () => {
       {question.helpText && <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{question.helpText}</p>}
       {state.beneficiaries.map((beneficiary, index) => <section key={beneficiary.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
         <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
-          <h4 className="font-semibold">Beneficiary {index + 1}</h4>
+          <h4 className="font-semibold">Beneficiary {index + 1}</h4><PartyUploadButton scopeId="beneficiaries" instanceId={beneficiary.id} label={`Beneficiary ${index + 1}`} />
           <button type="button" disabled={saving || Boolean(generatedDocumentId) || state.beneficiaries.length <= question.minItems} onClick={() => {
             const next = { ...stateRef.current, beneficiaries: stateRef.current.beneficiaries.filter((entry) => entry.id !== beneficiary.id) };
             stateRef.current = next;
@@ -533,13 +534,15 @@ export const WillWizard: React.FC = () => {
       const legacyField = index === 0 ? 'witnesses.witness1Name' : 'witnesses.witness2Name';
       return <div key={witness.id} className="flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
         <label htmlFor={`will-witness-${witness.id}`} className="min-w-0 flex-1 text-sm font-semibold">Witness {index + 1} name<input data-input-path={repeatedField} aria-invalid={!!errors[repeatedField]} aria-describedby={errors[repeatedField] ? `will-witness-${witness.id}-error` : undefined} id={`will-witness-${witness.id}`} value={witness.name} disabled={saving || Boolean(generatedDocumentId)} onFocus={() => scrollPreviewTo({ fieldKey: state.witnessEntries?.length ? repeatedField : legacyField, smooth: true, flash: true })} onChange={event => updateWitnessRows(getWillWitnessRows(stateRef.current).map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row))} className={`${inputClass} mt-1`} />{errors[repeatedField] && <span id={`will-witness-${witness.id}-error`} className="mt-1 block text-xs text-rose-700" role="alert">{errors[repeatedField]}</span>}</label>
-        {index >= 2 && <button type="button" disabled={saving || Boolean(generatedDocumentId)} aria-label={`Remove witness ${index + 1}`} onClick={() => { if (witness.name.trim() && !window.confirm(`Remove witness ${index + 1} and its name?`)) return; updateWitnessRows(getWillWitnessRows(stateRef.current).filter((_, rowIndex) => rowIndex !== index)); }} className="mb-0.5 rounded-md p-2 text-slate-500 hover:text-rose-600 disabled:opacity-50"><Trash2 size={16} /></button>}
+        <PartyUploadButton scopeId="witnesses" instanceId={witness.id} label={`Witness ${index + 1}`} />{index >= 2 && <button type="button" disabled={saving || Boolean(generatedDocumentId)} aria-label={`Remove witness ${index + 1}`} onClick={() => { if (witness.name.trim() && !window.confirm(`Remove witness ${index + 1} and its name?`)) return; updateWitnessRows(getWillWitnessRows(stateRef.current).filter((_, rowIndex) => rowIndex !== index)); }} className="mb-0.5 rounded-md p-2 text-slate-500 hover:text-rose-600 disabled:opacity-50"><Trash2 size={16} /></button>}
       </div>;
     })}
     <button type="button" disabled={saving || Boolean(generatedDocumentId)} onClick={() => updateWitnessRows([...getWillWitnessRows(stateRef.current), createWillWitness()])} className="inline-flex items-center gap-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50 dark:border-blue-800 dark:text-blue-200 dark:hover:bg-blue-950"><Plus size={15} /> Add witness</button>
   </div>;
   return <div onBlurCapture={agreementBlurValidation('will', state, setErrors)} className="flex h-full max-h-full flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {clientPrefill.control}
+      <StaffPartyAutofillProvider agreement="will" templateId="tpl_will" state={{ ...state, witnessEntries: getWillWitnessRows(state) }} getState={() => ({ ...stateRef.current, witnessEntries: getWillWitnessRows(stateRef.current) })}
+        onApply={next => { stateRef.current = next; setState(next); setErrors({}); }} >
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 sm:px-6 dark:border-slate-800">
         <div>
@@ -571,13 +574,13 @@ export const WillWizard: React.FC = () => {
             if (activeTab.id === 'witnesses' && group.id === 'attesting-witnesses') {
               const stampQuestion = group.questions.find((question): question is WillFieldQuestion => question.kind === 'field' && question.path === 'witnesses.stampPaperSpace');
               return <section key={group.id} className="mb-8">
-                <h3 className="mb-4 border-b border-slate-200 pb-2 font-bold dark:border-slate-800">{group.title}</h3>
+                <h3 className="mb-4 flex items-center justify-between gap-2 border-b border-slate-200 pb-2 font-bold dark:border-slate-800"><span>{group.title}</span>{group.questions.some(question => question.kind === 'field' && question.path === 'testator.fullName') && <PartyUploadButton scopeId="testator" label="Testator" />}</h3>
                 {renderWitnessRepeater()}
                 {stampQuestion && renderField(stampQuestion)}
               </section>;
             }
             return <section key={group.id} className="mb-8">
-            <h3 className="mb-4 border-b border-slate-200 pb-2 font-bold dark:border-slate-800">{group.title}</h3>
+            <h3 className="mb-4 flex items-center justify-between gap-2 border-b border-slate-200 pb-2 font-bold dark:border-slate-800"><span>{group.title}</span>{group.questions.some(question => question.kind === 'field' && question.path === 'testator.fullName') && <PartyUploadButton scopeId="testator" label="Testator" />}</h3>
             {group.questions.map((question) => {
               if (question.kind !== 'field') return renderQuestion(question);
               if (Object.values(WILL_TESTATOR_IDENTITY_PAIRS).includes(question.path)) return null;
@@ -663,7 +666,8 @@ export const WillWizard: React.FC = () => {
         </div>
       </aside>
     </main>
-  </div>;
+  </StaffPartyAutofillProvider>
+    </div>;
 };
 
 export default WillWizard;

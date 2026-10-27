@@ -10,8 +10,12 @@ import { ClientIntakeWorkspace } from './ClientIntakeWorkspace';
 import { intakeSections } from './intakePresentation';
 import type { IntakeAnswers } from '../../../shared/clientIntake/submission';
 import { updateIntakeAmountWords } from './intakeAmountWords';
+import { ClientIntakeDocumentUpload } from './ClientIntakeDocumentUpload';
+import { getPartyRegistration } from '../../../shared/documentAutofill/registry';
+import type { AgreementKey } from '../../../shared/clientIntake/types';
+import type { IntakePartyUploadTarget } from './IntakeFormFields';
 
-type FormData = { definitionId: string; version: number; fields: IntakeFormField[]; id?: string; revision?: number; answers?: IntakeAnswers; contactPhone?: string; status?: string; partnerResponse?: string; submittedRequestId?: string | null; submissions?: { revision: number; answers: IntakeAnswers; createdAt: string }[] };
+type FormData = { definitionId: string; version: number; agreement?: AgreementKey | 'studio'; fields: IntakeFormField[]; id?: string; revision?: number; answers?: IntakeAnswers; contactPhone?: string; status?: string; partnerResponse?: string; submittedRequestId?: string | null; submissions?: { revision: number; answers: IntakeAnswers; createdAt: string }[] };
 const button = 'min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold disabled:opacity-50 dark:border-slate-700';
 export function ClientAgreementIntakeForm({ templateId, draftId, requestId, title, onUnavailable, onDone, onClose }: {
   templateId?: string; draftId?: string; requestId?: string; title: string;
@@ -89,6 +93,12 @@ export function ClientAgreementIntakeForm({ templateId, draftId, requestId, titl
     catch (e) { setError(e instanceof ApiError ? e.message : 'Draft could not be saved. Your answers are still on this page.'); }
     finally { lock.current = false; setBusy(false); }
   };
+  const prepareDocumentDraft = async () => {
+    if (!data || lock.current) throw new Error('Please wait for the current save to finish.');
+    lock.current = true; setBusy(true); setError('');
+    try { const savedDraft = await save(answers, phone); return savedDraft.id; }
+    finally { lock.current = false; setBusy(false); }
+  };
   const reviewAnswers = () => {
     if (!data) return;
     const clean = activeIntakeAnswers(data.fields, answers);
@@ -122,6 +132,25 @@ export function ClientAgreementIntakeForm({ templateId, draftId, requestId, titl
   const close = () => { if (busy || attempt) return; if (!dirty || window.confirm('Close this form? Unsaved changes will be lost.')) onClose(); };
   React.useEffect(() => { if (!loading) { panel.current?.focus({ preventScroll: true }); panel.current?.scrollIntoView({ block: 'start', behavior: 'instant' }); } }, [loading]);
   const sections = data ? intakeSections(data.fields, answers) : [];
+  const selectedIds = React.useMemo(() => {
+    const found = new Set<string>();
+    const visit = (fields: IntakeFormField[]) => fields.forEach(field => { found.add(field.id); visit(field.children); });
+    visit(data?.fields ?? []); return found;
+  }, [data?.fields]);
+  const partyRegistration = data?.agreement && data.agreement !== 'studio' ? getPartyRegistration(data.agreement) : undefined;
+  const renderPartyUpload = (target: IntakePartyUploadTarget) => {
+    const scope = partyRegistration?.scopes.find(item => target.instanceId === 'singleton'
+      ? item.cardinality === 'single' && item.fieldIds?.find(id => selectedIds.has(id)) === target.containerFieldId
+      : item.containerFieldId === target.containerFieldId);
+    if (!scope || scope.unsupportedReason && !scope.clientSupported || !selectedIds.has(target.containerFieldId)) return null;
+    return <ClientIntakeDocumentUpload key={`${scope.id}-${target.instanceId}`} answers={answers} fields={data?.fields ?? []} disabled={busy || !!attempt}
+      prepareDraft={prepareDocumentDraft} requestId={requestId} compact onManual={target.onManual}
+      target={{ scopeId: scope.id, instanceId: target.instanceId, containerFieldId: scope.containerFieldId,
+        scalarIndex: target.instanceId.startsWith('scalar-') ? target.rowIndex : undefined,
+        label: `${scope.label}${target.rowIndex !== undefined ? ` ${target.rowIndex + 1}` : ''}` }}
+      onApply={v => { if (data) { setAnswers(previous => updateIntakeAmountWords(data.fields, previous, v)); setNotice('Review extracted answers, then save your draft or continue when ready.'); setIssues([]); } }} />;
+  };
+  const applyExtractedAnswers = (value: IntakeAnswers) => { if (data) { setAnswers(previous => updateIntakeAmountWords(data.fields, previous, value)); setNotice('Review extracted answers, then save your draft or continue when ready.'); setIssues([]); } };
   const editable = data && !data.submittedRequestId && (!requestId || data.status === 'NEEDS_INFORMATION');
   if (loading) return <PageLoading message="Loading your agreement form…" />;
   return <section ref={panel} tabIndex={-1} className="client-agreement-form min-w-0 space-y-5 rounded-xl border border-slate-200 bg-white p-4 outline-none sm:p-6 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" aria-busy={busy}>
@@ -132,7 +161,7 @@ export function ClientAgreementIntakeForm({ templateId, draftId, requestId, titl
     {data?.partnerResponse && <p className="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">Your legal team: {data.partnerResponse}</p>}
     {data && (data.submittedRequestId || requestId && data.status !== 'NEEDS_INFORMATION') ? <div><p className="text-sm">This submission is already with your legal team.</p><IntakeAnswerReview fields={data.fields} answers={data.answers ?? {}} />{data.submissions && <details className="mt-4"><summary className="min-h-11 cursor-pointer text-sm font-semibold">Original answers and correction history</summary>{data.submissions.map(s => <section key={s.revision} className="mt-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700"><h3 className="text-sm font-semibold">Revision {s.revision} · {new Date(s.createdAt).toLocaleString()}</h3><IntakeAnswerReview fields={data.fields} answers={s.answers} /></section>)}</details>}</div> : data && <>
       {review ? <div className="space-y-4"><div><h3 className="text-lg font-semibold">Review before sending</h3><p className="mt-1 text-sm text-slate-500">Only answers for currently visible fields will be sent. Hidden answers remain in this form until you leave it. Expand each section below to check its answers; use Edit to make a correction.</p></div>{sections.map((section, sectionIndex) => <details key={section.id} open={sectionIndex === 0} className="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><summary className="min-h-11 cursor-pointer py-2 font-semibold">{section.title}</summary><IntakeAnswerReview fields={section.fields} answers={activeIntakeAnswers(data.fields, answers)} previous={requestId ? data.answers : undefined} /><button type="button" disabled={busy || !!attempt} onClick={() => { setReview(false); setJump({ id: section.id }); }} className={button}>Edit {section.title}</button></details>)}{!requestId && <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><p className="text-sm">Contact phone: {phone}</p><button type="button" disabled={busy || !!attempt} onClick={() => { setReview(false); setJump({ id: '__contact' }); }} className={button + ' mt-3'}>Edit contact details</button></div>}</div>
-        : <ClientIntakeWorkspace fields={data.fields} answers={answers} onChange={v => { setAnswers(previous => updateIntakeAmountWords(data.fields, previous, v)); setNotice(''); setIssues([]); }} phone={phone} onPhone={v => { setPhone(v); setNotice(''); setIssues([]); }} request={!!requestId} disabled={busy || !!attempt} showErrors={validationShown} onReview={reviewAnswers} onSave={() => void saveDraft()} saveDisabled={busy || !!attempt} dirty={dirty} jump={jump} />}
+        : <div className="space-y-4"><ClientIntakeDocumentUpload answers={answers} fields={data.fields} disabled={busy || !!attempt} prepareDraft={prepareDocumentDraft} requestId={requestId} onApply={applyExtractedAnswers} /><ClientIntakeWorkspace fields={data.fields} answers={answers} onChange={v => { setAnswers(previous => updateIntakeAmountWords(data.fields, previous, v)); setNotice(''); setIssues([]); }} phone={phone} onPhone={v => { setPhone(v); setNotice(''); setIssues([]); }} request={!!requestId} disabled={busy || !!attempt} showErrors={validationShown} onReview={reviewAnswers} onSave={() => void saveDraft()} saveDisabled={busy || !!attempt} dirty={dirty} jump={jump} renderPartyUpload={renderPartyUpload} /></div>}
       <p className="text-xs text-slate-500">{dirty ? 'You have unsaved changes.' : draft.current || requestId ? 'Your last saved answers are up to date.' : 'No draft saved yet.'} {requestId ? 'Corrections append a new revision; your original answers are retained.' : 'Drafts stay private until you send the request.'}</p>
       {review && <IntakeActionBar><button type="button" disabled={busy} onClick={() => void send()} className={`${button} client-action-primary`}>{busy ? 'Sending…' : attempt ? 'Retry same submission' : requestId ? 'Send correction' : 'Send request'}</button><button type="button" disabled={busy || !!attempt} onClick={() => setReview(false)} className={button}>Edit answers</button></IntakeActionBar>}
     </>}

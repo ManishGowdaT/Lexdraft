@@ -1,3 +1,4 @@
+import { StaffPartyAutofillProvider, PartyUploadButton, useScalarPartyRows } from '../document-autofill/PartnerPartyAutofill';
 import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -199,11 +200,14 @@ const UtilityGrid: React.FC<{
 
 const RepeaterField: React.FC<{
   values: string[];
+  scopeId?: string;
   label: string;
   addLabel: string;
   placeholder: string;
   onChange: (vals: string[]) => void;
-}> = ({ values, label: _label, addLabel, placeholder, onChange }) => (
+}> = ({ values, label: _label, addLabel, placeholder, onChange, scopeId }) => {
+  const partyUploads = useScalarPartyRows();
+  return (
   <div className="space-y-2">
     {values.map((val, i) => (
       <div key={i} className="flex gap-2">
@@ -218,10 +222,12 @@ const RepeaterField: React.FC<{
           placeholder={placeholder}
           className="flex-1 px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
+        {scopeId && <PartyUploadButton scopeId={scopeId} rowIndex={i} label={`${scopeId === 'landlords' ? 'Landlord' : 'Tenant'} ${i + 1}`} />}
         {values.length > 1 && (
           <button
             type="button"
-            onClick={() => onChange(values.filter((_, j) => j !== i))}
+            onClick={() => { if (scopeId) partyUploads?.removeScalar(scopeId, i); onChange(values.filter((_, j) => j !== i)); }}
+            aria-label={`Remove ${scopeId === 'landlords' ? 'landlord' : scopeId === 'tenants' ? 'tenant' : 'entry'} ${i + 1}`}
             className="p-2 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
           >
             <X size={16} />
@@ -238,6 +244,7 @@ const RepeaterField: React.FC<{
     </button>
   </div>
 );
+};
 
 // ─── Question Renderer ────────────────────────────────────────────────────────
 
@@ -480,6 +487,7 @@ const QuestionRenderer: React.FC<{
         <div onFocus={handleFocus}>
           <RepeaterField
             values={arrVal}
+            scopeId={arrKey === 'landlords' || arrKey === 'tenants' ? arrKey : undefined}
             label={question.label}
             addLabel={addLabels[arrKey] || '+ Add another'}
             placeholder={question.placeholder || ''}
@@ -999,6 +1007,7 @@ export const HouseRentalWizard: React.FC = () => {
   return (
     <div onBlurCapture={agreementBlurValidation('house-rental', state, setErrors)} className={`h-full max-h-full flex flex-col overflow-hidden ${isDark ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       {clientPrefill.control}
+      <StaffPartyAutofillProvider agreement="house-rental" templateId="tpl_house_rental" state={state} getState={() => stateRef.current} onApply={next => { stateRef.current = next; setState(next); setErrors({}); }}>
 
       {/* ── Top Navigation Header ── */}
       <div className="bg-[#F7F5F2] dark:bg-slate-950 text-slate-900 dark:text-slate-100 border-b border-[#e5e5e5] dark:border-slate-800 shrink-0 shadow-2xs">
@@ -1403,6 +1412,7 @@ export const HouseRentalWizard: React.FC = () => {
           setSelectedMatterId(matter.id);
         }}
       />
+    </StaffPartyAutofillProvider>
     </div>
   );
 };

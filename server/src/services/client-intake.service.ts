@@ -7,8 +7,10 @@ import { AppError } from '../middlewares/errorHandler';
 import { discoverBuiltin, resolveBuiltin, canonicalJson } from '../../../shared/clientIntake/discovery';
 import { discoverStudio } from '../../../shared/clientIntake/studio';
 import { flattenFields, validateSelection } from '../../../shared/clientIntake/selection';
-import { publicIntakeFields, validateIntakeAnswers } from '../../../shared/clientIntake/submission';
-import type { IntakeDiscovery, IntakeSelection } from '../../../shared/clientIntake/types';
+import { publicIntakeFields, selectedIntakeFields, validateIntakeAnswers } from '../../../shared/clientIntake/submission';
+import { AGREEMENT_KEYS, type AgreementKey, type IntakeDiscovery, type IntakeSelection } from '../../../shared/clientIntake/types';
+import { buildPartyAutofillSelection, discoverAgreementPartyScopes, getPartyRegistration } from '../../../shared/documentAutofill/registry';
+import { staffPartyMetadata } from '../../../shared/documentAutofill/staffPartyMetadata';
 import { toPublicClientCatalogItem } from './client-catalog.policy';
 import type { IntakePrefillInput } from '../schemas/client-intake.schemas';
 import { buildPrefillChanges } from '../../../shared/clientIntake/prefill';
@@ -113,7 +115,7 @@ export async function publishIntakeBuilder(a: IntakeActor, templateId: string, e
 }
 function clientDefinition(def: { id: string; version: number; discovery: unknown; selection: unknown }) {
   const { d, s } = snapshot(def);
-  return { definitionId: def.id, version: def.version, fields: publicIntakeFields(d, s) };
+  return { definitionId: def.id, version: def.version, agreement: d.agreement, fields: publicIntakeFields(d, s) };
 }
 export async function getClientIntake(a: IntakeActor, templateId: string) {
   return transaction(async db => {
@@ -152,6 +154,191 @@ export async function getIntakeDraft(a: IntakeActor, id: string) {
     return { id: draft.id, answers: draft.answers, contactPhone: draft.contactPhone, revision: draft.revision, submittedRequestId: draft.submittedRequestId, ...clientDefinition(draft.definition) };
   });
 }
+type ClientPartyExtractionTarget = { scopeId: string; instanceId: string };
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** Resolve party IDs only against the saved published schema/selection and this client's active answers. */
+function resolveClientPartyExtractionTarget(d: IntakeDiscovery, s: IntakeSelection, answers: Record<string, unknown>, target: ClientPartyExtractionTarget, allowNewOwnedRow: boolean) {
+  if (!(AGREEMENT_KEYS as readonly string[]).includes(d.agreement)) throw new AppError('Party autofill is not registered for this agreement.', 422);
+  const scalarTarget = /^scalar-(\d{1,3})-([a-f0-9]{64})$/.exec(target.instanceId);
+  if (!/^[a-z0-9_-]{1,64}$/i.test(target.scopeId) || !UUID_V4.test(target.instanceId) && target.instanceId !== 'singleton' && !scalarTarget) throw new AppError('The selected party entry is invalid. Reload the form and try again.', 422);
+  const agreement = d.agreement as AgreementKey;
+  const registration = getPartyRegistration(agreement);
+  if (!registration) throw new AppError('Party autofill is not registered for this agreement.', 422);
+  const scope = registration?.scopes.find(item => item.id === target.scopeId);
+  if (!scope || scope.unsupportedReason && !scope.clientSupported || scope.cardinality === 'single' && target.instanceId !== 'singleton'
+    || scope.cardinality === 'repeatable' && (!scope.containerFieldId || !scope.rowIdentityPath || target.instanceId === 'singleton')) {
+    throw new AppError('Party autofill is not supported for this agreement section.', 422);
+  }
+  if (scalarTarget) {
+    const container = d.fields.find(field => field.id === scope.containerFieldId);
+    const rows = scope.containerFieldId ? answers[scope.containerFieldId] : undefined;
+    if (d.agreement !== 'house-rental' || !['landlords', 'tenants'].includes(scope.id)
+      || container?.collection?.kind !== 'scalar' || !s.fields.some(field => field.fieldId === container.id)
+      || Number(scalarTarget[1]) >= (container.constraints.maxItems ?? 100)
+      // Draft uploads are saved first. Corrections can contain new, unsaved
+      // entries; their digest is checked against live answers by the UI before
+      // applying, just as unsaved object rows use a client-created UUID.
+      || !allowNewOwnedRow && (!Array.isArray(rows) || Number(scalarTarget[1]) >= rows.length || !rows.every(row => typeof row === 'string')
+        || createHash('sha256').update(JSON.stringify(rows)).digest('hex') !== scalarTarget[2])) {
+      throw new AppError('This party list changed. Save your draft and upload again.', 409);
+    }
+    return { agreement, scopeId: scope.id, instanceId: target.instanceId, authorizedTemplate: true as const,
+      partyConfirmed: true as const, availableInstanceIds: new Set([target.instanceId]) };
+  }
+  if (d.fields.find(field => field.id === scope.containerFieldId)?.collection?.kind === 'scalar') {
+    throw new AppError('The selected party entry is invalid. Reload the form and try again.', 422);
+  }
+  const state: Record<string, unknown> = {};
+  for (const item of registration.scopes) {
+    if (!item.containerFieldId) continue;
+    const value = answers[item.containerFieldId];
+    if (!Array.isArray(value)) { state[item.statePath] = []; continue; }
+    state[item.statePath] = value.map(row => row && typeof row === 'object' && !Array.isArray(row)
+      ? { id: (row as Record<string, unknown>)._rowId } : {});
+  }
+  if (scope.cardinality === 'repeatable') {
+    const rows = state[scope.statePath] as Array<{ id?: unknown }>;
+    const found = rows.some(row => row.id === target.instanceId);
+    if (!found && allowNewOwnedRow) rows.push({ id: target.instanceId });
+    if (!found && !allowNewOwnedRow) throw new AppError('That party entry is no longer available. Reload the form and try again.', 409);
+  }
+  const selectedClientFieldIds = new Set(s.fields.map(field => field.fieldId));
+  const discovered = discoverAgreementPartyScopes({ discovery: d, state, role: 'client', authorizedTemplate: true, selectedClientFieldIds });
+  const selectedScope = discovered.find(item => item.scopeId === target.scopeId);
+  if (!selectedScope?.registered || !selectedScope.instances.some(item => item.id === target.instanceId)) {
+    throw new AppError('No published client fields are available for this party entry.', 409);
+  }
+  return {
+    agreement, scopeId: target.scopeId, instanceId: target.instanceId,
+    authorizedTemplate: true as const, partyConfirmed: true as const,
+    availableInstanceIds: new Set(selectedScope.instances.map(item => item.id)),
+  };
+}
+
+/** Private server-side mapping context for in-memory client document extraction. */
+export async function getClientIntakeExtractionContext(a: IntakeActor, id: string, target?: ClientPartyExtractionTarget) {
+  return transaction(async db => {
+    await actor(db, a, ['CLIENT']);
+    const draft = await db.clientIntakeDraft.findFirst({ where: { id, organizationId: a.organizationId, ownerId: a.userId, submittedRequestId: null }, include: { definition: true } });
+    if (!draft) throw new AppError('An active intake draft is required to extract a document.', 404);
+    await assertCurrent(db, draft.definition);
+    const { d, s } = snapshot(draft.definition);
+    const answers = draft.answers as Record<string, unknown>;
+    return { fields: target ? staffPartyMetadata({ ...d, fields: selectedIntakeFields(d, s) }).fields : selectedIntakeFields(d, s), answers, agreement: d.agreement,
+      ...(target ? { partyTarget: resolveClientPartyExtractionTarget(d, s, answers, target, false) } : {}) };
+  });
+}
+export async function getClientRequestExtractionContext(a: IntakeActor, id: string, target?: ClientPartyExtractionTarget) {
+  return transaction(async db => {
+    await actor(db, a, ['CLIENT']);
+    const request = await db.clientRequest.findFirst({ where: { id, organizationId: a.organizationId, requesterUserId: a.userId, status: 'NEEDS_INFORMATION' }, include: { intakeDefinition: true } });
+    if (!request?.intakeDefinition) throw new AppError('This request is not accepting client information.', 409);
+    await assertCurrent(db, request.intakeDefinition);
+    const { d, s } = snapshot(request.intakeDefinition);
+    const answers = request.answers as Record<string, unknown>;
+    return { fields: target ? staffPartyMetadata({ ...d, fields: selectedIntakeFields(d, s) }).fields : selectedIntakeFields(d, s), answers, agreement: d.agreement,
+      ...(target ? { partyTarget: resolveClientPartyExtractionTarget(d, s, answers, target, true) } : {}) };
+  });
+}
+
+/** Private in-memory extraction context for a partner working in an active agreement wizard. */
+export async function getPartnerPartyExtractionContext(a: IntakeActor, templateId: string, target: ClientPartyExtractionTarget, taskId?: string) {
+  return transaction(async db => {
+    await actor(db, a, ['BOSS']);
+    const current = await discovery(db, a.organizationId, templateId);
+    if (!(AGREEMENT_KEYS as readonly string[]).includes(current.discovery.agreement)) {
+      throw new AppError('Party autofill is not registered for this agreement.', 422);
+    }
+    if (taskId) {
+      const task = await db.workflowTask.findFirst({ where: { id: taskId, organizationId: a.organizationId, templateId }, select: { id: true, documentId: true } });
+      if (!task) throw new AppError('The selected task does not match this agreement.', 409);
+      if (task.documentId) throw new AppError('This task already has a saved document. Reopen its authorized editing workflow to make changes.', 409);
+    }
+    const d = staffPartyMetadata(current.discovery);
+    if (d.templateId !== templateId) throw conflict();
+    if (!/^[a-z0-9_-]{1,64}$/i.test(target.scopeId) || !/^[a-z0-9_-]{1,100}$/i.test(target.instanceId)) {
+      throw new AppError('The selected party entry is invalid. Reload the form and try again.', 422);
+    }
+    const registration = getPartyRegistration(d.agreement as AgreementKey);
+    const scope = registration?.scopes.find(item => item.id === target.scopeId);
+    if (!scope || (scope.unsupportedReason && !scope.staffSupported) || scope.cardinality === 'single' && target.instanceId !== 'singleton'
+      || scope.cardinality === 'repeatable' && (!scope.containerFieldId || !scope.rowIdentityPath || target.instanceId === 'singleton')) {
+      throw new AppError('Party autofill is not supported for this agreement section.', 422);
+    }
+    const selection = buildPartyAutofillSelection(d);
+    const selectedClientFieldIds = new Set(selection.fields.map(field => field.fieldId));
+    const state: Record<string, unknown> = {};
+    if (scope.cardinality === 'repeatable') state[scope.statePath] = [{ [scope.rowIdentityPath!]: target.instanceId }];
+    const discovered = discoverAgreementPartyScopes({ discovery: d, state, role: 'partner', authorizedTemplate: true, selectedClientFieldIds });
+    const selectedScope = discovered.find(item => item.scopeId === scope.id);
+    if (!selectedScope?.registered || !selectedScope.instances.some(item => item.id === target.instanceId)) {
+      throw new AppError('No eligible agreement fields are available for this party entry.', 409);
+    }
+    return {
+      fields: d.fields, agreement: d.agreement as AgreementKey,
+      partyTarget: { agreement: d.agreement as AgreementKey, scopeId: target.scopeId, instanceId: target.instanceId,
+        authorizedTemplate: true as const, partyConfirmed: true as const,
+        availableInstanceIds: new Set(selectedScope.instances.map(item => item.id)) },
+    };
+  });
+}
+
+/** Party autofill metadata is visible to an employee only on their assigned, unsaved task. */
+export async function getLawyerPartyAutofillMetadata(a: IntakeActor, templateId: string, taskId: string) {
+  return transaction(async db => {
+    await actor(db, a, ['EMPLOYEE']);
+    const task = await db.workflowTask.findFirst({ where: { id: taskId, organizationId: a.organizationId, templateId, assigneeId: a.userId, status: { in: ['assigned', 'in_progress'] } }, select: { id: true, documentId: true } });
+    if (!task) throw new AppError('This task is not assigned to your account.', 403);
+    if (task.documentId) throw new AppError('This task already has a saved document. Use its existing editing workflow.', 409);
+    await assertTemplateAccess(a.userId, a.organizationId, templateId, db);
+    const current = await discovery(db, a.organizationId, templateId);
+    if (!(AGREEMENT_KEYS as readonly string[]).includes(current.discovery.agreement)) throw new AppError('Party autofill is not registered for this agreement.', 422);
+    const config = await db.clientIntakeConfiguration.findFirst({ where: { organizationId: a.organizationId, templateId }, include: { publishedDefinition: { select: { id: true, selection: true } } } });
+    const definition = config?.publishedDefinition;
+    return { discovery: staffPartyMetadata(current.discovery),
+      ...(definition ? { publishedDefinition: { id: definition.id, selection: definition.selection as unknown as IntakeSelection } } : {}) };
+  });
+}
+
+/** Server-resolved extraction scope for the currently assigned lawyer and unsaved workflow task. */
+export async function getLawyerPartyExtractionContext(a: IntakeActor, templateId: string, target: ClientPartyExtractionTarget, taskId: string) {
+  return transaction(async db => {
+    await actor(db, a, ['EMPLOYEE']);
+    const task = await db.workflowTask.findFirst({ where: { id: taskId, organizationId: a.organizationId, templateId, assigneeId: a.userId, status: { in: ['assigned', 'in_progress'] } }, select: { id: true, documentId: true } });
+    if (!task) throw new AppError('This task is not assigned to your account.', 403);
+    if (task.documentId) throw new AppError('This task already has a saved document. Use its existing editing workflow.', 409);
+    await assertTemplateAccess(a.userId, a.organizationId, templateId, db);
+    const current = await discovery(db, a.organizationId, templateId);
+    if (!(AGREEMENT_KEYS as readonly string[]).includes(current.discovery.agreement)) throw new AppError('Party autofill is not registered for this agreement.', 422);
+    const d = staffPartyMetadata(current.discovery);
+    if (d.templateId !== templateId) throw conflict();
+    if (!/^[a-z0-9_-]{1,64}$/i.test(target.scopeId) || !/^[a-z0-9_-]{1,100}$/i.test(target.instanceId)) {
+      throw new AppError('The selected party entry is invalid. Reload the form and try again.', 422);
+    }
+    const registration = getPartyRegistration(d.agreement as AgreementKey);
+    const scope = registration?.scopes.find(item => item.id === target.scopeId);
+    if (!scope || (scope.unsupportedReason && !scope.staffSupported) || scope.cardinality === 'single' && target.instanceId !== 'singleton'
+      || scope.cardinality === 'repeatable' && (!scope.containerFieldId || !scope.rowIdentityPath || target.instanceId === 'singleton')) {
+      throw new AppError('Party autofill is not supported for this agreement section.', 422);
+    }
+    const selection = buildPartyAutofillSelection(d);
+    const selectedClientFieldIds = new Set(selection.fields.map(field => field.fieldId));
+    const state: Record<string, unknown> = {};
+    if (scope.cardinality === 'repeatable') state[scope.statePath] = [{ [scope.rowIdentityPath!]: target.instanceId }];
+    const discovered = discoverAgreementPartyScopes({ discovery: d, state, role: 'lawyer', authorizedTemplate: true, selectedClientFieldIds });
+    const selectedScope = discovered.find(item => item.scopeId === scope.id);
+    if (!selectedScope?.registered || !selectedScope.instances.some(item => item.id === target.instanceId)) {
+      throw new AppError('No eligible agreement fields are available for this party entry.', 409);
+    }
+    return {
+      fields: d.fields, agreement: d.agreement as AgreementKey,
+      partyTarget: { agreement: d.agreement as AgreementKey, scopeId: target.scopeId, instanceId: target.instanceId,
+        authorizedTemplate: true as const, partyConfirmed: true as const,
+        availableInstanceIds: new Set(selectedScope.instances.map(item => item.id)) },
+    };
+  });
+}
+
 export async function saveIntakeDraft(a: IntakeActor, id: string, input: { expectedRevision: number; answers: unknown; contactPhone: string }) {
   return transaction(async db => {
     await actor(db, a, ['CLIENT']);

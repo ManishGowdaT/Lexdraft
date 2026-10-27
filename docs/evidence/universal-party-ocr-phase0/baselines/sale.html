@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Agreement of Sale</title>
+<style>
+@page { size: 8.2708in 11.6944in; margin: 1.3333in 0.6889in 0.1944in; }
+* { box-sizing: border-box; }
+html { background: #d8d8d8; }
+body { margin: 0; background: #d8d8d8; color: #000; font-family: Cambria, "Cambria Math", serif; font-size: 14pt; }
+.page { width: 100%; max-width: 8.2708in; margin: 0 auto; padding: 1.3333in 0.6889in 0.1944in; background: #fff; }
+p { margin: 0; white-space: pre-wrap; }
+.p { text-align: justify; }
+.left { text-align: left; }
+.center { text-align: center; }
+
+/* ── Title ─────────────────────────────────────────────────────────────────── */
+.title { text-align: justify; margin-left: 0.0972in; padding-top: 0.05in; font-size: 14pt; font-weight: 700; text-decoration: underline; line-height: 14.4pt; }
+
+/* The execution stamp area is sized by trusted document CSS so it survives draft sanitization. */
+.stamp-paper-space { display:flex; align-items:center; justify-content:center; width:100%; aspect-ratio:763 / 321; margin:0 0 24pt; border:1px solid #c8d0d8; color:#666; font:600 10pt Cambria,serif; text-align:center; page-break-inside:avoid; break-inside:avoid; }
+
+/* ── Lead paragraph ─────────────────────────────────────────────────────────── */
+.lead { margin-top: 0.1854in; margin-right: 0.0951in; line-height: 14.4pt; }
+
+/* ── Vendor block ───────────────────────────────────────────────────────────── */
+.vendor-name   { margin-left: 1.598in; font-size: 14pt; font-weight: 700; line-height: 14.4pt; margin-top: 0.1403in; }
+.vendor-detail { margin-left: 1.598in; margin-right: 3.034in; margin-top: 0.0868in; line-height: 16.55pt; }
+.vendor-address{ margin-left: 1.598in; margin-right: 1.694in; margin-top: 0.0868in; line-height: 16.55pt; }
+
+/* ── Vendor → Purchaser bridge ──────────────────────────────────────────────── */
+.intro-after-vendor { margin-top: 6.55pt; }
+.intro-tight { margin-left: 0.0972in; margin-right: 0.0972in; line-height: 21.7pt; margin-top: 0.014in; }
+
+/* ── Purchaser block ────────────────────────────────────────────────────────── */
+.purchaser-name    { margin-left: 1.598in; margin-right: 3.034in; margin-top: 13.45pt; line-height: 14.4pt; }
+.purchaser-address { margin-left: 1.598in; margin-right: 1.694in; margin-top: 0.0868in; line-height: 14.4pt; }
+.purchaser-intro   { margin-top: 13.45pt; }
+
+/* ── Shared intro margins ───────────────────────────────────────────────────── */
+.intro { margin-left: 0.0972in; margin-right: 0.0972in; line-height: 14.4pt; }
+
+/* ── WHEREAS / title-history paragraphs ────────────────────────────────────── */
+/* Each WHEREAS paragraph gets 0.1403in top margin to match source DOCX spacing.  */
+/* The first WHEREAS in the title-history group uses 0.1667in (slightly larger).   */
+.history       { margin-left: 0.0972in; margin-right: 0.096in; line-height: 14.4pt; margin-top: 0.1667in; }
+.history-next  { margin-left: 0.0972in; margin-right: 0.096in; line-height: 14.4pt; margin-top: 0.1403in; }
+
+/* ── Payment intro paragraph ────────────────────────────────────────────────── */
+.payment-intro { margin-left: 0.0972in; margin-right: 0.0951in; line-height: 14.4pt; margin-top: 10.2pt; }
+
+/* ── Payment entries ─────────────────────────────────────────────────────────── */
+/* Each payment is rendered as 3 separate <p> elements:                           */
+/*   .payment       — first line: amount in words + "through cheque bearing"      */
+/*   .payment-cont  — continuation: "No.XXXXX dated DD.MM.YYYY drawn on"          */
+/*   .payment-bank  — bank line: "Bank Name, Branch."                             */
+/* All three share the same left-indent and hanging-indent geometry.              */
+.payment      { margin-left: 0.5896in; margin-right: 0.0972in; text-indent: -0.1951in; line-height: 14.4pt; margin-top: 0.1403in; }
+.payment-cont { margin-left: 0.5896in; margin-right: 0.0972in; text-indent: -0.1951in; line-height: 14.4pt; margin-top: 0; }
+.payment-bank { margin-left: 0.5896in; margin-right: 0.0972in; text-indent: -0.1951in; line-height: 14.4pt; margin-top: 0; }
+.payment-cash { margin-left: 0.5896in; margin-right: 0.0972in; text-indent: -0.1951in; line-height: 14.4pt; margin-top: 0.1403in; }
+
+/* ── Operative section ───────────────────────────────────────────────────────── */
+.operative { margin-left: 0.0972in; margin-right: 0.0972in; text-indent: 0.375in; line-height: 14.4pt; margin-top: 0.1403in; font-weight: 700; text-decoration: underline; }
+
+/* ── Numbered clauses ────────────────────────────────────────────────────────── */
+.clause      { margin-left: 0.5896in; margin-right: 0.0951in; text-indent: -0.1951in; line-height: 14.4pt; margin-top: 0.1396in; }
+.clause + .clause { margin-top: 0; }
+.clause-gap  { margin-top: 0.091in; }
+.clause-12   { margin-left: 1.0826in; text-indent: -0.6882in; line-height: 12pt; margin-top: 0.05in; }
+
+/* ── Schedule property ───────────────────────────────────────────────────────── */
+.schedule-title { text-align: center; font-size: 14pt; font-weight: 700; text-decoration: underline; margin-top: 0.1361in; line-height: 14.4pt; }
+.schedule       { margin-left: 0.0972in; margin-right: 0.1in; line-height: 14.4pt; margin-top: 0.1854in; }
+/* All four boundary lines use one class so they share the same left edge. */
+.boundary       { margin-left: 1.598in; margin-right: 0.8854in; line-height: 21.7pt; margin-top: 0.1403in; }
+.boundary + .boundary { margin-top: 0; }
+
+/* ── Execution / signing ─────────────────────────────────────────────────────── */
+.execution    { margin-left: 0.0972in; margin-right: 0.0965in; line-height: 14.4pt; margin-top: 0.1615in; }
+.witness-label{ margin-top: 0.0917in; font-size: 14pt; font-weight: 700; text-decoration: underline; line-height: 14.4pt; }
+.witness-entry { margin-top: .12in; break-inside: avoid; page-break-inside: avoid; }
+.witness-name { margin: 0; font-weight: 700; line-height: 14.4pt; }
+.witness-address { margin: .03in 0 0 .25in; line-height: 14.4pt; }
+
+/* ── Field highlight ─────────────────────────────────────────────────────────── */
+.field        { white-space: pre-wrap; font-weight: 700; }
+.field-active { background: rgba(59,130,246,.15); outline: 1px solid rgba(59,130,246,.28); border-radius: 2px; }
+
+@media screen { .page { box-shadow: 0 2px 16px rgba(0,0,0,.16); } }
+@media print  { html, body { background: #fff; } .page { padding: 0; box-shadow: none; } }
+</style>
+</head>
+<body><main class="page" data-agreement-template="agreement-of-sale">
+<p class="title" data-field="stampPaperSpace">AGREEMENT OF SALE</p>
+<p class="p lead">THIS AGREEMENT OF SALE of the immovable property is made and executed at <span data-field="executionCity" class="field">Bangalore</span>, on this the <span data-field="executionDate" class="field">20th day of October, 2026</span> By and BETWEEN:</p>
+<p class="vendor-name">1. <span data-field="vendorSalutation" class="field">Sri.</span> <span data-field="vendorName" class="field">Synthetic Audit Person</span></p>
+<p class="vendor-detail"><span data-field="vendorRelationPrefix" class="field">S/o</span> <span data-field="vendorRelativeName" class="field">Synthetic Audit Person</span>, Aged about <span data-field="vendorAge" class="field">35</span> years,</p>
+<p class="vendor-address"><span data-field="vendorAddress" class="field">Synthetic audit address, Bengaluru, Karnataka</span></p>
+<p class="intro intro-after-vendor">Hereinafter called the <strong>VENDOR</strong> which term shall mean and include his successors,  heirs,  legal  representatives,  assignees,  administrators,</p>
+<p class="left intro-tight">e.t.c wherever the context so admits or demands on the <strong>ONE PART, IN FAVOUR OF:</strong></p>
+<p class="purchaser-name">1. <strong><span data-field="purchaserSalutation" class="field">Sri.</span> <span data-field="purchaserName" class="field">Synthetic Audit Person</span>, </strong><span data-field="purchaserRelationPrefix" class="field">S/o</span> <span data-field="purchaserRelativeName" class="field">Synthetic Audit Person</span>, Aged about <span data-field="purchaserAge" class="field">35</span> years,</p>
+<p class="purchaser-address"><span data-field="purchaserAddress" class="field">Synthetic audit address, Bengaluru, Karnataka</span></p>
+<p class="p intro purchaser-intro">Hereinafter called the <strong>`PURCHASER`</strong> Which term shall mean and include his successors, heirs, legal representatives, assignees, administrators, e.t.c wherever the context so admits or demands on the OTHER PART.</p>
+
+<p class="p history" data-field="propertyOwnershipNarrative"><strong>WHEREAS</strong>, the Vendor is the absolute owner and in physical possession of property bearing Sy.No.<span data-field="surveyNumber" class="field">Audit example</span>, measuring <span data-field="extentDescription" class="field">Synthetic audit address, Bengaluru, Karnataka</span> of land, situated at <span data-field="village" class="field">35</span> Village, <span data-field="hobli" class="field">Audit example</span> Hobli, <span data-field="taluk" class="field">Audit example</span> Taluk, <span data-field="district" class="field">Audit example</span> District, which is clearly described in the schedule to this Agreement.</p>
+
+<p class="p history-next" data-field="titleAcquisitionNarrative"><span data-field="titleAcquisitionNarrative" class="field">Sri.</span></p>
+
+<p class="p history-next" data-field="priorAgreementNarrative"><span data-field="priorAgreementNarrative" class="field">Audit example</span></p>
+
+<p class="p payment-intro">The Vendors have agreed to sell the schedule property to the purchaser for a total sale consideration of <span data-field="totalSaleConsiderationText" class="field">Rs. 1,000/- (Audit example)</span>. In consideration of the said agreement the purchaser has paid advance sale consideration of <span data-field="advanceReceivedText" class="field">Rs. 1,000/- (Audit example)</span> as follows:-</p>
+<div class="payment-schedule" data-field="paymentInstallments"><p class="payment" data-field="paymentInstallments.0.paymentMethod">1. <span data-field="paymentInstallments.0.amount" class="field">Rs. 1,000/-</span> (<span data-field="paymentInstallments.0.amountInWords" class="field">1000</span>) through cheque bearing No.<span data-field="paymentInstallments.0.instrumentNumber" class="field">Audit example</span> dated <span data-field="paymentInstallments.0.date" class="field">20.10.2026</span> drawn on <span data-field="paymentInstallments.0.bank" class="field">Audit example</span>.</p></div>
+
+
+
+
+
+<p class="p history-next" data-field="successionNarrative"><span data-field="successionNarrative" class="field">Audit example</span></p>
+
+
+
+
+
+<p class="p intro" style="margin-top:0.1403in;"><strong>WHEREAS,</strong> the Vendor in order to meet their legal necessities have offered to sell the schedule property. The purchaser has agreed to purchase the same. Hence this agreement of sale is entered into between the parties. With the following terms and conditions.</p>
+<p class="left operative">NOW,THISAGREEMENTOFSALEWITNESSETHAS FOLLOWS :</p>
+<p class="p clause">1. The sale consideration has been fixed at <span data-field="totalSaleConsiderationText" class="field">Rs. 1,000/- (Audit example)</span> with the consent of both parties.</p>
+<p class="p clause">2. The Vendor has received a total sale consideration of <span data-field="advanceReceivedText" class="field">Rs. 1,000/- (Audit example)</span>,</p>
+<p class="p clause" style="margin-top:0;">as on the date of executing this agreement of sale, towards the earnest money as part performance of this contract as against the total sale consideration of <span data-field="totalSaleConsiderationText" class="field">Rs. 1,000/- (Audit example)</span>.</p>
+<p class="p clause clause-gap">3. The Vendor hereby assures the purchaser that <span data-field="vendorPronoun" class="field">Audit example</span> has not conveyed the schedule property to anybody in any manner whatsoever, prior to this sale transaction nor they have been the parties or privy to any such acts, deeds or things and hereby undertake to keep the schedule property free from all encumbrances during the subsistence of this Agreement.</p>
+<p class="p clause">4. The Vendor further promises and assures that <span data-field="vendorPronoun" class="field">Audit example</span> has not entered into any agreement of sale in respect of the schedule property to any other person/s except to the purchaser by way of this agreement. <span data-field="vendorPronounCapitalized" class="field">Audit example</span> will further covenant that <span data-field="vendorPronoun" class="field">Audit example</span> will be going to sell the schedule property only to this purchaser.</p>
+<p class="p clause">5. The Vendor hereby assures the purchaser that the schedule property has been agreed to be sold to <span data-field="purchaserPronoun" class="field">Audit example</span> free from all encumbrances and in case if any, such encumbrances to be found before completing this Sale Transaction or subsequent to sale, such encumbrances shall be cleared off by the vendor at <span data-field="vendorPronoun" class="field">Audit example</span> own costs and expenses and shall execute the Absolute Sale Deed only after making the Schedule property free from all disputes, litigations and encumbrances if any.</p>
+<p class="p clause clause-gap">6. Notwithstanding anything hereinabove contained, the purchasers have right to sue for specific performance of this Agreement of sale.</p>
+<p class="p clause">7. The Vendors further assures that the property is free from any dispute, attachment, minor claim, e.t.c.</p>
+<p class="p clause">8. The vendor do hereby agrees to execute the registered sale deed of the Schedule property on receipt of the Balance sale consideration only after <span data-field="vendorPronoun" class="field">Audit example</span> got the RTC and the mutation of the schedule property transferred in <span data-field="vendorPronoun" class="field">Audit example</span> name from the competent revenue authorities. The vendor further promises that <span data-field="vendorPronoun" class="field">Audit example</span> would intimate to the purchaser of <span data-field="vendorPronoun" class="field">Audit example</span> intention to execute the registered sale deed only after getting all the records ready for effective conveyance of the title of the schedule property.</p>
+<p class="p clause">9. The purchaser has agreed to get the sale deed registered at <span data-field="purchaserPronoun" class="field">Audit example</span> own expenses, paying the balance sale consideration within a week from the receipt of information from the Vendor, of <span data-field="vendorPronoun" class="field">Audit example</span> getting all the revenue entries of the Schedule property transferred in <span data-field="vendorPronoun" class="field">Audit example</span> name.</p>
+<p class="p clause">10. The Vendor agrees that in the event of failure on the part of the Purchaser to get the sale deed registered paying the balance sale consideration within a week from the date of intimation of <span data-field="vendorPronoun" class="field">Audit example</span> getting all the revenue records transferred in <span data-field="vendorPronoun" class="field">Audit example</span> name, the Vendor will terminate the agreement of sale and forfeit the advance amount.</p>
+<p class="p clause">11. In the event of the failure on the part of the Vendor to get the revenue records transferred in <span data-field="vendorPronoun" class="field">Audit example</span> name and to intimate the same to the purchaser within a reasonable time, the purchaser is at liberty to file a suit for specific performance of the contract.</p>
+<p class="left clause-12">12. Time is not the essence of the contract.</p>
+<p class="schedule-title">SCHEDULE PROPERTY</p>
+<p class="p schedule"><span data-field="scheduleDescription" class="field">All the piece and parcel of land bearing Sy.No.Audit example measuring Synthetic audit address, Bengaluru, Karnataka situated at 35 Village, Audit example Hobli, Audit example Taluk, Audit example District, which is bounded on:</span></p>
+<p class="boundary"><span data-field="boundaryEast" class="field">East by : Land belonging to Audit example</span></p>
+<p class="boundary"><span data-field="boundaryWest" class="field">West by : Land belonging to Audit example</span></p>
+<p class="boundary"><span data-field="boundaryNorth" class="field">North by : Land belonging to Audit example</span></p>
+<p class="boundary"><span data-field="boundarySouthPrefix" class="field">South by : Land belonging to</span> <span data-field="boundarySouthRemainder" class="field">Audit example</span></p>
+<p class="p execution"> <strong>IN WITNESSETH WHEREOF,</strong> the parties herein have signed this agreement of sale on <span data-field="executionDate" class="field">20th day of October, 2026</span>, above written in the presence of witnesses at <span data-field="executionCity" class="field">Bangalore</span>.</p>
+<p class="left witness-label">WITNESSES:</p><div class="witness-entry"><p class="witness-name">1. <span data-field="witness1Name" class="field">Synthetic Audit Person</span></p><p class="witness-address">Address: <span data-field="witness1Address" class="field">Synthetic audit address, Bengaluru, Karnataka</span></p></div>
+<div class="witness-entry"><p class="witness-name">2. <span data-field="witness2Name" class="field">Synthetic Audit Person</span></p><p class="witness-address">Address: <span data-field="witness2Address" class="field">Synthetic audit address, Bengaluru, Karnataka</span></p></div>
+</main>
+<script>
+(function () {
+  function reportHeight() {
+    var height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+    try { window.parent.postMessage({ type: 'lexdraft-iframe-height', height: height + 48 }, '*'); } catch (_) {}
+  }
+  function selectorFor(key) {
+    return '[data-field="' + String(key).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]';
+  }
+  function isVisible(element) {
+    if (!element || !element.getClientRects || !element.getClientRects().length) return false;
+    var style = window.getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0;
+  }
+  function firstVisible(selector, root) {
+    var matches = (root || document).querySelectorAll(selector);
+    for (var i = 0; i < matches.length; i++) {
+      if (isVisible(matches[i])) return matches[i];
+    }
+    return null;
+  }
+  function sectionFor(targetId) {
+    if (!targetId) return null;
+    return document.getElementById(targetId) || document.querySelector('[data-section="' + targetId + '"]') || document.getElementById('sec-' + targetId) || document.getElementById('clause-' + targetId);
+  }
+  var activeTargetKey = 'lexdraft_agreement_of_sale_active_target';
+  var scrollPositionKey = 'lexdraft_agreement_of_sale_preview_scroll_y';
+  var isProgrammaticScroll = false;
+  var restoreRequested = false;
+  var explicitTargetReceived = false;
+  var scrollSaveTimer = null;
+  window.addEventListener('scroll', function () {
+    if (!isProgrammaticScroll) {
+      try { sessionStorage.removeItem(activeTargetKey); } catch (_) {}
+    }
+    isProgrammaticScroll = false;
+    clearTimeout(scrollSaveTimer);
+    scrollSaveTimer = window.setTimeout(function () {
+      try { sessionStorage.setItem(scrollPositionKey, String(window.scrollY || window.pageYOffset || 0)); } catch (_) {}
+    }, 40);
+  }, { passive: true });
+  function scrollToTarget(targetId, targetText, fieldKey, smooth, flash) {
+    var target = null;
+    var selector = fieldKey ? selectorFor(fieldKey) : null;
+    var section = sectionFor(targetId);
+    if (selector && section) target = firstVisible(selector, section);
+    if (!target && selector) target = firstVisible(selector);
+    // Dotted repeater keys are resolved exactly first; only then fall back to
+    // the repeater wrapper for older compiled documents.
+    if (!target && fieldKey && fieldKey.indexOf('.') !== -1) {
+      var baseSelector = selectorFor(fieldKey.split('.')[0]);
+      target = firstVisible(baseSelector);
+    }
+    if (!target && section) target = section;
+    if (!target && targetText) {
+      var candidates = document.querySelectorAll('.section-heading, .clause, .lead, .vendor-name, .purchaser-name, .draft-var');
+      for (var i = 0; i < candidates.length; i++) {
+        if ((candidates[i].textContent || '').toLowerCase().indexOf(String(targetText).toLowerCase()) !== -1) { target = candidates[i]; break; }
+      }
+    }
+    if (!target) return;
+    document.querySelectorAll('.field-active').forEach(function (element) { element.classList.remove('field-active'); });
+    var matches = selector ? document.querySelectorAll(selector) : [target];
+    if (!matches.length) matches = [target];
+    matches.forEach(function (element) { element.classList.add('field-active'); });
+    if (flash !== false) {
+      window.setTimeout(function () { document.querySelectorAll('.field-active').forEach(function (element) { element.classList.remove('field-active'); }); }, 1200);
+    }
+    var container = target.closest('.clause, .lead, .vendor-name, .purchaser-name') || target;
+    var rect = container.getBoundingClientRect();
+    var margin = 80;
+    if (rect.top < margin || rect.bottom > window.innerHeight - margin) {
+      isProgrammaticScroll = true;
+      target.scrollIntoView({ behavior: smooth === false ? 'auto' : 'smooth', block: 'center' });
+    }
+    return true;
+  }
+  function restorePosition() {
+    if (restoreRequested) return;
+    restoreRequested = true;
+    window.setTimeout(function () {
+      try {
+        if (explicitTargetReceived) return;
+        var savedTarget = sessionStorage.getItem(activeTargetKey);
+        if (savedTarget) {
+          var parsed = JSON.parse(savedTarget);
+          if (parsed && (parsed.fieldKey || parsed.targetId || parsed.targetText) && scrollToTarget(parsed.targetId, parsed.targetText, parsed.fieldKey, false, false)) return;
+        }
+        var savedY = Number(sessionStorage.getItem(scrollPositionKey));
+        if (Number.isFinite(savedY) && savedY > 0) {
+          isProgrammaticScroll = true;
+          window.scrollTo({ top: savedY, behavior: 'auto' });
+        }
+      } catch (_) {}
+    }, 80);
+  }
+  window.addEventListener('message', function (event) {
+    if (event.source !== window.parent || !event.data || event.data.type !== 'lexdraft-scroll-to') return;
+    var command = event.data;
+    explicitTargetReceived = true;
+    var moved = scrollToTarget(command.targetId, command.targetText, command.fieldKey, command.smooth !== false, command.flash !== false);
+    if (moved && command.fieldKey) {
+      try { sessionStorage.setItem(activeTargetKey, JSON.stringify({ targetId: command.targetId, targetText: command.targetText, fieldKey: command.fieldKey })); } catch (_) {}
+    }
+  });
+  window.addEventListener('load', function () { window.setTimeout(restorePosition, 120); });
+  window.addEventListener('load', function () { window.setTimeout(reportHeight, 50); });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reportHeight).observe(document.body);
+  window.setTimeout(reportHeight, 100);
+})();
+</script>
+</body>
+</html>

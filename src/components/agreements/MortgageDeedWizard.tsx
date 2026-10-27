@@ -2,6 +2,7 @@ import { NumericInput } from '../common/NumericInput';
 import { agreementBlurValidation } from '../../utils/agreementBlurValidation';
 import { agreementInputErrors } from '../../utils/agreementInputErrors';
 import { useClientSubmissionPrefill } from '../../hooks/useClientSubmissionPrefill';
+import { StaffPartyAutofillProvider, PartyUploadButton } from '../document-autofill/PartnerPartyAutofill';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, FileText, Plus, Save, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -173,7 +174,7 @@ function MortgagePartyRepeater({
         : <input data-input-path={field(String(key))} value={String(party[key] ?? '')} onFocus={() => onFocusField(field(String(key)))} onChange={event => update(index, { [key]: event.target.value })} className={`${inputClass} mt-1 ${errorFor(key) ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errorFor(key))} />}{errorFor(key) && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor(key)}</span>}</label>;
       return <fieldset key={party.id || `${role}-${index}`} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
         <legend className="sr-only">{label} {index + 1}</legend>
-        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-slate-500">{label} {index + 1}</span>{values.length > 1 && <button type="button" aria-label={`Remove ${label.toLowerCase()} ${index + 1}`} onClick={() => remove(index)} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div>
+        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-slate-500">{label} {index + 1}</span><PartyUploadButton scopeId={`${role}s`} instanceId={party.id} label={`${label} ${index + 1}`} />{values.length > 1 && <button type="button" aria-label={`Remove ${label.toLowerCase()} ${index + 1}`} onClick={() => remove(index)} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}</div>
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)]">
           <label className="min-w-0 text-xs font-semibold">Salutation *<select value={party.title} onFocus={() => onFocusField(field('title'))} onChange={event => update(index, { title: event.target.value })} className={`${inputClass} mt-1 ${errorFor('title') ? 'border-rose-500' : ''}`}><option value="">Select...</option>{MORTGAGE_TITLES.map(title => <option key={title} value={title}>{title}</option>)}</select>{errorFor('title') && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor('title')}</span>}</label>
           <div>{text('fullName', 'Full name')}</div>
@@ -182,7 +183,7 @@ function MortgagePartyRepeater({
           <label className="min-w-0 text-xs font-semibold">Relation type *<select value={party.relationType} onFocus={() => onFocusField(field('relationType'))} onChange={event => update(index, { relationType: event.target.value })} className={`${inputClass} mt-1 ${errorFor('relationType') ? 'border-rose-500' : ''}`}><option value="">Select...</option>{MORTGAGE_RELATIONS.map(relation => <option key={relation} value={relation}>{relation}</option>)}</select>{errorFor('relationType') && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor('relationType')}</span>}</label>
           <div>{text('relationName', "Relative's name")}</div>
         </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2"><label className="block text-xs font-semibold">{label} occupation *<input value={party.occupation} onFocus={() => onFocusField(field('occupation'))} onChange={event => update(index, { occupation: event.target.value })} className={`${inputClass} mt-1 ${errorFor('occupation') ? 'border-rose-500' : ''}`} />{errorFor('occupation') && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor('occupation')}</span>}</label><label className="block text-xs font-semibold">{label} age (years) *<input type="number" min="1" step="1" value={party.ageYears ?? ''} onFocus={() => onFocusField(field('ageYears'))} onChange={event => update(index, { ageYears: event.target.value === '' ? null : Number(event.target.value) })} className={`${inputClass} mt-1 ${errorFor('ageYears') ? 'border-rose-500' : ''}`} />{errorFor('ageYears') && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor('ageYears')}</span>}</label></div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(6rem,0.45fr)]"><label className="block text-xs font-semibold">{label} occupation *<input value={party.occupation} onFocus={() => onFocusField(field('occupation'))} onChange={event => update(index, { occupation: event.target.value })} className={`${inputClass} mt-1 ${errorFor('occupation') ? 'border-rose-500' : ''}`} />{errorFor('occupation') && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor('occupation')}</span>}</label><label className="block min-w-0 text-xs font-semibold">{label} age (years) *<input type="number" min="1" step="1" value={party.ageYears ?? ''} onFocus={() => onFocusField(field('ageYears'))} onChange={event => update(index, { ageYears: event.target.value === '' ? null : Number(event.target.value) })} className={`${inputClass} mt-1 ${errorFor('ageYears') ? 'border-rose-500' : ''}`} />{errorFor('ageYears') && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errorFor('ageYears')}</span>}</label></div>
         <div>{text('address', `${label} address`, true)}</div>
       </fieldset>;
     })}
@@ -205,7 +206,7 @@ function MortgageWitnessRepeater({
     <p className="text-xs text-slate-500">The two witness lines in the source deed are retained. You can add more witnesses if required.</p>
     {values.map((witness, index) => <div key={witness.id} className="flex items-end gap-2 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">
       <label className="min-w-0 flex-1 text-xs font-semibold">Witness {index + 1} name *<input value={witness.name} onFocus={() => onFocusField(`witnessEntries.${index}.name`)} onChange={event => onChange(values.map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row))} className={`${inputClass} mt-1 ${errors[`witnessEntries.${index}.name`] || (index === 0 && errors['witnesses.witness1_name']) || (index === 1 && errors['witnesses.witness2_name']) ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[`witnessEntries.${index}.name`] || (index === 0 && errors['witnesses.witness1_name']) || (index === 1 && errors['witnesses.witness2_name']))} />{(errors[`witnessEntries.${index}.name`] || (index === 0 && errors['witnesses.witness1_name']) || (index === 1 && errors['witnesses.witness2_name'])) && <span role="alert" className="mt-1 block text-xs font-normal text-rose-600">{errors[`witnessEntries.${index}.name`] || errors[index === 0 ? 'witnesses.witness1_name' : 'witnesses.witness2_name']}</span>}</label>
-      {values.length > 2 && <button type="button" aria-label={`Remove witness ${index + 1}`} onClick={() => { if (witness.name.trim() && !window.confirm(`Remove witness ${index + 1} and their saved name?`)) return; onChange(values.filter((_, rowIndex) => rowIndex !== index)); }} className="mb-0.5 rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-rose-600"><Trash2 size={16} /></button>}
+      <PartyUploadButton scopeId="witnesses" instanceId={witness.id} label={`Witness ${index + 1}`} />{values.length > 2 && <button type="button" aria-label={`Remove witness ${index + 1}`} onClick={() => { if (witness.name.trim() && !window.confirm(`Remove witness ${index + 1} and their saved name?`)) return; onChange(values.filter((_, rowIndex) => rowIndex !== index)); }} className="mb-0.5 rounded-lg border border-slate-200 p-2 text-slate-500 hover:text-rose-600"><Trash2 size={16} /></button>}
     </div>)}
     <button type="button" onClick={() => onChange([...values, { id: `mortgage-witness-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`, name: '' }])} className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"><Plus size={15} /> Add witness</button>
   </div>;
@@ -466,6 +467,8 @@ export const MortgageDeedWizard: React.FC = () => {
 
   return <div onBlurCapture={agreementBlurValidation('mortgage', state, setErrors)} className={`flex h-full max-h-full flex-col overflow-hidden ${theme === 'dark' ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       {clientPrefill.control}
+      <StaffPartyAutofillProvider agreement="mortgage" templateId={MORTGAGE_DEED_TEMPLATE_ID} state={{ ...state, mortgagors: mortgagePartyRows(state, 'mortgagor'), mortgagees: mortgagePartyRows(state, 'mortgagee'), witnessEntries: state.witnessEntries?.length ? state.witnessEntries : [{ id: 'witness-1', name: state.witnesses.witness1Name }, { id: 'witness-2', name: state.witnesses.witness2Name }] }} getState={() => ({ ...stateRef.current, mortgagors: mortgagePartyRows(stateRef.current, 'mortgagor'), mortgagees: mortgagePartyRows(stateRef.current, 'mortgagee'), witnessEntries: stateRef.current.witnessEntries?.length ? stateRef.current.witnessEntries : [{ id: 'witness-1', name: stateRef.current.witnesses.witness1Name }, { id: 'witness-2', name: stateRef.current.witnesses.witness2Name }] })}
+        onApply={next => { stateRef.current = next; setState(next); setErrors({}); }} >
     <header className="shrink-0 border-b border-slate-200 bg-[#F7F5F2] dark:border-slate-800 dark:bg-slate-950">
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3 dark:border-slate-800 lg:px-6">
         <div>
@@ -597,7 +600,8 @@ export const MortgageDeedWizard: React.FC = () => {
         </div>
       </aside>
     </main>
-  </div>;
+  </StaffPartyAutofillProvider>
+    </div>;
 };
 
 export default MortgageDeedWizard;

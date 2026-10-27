@@ -67,7 +67,8 @@ app.use(
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', AUTH_SESSION_BOUNDARY_HEADER]
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', AUTH_SESSION_BOUNDARY_HEADER,
+      'X-Intake-Party-Scope', 'X-Intake-Party-Instance', 'X-Intake-Task-Id']
   })
 );
 
@@ -97,10 +98,15 @@ morgan.token('safe-url', (req: express.Request) => {
     .replace(/(reset-password\/validate\/)[^/?]+/gi, '$1[redacted]')
     .replace(/(reset-password\/)[^/?]+/gi, '$1[redacted]')
     .replace(/(invitations\/(?:validate|accept)\/)[^/?]+/gi, '$1[redacted]')
-    .replace(/(signatures\/signer\/)[^/?]+/gi, '$1[redacted]');
+    .replace(/(signatures\/signer\/)[^/?]+/gi, '$1[redacted]')
+    .replace(/(client\/intake-drafts\/)[^/?]+(\/document-extractions)/gi, '$1[redacted]$2')
+    .replace(/(client\/requests\/)[^/?]+(\/intake-document-extractions)/gi, '$1[redacted]$2')
+    .replace(/(partner\/)[^/?]+(\/document-extractions)/gi, '$1[redacted]$2')
+    .replace(/(lawyer\/)[^/?]+(\/document-extractions)/gi, '$1[redacted]$2');
 });
 morgan.format('safe-combined', ':remote-addr - :remote-user [:date[clf]] ":method :safe-url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"');
-app.use(morgan(env.NODE_ENV === 'development' ? 'dev' : 'safe-combined'));
+morgan.format('safe-dev', ':method :safe-url :status :response-time ms - :res[content-length]');
+app.use(morgan(env.NODE_ENV === 'development' ? 'safe-dev' : 'safe-combined'));
 
 // Status / Health Check Checkpoint
 app.get('/api/status', (_req, res) => {

@@ -1,13 +1,17 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { IntakeFormField } from '../../../src/components/client-intake/IntakeFormFields';
+import { getPartyRegistration } from '../../../shared/documentAutofill/registry';
 
 const keys = ['house-rental', 'sale', 'gift', 'release', 'mortgage', 'trust', 'will', 'lease', 'spa'];
-const loadFixture = (key: string) => JSON.parse(readFileSync(new URL(`../../fixtures/client-intake-ui/${key}.json`, import.meta.url), 'utf8')) as { templateId: string; fields: IntakeFormField[]; answers: Record<string, unknown> };
+const loadFixture = (key: string) => JSON.parse(readFileSync(new URL(`../../fixtures/client-intake-ui/${key}.json`, import.meta.url), 'utf8')) as { agreement: string; templateId: string; fields: IntakeFormField[]; answers: Record<string, unknown> };
 async function setup(page: Page, key: string, fields = loadFixture(key).fields) {
   const fixture = loadFixture(key);
-  const state = { answers: {} as Record<string, unknown>, phone: '', revision: 1, puts: [] as any[], submits: [] as any[], corrections: [] as any[], failSave: false, failSend: false, resume: false, requestStatus: '' };
+  const state = { answers: {} as Record<string, unknown>, phone: '', revision: 1, puts: [] as any[], submits: [] as any[], corrections: [] as any[], extractionTargets: [] as any[], failSave: false, failSend: false, resume: false, requestStatus: '' };
   const user = { id: 'client', name: 'Test Client', email: 'client@example.test', role: 'CLIENT', organizationId: 'org', accountStatus: 'active', emailVerifiedAt: '2026-01-01T00:00:00Z', organization: { id: 'org', name: 'Test Firm', plan: 'PRO' } };
+  // Keep browser verification independent from Google Fonts availability; the
+  // external stylesheet blocks DOMContentLoaded when the test runner is offline.
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname, method = route.request().method();
     let data: unknown = {};
@@ -15,7 +19,7 @@ async function setup(page: Page, key: string, fields = loadFixture(key).fields) 
     else if (path.endsWith('/auth/me')) data = { user };
     else if (path.endsWith('/client-services')) data = { offerings: [{ id: fixture.templateId, catalogTemplateId: fixture.templateId, title: `${key} agreement`, category: 'Legal', description: 'Synthetic legal service.' }] };
     else if (path.endsWith('/client/requests')) data = { requests: state.requestStatus ? [{ id: 'request', intakeDefinitionId: 'definition', intakeRevision: state.revision, status: state.requestStatus, serviceTitle: `${key} agreement`, createdAt: '2026-10-21T07:00:00Z', fields: [], answersByField: state.answers }] : [] };
-    else if (path.endsWith('/client/requests/request/intake')) data = { definitionId: 'definition', version: 1, revision: state.revision, fields, answers: state.answers, status: state.requestStatus, submissions: [{ revision: 1, answers: state.answers, createdAt: '2026-10-21T07:00:00Z' }] };
+    else if (path.endsWith('/client/requests/request/intake')) data = { definitionId: 'definition', version: 1, agreement: fixture.agreement, revision: state.revision, fields, answers: state.answers, status: state.requestStatus, submissions: [{ revision: 1, answers: state.answers, createdAt: '2026-10-21T07:00:00Z' }] };
     else if (path.endsWith('/client/requests/request/intake-answers')) { state.corrections.push(route.request().postDataJSON()); state.requestStatus = 'SUBMITTED'; data = { requestId: 'request' }; }
     else if (path.endsWith('/client/intake-drafts') && method === 'GET') data = state.resume ? [{ id: 'draft', updatedAt: '2026-10-21T07:00:00Z', definition: { templateId: fixture.templateId, version: 1, template: { clientTitle: `${key} agreement` } } }] : [];
     else if (path.endsWith('/client/intake-drafts') && method === 'POST') data = { id: 'draft', revision: 1 };
@@ -24,11 +28,23 @@ async function setup(page: Page, key: string, fields = loadFixture(key).fields) 
       if (state.failSave) return route.fulfill({ status: 503, json: { message: 'Draft save failed. Please retry.' } });
       state.answers = body.answers; state.phone = body.contactPhone; state.revision++;
       data = { id: 'draft', revision: state.revision };
+    } else if (path.endsWith('/document-extractions')) {
+      const scopeId = route.request().headers()['x-intake-party-scope']; const instanceId = route.request().headers()['x-intake-party-instance'];
+      state.extractionTargets.push({ scopeId, instanceId });
+      const findPerson = (schema: IntakeFormField[], path: string[] = []): { field: IntakeFormField; path: string[] } | undefined => {
+        for (const field of schema) { const next = [...path, field.id]; if (field.type === 'text' && /name/i.test(field.label)) return { field, path: next }; const nested = findPerson(field.children, next); if (nested) return nested; }
+      };
+      const scope = getPartyRegistration(key as any)?.scopes.find(item => item.id === scopeId);
+      const container = fields.find(field => field.id === scope?.containerFieldId);
+      const scalar = container?.collection?.kind === 'scalar';
+      const person = scalar ? { field: { id: `${container.id}.*.name`, label: 'Full name' } as IntakeFormField,
+        path: [container.id, `${container.id}.*.name`] } : findPerson(container ? [container] : fields);
+      data = scopeId && instanceId && person ? { matchedCount: 1, suggestions: [{ fieldId: person.field.id, label: person.field.label, value: 'Vendor from upload', path: person.path, sourceExcerpt: `${person.field.label}: Vendor from upload`, source: { kind: 'line', line: 1 }, extractionMethod: 'plain-text', confidence: 0.92, partyTarget: { scopeId, instanceId } }] } : { matchedCount: 0, suggestions: [], message: 'No matching field.' };
     } else if (path.endsWith('/client/intake-drafts/draft/submit')) {
       state.submits.push(route.request().postDataJSON());
       if (state.failSend) return route.fulfill({ status: 503, json: { message: 'Could not confirm delivery. Retry the same submission.' } });
       data = { requestId: 'sent-request' };
-    } else if (path.includes('/client/intake/') || path.endsWith('/client/intake-drafts/draft')) data = { definitionId: 'definition', version: 1, fields, ...(path.endsWith('/draft') ? { id: 'draft', revision: state.revision, answers: state.answers, contactPhone: state.phone } : {}) };
+    } else if (path.includes('/client/intake/') || path.endsWith('/client/intake-drafts/draft')) data = { definitionId: 'definition', version: 1, agreement: fixture.agreement, fields, ...(path.endsWith('/draft') ? { id: 'draft', revision: state.revision, answers: state.answers, contactPhone: state.phone } : {}) };
     await route.fulfill({ json: { status: 'success', data } });
   });
   await page.goto('/client/services', { waitUntil: 'domcontentloaded' });
@@ -38,6 +54,108 @@ async function setup(page: Page, key: string, fields = loadFixture(key).fields) 
   await expect(page.getByRole('button', { name: 'Review answers', exact: true })).toBeInViewport();
   return state;
 }
+for (const key of keys) test(`${key}: client party upload is inline and reviews before applying`, async ({ page }) => {
+  await page.setViewportSize({ width: [390, 820, 1440][keys.indexOf(key) % 3], height: 960 });
+  const fixture = loadFixture(key);
+  const scope = getPartyRegistration(key as any)!.scopes[0];
+  const fields = scope.containerFieldId ? fixture.fields.filter(field => field.id === scope.containerFieldId)
+    : fixture.fields.filter(field => scope.fieldIds?.includes(field.id));
+  const state = await setup(page, key, fields);
+  if (scope.containerFieldId) await page.getByRole('button', { name: `Add ${fields[0].label.toLowerCase()}`, exact: true }).click();
+  const upload = page.getByRole('button', { name: /^Upload —/ });
+  await expect(upload).toHaveCount(1);
+  await expect(upload.locator('..').getByText('or', { exact: true })).toBeVisible();
+  await upload.locator('..').getByRole('button', { name: /^Fill manually —/ }).click();
+  expect(await page.evaluate(() => document.activeElement?.matches('input, select, textarea'))).toBe(true);
+  expect(state.extractionTargets).toHaveLength(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: `test-results/client-party-upload-${key}.png`, fullPage: true });
+  await upload.click();
+  await page.getByLabel('Choose a file').setInputFiles({ name: 'person.txt', mimeType: 'text/plain', buffer: Buffer.from('Name: Vendor from upload') });
+  await page.getByRole('button', { name: 'Read document', exact: true }).click();
+  await expect(page.getByText('Suggested: Vendor from upload')).toBeVisible();
+  await page.getByRole('button', { name: /Apply selected answers/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  expect(JSON.stringify(state.answers)).toContain('Vendor from upload');
+  if (key === 'house-rental') {
+    expect(state.answers[fields[0].id]).toEqual(['Vendor from upload']);
+    expect(state.extractionTargets[0].instanceId).toMatch(/^scalar-0-[a-f0-9]{64}$/);
+  }
+});
+
+test('manual option opens the selected client entry without uploading or clearing answers', async ({ page }) => {
+  const field = loadFixture('sale').fields.find(item => item.id === 'sale:vendors')!;
+  const state = await setup(page, 'sale', [field]);
+  const name = field.children.find(item => item.type === 'text' && /name/i.test(item.label))!;
+  for (const value of ['First Person', 'Second Person']) {
+    await page.getByRole('button', { name: `Add ${field.label.toLowerCase()}`, exact: true }).click();
+    await page.getByRole('region', { name: /Editing entry/ }).getByRole('textbox', { name: name.label, exact: false }).fill(value);
+    await page.getByRole('button', { name: 'Done with entry', exact: true }).click();
+    await page.getByRole('button', { name: 'Close and finish later', exact: true }).click();
+  }
+  await page.getByRole('button', { name: /^Fill manually — Fill Vendors 1/ }).click();
+  const input = page.getByRole('region', { name: /Editing entry 1/ }).getByRole('textbox', { name: name.label, exact: false });
+  await expect(input).toHaveValue('First Person');
+  expect(await page.evaluate(() => document.activeElement?.matches('input, select, textarea'))).toBe(true);
+  expect(state.extractionTargets).toHaveLength(0);
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect.poll(() => (state.answers[field.id] as Record<string, unknown>[] | undefined)?.map(row => row[name.id])).toEqual(['First Person', 'Second Person']);
+});
+
+test('party upload targets the selected stable entry and applies only to that entry', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const field = loadFixture('sale').fields.find(item => item.id === 'sale:vendors')!;
+  const state = await setup(page, 'sale', [field]);
+  await page.getByRole('button', { name: 'Add vendors', exact: true }).click();
+  await page.getByRole('button', { name: 'Add vendors', exact: true }).click();
+  const findPerson = (schema: IntakeFormField[]): IntakeFormField | undefined => { for (const item of schema) { if (item.type === 'text' && /name/i.test(item.label)) return item; const nested = findPerson(item.children); if (nested) return nested; } };
+  const personField = findPerson(field.children)!;
+  const uploads = page.getByRole('button', { name: /^Upload —/ });
+  await expect(uploads).toHaveCount(2);
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect.poll(() => state.puts.length).toBe(1);
+  const savedRows = state.puts[0].answers[field.id] as Record<string, unknown>[];
+  const rowId = savedRows[1]._rowId;
+  await uploads.nth(1).click();
+  await page.getByLabel('Choose a file').setInputFiles({ name: 'vendor.txt', mimeType: 'text/plain', buffer: Buffer.from(`${personField.label}: Vendor from upload`) });
+  await page.getByRole('button', { name: 'Read document', exact: true }).click();
+  await expect(page.getByText('Suggested: Vendor from upload')).toBeVisible();
+  await page.getByRole('button', { name: 'Apply selected answers (1)', exact: true }).click();
+  await expect(page.getByLabel(personField.label, { exact: false })).toHaveValue('Vendor from upload');
+  expect(state.extractionTargets).toEqual([{ scopeId: 'vendors', instanceId: rowId }]);
+  await page.getByRole('button', { name: 'Edit Vendors entry 1', exact: true }).click();
+  await expect(page.getByLabel(personField.label, { exact: false })).toHaveValue('');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('party upload protects an existing answer until explicit review and overwrite confirmation', async ({ page }) => {
+  const field = loadFixture('sale').fields.find(item => item.id === 'sale:vendors')!;
+  const state = await setup(page, 'sale', [field]);
+  const findPerson = (schema: IntakeFormField[]): IntakeFormField | undefined => {
+    for (const item of schema) { if (item.type === 'text' && /name/i.test(item.label)) return item; const nested = findPerson(item.children); if (nested) return nested; }
+  };
+  const personField = findPerson(field.children)!;
+  await page.getByRole('button', { name: 'Add vendors', exact: true }).click();
+  const editor = page.getByRole('region', { name: /Editing entry/ });
+  await editor.getByRole('textbox', { name: personField.label, exact: false }).fill('Existing client answer');
+  await page.getByRole('button', { name: 'Done with entry', exact: true }).click();
+  await page.getByRole('button', { name: /^Upload —/ }).click();
+  await page.getByLabel('Choose a file').setInputFiles({ name: 'vendor.txt', mimeType: 'text/plain', buffer: Buffer.from(`${personField.label}: Vendor from upload`) });
+  await page.getByRole('button', { name: 'Read document', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Replaces current value: Existing client answer', { exact: true })).toBeVisible();
+  const proposal = dialog.getByRole('checkbox').first();
+  await expect(proposal).not.toBeChecked();
+  await proposal.check();
+  page.once('dialog', prompt => prompt.dismiss());
+  await dialog.getByRole('button', { name: 'Apply selected answers (1)', exact: true }).click();
+  await expect(editor.getByRole('textbox', { name: personField.label, exact: false })).toHaveValue('Existing client answer');
+  page.once('dialog', prompt => prompt.accept());
+  await dialog.getByRole('button', { name: 'Apply selected answers (1)', exact: true }).click();
+  await expect(editor.getByRole('textbox', { name: personField.label, exact: false })).toHaveValue('Vendor from upload');
+  expect(state.extractionTargets).toHaveLength(1);
+});
 async function chooseSection(page: Page, name: string) {
   const select = page.getByLabel('Jump to section', { exact: true });
   if ((page.viewportSize()?.width ?? 1440) < 1024) {
@@ -45,6 +163,17 @@ async function chooseSection(page: Page, name: string) {
     await select.selectOption(await option.getAttribute('value') || '');
   } else await page.getByRole('navigation', { name: 'Agreement sections' }).getByRole('button').filter({ hasText: name }).first().click();
 }
+
+test('tablet intake layout supports section navigation without horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const fixture = loadFixture('trust');
+  await setup(page, 'trust');
+  await expect(page.getByRole('navigation', { name: 'Agreement sections' })).toBeVisible();
+  const section = fixture.fields.find(field => !field.condition)?.section.trim() || 'Agreement details';
+  await chooseSection(page, section);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.getByRole('button', { name: 'Review answers', exact: true })).toBeInViewport();
+});
 
 for (const key of keys) test(`${key}: published sections, drafts and review validation retain state`, async ({ page }, info) => {
   const fixture = loadFixture(key);
@@ -258,6 +387,10 @@ test('keyboard entry editing exposes names, required state and validation focus'
   await add.focus(); await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Editing entry 1 of 1', exact: true })).toBeFocused();
   const editor = page.getByRole('region', { name: 'Editing entry 1 of 1', exact: true });
+  await page.keyboard.press('Tab');
+  await expect(editor.getByRole('button', { name: /^Upload —/ })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(editor.getByRole('button', { name: /^Fill manually —/ })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(editor.getByRole('combobox').first()).toBeFocused();
   await expect(editor.getByRole('combobox').first()).toHaveAttribute('aria-required', 'true');
