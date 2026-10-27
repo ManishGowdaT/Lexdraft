@@ -23,10 +23,11 @@ function setValue(root: any, path: (string | number)[], value: AnswerValue): any
   return object;
 }
 /** Client-intake API adapter; the shared document review component owns presentation only. */
-export function ClientIntakeDocumentUpload({ answers, fields, disabled, prepareDraft, requestId, target, compact, onApply }: {
+export function ClientIntakeDocumentUpload({ answers, fields, disabled, prepareDraft, requestId, target, compact, onApply, onManual }: {
   answers: IntakeAnswers; fields: IntakeFormField[]; disabled: boolean; prepareDraft?: () => Promise<string>; requestId?: string;
   target?: { scopeId: string; instanceId: string; containerFieldId?: string; label: string; scalarIndex?: number }; compact?: boolean;
   onApply: (answers: IntakeAnswers) => void;
+  onManual?: () => void;
 }) {
   const scalarSnapshot = React.useRef<string | null>(null);
   const extractionInstance = React.useRef<string | undefined>(target?.instanceId);
@@ -94,6 +95,7 @@ export function ClientIntakeDocumentUpload({ answers, fields, disabled, prepareD
     onExtract={extract}
     onApply={apply}
     compact={compact}
+    onManual={onManual}
     title={target ? `Fill ${target.label} from a document` : undefined}
     uploadLabel={target ? compact ? 'Upload' : `Upload for ${target.label}` : undefined}
   />;

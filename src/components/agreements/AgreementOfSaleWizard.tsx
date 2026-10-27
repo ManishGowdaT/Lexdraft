@@ -185,7 +185,7 @@ const AgreementPartyRepeater: React.FC<{
       : field.kind === 'textarea'
         ? <textarea data-input-path={path} value={String(party[field.key])} onFocus={() => onFocusField(path)} rows={3} onChange={event => update(index, field.key, event.target.value)} aria-invalid={Boolean(error)} className={`${className} resize-y`} />
         : <input data-input-path={path} type={field.kind === 'number' ? 'number' : 'text'} min={field.kind === 'number' ? 1 : undefined} value={String(party[field.key])} onFocus={() => onFocusField(path)} onChange={event => update(index, field.key, field.kind === 'number' ? Number(event.target.value) : event.target.value)} aria-invalid={Boolean(error)} className={className} />;
-    return <label key={field.key} className="block min-w-0 text-xs font-semibold">{field.label}{field.required && <span className="ml-1 text-rose-500">*</span>}{control}{error && <span className="mt-1 block text-xs font-normal text-rose-600">{error}</span>}</label>;
+    return <label key={field.key} className={`block min-w-0 text-xs font-semibold ${field.key === 'age' ? 'max-w-36' : ''}`}>{field.label}{field.required && <span className="ml-1 text-rose-500">*</span>}{control}{error && <span className="mt-1 block text-xs font-normal text-rose-600">{error}</span>}</label>;
   };
   return <div className="space-y-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
     {values.map((party, index) => <fieldset key={party.id} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-900/70">

@@ -144,7 +144,7 @@ export function ClientAgreementIntakeForm({ templateId, draftId, requestId, titl
       : item.containerFieldId === target.containerFieldId);
     if (!scope || scope.unsupportedReason && !scope.clientSupported || !selectedIds.has(target.containerFieldId)) return null;
     return <ClientIntakeDocumentUpload key={`${scope.id}-${target.instanceId}`} answers={answers} fields={data?.fields ?? []} disabled={busy || !!attempt}
-      prepareDraft={prepareDocumentDraft} requestId={requestId} compact
+      prepareDraft={prepareDocumentDraft} requestId={requestId} compact onManual={target.onManual}
       target={{ scopeId: scope.id, instanceId: target.instanceId, containerFieldId: scope.containerFieldId,
         scalarIndex: target.instanceId.startsWith('scalar-') ? target.rowIndex : undefined,
         label: `${scope.label}${target.rowIndex !== undefined ? ` ${target.rowIndex + 1}` : ''}` }}

@@ -64,6 +64,10 @@ for (const key of keys) test(`${key}: client party upload is inline and reviews 
   if (scope.containerFieldId) await page.getByRole('button', { name: `Add ${fields[0].label.toLowerCase()}`, exact: true }).click();
   const upload = page.getByRole('button', { name: /^Upload —/ });
   await expect(upload).toHaveCount(1);
+  await expect(upload.locator('..').getByText('or', { exact: true })).toBeVisible();
+  await upload.locator('..').getByRole('button', { name: /^Fill manually —/ }).click();
+  expect(await page.evaluate(() => document.activeElement?.matches('input, select, textarea'))).toBe(true);
+  expect(state.extractionTargets).toHaveLength(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `test-results/client-party-upload-${key}.png`, fullPage: true });
   await upload.click();
@@ -78,6 +82,25 @@ for (const key of keys) test(`${key}: client party upload is inline and reviews 
     expect(state.answers[fields[0].id]).toEqual(['Vendor from upload']);
     expect(state.extractionTargets[0].instanceId).toMatch(/^scalar-0-[a-f0-9]{64}$/);
   }
+});
+
+test('manual option opens the selected client entry without uploading or clearing answers', async ({ page }) => {
+  const field = loadFixture('sale').fields.find(item => item.id === 'sale:vendors')!;
+  const state = await setup(page, 'sale', [field]);
+  const name = field.children.find(item => item.type === 'text' && /name/i.test(item.label))!;
+  for (const value of ['First Person', 'Second Person']) {
+    await page.getByRole('button', { name: `Add ${field.label.toLowerCase()}`, exact: true }).click();
+    await page.getByRole('region', { name: /Editing entry/ }).getByRole('textbox', { name: name.label, exact: false }).fill(value);
+    await page.getByRole('button', { name: 'Done with entry', exact: true }).click();
+    await page.getByRole('button', { name: 'Close and finish later', exact: true }).click();
+  }
+  await page.getByRole('button', { name: /^Fill manually — Fill Vendors 1/ }).click();
+  const input = page.getByRole('region', { name: /Editing entry 1/ }).getByRole('textbox', { name: name.label, exact: false });
+  await expect(input).toHaveValue('First Person');
+  expect(await page.evaluate(() => document.activeElement?.matches('input, select, textarea'))).toBe(true);
+  expect(state.extractionTargets).toHaveLength(0);
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect.poll(() => (state.answers[field.id] as Record<string, unknown>[] | undefined)?.map(row => row[name.id])).toEqual(['First Person', 'Second Person']);
 });
 
 test('party upload targets the selected stable entry and applies only to that entry', async ({ page }) => {
@@ -121,7 +144,7 @@ test('party upload protects an existing answer until explicit review and overwri
   await page.getByLabel('Choose a file').setInputFiles({ name: 'vendor.txt', mimeType: 'text/plain', buffer: Buffer.from(`${personField.label}: Vendor from upload`) });
   await page.getByRole('button', { name: 'Read document', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Current answer: Existing client answer', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Replaces current value: Existing client answer', { exact: true })).toBeVisible();
   const proposal = dialog.getByRole('checkbox').first();
   await expect(proposal).not.toBeChecked();
   await proposal.check();
@@ -366,6 +389,8 @@ test('keyboard entry editing exposes names, required state and validation focus'
   const editor = page.getByRole('region', { name: 'Editing entry 1 of 1', exact: true });
   await page.keyboard.press('Tab');
   await expect(editor.getByRole('button', { name: /^Upload —/ })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(editor.getByRole('button', { name: /^Fill manually —/ })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(editor.getByRole('combobox').first()).toBeFocused();
   await expect(editor.getByRole('combobox').first()).toHaveAttribute('aria-required', 'true');

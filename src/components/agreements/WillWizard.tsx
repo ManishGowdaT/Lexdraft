@@ -417,7 +417,7 @@ export const WillWizard: React.FC = () => {
       onFocus: () => scrollPreviewTo({ ...willFieldPreviewTarget(question.path, question.sourceFields[0]), smooth: true, flash: true }),
     };
 
-    return <div key={question.id} data-will-input={question.path} className={`${paired ? 'min-w-0' : 'mb-5'}`}>
+    return <div key={question.id} data-will-input={question.path} className={`${paired ? 'min-w-0' : 'mb-5'} ${/\bage\b/i.test(question.label) ? 'max-w-36' : ''}`}>
       {question.control === 'checkbox' ? (
         <label className="flex cursor-pointer items-start gap-3 text-sm font-medium">
           <input {...common} type="checkbox" checked={Boolean(value)} onChange={(event) => updateField(question.path, event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-500" />
@@ -461,7 +461,7 @@ export const WillWizard: React.FC = () => {
       onFocus: () => scrollPreviewTo({ ...willFieldPreviewTarget(path, question.sourceFields[0], state.beneficiaries.findIndex((item) => item.id === beneficiary.id)), smooth: true, flash: true }),
     };
 
-    return <div key={question.id} data-will-input={path} className={`${paired ? 'min-w-0' : 'mb-4'}`}>
+    return <div key={question.id} data-will-input={path} className={`${paired ? 'min-w-0' : 'mb-4'} ${/\bage\b/i.test(question.label) ? 'max-w-36' : ''}`}>
       {question.control === 'checkbox' ? (
         <label className="flex cursor-pointer items-start gap-3 text-sm font-medium">
           <input {...common} type="checkbox" checked={Boolean(value)} onChange={(event) => updateRowField(beneficiary, question, event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-500" />

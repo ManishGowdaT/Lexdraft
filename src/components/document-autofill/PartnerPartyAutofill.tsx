@@ -181,7 +181,7 @@ export function PartyUploadButton({ scopeId, instanceId, rowIndex, label }: {
   const context = React.useContext(PartyUploadContext);
   if (!context) return null;
   const id = instanceId ?? (rowIndex !== undefined ? context.scalarId(scopeId, rowIndex) : 'singleton');
-  return <span className="ml-auto inline-flex shrink-0 items-center">{context.renderAction(scopeId, id, label)}</span>;
+  return <span className="ml-auto inline-flex min-w-0 max-w-full items-center">{context.renderAction(scopeId, id, label)}</span>;
 }
 
 export function useScalarPartyRows() {

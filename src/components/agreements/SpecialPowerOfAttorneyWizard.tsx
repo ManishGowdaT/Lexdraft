@@ -439,7 +439,7 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
               if (Object.values(pairedFields).includes(field.key)) return null;
               const pairedKey = pairedFields[field.key];
               const pairedField = pairedKey ? activeFields.find(candidate => candidate.key === pairedKey) : undefined;
-              const renderField = (item: Field) => <div key={item.key} className={pairedField ? 'min-w-0' : 'mb-5'}>
+              const renderField = (item: Field) => <div key={item.key} className={`${pairedField ? 'min-w-0' : 'mb-5'} ${item.key.toLowerCase().includes('age') ? 'max-w-36' : ''}`}>
               <label htmlFor={`spa-${item.key}`} className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{item.label}{item.required && <span className="ml-1 text-rose-500">*</span>}</label>
               {item.hint && <p className="mb-2 text-xs leading-relaxed text-slate-500">{item.hint}</p>}
               {item.type === 'yesno' ? <div className="flex gap-2" role="group" aria-label={item.label}>{(['yes', 'no'] as const).map(choice => <button key={choice} type="button" aria-pressed={state[item.key] === choice} onFocus={() => scrollToPreviewField(item.key)} onClick={() => update(item.key, choice)} className={`min-h-11 rounded-lg border px-4 text-sm font-semibold ${state[item.key] === choice ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100'}`}>{choice === 'yes' ? 'Yes' : 'No'}</button>)}</div>
@@ -477,7 +477,7 @@ export const SpecialPowerOfAttorneyWizard: React.FC = () => {
                       const errorKey = `${pathRole}.${index}.${def.key}`;
                       const previewKey = `${pathRole}.${index}.${def.preview}`;
                       const id = `spa-repeat-${role}-${index}-${def.key}`;
-                      return <div key={def.key} className={def.key === 'age' || def.key.startsWith('address') ? 'sm:col-span-2' : ''}>
+                      return <div key={def.key} className={`${def.key.startsWith('address') ? 'sm:col-span-2' : ''} ${def.key === 'age' ? 'sm:max-w-36' : ''}`}>
                         <label htmlFor={id} className="mb-1 block text-sm font-semibold">{def.label}{def.key !== 'title' && def.key !== 'addressLine2' && <span className="ml-1 text-rose-500">*</span>}</label>
                         {def.type === 'select' ? <select id={id} value={party[def.key]} onFocus={() => scrollToPreviewKey(previewKey)} onChange={event => updateParty(role, index, def.key, event.target.value)} className={`${inputClass} ${errors[errorKey] ? 'border-rose-500' : ''}`}><option value="">Select...</option>{def.options?.map(option => <option key={option} value={option}>{option}</option>)}</select>
                           : <input id={id} type={def.type === 'number' ? 'number' : 'text'} min={def.type === 'number' ? 1 : undefined} max={def.type === 'number' ? 120 : undefined} maxLength={160} value={party[def.key]} onFocus={() => scrollToPreviewKey(previewKey)} onChange={event => updateParty(role, index, def.key, event.target.value)} className={`${inputClass} ${errors[errorKey] ? 'border-rose-500' : ''}`} aria-invalid={Boolean(errors[errorKey])}/>}

@@ -386,7 +386,7 @@ export const LeaseAgreementWizard: React.FC = () => {
             const issue = index === 0 ? errors[sourcePath] : errors[path];
             const id = controlId(path);
             const localQuestion = { ...question, id: path } as WizardQuestion<LeaseWizardState>;
-            return <div key={path} className={`${field === 'address' ? 'sm:col-span-2' : ''}`} data-lease-field-path={path}>
+            return <div key={path} className={`${field === 'address' ? 'sm:col-span-2' : ''} ${field === 'age' ? 'sm:max-w-36' : ''}`} data-lease-field-path={path}>
               <LeaseScalarField
                 question={localQuestion}
                 value={valueFor(party, index, field)}

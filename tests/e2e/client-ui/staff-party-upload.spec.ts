@@ -64,7 +64,11 @@ for (const entry of cases) test(`${entry[0]} exposes inline party uploads`, asyn
     for (const place of await page.getByRole('textbox', { name: /place of execution|execution place/i }).all()) if (await place.isVisible()) await place.fill('Bengaluru');
     await page.getByRole('button', { name: entry[3] }).first().click();
   }
-  await expect(page.getByRole('button', { name: /^Upload — Fill/ }).first()).toBeEnabled();
+  const upload = page.getByRole('button', { name: /^Upload — Fill/ }).first();
+  await expect(upload).toBeEnabled();
+  await upload.locator('..').getByRole('button', { name: /^Fill manually —/ }).click();
+  expect(await page.evaluate(() => document.activeElement?.matches('input, select, textarea'))).toBe(true);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -75,10 +79,10 @@ test('House Rental retains string inputs and stable upload targets after removin
     await page.getByRole('button', { name: `Upload — Fill ${label} from a document`, exact: true }).click();
     await page.getByLabel('Choose a file').setInputFiles({ name: 'person.txt', mimeType: 'text/plain', buffer: Buffer.from('Name: Uploaded Person') });
     await page.getByRole('button', { name: 'Read document', exact: true }).click();
-    await expect(page.getByText('Suggested: Uploaded Person')).toBeVisible();
+    await expect(page.getByLabel(/^Suggested value for/)).toHaveValue('Uploaded Person');
   };
   await read('Landlord 1');
-  await page.getByRole('button', { name: 'Apply selected answers (1)', exact: true }).click();
+  await page.getByRole('button', { name: 'Apply 1 answer', exact: true }).click();
   await expect(page.getByPlaceholder('Enter full legal name').first()).toHaveValue('Uploaded Person');
   await page.getByRole('button', { name: /Add another landlord/ }).click();
   await read('Landlord 2');
@@ -87,7 +91,7 @@ test('House Rental retains string inputs and stable upload targets after removin
   await read('Landlord 1');
   expect(calls[1].instance).toBe(calls[2].instance);
   expect(calls[0].instance).not.toBe(calls[1].instance);
-  await page.getByRole('button', { name: 'Apply selected answers (1)', exact: true }).click();
+  await page.getByRole('button', { name: 'Apply 1 answer', exact: true }).click();
   await expect(page.getByPlaceholder('Enter full legal name').first()).toHaveValue('Uploaded Person');
   await expect(page.getByPlaceholder('Enter full legal name').nth(1)).toHaveValue('');
 });
@@ -97,11 +101,63 @@ test('assigned lawyer can use the Releasee upload without a published intake', a
   const upload = page.getByRole('button', { name: 'Upload — Fill Releasee 1 from a document', exact: true });
   await expect(upload).toBeEnabled();
   await upload.click();
+  await expect(page.getByRole('button', { name: 'Browse files', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read document', exact: true })).toBeDisabled();
   await page.getByLabel('Choose a file').setInputFiles({ name: 'person.txt', mimeType: 'text/plain', buffer: Buffer.from('Name: Uploaded Person') });
   await page.getByRole('button', { name: 'Read document', exact: true }).click();
-  await page.getByRole('button', { name: 'Apply selected answers (1)', exact: true }).click();
+  await page.getByRole('button', { name: 'Apply 1 answer', exact: true }).click();
   await expect(page.locator('input[data-input-path="releasees.0.name"]')).toHaveValue('Uploaded Person');
   expect(calls[0].scope).toBe('releasees');
+});
+
+test('upload validates files and allows recovery without submitting', async ({ page }) => {
+  await setup(page, cases.find(entry => entry[0] === 'gift')!);
+  await page.getByRole('button', { name: /^Upload — Fill Donor 1/ }).click();
+  const input = page.getByLabel('Choose a file');
+  await input.setInputFiles({ name: 'unsupported.doc', mimeType: 'application/msword', buffer: Buffer.from('test') });
+  await expect(page.getByRole('alert')).toContainText('DOC and DOCM');
+  await expect(page.getByRole('button', { name: 'Read document' })).toBeDisabled();
+  await input.setInputFiles({ name: 'large.txt', mimeType: 'text/plain', buffer: Buffer.alloc(12 * 1024 * 1024 + 1) });
+  await expect(page.getByRole('alert')).toContainText('larger than 12 MB');
+  await input.setInputFiles({ name: 'person.txt', mimeType: 'text/plain', buffer: Buffer.from('Name: Uploaded Person') });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Read document' })).toBeEnabled();
+});
+
+test('suggestions can be edited and existing answers require explicit replacement confirmation', async ({ page }) => {
+  await setup(page, cases.find(entry => entry[0] === 'release')!);
+  const currentAnswer = page.locator('input[data-input-path="releasees.0.name"]');
+  await currentAnswer.fill('Existing Person');
+  await page.getByRole('button', { name: 'Upload — Fill Releasee 1 from a document', exact: true }).click();
+  await page.getByLabel('Choose a file').setInputFiles({ name: 'identity.txt', mimeType: 'text/plain', buffer: Buffer.from('Name: Uploaded Person') });
+  await page.getByRole('button', { name: 'Read document', exact: true }).click();
+  const suggestion = page.getByLabel('Suggested value for Full name');
+  await expect(suggestion).toHaveValue('Uploaded Person');
+  await suggestion.fill('Corrected Person');
+  await expect(page.getByLabel('Include Full name')).not.toBeChecked();
+  await page.getByLabel('Include Full name').check();
+  await page.getByRole('button', { name: 'Apply 1 answer', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('replace existing entries');
+  await expect(currentAnswer).toHaveValue('Existing Person');
+  await page.getByRole('button', { name: 'Confirm replacement', exact: true }).click();
+  await expect(currentAnswer).toHaveValue('Corrected Person');
+});
+
+test('processing and OCR error states keep the modal recoverable', async ({ page }) => {
+  await setup(page, cases.find(entry => entry[0] === 'gift')!);
+  await page.route('**/document-extractions', async route => {
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    await route.fulfill({ status: 503, json: { status: 'error', message: 'The document-reading service is unavailable.' } });
+  });
+  await page.getByRole('button', { name: 'Upload — Fill Donor 1 from a document', exact: true }).click();
+  await page.getByLabel('Choose a file').setInputFiles({ name: 'identity.txt', mimeType: 'text/plain', buffer: Buffer.from('Name: Donor') });
+  await page.getByRole('button', { name: 'Read document', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Reading document');
+  await page.screenshot({ path: 'test-results/upload-processing-1440.png', fullPage: false });
+  await expect(page.getByRole('alert')).toContainText('document-reading service is unavailable');
+  await page.screenshot({ path: 'test-results/upload-error-1440.png', fullPage: false });
+  await expect(page.getByRole('button', { name: 'Read document', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
 });
 
 for (const width of [390, 820, 1440]) test(`Releasee upload works before manual edits at ${width}px`, async ({ page }) => {
@@ -112,10 +168,13 @@ for (const width of [390, 820, 1440]) test(`Releasee upload works before manual 
   const upload = page.getByRole('button', { name: 'Upload — Fill Releasee 1 from a document', exact: true });
   await expect(upload).toBeEnabled();
   await upload.click();
+  await page.screenshot({ path: `test-results/upload-dialog-${width}.png`, fullPage: false });
   await page.getByLabel('Choose a file').setInputFiles({ name: 'identity.txt', mimeType: 'text/plain', buffer: Buffer.from('Name: Uploaded Person') });
   await page.getByRole('button', { name: 'Read document', exact: true }).click();
-  await expect(page.getByText('Suggested: Uploaded Person')).toBeVisible();
-  await page.getByRole('button', { name: 'Apply selected answers (1)', exact: true }).click();
+  await expect(page.getByLabel(/^Suggested value for/)).toHaveValue('Uploaded Person');
+  await expect(page.getByRole('heading', { name: 'Suggested answers', exact: true })).toBeInViewport();
+  await page.screenshot({ path: `test-results/upload-review-${width}.png`, fullPage: false });
+  await page.getByRole('button', { name: 'Apply 1 answer', exact: true }).click();
   await expect(page.locator('input[data-input-path="releasees.0.name"]')).toHaveValue('Uploaded Person');
   await expect(page.getByRole('textbox', { name: 'Full name', exact: true }).first()).toHaveValue('');
   await page.getByRole('button', { name: 'Add releasee', exact: true }).click();
