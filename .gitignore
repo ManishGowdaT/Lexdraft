@@ -45,3 +45,25 @@ dist-ssr
 /audit_results.json
 /audit_results_v3.json
 /docx_analysis_utf8.txt
+
+# Private local plans/reports and reproducible output must not enter commits.
+/docs/archive/
+/docs/maintenance/
+/.vitest-tmp/
+/.archify/
+/.tmp/
+/output/
+/guide_render/
+# Generated UI review screenshots; retain agreement/test baselines separately.
+/docs/evidence/agreement-of-sale-auto-scroll-phase3.png
+/docs/evidence/agreement-of-sale-auto-scroll-phase3-kannada.png
+/docs/evidence/partner-intake-visual-refinement/*.png
+/playwright-report/
+/blob-report/
+*.tsbuildinfo
+__pycache__/
+*.py[cod]
+
+# Sanitized setup templates must remain trackable.
+!.env.example
+!**/.env.example

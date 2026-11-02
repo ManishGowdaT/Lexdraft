@@ -4,4 +4,4 @@
 
 The checker uses repository files, migration hashes and Git metadata only. The staging inspection SQL was **not executed**. No database credentials, backup assets, customer answers or customer documents were accessed. Local manifests are ignored by Git; sanitize actual evidence before committing it.
 
-See `docs/CLIENT_INTAKE_PHASE_7_ROLLOUT.md` for the operator sequence and pending acceptance criteria.
+See the deployment guide at `docs/deployment/README.md` and migration recovery runbook at `docs/CLIENT_INTAKE_MIGRATION_RECOVERY.md` for current operational guidance.
