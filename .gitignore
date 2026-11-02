@@ -45,3 +45,21 @@ dist-ssr
 /audit_results.json
 /audit_results_v3.json
 /docx_analysis_utf8.txt
+
+# Private local plans/reports and reproducible output must not enter commits.
+/docs/archive/
+/docs/maintenance/
+/.vitest-tmp/
+/.archify/
+/.tmp/
+/output/
+/guide_render/
+/playwright-report/
+/blob-report/
+*.tsbuildinfo
+__pycache__/
+*.py[cod]
+
+# Sanitized setup templates must remain trackable.
+!.env.example
+!**/.env.example

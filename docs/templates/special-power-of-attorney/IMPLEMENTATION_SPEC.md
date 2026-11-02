@@ -6,7 +6,7 @@
 
 This is the corrected Phase 1 source contract only. It does not implement the SPA wizard UI. The approved sanitized PDF master is authoritative and verified as **3 pages, 612 × 1008 pt per page**. Packaged master SHA-256: `4C2074FC5C6E08EF776CAAB429DDF2655C010FD19A6D06E041A5939625087C22`.
 
-The full machine-readable contract is in [`field-map.json`](field-map.json). Its coordinate convention is PDF points with a top-left origin. The map contains no sample client data. Under the approved HTML pivot, those coordinates are retained as source-audit metadata and are not used by preview or final output.
+The full machine-readable contract is in [`field-map.json`](<field-map.json>). Its coordinate convention is PDF points with a top-left origin. The map contains no sample client data. Under the approved HTML pivot, those coordinates are retained as source-audit metadata and are not used by preview or final output.
 
 ## Canonical user inputs — exactly one control per item
 
