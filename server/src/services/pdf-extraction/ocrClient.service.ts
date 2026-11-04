@@ -4,6 +4,7 @@ export class OCRClientService {
   constructor(
     private readonly config: {
       baseUrl?: string;
+      authToken?: string;
       timeoutMs?: number;
     } = {}
   ) {}
@@ -20,9 +21,11 @@ export class OCRClientService {
       const imageBytes = new Uint8Array(image.byteLength);
       imageBytes.set(image);
       form.append('file', new Blob([imageBytes], { type: 'image/png' }), `page-${page}.png`);
+      const authToken = this.authToken();
       const response = await fetch(`${this.baseUrl()}/ocr`, {
         method: 'POST',
         body: form,
+        headers: authToken ? { 'X-LexDraft-OCR-Token': authToken } : undefined,
         signal: controller.signal,
       });
       if (!response.ok) throw new Error(`OCR service returned HTTP ${response.status}`);
@@ -44,9 +47,9 @@ export class OCRClientService {
     }
   }
 
-  async checkHealth(): Promise<boolean> {
+  async checkHealth(timeoutMs?: number): Promise<boolean> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), this.config.timeoutMs ?? 5_000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs ?? this.config.timeoutMs ?? 5_000);
     try {
       const response = await fetch(`${this.baseUrl()}/health`, { signal: controller.signal });
       if (!response.ok) return false;
@@ -61,6 +64,10 @@ export class OCRClientService {
 
   private baseUrl(): string {
     return (this.config.baseUrl || process.env.OCR_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+  }
+
+  private authToken(): string | undefined {
+    return this.config.authToken || process.env.OCR_SERVICE_TOKEN || undefined;
   }
 
   private toCandidate(page: number, run: OCRDetectedRun, index: number, imageScale: number): ExtractedCandidate {

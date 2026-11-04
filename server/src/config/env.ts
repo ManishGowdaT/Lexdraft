@@ -69,6 +69,7 @@ const envSchema = z.object({
   REDIS_URL: z.string().url().optional(),
   TEMPLATE_QUEUE_NAME: z.string().default('lexdraft-template-processing'),
   OCR_SERVICE_URL: z.string().url().optional(),
+  OCR_SERVICE_TOKEN: z.string().min(32, 'OCR_SERVICE_TOKEN must contain at least 32 characters').optional(),
   // Live provider calls are opt-in for explicit manual testing only.
   CLASSIFICATION_MODE: z.enum(['live', 'mock']).default('mock'),
   RUN_TEMPLATE_WORKER: z.enum(['true', 'false']).default('false'),
@@ -109,6 +110,13 @@ const envSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ['SMTP_SECURE'],
       message: 'SMTP_SECURE must be true for port 465 (implicit TLS)'
+    });
+  }
+  if (value.NODE_ENV === 'production' && value.OCR_SERVICE_URL && !value.OCR_SERVICE_TOKEN) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['OCR_SERVICE_TOKEN'],
+      message: 'OCR_SERVICE_TOKEN is required in production when OCR_SERVICE_URL is configured'
     });
   }
 });

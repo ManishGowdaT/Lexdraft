@@ -16,6 +16,17 @@ describe('Phase 1 OCR client contract', () => {
     expect(result.candidates[0].confidence).toBe(0.51);
   });
 
+  it('sends the service credential only as a server-to-server header', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ page: 1, manualMappingRequired: true, runs: [] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await new OCRClientService({ baseUrl: 'http://ocr.test', authToken: 'a'.repeat(48) })
+      .performOCR(1, Buffer.from('png'));
+    expect(result.manualMappingRequired).toBe(true);
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(request.headers).get('x-lexdraft-ocr-token')).toBe('a'.repeat(48));
+    expect(fetchMock.mock.calls[0][0]).toBe('http://ocr.test/ocr');
+  });
+
   it('fails safely when the OCR service requires manual mapping', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
       page: 1, manualMappingRequired: true, runs: []

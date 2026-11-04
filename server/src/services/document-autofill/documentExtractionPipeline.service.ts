@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import mammoth from 'mammoth';
 import { ocrClient } from '../pdf-extraction/ocrClient.service';
+import { ocrReadiness } from '../pdf-extraction/ocrReadiness.service';
 import { AppError } from '../../middlewares/errorHandler';
 import { positionedText } from './documentTextLayout';
 
@@ -69,7 +70,7 @@ async function extractPdf(buffer: Buffer): Promise<{ text: string; pageCount: nu
       const needsOcr = nativeText.trim().length < 40 || damagedCharacters > Math.max(2, nativeText.length * 0.005);
       let pageText = nativeText;
       if (needsOcr) {
-        ocrReady ??= await ocrClient.checkHealth();
+        ocrReady ??= await ocrReadiness.waitUntilReady();
         if (!ocrReady) {
           if (!nativeText.trim()) fail('The document-reading service is unavailable. Ask your administrator to check the OCR service, or enter the details manually.', 503);
           warnings.push('The OCR service is unavailable. Suggestions use the readable PDF text only; verify them carefully.');
@@ -111,7 +112,7 @@ async function extractPdf(buffer: Buffer): Promise<{ text: string; pageCount: nu
 async function extractImage(buffer: Buffer): Promise<string> {
   const { width, height } = rasterDimensions(buffer);
   if (!width || !height || width > 5000 || height > 5000 || width * height > 16_000_000) fail('Image dimensions exceed the supported limit.');
-  if (!await ocrClient.checkHealth()) fail('The document-reading service is unavailable. Ask your administrator to check the OCR service, or enter the details manually.', 503);
+  if (!await ocrReadiness.waitUntilReady()) fail('The document-reading service is unavailable. Ask your administrator to check the OCR service, or enter the details manually.', 503);
   const { loadImage, createCanvas } = await import('@napi-rs/canvas');
   const image = await loadImage(buffer);
   const canvas = createCanvas(image.width, image.height);

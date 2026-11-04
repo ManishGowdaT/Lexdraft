@@ -224,9 +224,9 @@ describe('client agreement document extraction', () => {
     const buffer = await pdfFixture(() => {});
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 })));
     await expect(extractDocumentSource({ buffer, filename: 'scan.pdf', mimeType: 'application/pdf' })).rejects.toMatchObject({ statusCode: 503 });
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(4);
     expect(String(vi.mocked(fetch).mock.calls[0][0])).toMatch(/\/health$/);
-  });
+  }, 10_000);
 
   it('never overwrites or mutates existing saved answers during extraction', async () => {
     const answers = { name: 'Already entered' };

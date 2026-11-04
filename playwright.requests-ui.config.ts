@@ -1,3 +1,4 @@
+import { browserLaunchOptions } from './playwright.browser';
 import { defineConfig, devices } from '@playwright/test';
 
 // Frontend-only mocked verification. Never launches the backend or migrations.
@@ -6,7 +7,7 @@ export default defineConfig({
   workers: 1, retries: 0, reporter: 'line', timeout: 60_000,
   use: {
     baseURL: 'http://127.0.0.1:5174', screenshot: 'only-on-failure',
-    launchOptions: { executablePath: process.env.REQUESTS_UI_CHROMIUM_PATH || 'C:/Users/Manish gowda/AppData/Local/ms-playwright/chromium-1234/chrome-win64/chrome.exe' },
+    launchOptions: browserLaunchOptions,
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 } } },

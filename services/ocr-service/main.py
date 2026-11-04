@@ -1,14 +1,31 @@
-import io
+import asyncio
+import hmac
 import os
+import threading
+import warnings
+from io import BytesIO
 from contextlib import asynccontextmanager
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, Form, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from PIL import Image, UnidentifiedImageError
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 rapid_engine = None
 paddle_engine = None
 OCR_MIN_CONFIDENCE = float(os.getenv("OCR_MIN_CONFIDENCE", "0.50"))
+OCR_SERVICE_TOKEN = os.getenv("OCR_SERVICE_TOKEN", "")
+MAX_REQUEST_BYTES = int(os.getenv("OCR_MAX_REQUEST_BYTES", str(13 * 1024 * 1024)))
+MAX_FILE_BYTES = int(os.getenv("OCR_MAX_FILE_BYTES", str(12 * 1024 * 1024)))
+MAX_IMAGE_PIXELS = int(os.getenv("OCR_MAX_IMAGE_PIXELS", str(40_000_000)))
+MAX_IMAGE_DIMENSION = int(os.getenv("OCR_MAX_IMAGE_DIMENSION", "12000"))
+OCR_PROCESS_TIMEOUT_SECONDS = float(os.getenv("OCR_PROCESS_TIMEOUT_SECONDS", "40"))
+OCR_MAX_CONCURRENT = max(1, int(os.getenv("OCR_MAX_CONCURRENT", "1")))
+_ocr_slots = threading.BoundedSemaphore(OCR_MAX_CONCURRENT)
+
+if os.getenv("NODE_ENV", "development").lower() == "production" and len(OCR_SERVICE_TOKEN) < 32:
+    raise RuntimeError("OCR_SERVICE_TOKEN must be configured with at least 32 characters in production")
 
 
 @asynccontextmanager
@@ -26,6 +43,77 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="LexDraft OCR", lifespan=lifespan)
 
 
+class OCRRequestGuard:
+    """Authenticate before multipart parsing and cap the complete incoming request body."""
+
+    def __init__(self, application: ASGIApp):
+        self.application = application
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send):
+        if scope["type"] != "http" or scope.get("path") != "/ocr":
+            return await self.application(scope, receive, send)
+
+        headers = {key.lower(): value for key, value in scope.get("headers", [])}
+        supplied = headers.get(b"x-lexdraft-ocr-token", b"").decode("utf-8", errors="ignore")
+        client_host = (scope.get("client") or ("", 0))[0]
+        loopback_dev = (
+            not OCR_SERVICE_TOKEN
+            and os.getenv("NODE_ENV", "development").lower() != "production"
+            and client_host in {"127.0.0.1", "::1", "localhost"}
+        )
+        if not loopback_dev and (
+            not OCR_SERVICE_TOKEN
+            or not hmac.compare_digest(supplied.encode("utf-8"), OCR_SERVICE_TOKEN.encode("utf-8"))
+        ):
+            return await _json_error(send, 401, "Authentication required")
+
+        declared = headers.get(b"content-length")
+        if declared:
+            try:
+                if int(declared) > MAX_REQUEST_BYTES:
+                    return await _json_error(send, 413, "OCR request exceeds the upload limit")
+            except ValueError:
+                return await _json_error(send, 400, "Invalid Content-Length")
+
+        received = 0
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            if message.get("type") == "http.request":
+                received += len(message.get("body", b""))
+                if received > MAX_REQUEST_BYTES:
+                    raise _RequestTooLarge()
+            return message
+
+        response_started = False
+
+        async def tracked_send(message):
+            nonlocal response_started
+            if message.get("type") == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.application(scope, limited_receive, tracked_send)
+        except _RequestTooLarge:
+            if not response_started:
+                await _json_error(send, 413, "OCR request exceeds the upload limit")
+
+
+class _RequestTooLarge(Exception):
+    pass
+
+
+async def _json_error(send: Send, status: int, message: str):
+    body = (f'{{"detail":"{message}"}}').encode("utf-8")
+    await send({"type": "http.response.start", "status": status, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+    await send({"type": "http.response.body", "body": body})
+
+
+app.add_middleware(OCRRequestGuard)
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok", "primary": "rapidocr", "loaded": rapid_engine is not None}
@@ -35,19 +123,56 @@ async def health():
 async def ocr(page: int = Form(...), file: UploadFile = File(...)):
     if rapid_engine is None:
         return {"page": page, "runs": [], "manualMappingRequired": True}
-    image_bytes = await file.read()
+    image_bytes = await file.read(MAX_FILE_BYTES + 1)
+    if len(image_bytes) > MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="OCR file exceeds the upload limit")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(BytesIO(image_bytes)) as inspected:
+                width, height = inspected.size
+                if width <= 0 or height <= 0 or width > MAX_IMAGE_DIMENSION or height > MAX_IMAGE_DIMENSION or width * height > MAX_IMAGE_PIXELS:
+                    raise HTTPException(status_code=413, detail="Image dimensions exceed the OCR processing limit")
+                inspected.verify()
+    except HTTPException:
+        raise
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise HTTPException(status_code=413, detail="Image dimensions exceed the OCR processing limit")
+    except (UnidentifiedImageError, OSError, ValueError):
+        return {"page": page, "runs": [], "manualMappingRequired": True, "engine": "none"}
+
     image = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         return {"page": page, "runs": [], "manualMappingRequired": True, "engine": "none"}
 
-    rapid_runs = _run_rapid(image)
-    if rapid_runs:
-        return {"page": page, "runs": rapid_runs, "manualMappingRequired": False, "engine": "rapidocr"}
-
-    paddle_runs = _run_paddle(image)
-    if paddle_runs:
-        return {"page": page, "runs": paddle_runs, "manualMappingRequired": False, "engine": "paddleocr"}
+    try:
+        runs, engine = await asyncio.wait_for(asyncio.to_thread(_process_image, image), timeout=OCR_PROCESS_TIMEOUT_SECONDS)
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=504, detail="OCR processing timed out")
+    except _OCRCapacityFull:
+        raise HTTPException(status_code=503, detail="OCR service is busy; retry shortly", headers={"Retry-After": "2"})
+    if runs:
+        return {"page": page, "runs": runs, "manualMappingRequired": False, "engine": engine}
     return {"page": page, "runs": [], "manualMappingRequired": True, "engine": "none"}
+
+
+class _OCRCapacityFull(Exception):
+    pass
+
+
+def _process_image(image):
+    if not _ocr_slots.acquire(blocking=False):
+        raise _OCRCapacityFull()
+    try:
+        rapid_runs = _run_rapid(image)
+        if rapid_runs:
+            return rapid_runs, "rapidocr"
+        paddle_runs = _run_paddle(image)
+        if paddle_runs:
+            return paddle_runs, "paddleocr"
+        return [], "none"
+    finally:
+        _ocr_slots.release()
 
 
 def _usable(text: object, score: object, bbox: object):

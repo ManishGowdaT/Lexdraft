@@ -1,5 +1,11 @@
 import { PrismaClient, UserRole, VariableType, MatterStatus, CustomizationRequestStatus, DocumentStatus, TaskStatus, TaskPriority, NotificationType, EntityType } from '@prisma/client';
 import { MORTGAGE_DEED_TEMPLATE_ID } from '../../shared/agreementTemplateIds';
+import dotenv from 'dotenv';
+import path from 'path';
+
+const { assertSafeSeedEnvironment }: { assertSafeSeedEnvironment: (env: NodeJS.ProcessEnv) => void } = require('./seed-safety.cjs');
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+assertSafeSeedEnvironment(process.env);
 
 const prisma = new PrismaClient();
 
