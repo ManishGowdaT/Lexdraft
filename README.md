@@ -2,7 +2,7 @@
 
 Legal document drafting and client collaboration platform. Partners configure services, intake forms and lawyer access; clients submit information; authorized handlers draft agreements and manage review, approval, signing and delivery.
 
-## Technology and structure
+## Technology  structure
 
 React 19, TypeScript, Vite and Tailwind power the frontend. The Express/TypeScript API uses Prisma and PostgreSQL. Redis/BullMQ supports background template processing. Python/FastAPI provides RapidOCR with a lazy PaddleOCR fallback for scanned documents.
 
