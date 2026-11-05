@@ -1,4 +1,10 @@
 import asyncio
+import contextvars
+import json
+import time
+import uuid
+from contextlib import contextmanager
+from functools import wraps
 import hmac
 import os
 import threading
@@ -11,6 +17,59 @@ import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from PIL import Image, UnidentifiedImageError
 from starlette.types import ASGIApp, Receive, Scope, Send
+
+_trace_id = contextvars.ContextVar("ocr_trace_id", default=None)
+
+
+def _process_peak_rss_bytes():
+    try:
+        import resource
+        # Linux getrusage is KiB; macOS reports bytes. Windows omits this field.
+        import sys
+        value = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return value if sys.platform == "darwin" else value * 1024
+    except (ImportError, OSError):
+        return None
+
+
+def _telemetry_enabled():
+    return os.getenv("OCR_TELEMETRY_ENABLED", "false") == "true"
+
+
+@contextmanager
+def _timing(stage, http_status=None):
+    if not _telemetry_enabled():
+        yield
+        return
+    start, cpu = time.perf_counter(), time.process_time()
+    outcome = "success"
+    try:
+        yield
+    except BaseException:
+        outcome = "error"
+        raise
+    finally:
+        try:
+            # Fixed fields only. No image bytes, text, filenames or error messages.
+            print(json.dumps({"event": "ocr_performance", "traceId": _trace_id.get(),
+                "stage": stage, "outcome": ("error" if http_status and http_status[0] >= 400 else outcome),
+                **({"status": http_status[0]} if http_status else {}),
+                "durationMs": round((time.perf_counter() - start) * 1000, 2),
+                "processCpuMs": round((time.process_time() - cpu) * 1000, 2),
+                "processPeakRssBytes": _process_peak_rss_bytes()}), flush=True)
+        except Exception:
+            pass
+
+
+def _timed(stage):
+    def decorate(fn):
+        @wraps(fn)
+        def run(*args, **kwargs):
+            with _timing(stage):
+                return fn(*args, **kwargs)
+        return run
+    return decorate
+
 
 rapid_engine = None
 paddle_engine = None
@@ -34,9 +93,11 @@ async def lifespan(_app: FastAPI):
     # RapidOCR is the stable primary path. PaddleOCR is intentionally lazy
     # loaded only if RapidOCR cannot produce usable text, so a native Paddle
     # runtime failure cannot prevent the OCR service from starting.
-    from rapidocr_onnxruntime import RapidOCR
+    with _timing("rapid_import"):
+        from rapidocr_onnxruntime import RapidOCR
     # Bound each model's CPU pool to avoid oversubscription and OCR timeouts.
-    rapid_engine = RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
+    with _timing("rapid_initialization"):
+        rapid_engine = RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
     yield
 
 
@@ -114,6 +175,34 @@ async def _json_error(send: Send, status: int, message: str):
 app.add_middleware(OCRRequestGuard)
 
 
+class OCRTelemetryMiddleware:
+    def __init__(self, application):
+        self.application = application
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("path") != "/ocr" or not _telemetry_enabled():
+            return await self.application(scope, receive, send)
+        headers = dict(scope.get("headers", []))
+        try:
+            trace = str(uuid.UUID(headers.get(b"x-lexdraft-ocr-trace", b"").decode("ascii")))
+        except (ValueError, UnicodeError):
+            trace = str(uuid.uuid4())
+        token = _trace_id.set(trace)
+        try:
+            status = [500]
+            async def measured_send(message):
+                if message.get("type") == "http.response.start":
+                    status[0] = message["status"]
+                await send(message)
+            with _timing("ocr_request", status):
+                await self.application(scope, receive, measured_send)
+        finally:
+            _trace_id.reset(token)
+
+
+app.add_middleware(OCRTelemetryMiddleware)
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok", "primary": "rapidocr", "loaded": rapid_engine is not None}
@@ -127,13 +216,14 @@ async def ocr(page: int = Form(...), file: UploadFile = File(...)):
     if len(image_bytes) > MAX_FILE_BYTES:
         raise HTTPException(status_code=413, detail="OCR file exceeds the upload limit")
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(BytesIO(image_bytes)) as inspected:
-                width, height = inspected.size
-                if width <= 0 or height <= 0 or width > MAX_IMAGE_DIMENSION or height > MAX_IMAGE_DIMENSION or width * height > MAX_IMAGE_PIXELS:
-                    raise HTTPException(status_code=413, detail="Image dimensions exceed the OCR processing limit")
-                inspected.verify()
+        with _timing("image_validation"):
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(BytesIO(image_bytes)) as inspected:
+                    width, height = inspected.size
+                    if width <= 0 or height <= 0 or width > MAX_IMAGE_DIMENSION or height > MAX_IMAGE_DIMENSION or width * height > MAX_IMAGE_PIXELS:
+                        raise HTTPException(status_code=413, detail="Image dimensions exceed the OCR processing limit")
+                    inspected.verify()
     except HTTPException:
         raise
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):
@@ -141,7 +231,8 @@ async def ocr(page: int = Form(...), file: UploadFile = File(...)):
     except (UnidentifiedImageError, OSError, ValueError):
         return {"page": page, "runs": [], "manualMappingRequired": True, "engine": "none"}
 
-    image = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+    with _timing("image_decode"):
+        image = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         return {"page": page, "runs": [], "manualMappingRequired": True, "engine": "none"}
 
@@ -160,6 +251,7 @@ class _OCRCapacityFull(Exception):
     pass
 
 
+@_timed("inference_dispatch")
 def _process_image(image):
     if not _ocr_slots.acquire(blocking=False):
         raise _OCRCapacityFull()
@@ -186,6 +278,7 @@ def _usable(text: object, score: object, bbox: object):
     return {"text": text_value, "bbox": [float(x0), float(y0), float(x1 - x0), float(y1 - y0)], "confidence": confidence}
 
 
+@_timed("rapid_inference")
 def _run_rapid(image):
     try:
         result, _ = rapid_engine(image)
@@ -194,6 +287,7 @@ def _run_rapid(image):
         return []
 
 
+@_timed("paddle_fallback")
 def _run_paddle(image):
     global paddle_engine
     try:
@@ -203,7 +297,8 @@ def _run_paddle(image):
             os.environ.setdefault("FLAGS_use_mkldnn", "0")
             os.environ.setdefault("FLAGS_use_onednn", "0")
             from paddleocr import PaddleOCR
-            paddle_engine = PaddleOCR(lang=os.getenv("PADDLEOCR_LANG", "en"))
+            with _timing("paddle_initialization"):
+                paddle_engine = PaddleOCR(lang=os.getenv("PADDLEOCR_LANG", "en"))
         if hasattr(paddle_engine, "predict"):
             results = paddle_engine.predict(input=image)
             runs = []

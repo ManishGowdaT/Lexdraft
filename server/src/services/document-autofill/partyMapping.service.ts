@@ -127,6 +127,7 @@ const IDENTITY_FIELD_LABELS: Readonly<Record<string, readonly string[]>> = {
 const IDENTITY_STATE_LEAVES: Readonly<Record<string, readonly string[]>> = {
   'person-name': ['name', 'fullName', 'full_name'],
   'postal-address': ['address'],
+  'date-of-birth': ['dateOfBirth', 'date_of_birth', 'birthDate', 'birth_date', 'dob'],
   'phone-number': ['mobile', 'phone', 'phoneNumber', 'mobileNumber'],
   email: ['email'],
   'relative-name': ['relationName', 'relativeName', 'relative_name', 'relation_name'],
@@ -221,6 +222,28 @@ export function mapDocumentCandidates(input: {
         : 0.62,
       ...(scoped && targetIsValid ? { partyTarget: { scopeId: target!.scopeId, instanceId: target!.instanceId } } : {}),
     });
+  }
+  if (targetIsValid && target!.agreement === 'release') {
+    const ages = available.filter(item => item.field.mapping.statePath === `${partyStatePrefix}age`
+      && item.field.owner === 'client' && item.field.publishable);
+    const dates = identityFacts.filter(block => block.text.startsWith('Date of birth: '));
+    const birth = dates[0]?.text.slice('Date of birth: '.length);
+    if (ages.length === 1 && birth && dates.every(block => block.text === dates[0].text)) {
+      const parsed = new Date(`${birth}T00:00:00Z`);
+      const today = new Date().toISOString().slice(0, 10);
+      if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === birth && birth <= today) {
+        const years = Number(today.slice(0, 4)) - Number(birth.slice(0, 4))
+          - Number(today.slice(5) < birth.slice(5));
+        const match = ages[0];
+        const value = coerce(match.field, String(years));
+        if (years <= 120 && value !== undefined && !validateInputValue(match.field, value).length) {
+          suggestions.push({ path: [targetScope!.containerFieldId!, ...match.path], fieldId: match.field.id,
+            label: match.label, value, sourceExcerpt: `Age as of ${today}, calculated from PAN date of birth.`,
+            source: dates[0].source, extractionMethod: input.document.method, confidence: 0.62,
+            partyTarget: { scopeId: target!.scopeId, instanceId: target!.instanceId } });
+        }
+      }
+    }
   }
   const unique = new Map<string, IntakeExtractionSuggestion>();
   const conflicts = new Set<string>();

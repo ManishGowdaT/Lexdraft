@@ -3,6 +3,7 @@ import { api } from '../../services/api';
 import type { IntakeAnswers, AnswerValue } from '../../../shared/clientIntake/submission';
 import type { IntakeFormField } from './IntakeFormFields';
 import { DocumentAutofillUploadReview, type DocumentAutofillSuggestion } from '../document-autofill/DocumentAutofillUploadReview';
+import { submitAndWaitForOCRJob } from '../../services/ocrJobs';
 
 function getValue(root: unknown, path: (string | number)[]) {
   let value: any = root;
@@ -44,11 +45,13 @@ export function ClientIntakeDocumentUpload({ answers, fields, disabled, prepareD
       const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
       extractionInstance.current = `scalar-${target.scalarIndex}-${hash}`;
     } else extractionInstance.current = target?.instanceId;
-    const response = await api.post(endpoint, body, { signal, ...(target ? { headers: { 'x-intake-party-scope': target.scopeId, 'x-intake-party-instance': extractionInstance.current! } } : {}) });
-    return {
-      suggestions: (response.data.suggestions ?? []) as DocumentAutofillSuggestion[],
-      ...(response.data.message ? { message: response.data.message as string } : {}),
-    };
+    return submitAndWaitForOCRJob<{ suggestions?: unknown[]; message?: string }>((jobId) => api.post(endpoint, body, {
+      signal,
+      headers: { 'x-ocr-job-id': jobId, ...(target ? { 'x-intake-party-scope': target.scopeId, 'x-intake-party-instance': extractionInstance.current! } : {}) },
+    }), signal).then(result => ({
+      suggestions: (result.suggestions ?? []) as DocumentAutofillSuggestion[],
+      ...(result.message ? { message: result.message as string } : {}),
+    }));
   };
   const apply = (suggestions: DocumentAutofillSuggestion[]) => {
     let next: IntakeAnswers = latestAnswers.current;

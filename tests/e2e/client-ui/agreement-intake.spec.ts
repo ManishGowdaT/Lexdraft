@@ -8,6 +8,7 @@ const loadFixture = (key: string) => JSON.parse(readFileSync(new URL(`../../fixt
 async function setup(page: Page, key: string, fields = loadFixture(key).fields) {
   const fixture = loadFixture(key);
   const state = { answers: {} as Record<string, unknown>, phone: '', revision: 1, puts: [] as any[], submits: [] as any[], corrections: [] as any[], extractionTargets: [] as any[], failSave: false, failSend: false, resume: false, requestStatus: '' };
+  const ocrResults = new Map<string, unknown>();
   const user = { id: 'client', name: 'Test Client', email: 'client@example.test', role: 'CLIENT', organizationId: 'org', accountStatus: 'active', emailVerifiedAt: '2026-01-01T00:00:00Z', organization: { id: 'org', name: 'Test Firm', plan: 'PRO' } };
   // Keep browser verification independent from Google Fonts availability; the
   // external stylesheet blocks DOMContentLoaded when the test runner is offline.
@@ -28,6 +29,9 @@ async function setup(page: Page, key: string, fields = loadFixture(key).fields) 
       if (state.failSave) return route.fulfill({ status: 503, json: { message: 'Draft save failed. Please retry.' } });
       state.answers = body.answers; state.phone = body.contactPhone; state.revision++;
       data = { id: 'draft', revision: state.revision };
+    } else if (/\/api\/ocr-jobs\/[^/]+$/.test(path)) {
+      const jobId = path.split('/').at(-1)!;
+      data = { jobId, state: 'completed', result: ocrResults.get(jobId) };
     } else if (path.endsWith('/document-extractions')) {
       const scopeId = route.request().headers()['x-intake-party-scope']; const instanceId = route.request().headers()['x-intake-party-instance'];
       state.extractionTargets.push({ scopeId, instanceId });
@@ -39,7 +43,11 @@ async function setup(page: Page, key: string, fields = loadFixture(key).fields) 
       const scalar = container?.collection?.kind === 'scalar';
       const person = scalar ? { field: { id: `${container.id}.*.name`, label: 'Full name' } as IntakeFormField,
         path: [container.id, `${container.id}.*.name`] } : findPerson(container ? [container] : fields);
-      data = scopeId && instanceId && person ? { matchedCount: 1, suggestions: [{ fieldId: person.field.id, label: person.field.label, value: 'Vendor from upload', path: person.path, sourceExcerpt: `${person.field.label}: Vendor from upload`, source: { kind: 'line', line: 1 }, extractionMethod: 'plain-text', confidence: 0.92, partyTarget: { scopeId, instanceId } }] } : { matchedCount: 0, suggestions: [], message: 'No matching field.' };
+      const result = scopeId && instanceId && person ? { matchedCount: 1, suggestions: [{ fieldId: person.field.id, label: person.field.label, value: 'Vendor from upload', path: person.path, sourceExcerpt: `${person.field.label}: Vendor from upload`, source: { kind: 'line', line: 1 }, extractionMethod: 'plain-text', confidence: 0.92, partyTarget: { scopeId, instanceId } }] } : { matchedCount: 0, suggestions: [], message: 'No matching field.' };
+      const jobId = route.request().headers()['x-ocr-job-id']!;
+      ocrResults.set(jobId, result);
+      await route.fulfill({ status: 202, json: { status: 'success', data: { jobId, state: 'queued' } } });
+      return;
     } else if (path.endsWith('/client/intake-drafts/draft/submit')) {
       state.submits.push(route.request().postDataJSON());
       if (state.failSend) return route.fulfill({ status: 503, json: { message: 'Could not confirm delivery. Retry the same submission.' } });
@@ -73,8 +81,8 @@ for (const key of keys) test(`${key}: client party upload is inline and reviews 
   await upload.click();
   await page.getByLabel('Choose a file').setInputFiles({ name: 'person.txt', mimeType: 'text/plain', buffer: Buffer.from('Name: Vendor from upload') });
   await page.getByRole('button', { name: 'Read document', exact: true }).click();
-  await expect(page.getByText('Suggested: Vendor from upload')).toBeVisible();
-  await page.getByRole('button', { name: /Apply selected answers/ }).click();
+  await expect(page.getByRole('textbox', { name: /^Suggested value for/ })).toHaveValue('Vendor from upload');
+  await page.getByRole('button', { name: 'Apply 1 answer', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   expect(JSON.stringify(state.answers)).toContain('Vendor from upload');
@@ -120,8 +128,8 @@ test('party upload targets the selected stable entry and applies only to that en
   await uploads.nth(1).click();
   await page.getByLabel('Choose a file').setInputFiles({ name: 'vendor.txt', mimeType: 'text/plain', buffer: Buffer.from(`${personField.label}: Vendor from upload`) });
   await page.getByRole('button', { name: 'Read document', exact: true }).click();
-  await expect(page.getByText('Suggested: Vendor from upload')).toBeVisible();
-  await page.getByRole('button', { name: 'Apply selected answers (1)', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: /^Suggested value for/ })).toHaveValue('Vendor from upload');
+  await page.getByRole('button', { name: 'Apply 1 answer', exact: true }).click();
   await expect(page.getByLabel(personField.label, { exact: false })).toHaveValue('Vendor from upload');
   expect(state.extractionTargets).toEqual([{ scopeId: 'vendors', instanceId: rowId }]);
   await page.getByRole('button', { name: 'Edit Vendors entry 1', exact: true }).click();
@@ -144,16 +152,16 @@ test('party upload protects an existing answer until explicit review and overwri
   await page.getByLabel('Choose a file').setInputFiles({ name: 'vendor.txt', mimeType: 'text/plain', buffer: Buffer.from(`${personField.label}: Vendor from upload`) });
   await page.getByRole('button', { name: 'Read document', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Replaces current value: Existing client answer', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Current answer', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Existing client answer', { exact: true })).toBeVisible();
   const proposal = dialog.getByRole('checkbox').first();
   await expect(proposal).not.toBeChecked();
   await proposal.check();
-  page.once('dialog', prompt => prompt.dismiss());
-  await dialog.getByRole('button', { name: 'Apply selected answers (1)', exact: true }).click();
-  await expect(editor.getByRole('textbox', { name: personField.label, exact: false })).toHaveValue('Existing client answer');
-  page.once('dialog', prompt => prompt.accept());
-  await dialog.getByRole('button', { name: 'Apply selected answers (1)', exact: true }).click();
-  await expect(editor.getByRole('textbox', { name: personField.label, exact: false })).toHaveValue('Vendor from upload');
+  await dialog.getByRole('button', { name: 'Apply 1 answer', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('will replace existing entries');
+  await expect(editor.getByRole('textbox', { name: /Full name \(required\)/ })).toHaveValue('Existing client answer');
+  await dialog.getByRole('button', { name: 'Confirm replacement', exact: true }).click();
+  await expect(editor.getByRole('textbox', { name: /Full name \(required\)/ })).toHaveValue('Vendor from upload');
   expect(state.extractionTargets).toHaveLength(1);
 });
 async function chooseSection(page: Page, name: string) {

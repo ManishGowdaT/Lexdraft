@@ -68,7 +68,7 @@ app.use(
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', AUTH_SESSION_BOUNDARY_HEADER,
-      'X-Intake-Party-Scope', 'X-Intake-Party-Instance', 'X-Intake-Task-Id']
+      'X-Intake-Party-Scope', 'X-Intake-Party-Instance', 'X-Intake-Task-Id', 'X-OCR-Job-Id']
   })
 );
 

@@ -27,6 +27,23 @@ describe('Phase 1 OCR client contract', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('http://ocr.test/ocr');
   });
 
+  it.each([
+    ['image/jpeg', 'page-1.jpg'],
+    ['image/webp', 'page-1.webp'],
+    ['image/png', 'page-1.png'],
+  ] as const)('preserves the source image bytes and content type for %s', async (contentType, filename) => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ page: 1, manualMappingRequired: true, runs: [] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const bytes = Buffer.from([0x01, 0x02, 0x03, 0x04]);
+    await new OCRClientService({ baseUrl: 'http://ocr.test' }).performOCR(1, bytes, 1, undefined, undefined, contentType);
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    const form = request.body as FormData;
+    const file = form.get('file') as File;
+    expect(file.type).toBe(contentType);
+    expect(file.name).toBe(filename);
+    expect([...new Uint8Array(await file.arrayBuffer())]).toEqual([...bytes]);
+  });
+
   it('fails safely when the OCR service requires manual mapping', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
       page: 1, manualMappingRequired: true, runs: []
@@ -65,14 +82,14 @@ describe('Phase 1 OCR client contract', () => {
   it('rejects malformed provider coordinates, confidence, page identity, and oversized responses', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ page: 2, runs: [{ text: 'PII', bbox: [0, 0, 1, 1], confidence: 1 }] }), { status: 200 })));
     const wrongPage = await new OCRClientService({ baseUrl: 'http://ocr.test' }).performOCR(1, Buffer.from('png'));
-    expect(wrongPage).toEqual({ candidates: [], manualMappingRequired: true });
+    expect(wrongPage).toEqual({ candidates: [], manualMappingRequired: true, failure: 'invalid_response' });
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ page: 1, runs: [{ text: 'PII', bbox: [0, 0, Number.NaN, 1], confidence: 2 }] }), { status: 200 })));
     const malformed = await new OCRClientService({ baseUrl: 'http://ocr.test' }).performOCR(1, Buffer.from('png'));
-    expect(malformed).toEqual({ candidates: [], manualMappingRequired: true });
+    expect(malformed).toEqual({ candidates: [], manualMappingRequired: true, failure: 'invalid_response' });
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ page: 1, runs: [], padding: 'x'.repeat(2 * 1024 * 1024) }), { status: 200 })));
     const oversized = await new OCRClientService({ baseUrl: 'http://ocr.test' }).performOCR(1, Buffer.from('png'));
-    expect(oversized).toEqual({ candidates: [], manualMappingRequired: true });
+    expect(oversized).toEqual({ candidates: [], manualMappingRequired: true, failure: 'invalid_response' });
   });
 });

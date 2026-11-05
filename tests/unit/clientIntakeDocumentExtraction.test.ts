@@ -175,13 +175,22 @@ describe('client agreement document extraction', () => {
   it.each([
     ['jpg', 'image/jpeg'],
     ['webp', 'image/webp'],
-  ])('accepts bounded %s image uploads through the shared OCR adapter', async (extension, mimeType) => {
+  ])('accepts bounded %s image uploads through the shared OCR adapter without re-encoding', async (extension, mimeType) => {
     const { createCanvas } = require('../../server/node_modules/@napi-rs/canvas');
     const canvas = createCanvas(320, 80);
     const image = canvas.toBuffer(mimeType === 'image/jpeg' ? 'image/jpeg' : 'image/webp');
-    mockOcr(1, 'Full legal name: Alice');
+    const requests: RequestInit[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/health')) return new Response(JSON.stringify({ status: 'ok', primary: 'rapidocr', loaded: true }), { status: 200 });
+      requests.push(init!);
+      return new Response(JSON.stringify({ page: 1, runs: [{ text: 'Full legal name: Alice', bbox: [1, 1, 200, 20], confidence: 0.98 }] }), { status: 200 });
+    }));
     const result = await extractDocumentSource({ buffer: image, filename: `answers.${extension}`, mimeType });
     expect(result).toMatchObject({ format: 'image', method: 'image-ocr', text: 'Full legal name: Alice' });
+    const form = requests[0].body as FormData;
+    const file = form.get('file') as File;
+    expect(file.type).toBe(mimeType);
+    expect([...new Uint8Array(await file.arrayBuffer())]).toEqual([...image]);
   });
 
   it('uses the shared OCR adapter for scanned PDF pages while preserving page provenance', async () => {
