@@ -30,7 +30,8 @@ export default defineConfig({
     {
       command: 'npm run dev',
       cwd: './server',
-      url: 'http://localhost:5000/api/status',
+      url: 'http://localhost:5001/api/status',
+      env: { PORT: '5001' },
       reuseExistingServer: true,
       stdout: 'pipe',
       stderr: 'pipe',

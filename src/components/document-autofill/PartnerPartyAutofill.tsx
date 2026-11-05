@@ -7,6 +7,7 @@ import { buildPartyAutofillSelection, discoverAgreementPartyScopes, getPartyRegi
 import { staffPartyMetadata } from '../../../shared/documentAutofill/staffPartyMetadata';
 import { applyPartyAutofillSuggestions, readPartyAutofillValue } from '../../../shared/documentAutofill/partyApply';
 import { DocumentAutofillUploadReview, type DocumentAutofillSuggestion } from './DocumentAutofillUploadReview';
+import { submitAndWaitForOCRJob } from '../../services/ocrJobs';
 
 interface BuilderResponse {
   discovery: IntakeDiscovery;
@@ -27,11 +28,13 @@ function PartyUploadAction<T extends object>({
   const target = { scopeId, instanceId };
   const extract = async (file: File, signal: AbortSignal) => {
     const body = new FormData(); body.append('file', file);
-    const response = await api.post(`/${role}/${encodeURIComponent(templateId)}/document-extractions`, body, {
+    return submitAndWaitForOCRJob<{ suggestions?: unknown[]; message?: string }>((jobId) => api.post(`/${role}/${encodeURIComponent(templateId)}/document-extractions`, body, {
       signal,
-      headers: { 'x-intake-party-scope': scopeId, 'x-intake-party-instance': instanceId, ...(taskId ? { 'x-intake-task-id': taskId } : {}) },
-    });
-    return { suggestions: (response.data.suggestions ?? []) as DocumentAutofillSuggestion[], ...(response.data.message ? { message: response.data.message as string } : {}) };
+      headers: { 'x-ocr-job-id': jobId, 'x-intake-party-scope': scopeId, 'x-intake-party-instance': instanceId, ...(taskId ? { 'x-intake-task-id': taskId } : {}) },
+    }), signal).then(result => ({
+      suggestions: (result.suggestions ?? []) as DocumentAutofillSuggestion[],
+      ...(result.message ? { message: result.message as string } : {}),
+    }));
   };
   const apply = async (suggestions: DocumentAutofillSuggestion[]) => {
     if (role === 'lawyer') {

@@ -2,7 +2,6 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import { env } from './config/env';
 import { errorHandler } from './middlewares/errorHandler';
@@ -24,6 +23,7 @@ import clientRequestRoutes from './routes/client-requests.routes';
 import clientIntakeRoutes from './routes/client-intake.routes';
 import clientPortalRoutes from './routes/client-portal.routes';
 import { AUTH_SESSION_BOUNDARY_HEADER } from '../../shared/authSessionBoundary';
+import { createSafeRequestLogger } from './middlewares/requestLogger';
 
 const app = express();
 
@@ -68,7 +68,7 @@ app.use(
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', AUTH_SESSION_BOUNDARY_HEADER,
-      'X-Intake-Party-Scope', 'X-Intake-Party-Instance', 'X-Intake-Task-Id']
+      'X-Intake-Party-Scope', 'X-Intake-Party-Instance', 'X-Intake-Task-Id', 'X-OCR-Job-Id']
   })
 );
 
@@ -90,23 +90,9 @@ app.use(cookieParser());
 
 
 
-// Request logging must not persist bearer-like one-time tokens from legacy
-// path-based links (password reset, invitations, and signer URLs).
-morgan.token('safe-url', (req: express.Request) => {
-  const url = req.originalUrl || req.url || '';
-  return url
-    .replace(/(reset-password\/validate\/)[^/?]+/gi, '$1[redacted]')
-    .replace(/(reset-password\/)[^/?]+/gi, '$1[redacted]')
-    .replace(/(invitations\/(?:validate|accept)\/)[^/?]+/gi, '$1[redacted]')
-    .replace(/(signatures\/signer\/)[^/?]+/gi, '$1[redacted]')
-    .replace(/(client\/intake-drafts\/)[^/?]+(\/document-extractions)/gi, '$1[redacted]$2')
-    .replace(/(client\/requests\/)[^/?]+(\/intake-document-extractions)/gi, '$1[redacted]$2')
-    .replace(/(partner\/)[^/?]+(\/document-extractions)/gi, '$1[redacted]$2')
-    .replace(/(lawyer\/)[^/?]+(\/document-extractions)/gi, '$1[redacted]$2');
-});
-morgan.format('safe-combined', ':remote-addr - :remote-user [:date[clf]] ":method :safe-url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"');
-morgan.format('safe-dev', ':method :safe-url :status :response-time ms - :res[content-length]');
-app.use(morgan(env.NODE_ENV === 'development' ? 'safe-dev' : 'safe-combined'));
+// Referrer and request headers are deliberately omitted; the URL sanitizer is
+// shared with error logging so one-time links are redacted consistently.
+app.use(createSafeRequestLogger(env.NODE_ENV));
 
 // Status / Health Check Checkpoint
 app.get('/api/status', (_req, res) => {

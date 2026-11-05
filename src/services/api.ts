@@ -1,3 +1,4 @@
+import { isOcrExtractionPath, OCR_BROWSER_TIMEOUT_MS } from '../../shared/ocrRequestPolicy';
 import { AUTH_SESSION_AUTO, AUTH_SESSION_BOUNDARY_HEADER, type AuthSessionBoundary, type AuthSessionBoundaryRequest } from '../../shared/authSessionBoundary';
 
 // API base URL — reads VITE_API_URL from environment (set in Render/Vercel dashboard)
@@ -138,18 +139,18 @@ const performFetch = async (path: string, options: RequestInit = {}): Promise<an
     headers.set('Content-Type', 'application/json');
   }
 
-  const timeoutMs = 60000; // 60 seconds timeout
+  const ocrRequest = isOcrExtractionPath(path);
+  const timeoutMs = ocrRequest ? OCR_BROWSER_TIMEOUT_MS : 60000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
     controller.abort();
   }, timeoutMs);
 
   let signal = controller.signal;
+  const abortFromCaller = () => controller.abort();
   if (options.signal) {
     const userSignal = options.signal;
-    userSignal.addEventListener('abort', () => {
-      controller.abort();
-    });
+    userSignal.addEventListener('abort', abortFromCaller, { once: true });
     if (userSignal.aborted) {
       controller.abort();
     }
@@ -163,7 +164,7 @@ const performFetch = async (path: string, options: RequestInit = {}): Promise<an
       signal
     });
 
-    clearTimeout(timeoutId);
+    if (!ocrRequest) clearTimeout(timeoutId);
 
     let data: any = null;
     const contentType = response.headers.get('content-type');
@@ -187,6 +188,9 @@ const performFetch = async (path: string, options: RequestInit = {}): Promise<an
       throw new ApiError('Request timed out. Please try again.', 408, null);
     }
     throw err;
+  } finally {
+    clearTimeout(timeoutId);
+    options.signal?.removeEventListener('abort', abortFromCaller);
   }
 };
 

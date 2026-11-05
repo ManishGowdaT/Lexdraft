@@ -15,6 +15,8 @@ const authMocks = vi.hoisted(() => ({
 
 vi.mock('../../server/src/services/auth.service', () => authMocks);
 vi.mock('../../server/src/lib/prisma', () => ({ prisma: {} }));
+const warmUp = vi.hoisted(() => vi.fn(() => new Promise<boolean>(() => {})));
+vi.mock('../../server/src/services/pdf-extraction/ocrReadiness.service', () => ({ ocrReadiness: { warmUp } }));
 
 import { login, refresh } from '../../server/src/controllers/auth.controller';
 
@@ -55,6 +57,17 @@ describe('auth controller workspace cookie isolation', () => {
     expect(res.cookie).toHaveBeenCalledWith('lexdraft_staff_refresh_token', 'staff-refresh', expect.any(Object));
     expect(res.status).toHaveBeenCalledWith(200);
     expect(next).not.toHaveBeenCalled();
+    expect(warmUp).toHaveBeenCalledOnce();
+  });
+
+  it('does not wake OCR for failed logins', async () => {
+    authMocks.loginUser.mockRejectedValueOnce(new Error('Invalid credentials'));
+    const next = vi.fn();
+    const res = makeResponse();
+    await login({ get: () => 'auto', cookies: {}, body: { email: 'invalid@example.test', password: 'invalid' } } as any, res, next);
+    expect(next).toHaveBeenCalled();
+    expect(res.json).not.toHaveBeenCalled();
+    expect(warmUp).not.toHaveBeenCalled();
   });
 
   it('rejects a legacy Client cookie for a staff refresh before rotating or clearing it', async () => {

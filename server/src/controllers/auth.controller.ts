@@ -13,6 +13,7 @@ import {
 } from '../services/auth.service';
 import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
+import { ocrReadiness } from '../services/pdf-extraction/ocrReadiness.service';
 import { AppError } from '../middlewares/errorHandler';
 import { AUTH_SESSION_BOUNDARY_HEADER, getAuthSessionBoundary } from '../../../shared/authSessionBoundary';
 import {
@@ -122,6 +123,8 @@ export const login = async (
       status: 'success',
       data: { accessToken, user }
     });
+    // Fire after successful sign-in; OCR availability must never delay login.
+    void ocrReadiness.warmUp();
   } catch (err) {
     next(err);
   }

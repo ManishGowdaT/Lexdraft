@@ -25,6 +25,7 @@ async function setup(page: Page, entry: typeof cases[number], role: 'BOSS' | 'EM
     contractVersion: 1, organizationId: 'org', templateId, templateVersion: '1.0' };
   const discovery = staffPartyMetadata(original);
   const calls: Array<{ scope: string; instance: string }> = [];
+  const ocrResults = new Map<string, unknown>();
   const user = { id: 'staff', name: 'Synthetic Staff', email: 'staff@example.test', role, organizationId: 'org',
     templateAccessMode: 'ALL', templateCategoryKeys: [],
     organization: { id: 'org', name: 'Synthetic Firm', plan: 'PRO' } };
@@ -40,14 +41,22 @@ async function setup(page: Page, entry: typeof cases[number], role: 'BOSS' | 'EM
     else if (url.endsWith('/auth/me/template-access')) data = { templateAccessMode: 'ALL', templateCategoryKeys: [], templateAccessRevision: 1 };
     else if (url.endsWith('/party-autofill')) data = { discovery: original };
     else if (url.includes('/partner/client-intake/')) data = { discovery: original, draft: null };
+    else if (/\/api\/ocr-jobs\/[^/]+$/.test(url)) {
+      const jobId = url.split('/').at(-1)!;
+      data = { jobId, state: 'completed', result: ocrResults.get(jobId) };
+    }
     else if (url.endsWith('/document-extractions')) {
       const scope = route.request().headers()['x-intake-party-scope'];
       const instance = route.request().headers()['x-intake-party-instance'];
       calls.push({ scope, instance });
       const registration = getPartyRegistration(agreement)!.scopes.find(item => item.id === scope)!;
       const field = flattenFields(discovery.fields).find(item => item.mapping.statePath.startsWith(`${registration.statePath}.`) && /\.(name|fullName)$/.test(item.mapping.statePath))!;
-      data = { matchedCount: 1, suggestions: [{ fieldId: field.id, label: field.label, value: 'Uploaded Person', path: [field.id],
+      const result = { matchedCount: 1, suggestions: [{ fieldId: field.id, label: field.label, value: 'Uploaded Person', path: [field.id],
         sourceExcerpt: 'Name: Uploaded Person', partyTarget: { scopeId: scope, instanceId: instance }, confidence: 0.92 }] };
+      const jobId = route.request().headers()['x-ocr-job-id'];
+      ocrResults.set(jobId, result);
+      await route.fulfill({ status: 202, json: { status: 'success', data: { jobId, state: 'queued' } } });
+      return;
     } else if (url === `/api/templates/${templateId}`) data = { template };
     await route.fulfill({ json: { status: 'success', data } });
   });

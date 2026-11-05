@@ -16,7 +16,7 @@ export function identityDocumentBlocks(document: ExtractedDocument): IdentityDoc
   const text = blocks.map(block => block.text).join('\n');
   const aadhaar = /\baadhaa?r\b/i.test(text)
     || /\benrol[l]?ment\s*(?:no\.?|number)/i.test(text) && /\b(?:DOB|date of birth)\b/i.test(text) && /\b(?:address|pin code)\b/i.test(text);
-  const pan = /\b(?:income tax department|permanent account number)\b/i.test(text) && /\b[A-Z]{5}\d{4}[A-Z]\b/.test(text);
+  const pan = /\b(?:income\s*tax\s*department|permanent\s*account\s*number)\b/i.test(text) && /\b[A-Z]{5}\d{4}[A-Z]\b/.test(text);
   const result: IdentityDocumentBlock[] = [];
   const add = (label: string, value: string, start: number, end = start) => {
     const clean = value.trim();
@@ -64,6 +64,22 @@ export function identityDocumentBlocks(document: ExtractedDocument): IdentityDoc
     if (pan && /(?:^|\/)\s*name\s*:?\s*$/i.test(line) && !/father|mother|spouse|husband/i.test(line)) {
       const next = blocks[index + 1]?.text.trim();
       if (next && personName(next)) add('Full name', next, index, index + 1);
+    }
+    if (pan) {
+      // Bilingual cards can put the English label after a slash and print its
+      // value on the same line or on the next line.
+      const father = /(?:^|\/)\s*father(?:\s*['’]?\s*s)?\s*name\b\s*[:=–—-]?\s*(.*)$/i.exec(line);
+      const birth = /(?:^|\/)\s*(?:date\s*of\s*birth|d\.?\s*o\.?\s*b\.?)\b\s*[:.=–—-]?\s*(.*)$/i.exec(line);
+      const next = blocks[index + 1]?.text.trim() ?? '';
+      const fatherName = father?.[1].trim();
+      if (father && personName(fatherName || next)) {
+        add("Father's name", fatherName || next, index, fatherName ? index : index + 1);
+      }
+      const birthValue = birth?.[1].trim();
+      const date = /^(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{4})$/.exec(birthValue || next);
+      if (birth && date) {
+        add('Date of birth', `${date[3]}-${date[2].padStart(2, '0')}-${date[1].padStart(2, '0')}`, index, birthValue ? index : index + 1);
+      }
     }
     const relation = /^([SDW])\s*\/\s*O\b\s*[:=\u2013\u2014-]?\s*([^,]*)/i.exec(line);
     const relative = relation?.[2].trim() || (relation ? blocks[index + 1]?.text.trim() : undefined);

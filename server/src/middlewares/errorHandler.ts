@@ -1,11 +1,18 @@
 import { Request, Response, NextFunction } from 'express';
 import winston from 'winston';
 import { env } from '../config/env';
+import { sanitizeLogValue, sanitizeRequestUrl } from '../utils/logSanitizer';
 
 // Configure Winston logger
 export const logger = winston.createLogger({
   level: env.NODE_ENV === 'production' ? 'info' : 'debug',
   format: winston.format.combine(
+    winston.format((info) => {
+      for (const key of Object.keys(info)) {
+        info[key] = sanitizeLogValue(info[key], key);
+      }
+      return info;
+    })(),
     winston.format.timestamp(),
     winston.format.json()
   ),
@@ -57,13 +64,13 @@ export const errorHandler = (
     : 'An unexpected error occurred. Please try again later.';
 
   // Log all errors server-side
-  logger.error({
+  logger.error(sanitizeLogValue({
     message: isAppError ? err.message : String(err),
     stack: err instanceof Error ? err.stack : undefined,
-    path: req.path,
+    path: sanitizeRequestUrl(req.originalUrl || req.url || req.path),
     method: req.method,
     statusCode
-  });
+  }) as Record<string, unknown>);
 
   res.status(statusCode).json({
     status: 'error',

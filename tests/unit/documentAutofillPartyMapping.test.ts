@@ -15,6 +15,31 @@ const field = (id: string, label: string, control: IntakeField['control'], optio
 } as IntakeField);
 
 describe('schema-aware party mapping', () => {
+  it('handles compact PAN OCR labels and suggests a relative name and age for the selected releasee', () => {
+    const discovery = discoverBuiltin({ organizationId: 'org', templateId: 'tpl_release_deed', templateVersion: '1.0' }, 'release');
+    const result = mapDocumentCandidates({ fields: discovery.fields, document: source('INCOMETAXDEPARTMENT',
+      'PermanentAccount Number Card', 'ABCDE1234F', '/Name', 'Alice Example', "OCR/Father'sName", 'Robert Example', 'Date ofBirth', '28/06/1997'),
+      answers: {}, agreement: 'release', partyTarget: { agreement: 'release', scopeId: 'releasees', instanceId: 'row-1',
+        authorizedTemplate: true, partyConfirmed: true, availableInstanceIds: new Set(['row-1']) } });
+    expect(result.suggestions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fieldId: 'release:releasees.*.relativeName', value: 'Robert Example' }),
+      expect.objectContaining({ fieldId: 'release:releasees.*.age', value: expect.stringMatching(/^\d+$/) }),
+    ]));
+    expect(result.suggestions.every(item => item.partyTarget?.instanceId === 'row-1')).toBe(true);
+  });
+  it('maps bilingual PAN father and birth date labels only to eligible fields on the selected donor', () => {
+    const discovery = discoverBuiltin({ organizationId: 'org', templateId: 'tpl_gift_deed', templateVersion: '1.0' }, 'gift');
+    const donors = discovery.fields.find(item => item.mapping.statePath === 'donors')!;
+    const dob = field('donor-dob', 'Donor date of birth', 'date', [], { mapping: { statePath: 'donors.*.dateOfBirth', transform: 'identity', templateKeys: [] } });
+    const result = mapDocumentCandidates({ fields: [{ ...donors, children: [...donors.children, dob] }],
+      document: source('INCOME TAX DEPARTMENT', 'ABCDE1234F', 'नाम / Name', 'Alice Example',
+        'पिता का नाम / Father’s Name', 'Robert Example', 'जन्म तिथि / Date of Birth 02/03/1990'),
+      answers: {}, agreement: 'gift', partyTarget: { agreement: 'gift', scopeId: 'donors', instanceId: 'donor-1',
+        authorizedTemplate: true, partyConfirmed: true, availableInstanceIds: new Set(['donor-1']) } });
+    expect(result.suggestions.map(({ fieldId, value }) => [fieldId, value])).toEqual([
+      ['gift:donors.*.name', 'Alice Example'], ['gift:donors.*.relativeName', 'Robert Example'], ['donor-dob', '1990-03-02'],
+    ]);
+  });
   it.each([
     ['PAN card', ['INCOME TAX DEPARTMENT', 'Permanent Account Number', 'ABCDE1234F', 'Name', 'Alice Example', "Father's Name", 'Robert Example']],
     ['passport', ['REPUBLIC OF INDIA', 'Passport Number: A1234567', 'Full name', 'Alice Example']],

@@ -1,3 +1,9 @@
+envVarGroups:
+  - name: lexdraft-ocr-service-auth
+    envVars:
+      - key: OCR_SERVICE_TOKEN
+        generateValue: true
+
 services:
   # ── 1. Backend Express API Web Service ──
   - type: web
@@ -7,6 +13,7 @@ services:
     dockerfilePath: ./server/Dockerfile
     healthCheckPath: /api/status
     envVars:
+      - fromGroup: lexdraft-ocr-service-auth
       - key: NODE_ENV
         value: production
       - key: PORT
@@ -73,6 +80,21 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
+      - fromGroup: lexdraft-ocr-service-auth
+      - key: NODE_ENV
+        value: production
+      - key: OCR_MAX_REQUEST_BYTES
+        value: "13631488"
+      - key: OCR_MAX_FILE_BYTES
+        value: "12582912"
+      - key: OCR_MAX_IMAGE_PIXELS
+        value: "40000000"
+      - key: OCR_MAX_IMAGE_DIMENSION
+        value: "12000"
+      - key: OCR_MAX_CONCURRENT
+        value: "1"
+      - key: OCR_PROCESS_TIMEOUT_SECONDS
+        value: "40"
       - key: PADDLEOCR_LANG
         value: en
 
