@@ -1,6 +1,7 @@
 import { createOcrControl, OCRProcessingError } from '../document-autofill/ocrProcessingControl';
 import { OCR_READINESS_TIMEOUT_MS } from '../../../../shared/ocrRequestPolicy';
 import { ocrClient } from './ocrClient.service';
+import { logger } from '../../middlewares/errorHandler';
 
 /** One bounded wake-up per API process; no credentials or documents are sent. */
 export class OCRReadinessService {
@@ -18,6 +19,7 @@ export class OCRReadinessService {
       this.readyUntil = ready ? Date.now() + 30_000 : 0;
       this.retryAfter = ready ? 0 : Date.now() + 10_000;
       this.pending = undefined;
+      if (!ready) logger.warn('OCR warm-up failed. Check OCR_SERVICE_URL and the OCR service status.');
       return ready;
     });
     return this.pending;
@@ -61,7 +63,7 @@ export class OCRReadinessService {
     for (let attempt = 0; attempt < 3; attempt++) {
       const remaining = deadline - Date.now();
       if (remaining <= 0) break;
-      if (await this.check(Math.min(30_000, remaining))) return true;
+      if (await this.check(Math.min(70_000, remaining))) return true;
       if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 2_000));
     }
     return false;

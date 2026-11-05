@@ -246,6 +246,8 @@ export const me = async (
       status: 'success',
       data: { user }
     });
+    // A restored browser session loads this profile without calling login.
+    void ocrReadiness.warmUp();
   } catch (err) {
     next(err);
   }
