@@ -1,0 +1,31 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    env_file:
+      - ${LEXDRAFT_SERVER_ENV_FILE:?Set LEXDRAFT_SERVER_ENV_FILE to your server environment file}
+    environment:
+      NODE_ENV: production
+      PORT: '10000'
+      OCR_SERVICE_URL: http://ocr:8000
+      OCR_SERVICE_TOKEN: ${OCR_SERVICE_TOKEN:?Set OCR_SERVICE_TOKEN in the deployment environment file}
+    ports:
+      - '${LEXDRAFT_BACKEND_PORT:-10000}:10000'
+    depends_on:
+      - ocr
+    restart: unless-stopped
+
+  ocr:
+    build:
+      context: ./services/ocr-service
+    environment:
+      NODE_ENV: production
+      OCR_SERVICE_TOKEN: ${OCR_SERVICE_TOKEN:?Set OCR_SERVICE_TOKEN in the deployment environment file}
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'python', '-c', 'import json, urllib.request; response = urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=3); raise SystemExit(0 if json.load(response).get("loaded") is True else 1)']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
