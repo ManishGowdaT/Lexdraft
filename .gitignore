@@ -3,7 +3,6 @@ logs
 *.log
 npm-debug.log*
 yarn-debug.log*
-yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
@@ -67,3 +66,11 @@ __pycache__/
 # Sanitized setup templates must remain trackable.
 !.env.example
 !**/.env.example
+
+# Local-generated document exports and internal test planning
+/docs/deployment/TEST_AND_SEED_SAFETY_PLAN.md
+/server/exports/_diagnostic_*.pdf
+/server/exports/demo_*_final.pdf
+/server/exports/doc_*.pdf
+/server/exports/document_*.pdf
+/server/exports/template_failed_test_master.pdf
